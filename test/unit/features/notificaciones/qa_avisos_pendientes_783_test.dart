@@ -270,15 +270,36 @@ void main() {
               'lo vuelve a aplicar encima de la fila del servidor y apaga «Tickets» sin que él lo pida',
         );
       },
-      skip:
-          'QA #783: la cadena de respaldo no borra lo que se aplicó (modo upsert): el pendiente viejo resucita al restaurar',
     );
   });
 
   group('la entrega del delta', () {
-    test('un delta sin filas no aplica lo pendiente (el gancho corre solo con filas)', () async {
+    test(
+      'un delta sin filas también aplica lo pendiente si la fila ya bajó (decisión del 30/11)',
+      () async {
+        await avisos.guardar((await avisos.leer()).copyWith(tickets: false));
+        await bajaLaFila('{}');
+        final store = DriftLocalStore(
+          db,
+          entidades: entidadesQueEscribeElMotor,
+          despuesDeAplicar: AvisosPendientesAlBajar(db, encolador: cola).call,
+        );
+
+        await store.applyDelta(const {}, scope: 'mirror', watermark: null);
+
+        expect(await aLaEspera(), isEmpty);
+        expect(cola.encolados, hasLength(1));
+        expect((cola.encolados.single.payload['notif_preferences']! as Map)['tickets'], isFalse);
+        expect((await avisos.leer()).tickets, isFalse);
+
+        // Correrlo otra vez no hace nada: no sube dos veces.
+        await store.applyDelta(const {}, scope: 'mirror', watermark: null);
+        expect(cola.encolados, hasLength(1));
+      },
+    );
+
+    test('un delta sin filas y sin la fila todavía deja lo pendiente esperando', () async {
       await avisos.guardar((await avisos.leer()).copyWith(tickets: false));
-      await bajaLaFila('{}');
       final store = DriftLocalStore(
         db,
         entidades: entidadesQueEscribeElMotor,
@@ -287,10 +308,8 @@ void main() {
 
       await store.applyDelta(const {}, scope: 'mirror', watermark: null);
 
-      // Documenta el comportamiento: la fila ya está, lo pendiente sigue esperando al próximo delta con filas.
       expect(await aLaEspera(), [('tickets', 'false')]);
       expect(cola.encolados, isEmpty);
-      expect((await avisos.leer()).tickets, isFalse, reason: 'mientras tanto se ve lo que dejó');
     });
   });
 }
