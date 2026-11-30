@@ -68,6 +68,7 @@ class _MisPedidosPageState extends ConsumerState<MisPedidosPage> {
   Widget build(BuildContext context) {
     final pedidos = ref.watch(pedidosProvider(widget.colportorId));
     final ahora = ref.read(relojPedidoProvider)();
+    final sePuedeRecibir = ref.watch(recepcionDelPedidoRepositoryProvider) != null;
 
     final Widget cuerpo;
     if (pedidos.isLoading && !pedidos.hasValue) {
@@ -146,6 +147,7 @@ class _MisPedidosPageState extends ConsumerState<MisPedidosPage> {
                           TarjetaDePedido(
                             pedido: p,
                             ahora: ahora,
+                            pideConfirmar: sePuedeRecibir && p.estado.sePuedeConfirmarLoRecibido,
                             alAbrir: () => unawaited(
                               _abrir(
                                 () => DetalleDePedidoPage.abrir(

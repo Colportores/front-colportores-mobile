@@ -1584,6 +1584,34 @@ final class FailurePedidosNoDisponibles extends Failure {
     : super(mensaje: 'No pudimos traer tus pedidos.', codigo: 'PEDIDOS_NO_DISPONIBLES');
 }
 
+// --- Confirmar lo recibido de un pedido (HU-STK-009, vista 37C, #790) ---------------------------
+
+/// Lo recibido que se quiere confirmar no tiene la forma que se acepta: el pedido no está despachado, falta
+/// una línea, una cantidad es negativa o pasa de lo despachado, o no se recibió nada. La pantalla no deja
+/// llegar hasta acá: es la red de seguridad.
+final class FailureRecepcionInvalida extends Failure {
+  const FailureRecepcionInvalida()
+    : super(
+        mensaje: 'Revisá lo que te llegó: no podemos confirmar esas cantidades.',
+        codigo: 'RECEPCION_INVALIDA',
+      );
+}
+
+/// Lo recibido no se pudo guardar (37C·08): el stock no cambió y se puede reintentar con lo mismo.
+final class FailureRecepcionNoGuardada extends Failure {
+  const FailureRecepcionNoGuardada({this.causa})
+    : super(
+        mensaje: 'No pudimos guardar lo recibido. Tu stock no cambió: probá de nuevo.',
+        codigo: 'RECEPCION_NO_GUARDADA',
+      );
+
+  /// El tipo de la excepción, para el log; nunca su texto.
+  final String? causa;
+
+  @override
+  List<Object?> get props => [...super.props, causa];
+}
+
 // --- Transferencias de materiales (HU-STK-005, vista 40, #512) -----------------------------------
 
 /// La transferencia no se pudo guardar en el teléfono (40A·08). No se guardó ni se encoló nada: se puede

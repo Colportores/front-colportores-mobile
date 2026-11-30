@@ -1,0 +1,357 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/conectividad/conectividad_providers.dart';
+import '../../../../core/error/failure.dart';
+import '../../../catalogo/presentation/formato_precios.dart';
+import '../../../cuenta/presentation/widgets/piezas_cuenta.dart' show ColoresCuenta;
+import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
+import '../../domain/entities/pedido.dart';
+import '../../domain/usecases/confirmar_recepcion_del_pedido_use_case.dart';
+import '../providers/pedidos_providers.dart';
+import '../textos_pedidos.dart';
+import '../widgets/piezas_pedidos.dart';
+
+/// Confirmar lo recibido de un pedido despachado (vista 37C, HU-STK-009, #790): la colportora cuenta lo que
+/// llegó en la caja (arranca en lo despachado, no pasa de ahí), ve cuánto se suma a su stock, confirma y ve
+/// lo que quedó.
+///
+/// Estados del canvas: todo lo despachado (37C·03), llegó menos (37C·04: el aviso dice que la deuda no se
+/// descuenta sola), la hoja de confirmar (37C·05), recibido (37C·06), sin conexión (37C·07) y error al guardar
+/// (37C·08, «Reintentar»). El de cargando es el esqueleto de «Mis pedidos».
+///
+/// Un libro que no estaba en el pedido no se suma acá: lo resuelve el coordinador (decisión de Cristian,
+/// 30/11), y la pantalla lo dice. La deuda de lo que no llegó tampoco se descuenta sola (ídem).
+///
+/// Confirmar guarda en el teléfono y sube solo; si falla, el botón vuelve a habilitarse con el mismo conteo y
+/// nada queda trabado en «Guardando…». Un segundo toque mientras guarda no hace nada.
+class ConfirmarRecibidoPage extends ConsumerStatefulWidget {
+  const ConfirmarRecibidoPage({super.key, required this.colportorId, required this.pedidoId});
+
+  final String colportorId;
+  final String pedidoId;
+
+  static Future<void> abrir(
+    BuildContext context, {
+    required String colportorId,
+    required String pedidoId,
+  }) => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => ConfirmarRecibidoPage(colportorId: colportorId, pedidoId: pedidoId),
+    ),
+  );
+
+  @override
+  ConsumerState<ConfirmarRecibidoPage> createState() => _ConfirmarRecibidoPageState();
+}
+
+class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
+  /// `id de la línea → unidades contadas`; lo que no se tocó vale lo despachado.
+  final _contado = <String, int>{};
+  var _guardando = false;
+  var _hojaAbierta = false;
+  Failure? _falla;
+
+  /// El pedido que devolvió confirmar: con él se dibuja 37C·06 sin esperar a que la lectura se refresque.
+  Pedido? _recibido;
+
+  int _de(LineaDelPedido l) => (_contado[l.id] ?? l.cantidadVigente).clamp(0, l.cantidadVigente);
+
+  Map<String, int> _contadoDe(Pedido p) => {for (final l in p.lineas) l.id: _de(l)};
+
+  Future<void> _preguntar(Pedido pedido) async {
+    // La guarda es un campo: un segundo toque no abre otra hoja encima aunque llegue antes de redibujar.
+    if (_guardando || _hojaAbierta) return;
+    _hojaAbierta = true;
+    final unidades = _contadoDe(pedido).values.fold(0, (a, b) => a + b);
+    bool? confirmo;
+    try {
+      confirmo = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        backgroundColor: Colors.white,
+        builder: (_) => _HojaDeConfirmar(unidades: unidades),
+      );
+    } finally {
+      _hojaAbierta = false;
+    }
+    if (confirmo != true || !mounted) return;
+    await _guardar(pedido);
+  }
+
+  Future<void> _guardar(Pedido pedido) async {
+    if (_guardando) return;
+    final confirmar = ref.read(confirmarRecepcionDelPedidoUseCaseProvider);
+    if (confirmar == null) {
+      setState(() => _falla = const FailureRecepcionNoGuardada());
+      return;
+    }
+    _guardando = true;
+    setState(() => _falla = null);
+    try {
+      final resultado = await confirmar(
+        ConfirmarRecepcionParams(pedido: pedido, recibidoPorLinea: _contadoDe(pedido)),
+      );
+      if (!mounted) return;
+      resultado.fold(
+        (falla) => setState(() => _falla = falla),
+        (p) => setState(() => _recibido = p),
+      );
+    } on Object {
+      if (mounted) setState(() => _falla = const FailureRecepcionNoGuardada());
+    } finally {
+      _guardando = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pedidos = ref.watch(pedidosProvider(widget.colportorId));
+    final nombres = ref.watch(nombresDeProductosPedidoProvider).value ?? const <String, String>{};
+    final sinRed = ref.watch(conexionProvider).value == TipoConexion.sinConexion;
+    final ahora = ref.read(relojPedidoProvider)();
+
+    Pedido? pedido;
+    for (final p in pedidos.value ?? const <Pedido>[]) {
+      if (p.id == widget.pedidoId) pedido = p;
+    }
+    // Recién confirmado: manda lo que devolvió confirmar; después, lo que lee la base.
+    final recibido = _recibido ?? (pedido?.unidadesRecibidas != null ? pedido : null);
+
+    String eyebrow = TextosPedidos.eyebrowMis;
+    String titulo = TextosPedidos.tituloMis;
+    String? subtitulo;
+    final Widget cuerpo;
+    Widget? pie;
+    if (recibido != null && recibido.estado == EstadoDelPedido.recibido) {
+      eyebrow = TextosPedidos.eyebrowDetalle(recibido, ahora);
+      titulo = FormatoPrecios.monto(recibido.montoVigenteCentavos);
+      subtitulo = TextosPedidos.subtituloDetalle(recibido, ahora);
+      cuerpo = ResumenDeLoRecibido(pedido: recibido, nombres: nombres);
+      final verStock = ref.read(verMiStockDesdeLosPedidosProvider);
+      if (verStock != null) {
+        pie = BotonDePedido(texto: TextosPedidos.verMiStock, alTocar: () => verStock(context));
+      }
+    } else if (pedidos.isLoading && !pedidos.hasValue) {
+      cuerpo = const EsqueletoDePedidos();
+    } else if (pedidos.hasError) {
+      cuerpo = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: AvisoDePedido(
+          clase: ClaseDeAviso.error,
+          texto: TextosPedidos.errorTraer,
+          textoDelBoton: TextosPedidos.reintentar,
+          alTocarElBoton: () => ref.invalidate(pedidosProvider(widget.colportorId)),
+        ),
+      );
+    } else if (pedido == null) {
+      cuerpo = const _Nota(
+        clave: Key('recibido_no_encontrado'),
+        texto: TextosPedidos.pedidoNoEncontrado,
+      );
+    } else if (!pedido.estado.sePuedeConfirmarLoRecibido) {
+      cuerpo = const _Nota(clave: Key('recibido_ya_no'), texto: TextosPedidos.yaNoSePuedeConfirmar);
+    } else {
+      eyebrow = TextosPedidos.eyebrowDetalle(pedido, ahora);
+      titulo = TextosPedidos.tituloRecibir;
+      subtitulo = TextosPedidos.subtituloRecibir;
+      final contado = _contadoDe(pedido);
+      final sumadas = contado.values.fold(0, (a, b) => a + b);
+      final total = pedido.lineas.fold(0, (a, l) => a + l.cantidadVigente);
+      final faltantes = [
+        for (final l in pedido.lineas)
+          if (contado[l.id]! < l.cantidadVigente)
+            (
+              cuantas: l.cantidadVigente - contado[l.id]!,
+              producto: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
+            ),
+      ];
+      cuerpo = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            if (sinRed)
+              const AvisoDePedido(
+                clase: ClaseDeAviso.sinConexion,
+                texto: TextosPedidos.sinConexionRecibir,
+              ),
+            if (_falla != null) AvisoDePedido(clase: ClaseDeAviso.error, texto: _falla!.mensaje),
+            for (final l in pedido.lineas)
+              FilaDeRecibido(
+                lineaId: l.id,
+                nombre: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
+                despachado: l.cantidadVigente,
+                recibido: contado[l.id]!,
+                habilitada: !_guardando,
+                alCambiar: (n) => setState(() => _contado[l.id] = n),
+              ),
+            CuadroDeDatos(
+              hijos: [
+                FilaDeDato(
+                  key: const Key('recibido_total'),
+                  rotulo: TextosPedidos.seSumanAlStock,
+                  valor: TextosPedidos.deTotal(sumadas, total),
+                  enfasis: true,
+                ),
+              ],
+            ),
+            if (faltantes.isNotEmpty)
+              AvisoDePedido(
+                clase: ClaseDeAviso.limite,
+                texto: TextosPedidos.faltante(faltantes, sumadas),
+              ),
+            const Text(
+              TextosPedidos.avisoNoPedido,
+              key: Key('recibido_aviso_no_pedido'),
+              style: TextStyle(fontSize: 13, height: 1.45, color: ColoresCuenta.gris),
+            ),
+          ],
+        ),
+      );
+      pie = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          if (sumadas == 0)
+            const Text(
+              TextosPedidos.nadaLlego,
+              key: Key('recibido_nada_llego'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, height: 1.4, color: ColoresCuenta.gris),
+            ),
+          BotonDePedido(
+            texto: _guardando
+                ? TextosPedidos.guardando
+                : _falla != null
+                ? TextosPedidos.reintentar
+                : TextosPedidos.confirmarLoRecibido,
+            ocupado: _guardando,
+            alTocar: sumadas == 0 ? null : () => unawaited(_preguntar(pedido!)),
+          ),
+        ],
+      );
+    }
+
+    return PaginaDePedidos(
+      clave: const Key('pedido_recibir'),
+      encabezado: CabeceraDePedidos(
+        eyebrow: eyebrow,
+        titulo: titulo,
+        subtitulo: subtitulo,
+        glifo: recibido != null ? '‹' : '✕',
+        alVolver: () => Navigator.of(context).maybePop(),
+      ),
+      cuerpo: cuerpo,
+      pie: pie,
+    );
+  }
+}
+
+class _Nota extends StatelessWidget {
+  const _Nota({required this.clave, required this.texto});
+
+  final Key clave;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    child: Text(
+      texto,
+      key: clave,
+      style: const TextStyle(fontSize: 14, height: 1.45, color: ColoresCuenta.gris),
+    ),
+  );
+}
+
+/// La hoja de «¿Confirmar lo recibido?» (37C·05): lo que se suma y que después no se cambia.
+class _HojaDeConfirmar extends StatefulWidget {
+  const _HojaDeConfirmar({required this.unidades});
+
+  final int unidades;
+
+  @override
+  State<_HojaDeConfirmar> createState() => _HojaDeConfirmarState();
+}
+
+class _HojaDeConfirmarState extends State<_HojaDeConfirmar> {
+  /// Ya se respondió: un segundo toque mientras la hoja se cierra no vuelve a cerrar (se llevaría la pantalla
+  /// de abajo).
+  var _respondida = false;
+
+  void _responder(bool confirmo) {
+    if (_respondida) return;
+    _respondida = true;
+    Navigator.of(context).pop(confirmo);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unidades = widget.unidades;
+    return SingleChildScrollView(
+      key: const Key('recibido_hoja'),
+      padding: const EdgeInsets.fromLTRB(22, 4, 22, 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Semantics(
+            header: true,
+            child: const Text(
+              TextosPedidos.confirmarTitulo,
+              style: TextStyle(
+                fontFamily: 'SourceSerif4',
+                fontSize: 22,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            TextosPedidos.confirmarTexto(unidades),
+            key: const Key('recibido_hoja_texto'),
+            style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF2A3A52)),
+          ),
+          FilledButton(
+            key: const Key('recibido_hoja_confirmar'),
+            onPressed: () => _responder(true),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+              backgroundColor: ColoresCuenta.navy,
+              foregroundColor: Colors.white,
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            child: const Text(TextosPedidos.confirmar),
+          ),
+          OutlinedButton(
+            key: const Key('recibido_hoja_volver'),
+            onPressed: () => _responder(false),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              foregroundColor: const Color(0xFF2A3A52),
+              side: const BorderSide(color: Color(0xFFCFD6E1), width: 1.5),
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            child: const Text(TextosPedidos.volver),
+          ),
+        ],
+      ),
+    );
+  }
+}

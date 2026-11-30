@@ -35,6 +35,10 @@ enum EstadoDelPedido {
   /// Mientras está por autorizar la colportora lo puede cancelar; después lo decide el coordinador.
   bool get sePuedeCancelar => this == porAutorizar;
 
+  /// Solo un pedido despachado se confirma como recibido: antes no salió de la casa editora y después ya se
+  /// confirmó (37C, HU-STK-009).
+  bool get sePuedeConfirmarLoRecibido => this == despachado;
+
   /// «En camino»: el coordinador ya dijo que sí y todavía no llegó.
   bool get enCamino => this == autorizado || this == despachado;
 }
@@ -61,6 +65,7 @@ final class LineaDelPedido extends Equatable {
     required this.cantidad,
     this.cantidadAutorizada,
     this.precioUnitarioCentavos,
+    this.cantidadRecibida,
   });
 
   final String id;
@@ -75,11 +80,22 @@ final class LineaDelPedido extends Equatable {
   /// El costo de la casa editora que fijó el servidor al llegar el pedido; `null` mientras no llegó.
   final int? precioUnitarioCentavos;
 
-  /// Lo que vale la línea para quien la mira: lo autorizado si el coordinador la redujo.
+  /// Lo que la colportora confirmó haber recibido (37C); `null` mientras el pedido no se recibió.
+  final int? cantidadRecibida;
+
+  /// Lo que vale la línea para quien la mira: lo autorizado si el coordinador la redujo. Es también lo que la
+  /// casa editora despachó: «Despacharon 4» (37C·03).
   int get cantidadVigente => cantidadAutorizada ?? cantidad;
 
   @override
-  List<Object?> get props => [id, productoId, cantidad, cantidadAutorizada, precioUnitarioCentavos];
+  List<Object?> get props => [
+    id,
+    productoId,
+    cantidad,
+    cantidadAutorizada,
+    precioUnitarioCentavos,
+    cantidadRecibida,
+  ];
 }
 
 /// Un pedido a la casa editora de la colportora (HU-STK-009).
@@ -135,6 +151,18 @@ final class Pedido extends Equatable {
 
   /// El pedido llegó al servidor (le puso número).
   bool get llego => numero != null;
+
+  /// Cuántas unidades se confirmaron como recibidas (37C·06); `null` si ninguna línea trae lo recibido.
+  int? get unidadesRecibidas {
+    if (lineas.every((l) => l.cantidadRecibida == null)) return null;
+    return lineas.fold<int>(0, (s, l) => s + (l.cantidadRecibida ?? 0));
+  }
+
+  /// Las líneas donde llegó menos de lo despachado (37C·04 y 37C·06).
+  List<LineaDelPedido> get lineasConFaltante => [
+    for (final l in lineas)
+      if (l.cantidadRecibida != null && l.cantidadRecibida! < l.cantidadVigente) l,
+  ];
 
   @override
   List<Object?> get props => [

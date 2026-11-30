@@ -10,6 +10,7 @@ import '../../domain/usecases/cancelar_pedido_use_case.dart';
 import '../providers/pedidos_providers.dart';
 import '../textos_pedidos.dart';
 import '../widgets/piezas_pedidos.dart';
+import 'confirmar_recibido_page.dart';
 import 'pedir_pedido_page.dart';
 
 /// El detalle de un pedido (vista 37B·02 y 37B·03, HU-STK-009): cuánto vale, en qué estado está y qué lleva.
@@ -21,6 +22,9 @@ import 'pedir_pedido_page.dart';
 /// - **No autorizado**: el motivo de su coordinador y «Armar uno nuevo».
 /// - **No se envió** (#748): el servidor rechazó el pedido al sincronizar; la causa, qué hacer y «Armar uno
 ///   nuevo». No se cancela (no llegó) ni se borra.
+/// - **Despachado** (37C·02, #790): con el flujo de recibir disponible, el aviso de qué hacer y «Confirmar lo
+///   recibido»; sin él, solo lectura.
+/// - **Recibido** con lo confirmado (37C·06): lo que se sumó al stock y, por línea, recibido de despachado.
 /// - Autorizado, despachado, recibido y cancelado: solo lectura (el canvas no los dibuja; con lo autorizado
 ///   cuando el coordinador redujo una línea).
 ///
@@ -49,6 +53,23 @@ class DetalleDePedidoPage extends ConsumerStatefulWidget {
 class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
   var _cancelando = false;
   Failure? _falla;
+
+  /// Ya se está abriendo «¿Qué te llegó?»: un segundo toque antes de que termine no abre otra encima.
+  var _abriendoRecibir = false;
+
+  Future<void> _confirmarLoRecibido() async {
+    if (_abriendoRecibir) return;
+    _abriendoRecibir = true;
+    try {
+      await ConfirmarRecibidoPage.abrir(
+        context,
+        colportorId: widget.colportorId,
+        pedidoId: widget.pedidoId,
+      );
+    } finally {
+      _abriendoRecibir = false;
+    }
+  }
 
   Future<void> _cancelar() async {
     if (_cancelando) return;
@@ -132,8 +153,40 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
       eyebrow = TextosPedidos.eyebrowDetalle(pedido, ahora);
       titulo = FormatoPrecios.monto(pedido.montoVigenteCentavos);
       subtitulo = TextosPedidos.subtituloDetalle(pedido, ahora);
-      cuerpo = _Cuerpo(pedido: pedido, nombres: nombres, falla: _falla);
+      // El flujo de «Confirmar lo recibido» solo se ofrece si el teléfono sabe confirmarlo (#790).
+      final sePuedeRecibir =
+          pedido.estado.sePuedeConfirmarLoRecibido &&
+          ref.watch(recepcionDelPedidoRepositoryProvider) != null;
+      final recibido =
+          pedido.estado == EstadoDelPedido.recibido && pedido.unidadesRecibidas != null;
+      final verStock = ref.watch(verMiStockDesdeLosPedidosProvider);
+      cuerpo = recibido
+          ? Column(
+              spacing: 10,
+              children: [
+                if (_falla != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: AvisoDePedido(clase: ClaseDeAviso.error, texto: _falla!.mensaje),
+                  ),
+                ResumenDeLoRecibido(pedido: pedido, nombres: nombres),
+              ],
+            )
+          : _Cuerpo(
+              pedido: pedido,
+              nombres: nombres,
+              falla: _falla,
+              avisoDeRecibir: sePuedeRecibir,
+            );
       pie = switch (pedido.estado) {
+        EstadoDelPedido.despachado when sePuedeRecibir => BotonDePedido(
+          texto: TextosPedidos.confirmarLoRecibido,
+          alTocar: () => unawaited(_confirmarLoRecibido()),
+        ),
+        EstadoDelPedido.recibido when recibido && verStock != null => BotonDePedido(
+          texto: TextosPedidos.verMiStock,
+          alTocar: () => verStock(context),
+        ),
         EstadoDelPedido.porAutorizar => BotonDePedido(
           texto: _cancelando ? TextosPedidos.cancelando : TextosPedidos.cancelarPedido,
           ocupado: _cancelando,
@@ -165,11 +218,19 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
 }
 
 class _Cuerpo extends StatelessWidget {
-  const _Cuerpo({required this.pedido, required this.nombres, required this.falla});
+  const _Cuerpo({
+    required this.pedido,
+    required this.nombres,
+    required this.falla,
+    this.avisoDeRecibir = false,
+  });
 
   final Pedido pedido;
   final Map<String, String> nombres;
   final Failure? falla;
+
+  /// Despachado y con el flujo de recibir disponible: el aviso que dice qué hacer (37C·02).
+  final bool avisoDeRecibir;
 
   @override
   Widget build(BuildContext context) {
@@ -210,6 +271,8 @@ class _Cuerpo extends StatelessWidget {
                   ),
               ],
             ),
+          if (avisoDeRecibir)
+            const AvisoDePedido(clase: ClaseDeAviso.info, texto: TextosPedidos.avisoDespachado),
           // Solo mientras sigue en juego: un pedido ya decidido no necesita el aviso.
           if (pedido.excedeLimite && pedido.estado == EstadoDelPedido.porAutorizar)
             const AvisoDePedido(clase: ClaseDeAviso.limite, texto: TextosPedidos.excedioElLimite),

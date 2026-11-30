@@ -107,6 +107,12 @@ enum ClaseDeAviso {
 
   /// Sin conexión (37A·06): gris.
   sinConexion,
+
+  /// Dice qué hacer (37C·02): borde azul oscuro, glifo «i».
+  info,
+
+  /// Salió bien (37C·06): verde.
+  exito,
 }
 
 /// El aviso de color de la vista 37, con un botón opcional («Reintentar»). Un lector de pantalla lo anuncia
@@ -131,6 +137,8 @@ class AvisoDePedido extends StatelessWidget {
       ClaseDeAviso.limite => (ColoresCuenta.ambarTinta, ColoresCuenta.ambarFondo, '!'),
       ClaseDeAviso.error => (ColoresCuenta.rojo, Colors.white, '!'),
       ClaseDeAviso.sinConexion => (ColoresCuenta.gris, Colors.white, '✕'),
+      ClaseDeAviso.info => (const Color(0xFF2A3A52), Colors.white, 'i'),
+      ClaseDeAviso.exito => (ColoresCuenta.verde, const Color(0xFFF3F8EF), '✓'),
     };
     return Semantics(
       liveRegion: true,
@@ -627,11 +635,16 @@ class TarjetaDePedido extends StatelessWidget {
     required this.pedido,
     required this.ahora,
     required this.alAbrir,
+    this.pideConfirmar = false,
   });
 
   final Pedido pedido;
   final DateTime ahora;
   final VoidCallback alAbrir;
+
+  /// El pedido está despachado y la colportora lo puede confirmar como recibido (37C·01): la fila dice «EN
+  /// CAMINO» y «¿Te llegó? Tocá para confirmarlo».
+  final bool pideConfirmar;
 
   @override
   Widget build(BuildContext context) {
@@ -647,7 +660,12 @@ class TarjetaDePedido extends StatelessWidget {
     final fecha = TextosPedidos.fechaCorta(pedido.fecha, ahora);
     final monto = FormatoPrecios.monto(pedido.montoVigenteCentavos);
     final estado = TextosPedidos.estado(pedido.estado);
-    final productos = TextosPedidos.productos(pedido.unidades);
+    final productos = pideConfirmar
+        ? TextosPedidos.teLlego
+        : TextosPedidos.productos(pedido.unidades);
+    final primera = pideConfirmar
+        ? '$fecha · ${TextosPedidos.enCaminoEnLaFila} · $monto'
+        : '$fecha · $monto';
     return Semantics(
       button: true,
       container: true,
@@ -694,7 +712,7 @@ class TarjetaDePedido extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '$fecha · $monto',
+                            primera,
                             style: const TextStyle(
                               fontFamily: 'JetBrainsMono',
                               fontSize: 14.5,
@@ -803,6 +821,166 @@ class PaginaDePedidos extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Una línea de lo que llegó en la caja (37C·03 a 37C·08): el nombre, cuánto despacharon (y cuánto falta) y los
+/// botones de menos y de más. Arranca en lo despachado y **no pasa de ahí**: el «+» queda apagado en el tope.
+class FilaDeRecibido extends StatelessWidget {
+  const FilaDeRecibido({
+    super.key,
+    required this.lineaId,
+    required this.nombre,
+    required this.despachado,
+    required this.recibido,
+    required this.alCambiar,
+    this.habilitada = true,
+  });
+
+  final String lineaId;
+  final String nombre;
+
+  /// Lo que despachó la casa editora: el tope.
+  final int despachado;
+  final int recibido;
+  final ValueChanged<int> alCambiar;
+
+  /// Mientras se guarda no se cambia nada.
+  final bool habilitada;
+
+  @override
+  Widget build(BuildContext context) {
+    final falta = recibido < despachado;
+    return Semantics(
+      container: true,
+      label: TextosPedidos.recibidoDe(nombre, recibido, despachado),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: falta ? ColoresCuenta.rojo : ColoresCuenta.navy, width: 1.5),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nombre,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: ColoresCuenta.tinta,
+                      ),
+                    ),
+                    Text(
+                      TextosPedidos.despacharon(despachado, recibido),
+                      key: Key('recibido_detalle_$lineaId'),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: falta ? ColoresCuenta.rojo : ColoresCuenta.gris,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            IconButton(
+              key: Key('recibido_menos_$lineaId'),
+              onPressed: habilitada && recibido > 0 ? () => alCambiar(recibido - 1) : null,
+              tooltip: TextosPedidos.quitarRecibido(nombre),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.remove_circle_outline),
+              color: ColoresCuenta.azul,
+              disabledColor: ColoresCuenta.borde,
+            ),
+            SizedBox(
+              width: 36,
+              child: ExcludeSemantics(
+                child: Text(
+                  '$recibido',
+                  key: Key('recibido_cantidad_$lineaId'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'JetBrainsMono',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              key: Key('recibido_mas_$lineaId'),
+              onPressed: habilitada && recibido < despachado ? () => alCambiar(recibido + 1) : null,
+              tooltip: TextosPedidos.sumarRecibido(nombre),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.add_circle_outline),
+              color: ColoresCuenta.azul,
+              disabledColor: ColoresCuenta.borde,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lo que se recibió de un pedido (37C·06): el aviso de lo que se sumó al stock (con lo que faltó, si faltó)
+/// y, por línea, «recibido de despachado», con lo que faltó en rojo.
+class ResumenDeLoRecibido extends StatelessWidget {
+  const ResumenDeLoRecibido({super.key, required this.pedido, required this.nombres});
+
+  final Pedido pedido;
+  final Map<String, String> nombres;
+
+  /// Lo que faltó, con el nombre de cada producto.
+  static List<({int cuantas, String producto})> faltantesDe(
+    Pedido pedido,
+    Map<String, String> nombres,
+  ) => [
+    for (final l in pedido.lineasConFaltante)
+      (
+        cuantas: l.cantidadVigente - l.cantidadRecibida!,
+        producto: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
+      ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final faltantes = faltantesDe(pedido, nombres);
+    final unidades = pedido.unidadesRecibidas ?? 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          AvisoDePedido(
+            clase: ClaseDeAviso.exito,
+            texto: faltantes.isEmpty
+                ? TextosPedidos.sumamos(unidades)
+                : TextosPedidos.sumamosConFalta(unidades, faltantes),
+          ),
+          CuadroDeDatos(
+            hijos: [
+              for (final l in pedido.lineas)
+                FilaDeDato(
+                  key: Key('pedido_recibido_${l.productoId}'),
+                  rotulo: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
+                  valor: TextosPedidos.deTotal(l.cantidadRecibida ?? 0, l.cantidadVigente),
+                  mono: false,
+                  enfasis: (l.cantidadRecibida ?? 0) < l.cantidadVigente,
+                  enRojo: (l.cantidadRecibida ?? 0) < l.cantidadVigente,
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
