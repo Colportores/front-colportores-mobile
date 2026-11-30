@@ -260,4 +260,57 @@ void main() {
 
     expect(fabrica.camara!.zoom, _limites.zoomMinimo);
   });
+  group('con solo el zoom (los mapas con el pin fijo)', () {
+    final soloZoom = _limites.conSoloElZoom();
+
+    testWidgets('lo que pide el código afuera del rectángulo llega como se pidió: el centro no se '
+        'limita', (tester) async {
+      final fabrica = FabricaMapaFalsa();
+      late ControladorMapaBase controlador;
+      await tester.pumpWidget(
+        _app(
+          fabrica,
+          limites: soloZoom,
+          camara: const CamaraMapa(centro: _adentro, zoom: 15),
+          alCrearse: (c) => controlador = c,
+        ),
+      );
+      await _asentar(tester);
+      const lejos = CamaraMapa(centro: _uruguay, zoom: 16);
+
+      await controlador.moverCamara(lejos);
+      await _asentar(tester);
+
+      expect(fabrica.movimientos.last, lejos);
+      expect(fabrica.config!.zoomMinimo, soloZoom.zoomMinimo);
+    });
+
+    testWidgets('si los límites llegan tarde, una cámara cerca de la calle afuera del paquete no '
+        'se mueve (el punto que se guarda es el centro)', (tester) async {
+      final fabrica = FabricaMapaFalsa();
+      const enLaCalle = CamaraMapa(centro: _uruguay, zoom: 16);
+      await tester.pumpWidget(_app(fabrica, camara: enLaCalle));
+      await _asentar(tester);
+
+      await tester.pumpWidget(_app(fabrica, camara: enLaCalle, limites: soloZoom));
+      await _asentar(tester);
+
+      expect(fabrica.movimientos, isEmpty);
+      expect(fabrica.camara, enLaCalle);
+    });
+
+    testWidgets('si llegan tarde y la cámara miraba el país entero, pasa al paquete', (
+      tester,
+    ) async {
+      final fabrica = FabricaMapaFalsa();
+      await tester.pumpWidget(_app(fabrica));
+      await _asentar(tester);
+
+      await tester.pumpWidget(_app(fabrica, limites: soloZoom));
+      await _asentar(tester);
+
+      expect(fabrica.camara!.centro, soloZoom.centro);
+      expect(fabrica.camara!.zoom, soloZoom.zoomMinimo);
+    });
+  });
 }

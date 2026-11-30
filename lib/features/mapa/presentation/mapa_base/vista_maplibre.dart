@@ -439,7 +439,7 @@ class _VistaMapLibreState extends ConsumerState<VistaMapLibre> {
 
 /// Los límites de la cámara para MapLibre; sin límites, sin tope.
 ml.CameraTargetBounds _limitesNativos(LimitesCamara? limites) {
-  if (limites == null) return ml.CameraTargetBounds.unbounded;
+  if (limites == null || limites.soloZoom) return ml.CameraTargetBounds.unbounded;
   final area = limites.area;
   return ml.CameraTargetBounds(
     ml.LatLngBounds(
