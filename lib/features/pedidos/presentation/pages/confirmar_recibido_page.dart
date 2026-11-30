@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/presentation/hoja_inferior.dart';
 import '../../../catalogo/presentation/formato_precios.dart';
 import '../../../cuenta/presentation/widgets/piezas_cuenta.dart' show ColoresCuenta;
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
@@ -68,10 +69,9 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
     final unidades = _contadoDe(pedido).values.fold(0, (a, b) => a + b);
     bool? confirmo;
     try {
-      confirmo = await showModalBottomSheet<bool>(
+      confirmo = await mostrarHojaInferior<bool>(
         context: context,
         isScrollControlled: true,
-        useSafeArea: true,
         showDragHandle: true,
         backgroundColor: Colors.white,
         builder: (_) => _HojaDeConfirmar(unidades: unidades),
