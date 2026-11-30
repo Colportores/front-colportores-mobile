@@ -9,11 +9,13 @@
 import 'package:colportores_mobile/catalogo.dart';
 import 'package:colportores_mobile/core/database/app_database.dart';
 import 'package:colportores_mobile/core/sync/armado_del_motor.dart';
+import 'package:colportores_mobile/core/sync/encolador_sync.dart' show OperacionSync;
 import 'package:colportores_mobile/core/sync/fakes/encolador_sync_en_memoria.dart';
 import 'package:colportores_mobile/datos/encolador_sync_motor.dart';
 import 'package:colportores_mobile/features/mapa/data/datasources/ubicacion_local_data_source_drift.dart';
 import 'package:colportores_mobile/features/notificaciones/data/datasources/preferencias_de_avisos_local_data_source_drift.dart';
 import 'package:colportores_mobile/features/notificaciones/data/repositories/avisos_del_servidor_repository_impl.dart';
+import 'package:colportores_mobile/features/notificaciones/data/services/avisos_pendientes_al_bajar.dart';
 import 'package:colportores_mobile/features/notificaciones/domain/entities/avisos_del_servidor.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -91,6 +93,8 @@ void main() {
       transporte: servidor,
       conectividad: red,
       archivo: FakeArchive(),
+      // El motor de la app: al bajar la fila de avisos aplica lo que la persona cambió antes (#783).
+      recalcularCasasAlBajarCobros: true,
     );
     avisos = AvisosDelServidorLocal(
       PreferenciasDeAvisosLocalDataSourceDrift(
@@ -333,42 +337,167 @@ void main() {
       },
     );
 
-    test(
-      'antes del primer pull no hay versión del servidor sobre la que guardar: falla sin escribir ni encolar '
-      'nada (el cambio no se pierde en silencio) y, cuando la fila baja, el cambio se puede hacer',
-      () async {
+    group('antes de la primera sincronización (la fila todavía no bajó; #783, «Avisos antes»)', () {
+      Future<List<(String, String)>> aLaEspera() async => [
+        for (final f in await db.select(db.preferenciasDeAvisosPendientes).get())
+          (f.clave, f.valor),
+      ];
+
+      Future<Map<String, Object?>> enElServidor() async =>
+          servidor.rowsOf('preferencia_de_avisos').single['notif_preferences']!
+              as Map<String, Object?>;
+
+      test(
+        'el cambio se guarda igual, a la espera: se ve como lo dejó la persona, no lanza y no escribe ni encola nada todavía',
+        () async {
+          red.goOffline();
+          servidor.offline();
+
+          await avisos.guardar(const AvisosDelServidor(tickets: false));
+
+          expect((await avisos.leer()).tickets, isFalse, reason: 'lo que se ve es lo que dejó');
+          expect((await avisos.leer()).pedidos, isTrue);
+          expect(await aLaEspera(), [('tickets', 'false')]);
+          expect(await db.select(db.preferenciasDeAvisos).get(), isEmpty);
+          expect(await cola(), isEmpty);
+        },
+      );
+
+      test(
+        'el cambio sobrevive al primer pull, se aplica encima de lo que trajo el servidor y sube sobre la versión que bajó',
+        () async {
+          red.goOffline();
+          servidor.offline();
+          await avisos.guardar(const AvisosDelServidor(tickets: false));
+
+          servidor
+            ..seed('preferencia_de_avisos', [
+              _preferencias('col-1', {
+                'pedidos': false,
+                'hora_cuota': '07:30',
+                'otra': 'x',
+              }, version: 3),
+            ])
+            ..online();
+          red.goOnline();
+          await motor.syncNow();
+
+          // Lo de Diego y lo del servidor que él no tocó, juntos; el pendiente se fue.
+          final leidos = await avisos.leer();
+          expect(leidos.tickets, isFalse);
+          expect(leidos.pedidos, isFalse);
+          expect(leidos.horaCuota, const HoraDelAviso(7, 30));
+          expect(leidos.otras, {'otra': 'x'});
+          expect(await aLaEspera(), isEmpty);
+
+          await motor.syncNow();
+
+          expect(await cola(), ['preferencia_de_avisos:update:DONE']);
+          final fila = await enElServidor();
+          expect(fila['tickets'], isFalse);
+          expect(fila['pedidos'], isFalse);
+          expect(fila['hora_cuota'], '07:30');
+          expect(fila['otra'], 'x');
+          expect(
+            servidor.rowsOf('preferencia_de_avisos').single['sync_version'],
+            4,
+            reason: 'un update normal sobre la versión 3 que bajó',
+          );
+        },
+      );
+
+      test('el update que se encola lleva la fila entera con la versión que bajó', () async {
+        await avisos.guardar(const AvisosDelServidor(cuotas: false));
+        await db.customStatement(
+          'INSERT INTO preferencia_de_avisos (id, notif_preferences, created_at, updated_at, sync_version) '
+          '''VALUES ('col-1', '{"tickets":false}', 1, 1, 7)''',
+        );
+        final registro = EncoladorSyncEnMemoria();
+
+        final aplico = await PreferenciasDeAvisosLocalDataSourceDrift(
+          db,
+          encolador: registro,
+          usuarioId: () => null,
+          ahora: () => DateTime.utc(2026, 11, 30, 12),
+        ).aplicarPendientes();
+
+        expect(aplico, isTrue);
+        final cambio = registro.encolados.single;
+        expect(cambio.operacion, OperacionSync.update);
+        expect(cambio.payload['sync_version'], 7);
+        expect(cambio.payload['updated_at'], '2026-11-30T12:00:00.000Z');
+        expect(cambio.payload['notif_preferences'], {'tickets': false, 'cuotas': false});
+        expect(await aLaEspera(), isEmpty);
+      });
+
+      test('dos cambios seguidos del mismo interruptor: gana el último', () async {
         red.goOffline();
         servidor.offline();
 
-        await expectLater(
-          avisos.guardar(const AvisosDelServidor(tickets: false)),
-          throwsA(isA<PreferenciasSinBajarException>()),
-        );
+        await avisos.guardar((await avisos.leer()).copyWith(tickets: false));
+        await avisos.guardar((await avisos.leer()).copyWith(tickets: true));
 
-        expect(await db.select(db.preferenciasDeAvisos).get(), isEmpty);
-        expect(await cola(), isEmpty);
-        expect((await avisos.leer()).tickets, isTrue, reason: 'lo que se ve es lo que hay');
+        expect(await aLaEspera(), [('tickets', 'true')], reason: 'una fila por interruptor');
+        expect((await avisos.leer()).tickets, isTrue);
 
+        // El servidor ya lo tenía apagado: el último cambio de Diego (prendido) es el que queda.
         servidor
           ..seed('preferencia_de_avisos', [
-            _preferencias('col-1', {'hora_cuota': '07:30'}, version: 3),
+            _preferencias('col-1', {'tickets': false}, version: 2),
           ])
           ..online();
         red.goOnline();
         await motor.syncNow();
-        await avisos.guardar((await avisos.leer()).copyWith(tickets: false));
+        await motor.syncNow();
 
-        final guardado = await avisos.leer();
-        expect((guardado.tickets, guardado.horaCuota), (false, const HoraDelAviso(7, 30)));
-        final trabajo = (await db.select(db.syncQueue).get()).single;
-        expect((trabajo.op, trabajo.state), ('update', 'PENDING'));
-        expect(trabajo.payload, contains('"sync_version":3'));
-      },
-    );
+        expect((await avisos.leer()).tickets, isTrue);
+        expect((await enElServidor())['tickets'], isTrue);
+      });
 
-    test(
-      'sin una persona con sesión y sin fila tampoco hay de quién guardar: falla, sin escribir nada',
-      () async {
+      test('el cambio de un interruptor no pisa los otros que trae el servidor', () async {
+        red.goOffline();
+        servidor.offline();
+        await avisos.guardar((await avisos.leer()).copyWith(cuotas: false));
+        expect(await aLaEspera(), [('cuotas', 'false')], reason: 'solo lo que él tocó');
+
+        servidor
+          ..seed('preferencia_de_avisos', [
+            _preferencias('col-1', {
+              'tickets': false,
+              'asignaciones': false,
+              'hora_agenda': '21:15',
+            }, version: 2),
+          ])
+          ..online();
+        red.goOnline();
+        await motor.syncNow();
+        await motor.syncNow();
+
+        final fila = await enElServidor();
+        expect(fila['cuotas'], isFalse);
+        expect(fila['tickets'], isFalse);
+        expect(fila['asignaciones'], isFalse);
+        expect(fila['hora_agenda'], '21:15');
+      });
+
+      test('una hora cambiada antes del primer pull también se guarda y se aplica', () async {
+        red.goOffline();
+        servidor.offline();
+        await avisos.guardar((await avisos.leer()).copyWith(horaCuota: const HoraDelAviso(7, 45)));
+        expect((await avisos.leer()).horaCuota, const HoraDelAviso(7, 45));
+        expect(await aLaEspera(), [('hora_cuota', '"07:45"')]);
+
+        servidor
+          ..seed('preferencia_de_avisos', [_preferencias('col-1', {}, version: 1)])
+          ..online();
+        red.goOnline();
+        await motor.syncNow();
+        await motor.syncNow();
+
+        expect((await enElServidor())['hora_cuota'], '07:45');
+      });
+
+      test('sin una persona con sesión y sin fila el cambio también queda a la espera', () async {
         final sinSesion = AvisosDelServidorLocal(
           PreferenciasDeAvisosLocalDataSourceDrift(
             db,
@@ -377,15 +506,130 @@ void main() {
           ),
         );
 
-        await expectLater(
-          sinSesion.guardar(const AvisosDelServidor()),
-          throwsA(isA<PreferenciasSinBajarException>()),
+        await sinSesion.guardar(const AvisosDelServidor(pedidos: false));
+
+        expect((await sinSesion.leer()).pedidos, isFalse);
+        expect(await aLaEspera(), [('pedidos', 'false')]);
+        expect(await cola(), isEmpty);
+      });
+
+      test('sin fila todavía, aplicar no toca nada: el cambio sigue esperando', () async {
+        await avisos.guardar(const AvisosDelServidor(tickets: false));
+        final local = PreferenciasDeAvisosLocalDataSourceDrift(
+          db,
+          encolador: EncoladorSyncEnMemoria(),
+          usuarioId: () => null,
         );
 
-        expect(await db.select(db.preferenciasDeAvisos).get(), isEmpty);
-        expect(await cola(), isEmpty);
-      },
-    );
+        expect(await local.aplicarPendientes(), isFalse);
+
+        expect(await aLaEspera(), [('tickets', 'false')]);
+      });
+
+      test(
+        'si lo que dejó la persona ya es lo que trajo el servidor no hay nada que subir, y repetir no duplica',
+        () async {
+          await avisos.guardar(const AvisosDelServidor(tickets: false));
+          servidor.seed('preferencia_de_avisos', [
+            _preferencias('col-1', {'tickets': false}, version: 2),
+          ]);
+
+          await motor.syncNow();
+          await motor.syncNow();
+
+          expect(await aLaEspera(), isEmpty);
+          expect(await cola(), isEmpty);
+          expect(servidor.batches, isEmpty);
+        },
+      );
+
+      test('un pendiente que no se entiende (otra versión, otro tipo) no sube nunca', () async {
+        await db.customStatement(
+          'INSERT INTO preferencia_de_avisos_pendiente (clave, valor, updated_at) VALUES '
+          "('tickets', '\"si\"', 1), ('clave_de_otra_version', 'true', 1), ('cuotas', 'false', 1)",
+        );
+        servidor.seed('preferencia_de_avisos', [_preferencias('col-1', {}, version: 2)]);
+
+        await motor.syncNow();
+        await motor.syncNow();
+
+        final fila = await enElServidor();
+        expect(fila['cuotas'], isFalse);
+        expect(fila.containsKey('clave_de_otra_version'), isFalse);
+        expect(fila.containsKey('tickets'), isFalse);
+        expect(await aLaEspera(), isEmpty);
+      });
+
+      test(
+        'si encolar falla no se aplica nada (todo o nada): el cambio sigue esperando y no lanza hacia el motor',
+        () async {
+          await avisos.guardar(const AvisosDelServidor(tickets: false));
+          servidor.seed('preferencia_de_avisos', [_preferencias('col-1', {}, version: 2)]);
+          red.goOffline();
+          servidor.offline();
+          await db.customStatement(
+            "INSERT INTO preferencia_de_avisos (id, notif_preferences, created_at, updated_at, sync_version) VALUES ('col-1', '{}', 1, 1, 2)",
+          );
+          final conFalla = AvisosPendientesAlBajar(
+            db,
+            encolador: EncoladorSyncEnMemoria(fallarCon: StateError('motor apagado')),
+          );
+
+          await conFalla.call(const {});
+
+          expect(await aLaEspera(), [('tickets', 'false')]);
+          expect(
+            (await db.select(db.preferenciasDeAvisos).getSingle()).notifPreferences,
+            <String, Object?>{},
+          );
+          expect(await cola(), isEmpty);
+        },
+      );
+
+      test(
+        'si el update vuelve con conflict (otro teléfono lo cambió antes) se resuelve como cualquier otro cambio de avisos',
+        () async {
+          red.goOffline();
+          servidor.offline();
+          await avisos.guardar(const AvisosDelServidor(tickets: false));
+          // Bajó la fila (versión 3) y se aplicó lo de Diego, pero sin señal para subirlo todavía.
+          await db.customStatement(
+            'INSERT INTO preferencia_de_avisos (id, notif_preferences, created_at, updated_at, sync_version) '
+            '''VALUES ('col-1', '{"pedidos":false}', 1, 1, 3)''',
+          );
+          await PreferenciasDeAvisosLocalDataSourceDrift(
+            db,
+            encolador: EncoladorSyncMotor(motor),
+            usuarioId: () => null,
+          ).aplicarPendientes();
+          expect(await cola(), ['preferencia_de_avisos:update:PENDING']);
+
+          // Otro teléfono (o el servidor) cambió la fila antes de que suba lo de Diego.
+          servidor
+            ..seed('preferencia_de_avisos', [
+              _preferencias('col-1', {'cuotas': false}, version: 4),
+            ])
+            ..online();
+          red.goOnline();
+          final resultado = await motor.syncNow();
+
+          expect(resultado.conflicts, 1);
+          expect(await cola(), ['preferencia_de_avisos:update:DONE']);
+          // El motor aplica la fila del servidor (§5.4), igual que con cualquier cambio de avisos.
+          final leidos = await avisos.leer();
+          expect((leidos.cuotas, leidos.tickets), (false, true));
+          expect(await aLaEspera(), isEmpty);
+        },
+      );
+    });
+
+    test('la tabla de cambios a la espera es solo local: nunca sube y viaja en el backup', () {
+      final spec = specsDeLaApp.singleWhere((s) => s.entity == 'preferencia_de_avisos_pendiente');
+
+      expect(spec.policy, SyncPolicy.local);
+      expect(entidadesQueEscribeElMotor, isNot(contains('preferencia_de_avisos_pendiente')));
+      expect(entidadesDelBackup, contains('preferencia_de_avisos_pendiente'));
+    });
 
     test('si el encolado falla la fila tampoco queda (todo o nada)', () async {
       servidor.seed('preferencia_de_avisos', [

@@ -197,7 +197,6 @@ void main() {
       final estado = t.c.read(avisosDelServidorProvider).value!;
       expect(estado.avisos.cuotas, isTrue);
       expect(estado.falla!.cuotas, isFalse);
-      expect(estado.fallo, FalloDeAvisos.servidor);
     });
 
     test('con un código de la falla es el mismo fallo', () async {
@@ -205,7 +204,9 @@ void main() {
       await _listo(t.c);
       t.servidor.fallaAlGuardar = const AvisosServidorException(codigo: '23514');
       await t.c.read(avisosDelServidorProvider.notifier).cambiarTickets(activado: false);
-      expect(t.c.read(avisosDelServidorProvider).value!.fallo, FalloDeAvisos.servidor);
+      final estado = t.c.read(avisosDelServidorProvider).value!;
+      expect(estado.avisos.tickets, isTrue);
+      expect(estado.falla!.tickets, isFalse);
     });
 
     test('«Reintentar» repite lo pedido (con todo lo que se juntó) y limpia la falla', () async {
@@ -397,7 +398,6 @@ void main() {
         isNull,
         reason: 'no hay aviso de error: lo suyo ya quedó en el teléfono',
       );
-      expect(estado.fallo, isNull);
       expect(estado.avisos.agenda, isTrue);
     });
 
@@ -463,6 +463,27 @@ void main() {
       expect(await n.cambiarCuotas(activado: false), isTrue);
       expect(t.servidor.avisos, const AvisosDelServidor(pedidos: false, cuotas: false));
     });
+
+    test(
+      'con la pantalla abierta, lo que bajó con el pull no se pisa con el cambio siguiente (#783)',
+      () async {
+        final t = _armar();
+        await _listo(t.c);
+        final n = t.c.read(avisosDelServidorProvider.notifier);
+        // Baja la fila del servidor mientras la pantalla seguía con los valores de siempre.
+        t.servidor.avisos = const AvisosDelServidor(pedidos: false, horaCuota: HoraDelAviso(7, 0));
+
+        expect(await n.cambiarTickets(activado: false), isTrue);
+
+        const esperado = AvisosDelServidor(
+          pedidos: false,
+          tickets: false,
+          horaCuota: HoraDelAviso(7, 0),
+        );
+        expect(t.servidor.avisos, esperado);
+        expect(t.c.read(avisosDelServidorProvider).value!.avisos, esperado);
+      },
+    );
 
     test('si no se puede releer, no se guarda y sigue el aviso con «Reintentar»', () async {
       final t = _armar();

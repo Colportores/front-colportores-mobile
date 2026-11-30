@@ -35,19 +35,9 @@ final avisosDelServidorRepositoryProvider = Provider<AvisosDelServidorRepository
 /// Sin reintento automático: si no se pueden leer los avisos, la pantalla ofrece «Reintentar».
 Duration? _sinReintentos(int intento, Object error) => null;
 
-/// Por qué no se pudo guardar el último cambio.
-enum FalloDeAvisos {
-  /// La base del teléfono no pudo guardarlo (no hay falla de conexión: se guarda en el teléfono).
-  servidor,
-
-  /// Todavía no bajó la fila de preferencias de la persona (el teléfono no terminó su primera sincronización):
-  /// «Reintentar» va a funcionar cuando termine (24B·06, texto propio; QA de #773).
-  sinBajar,
-}
-
 /// Lo que ve la sección AVISOS.
 final class EstadoAvisosDelServidor extends Equatable {
-  const EstadoAvisosDelServidor({required this.avisos, this.falla, this.fallo});
+  const EstadoAvisosDelServidor({required this.avisos, this.falla});
 
   /// Lo que se muestra: el cambio se ve apenas se pide, aunque todavía no esté guardado (si no se
   /// puede guardar, vuelve a como estaba).
@@ -56,11 +46,8 @@ final class EstadoAvisosDelServidor extends Equatable {
   /// Lo último que se quiso dejar y no se pudo guardar (24B·06), para «Reintentar».
   final AvisosDelServidor? falla;
 
-  /// Por qué no se pudo; `null` si no hubo falla.
-  final FalloDeAvisos? fallo;
-
   @override
-  List<Object?> get props => [avisos, falla, fallo];
+  List<Object?> get props => [avisos, falla];
 }
 
 /// Los avisos del servidor de la colportora: leerlos, cambiarlos y guardarlos.
@@ -71,8 +58,11 @@ final class EstadoAvisosDelServidor extends Equatable {
 /// - **Dos cambios seguidos** no se pisan ni se pierden: se guardan de a uno, en orden, y si llega uno
 ///   nuevo mientras otro se guarda, se guarda también lo último (el servidor recibe siempre el objeto
 ///   entero).
-/// - Nunca se guarda sin haber leído antes: sin lo que hay en el servidor, reescribir el objeto
-///   borraría lo que no se ve.
+/// - Nunca se guarda sin haber leído antes, y se vuelve a leer antes de cada guardado: sin lo que hay en el
+///   teléfono ahora, reescribir el objeto borraría lo que no se ve.
+/// - Sin la fila del servidor todavía (la primera sincronización no terminó) el cambio se guarda igual, a la
+///   espera, y la pantalla lo muestra como lo dejó la persona: no hay error ni «Reintentar» (decisión de
+///   Cristian, 30/11, «Avisos antes»; #783).
 /// - «Recordatorios de agenda» vive en el teléfono (funciona sin conexión); el servidor guarda una
 ///   copia para no mandar «Mañana tenés visitas» con los recordatorios apagados. Esa copia se
 ///   sincroniza en silencio: al abrir la pantalla, si difiere, y al cambiar el interruptor. Si no hay
@@ -92,11 +82,6 @@ class AvisosDelServidorNotifier extends AsyncNotifier<EstadoAvisosDelServidor> {
 
   /// El guardado en curso (si lo hay): un cambio nuevo lo comparte.
   Future<bool>? _enCurso;
-
-  /// Un guardado falló: lo leído al abrir pudo quedar viejo (la fila pudo bajar en el medio, o ser la de
-  /// «sin fila» con los valores de siempre). Antes del próximo guardado se vuelve a leer y se aplica solo lo
-  /// que la persona cambió, sin pisar lo demás.
-  bool _lecturaVieja = false;
 
   /// Lo guardado cuando falló el último guardado: la base de lo que pidió la persona (para «Reintentar»).
   AvisosDelServidor? _baseDeLaFalla;
@@ -202,21 +187,17 @@ class AvisosDelServidorNotifier extends AsyncNotifier<EstadoAvisosDelServidor> {
         final pedido0 = _deseados;
         var objetivo = pedido0;
         final repositorio = ref.read(avisosDelServidorRepositoryProvider);
-        FalloDeAvisos? fallo;
+        var fallo = false;
         try {
-          if (_lecturaVieja) {
-            // Nunca se guarda sobre una lectura que pudo quedar vieja: se vuelve a leer y se aplica solo lo
-            // que la persona cambió.
-            final actuales = await repositorio.leer();
-            _lecturaVieja = false;
-            objetivo = objetivo.cambiosSobre(base: base, sobre: actuales);
-            _guardados = actuales;
-          }
+          // Nunca se guarda sobre una lectura que pudo quedar vieja (la fila pudo bajar con el pull mientras la
+          // pantalla estaba abierta, con valores del servidor que la persona no tocó): se vuelve a leer, que es
+          // local, y se aplica solo lo que la persona cambió.
+          final actuales = await repositorio.leer();
+          objetivo = objetivo.cambiosSobre(base: base, sobre: actuales);
+          _guardados = actuales;
           if (objetivo != _guardados) await repositorio.guardar(objetivo);
         } on Object catch (e) {
-          fallo = e is PreferenciasSinBajarException
-              ? FalloDeAvisos.sinBajar
-              : FalloDeAvisos.servidor;
+          fallo = true;
           AppLogger.instance.warn(
             LogModulo.push,
             'AVISOS_GUARDAR',
@@ -225,7 +206,7 @@ class AvisosDelServidorNotifier extends AsyncNotifier<EstadoAvisosDelServidor> {
           );
         }
         if (!ref.mounted) return false;
-        if (fallo == null) {
+        if (!fallo) {
           _guardados = objetivo;
           // Lo que la persona cambió mientras tanto se conserva; lo demás pasa a lo que se guardó.
           final deseados = _deseados.cambiosSobre(base: pedido0, sobre: objetivo);
@@ -240,14 +221,13 @@ class AvisosDelServidorNotifier extends AsyncNotifier<EstadoAvisosDelServidor> {
         // tanto), no solo el que estaba guardándose.
         final pedido = _deseados;
         _baseDeLaFalla = base;
-        _lecturaVieja = true;
         _deseados = _guardados;
         // Si lo único que no se guardó es la copia de «Recordatorios de agenda», no hay nada que decir.
         final soloLaCopiaDeAgenda = pedido == _guardados.copyWith(agenda: pedido.agenda);
         state = AsyncData(
           soloLaCopiaDeAgenda
               ? EstadoAvisosDelServidor(avisos: _guardados)
-              : EstadoAvisosDelServidor(avisos: _guardados, falla: pedido, fallo: fallo),
+              : EstadoAvisosDelServidor(avisos: _guardados, falla: pedido),
         );
         return false;
       }
