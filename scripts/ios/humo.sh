@@ -27,7 +27,7 @@ png="$salida/$nombre.png"; json="$salida/$nombre.json"; log="$salida/$nombre.log
 
 bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
 ejecutable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Info.plist")
-echo "▶ $nombre: $bundle en $udid (espera «$esperado», hasta ${tiempo}s)"
+echo "▶ $nombre: $bundle en $udid (espera «${esperado}», hasta ${tiempo}s)"
 
 xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
 if [ "${LIMPIAR:-si}" != no ]; then xcrun simctl uninstall "$udid" "$bundle" >/dev/null 2>&1 || true; fi
@@ -75,7 +75,7 @@ done
 if [ "$visto" -ne 0 ]; then
   case "$estado" in
     3) motivo="la pantalla es un color liso (negro, blanco o vacía)" ;;
-    4) motivo="hay contenido, pero no es la pantalla esperada («$esperado»)" ;;
+    4) motivo="hay contenido, pero no es la pantalla esperada («${esperado}»)" ;;
     *) motivo="no se pudo sacar o analizar la captura" ;;
   esac
   echo "::error title=Humo $nombre::a los ${tiempo}s $motivo"

@@ -114,8 +114,10 @@ for marco in marcos:
         exigir("arm64" in archs, f"{marco.name}: el simulador de Apple Silicon necesita arm64 ({archs})")
     if minimo != "?":
         exigir(version_tupla(minimo) <= (15, 0), f"{marco.name}: pide iOS {minimo}, más que el mínimo de la app (15.0)")
-    (con_manifiesto if (marco / "PrivacyInfo.xcprivacy").is_file() else sin_manifiesto).append(marco.name)
-paquetes = sorted(q.name for q in app.glob("*.bundle") if (q / "PrivacyInfo.xcprivacy").is_file())
+    # El manifiesto puede estar en la raíz del framework o dentro de su bundle de recursos (así lo
+    # dejan los Pods: FirebaseCore.framework/FirebaseCore_Privacy.bundle/PrivacyInfo.xcprivacy).
+    (con_manifiesto if any(marco.rglob("PrivacyInfo.xcprivacy")) else sin_manifiesto).append(marco.name)
+paquetes = sorted(q.name for q in app.glob("*.bundle") if any(q.rglob("PrivacyInfo.xcprivacy")))
 print(f"  manifiestos de privacidad: la app, {len(con_manifiesto)} frameworks ({', '.join(con_manifiesto)}) y {len(paquetes)} bundles ({', '.join(paquetes)})")
 print(f"  frameworks sin manifiesto propio: {', '.join(sin_manifiesto) or 'ninguno'}")
 
