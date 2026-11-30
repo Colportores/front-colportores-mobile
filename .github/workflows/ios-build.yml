@@ -1,0 +1,106 @@
+name: iOS build
+
+# Primera corrida de reconocimiento (#780): qué trae el runner y si el árbol actual compila para iOS.
+# Se reemplaza por el workflow completo en este mismo PR.
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "lib/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/ios-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.44.0"
+
+jobs:
+  reconocimiento:
+    name: reconocimiento (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Qué trae el runner
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          ls /Applications | grep -i xcode || true
+          xcrun simctl list devices available | head -60
+          xcrun simctl list runtimes
+          python3 --version
+          python3 -c "import PIL; print('PIL', PIL.__version__)" || echo "sin PIL"
+          which pod && pod --version || echo "sin cocoapods"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+      - run: flutter config --list
+      - run: flutter pub get
+      - run: dart run build_runner build
+
+      - name: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+
+      - name: Qué salió (release)
+        if: always()
+        run: |
+          ls -la ios | head -40
+          ls build/ios/iphoneos || true
+          app=build/ios/iphoneos/Runner.app
+          plutil -p "$app/Info.plist" || true
+          ls "$app" "$app/Frameworks" || true
+          lipo -info "$app/Runner" || true
+          du -sh "$app" || true
+          git status --short | head -40
+          find ios -name Package.resolved -print -exec cat {} \; || true
+          ls ~/Library/Developer/Xcode/DerivedData || true
+          ls ~/Library/Developer/Xcode/DerivedData/*/SourcePackages || true
+          ls ~/Library/Caches/org.swift.swiftpm || true
+
+      - name: flutter build ios --simulator --release (¿lo admite?)
+        continue-on-error: true
+        run: flutter build ios --simulator --release
+
+      - name: flutter build ios --simulator (debug)
+        run: flutter build ios --simulator --debug
+
+      - name: Qué salió (simulador)
+        if: always()
+        run: |
+          ls build/ios/iphonesimulator || true
+          lipo -info build/ios/iphonesimulator/Runner.app/Runner || true
+          du -sh build/ios/iphonesimulator/Runner.app || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reconocimiento-${{ matrix.runner }}
+          path: |
+            ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved
+            ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+            ios/Flutter/Generated.xcconfig
+            ios/Podfile
+            ios/Podfile.lock
+          if-no-files-found: warn
+          retention-days: 3
