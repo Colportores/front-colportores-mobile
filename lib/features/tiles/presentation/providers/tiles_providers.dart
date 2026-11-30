@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/services/lector_bbox_pmtiles.dart';
 import '../../domain/entities/estado_descarga.dart';
+import '../../domain/entities/paquete_tiles.dart' show BboxPaquete;
 import '../../domain/repositories/paquetes_tiles_repository.dart';
 import '../../domain/services/descargador_paquetes_tiles.dart';
 import '../../domain/services/puertos_descarga.dart' show SondaArchivoTiles;
@@ -45,6 +47,13 @@ final listarCoberturaTilesUseCaseProvider = Provider<ListarCoberturaTilesUseCase
 
 final sugerirPaqueteTilesUseCaseProvider = Provider<SugerirPaqueteTilesUseCase>(
   (ref) => SugerirPaqueteTilesUseCase(ref.watch(paquetesTilesRepositoryProvider)),
+);
+
+/// El rectángulo de un paquete descargado: la unión del encabezado de sus archivos, o `null` si no
+/// se pueden leer. Se lee del archivo porque los paquetes bajados antes de que el registro guardara
+/// el `bbox` no lo tienen. Los tests lo reemplazan para no tocar el disco.
+final lectorBboxPmtilesProvider = Provider<Future<BboxPaquete?> Function(List<String> rutas)>(
+  (ref) => LectorBboxPmtiles.deArchivos,
 );
 
 final observarPaqueteOfflineUseCaseProvider = Provider<ObservarPaqueteOfflineUseCase>(
