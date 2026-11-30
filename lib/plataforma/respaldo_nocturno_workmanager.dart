@@ -6,7 +6,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../core/conectividad/monitor_conectividad_plus.dart';
-import '../core/config/config_google.dart';
 import '../core/database/database_helper.dart';
 import '../core/secure_storage/almacen_seguro_keystore.dart';
 import '../core/secure_storage/archivo_envoltorio_dek.dart';
@@ -14,9 +13,8 @@ import '../core/secure_storage/cripto_sodium.dart';
 import '../core/secure_storage/custodia_clave_db.dart';
 import '../features/respaldo/data/repositories/respaldo_drive_repository_impl.dart';
 import '../features/respaldo/data/services/armador_respaldo_nocturno.dart';
+import '../features/respaldo/data/services/google_en_esta_plataforma.dart';
 import '../features/respaldo/data/services/programador_nocturno_del_sistema.dart';
-import '../features/respaldo/data/services/servicio_google.dart';
-import '../features/respaldo/data/services/servicio_google_sign_in.dart';
 import '../features/respaldo/domain/services/respaldo_nocturno.dart';
 
 // El respaldo de la noche con la app cerrada (HU-SYNC-005, ADR-009, #583): lo único de la app que
@@ -47,9 +45,10 @@ Future<bool> correrElRespaldoNocturno() async {
   try {
     final almacen = AlmacenSeguroKeystore();
     final cripto = CriptoSodium();
-    final ServicioGoogle google = ConfigGoogle.configurada
-        ? ServicioGoogleSignIn()
-        : const ServicioGoogleSinConfigurar();
+    // En iOS, sin el cliente de iOS y su esquema invertido en el build, el SDK de Google cierra el
+    // proceso: se pregunta antes por el canal propio, que `AppDelegate.swift` también registra en
+    // este motor sin pantalla (#780).
+    final google = await GoogleEnEstaPlataforma().servicio();
     final armador = ArmadorDeRespaldoNocturno(
       almacen: almacen,
       baseLocal: DatabaseHelper(

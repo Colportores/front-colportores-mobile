@@ -18,8 +18,11 @@ import workmanager_apple
     // (BGTaskSchedulerPermittedIdentifiers) y de `nombreTareaRespaldoNocturno` en Dart. La app que
     // despierta el sistema corre en un motor sin UI: se le registran los plugins (el Keychain, la
     // conectividad, Google, la DB).
-    WorkmanagerPlugin.setPluginRegistrantCallback { registry in
+    WorkmanagerPlugin.setPluginRegistrantCallback { [weak self] registry in
       GeneratedPluginRegistrant.register(with: registry)
+      // El respaldo le pregunta a este canal si el build trae la configuración de Google
+      // (`googleConfigurado`, #780): sin él, en iOS no usaría Drive.
+      self?.registrarCanalSeguridadDispositivo(registry)
     }
     WorkmanagerPlugin.registerBGProcessingTask(withIdentifier: "com.colportores.respaldo_nocturno")
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
@@ -166,6 +169,19 @@ import workmanager_apple
   ///   pregunta si se puede evaluar: no le pide nada al usuario.
   /// - `nivelAlmacen`: siempre `"hardware"`. El Keychain de iOS está respaldado por hardware; el
   ///   Supuesto S10 (Keystore por software) es solo de Android.
+  /// - `abrirAjustesApp`: abre la pantalla de la app en Ajustes (permisos de cámara y ubicación),
+  ///   «Abrir ajustes» sin permiso de cámara (vista 29 C), y devuelve si pudo.
+  /// - `abrirEnlace`: abre `{url}` con el sistema (chat de soporte por WhatsApp, vista 13) y devuelve
+  ///   si pudo. Solo `https://wa.me/...`, igual que en Android: cualquier otro enlace se rechaza.
+  /// - `marcarTelefono`: abre `tel:{numero}`; iOS pregunta antes de llamar, no llama solo. `false` si
+  ///   el número no es de dígitos con un `+` al comienzo o si el equipo no llama (simulador, iPad).
+  /// - `abrirAjustesSeguridad` / `abrirAjustesAlmacenamiento` / `abrirAjustesRed`: `false`. iOS no
+  ///   deja que una app abra esas pantallas de Ajustes; del lado de Dart, `false` deja el aviso que
+  ///   dice dónde ir a mano.
+  /// - `googleConfigurado`: con `{clienteIos}` (puede venir vacío), si este build puede abrir la
+  ///   pantalla de Google sin romperse: hay ID de cliente (el que llega o `GIDClientID` del
+  ///   `Info.plist`) y su esquema URL invertido está en `CFBundleURLTypes`. El SDK de Google lanza
+  ///   una excepción nativa, que cierra la app, si falta cualquiera de los dos (#780).
   private func registrarCanalSeguridadDispositivo(_ registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "SeguridadDispositivo") else { return }
     let canal = FlutterMethodChannel(
@@ -179,9 +195,68 @@ import workmanager_apple
         result(LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error))
       case "nivelAlmacen":
         result("hardware")
+      case "abrirAjustesApp":
+        abrirConElSistema(URL(string: UIApplication.openSettingsURLString), result)
+      case "abrirEnlace":
+        guard let argumentos = call.arguments as? [String: Any],
+          let texto = argumentos["url"] as? String,
+          let url = URL(string: texto),
+          url.scheme == "https", url.host == "wa.me"
+        else {
+          result(false)
+          return
+        }
+        abrirConElSistema(url, result)
+      case "marcarTelefono":
+        guard let argumentos = call.arguments as? [String: Any],
+          let numero = argumentos["numero"] as? String,
+          numero.range(of: "^\\+?[0-9]{1,20}$", options: .regularExpression) != nil
+        else {
+          result(false)
+          return
+        }
+        abrirConElSistema(URL(string: "tel:\(numero)"), result)
+      case "abrirAjustesSeguridad", "abrirAjustesAlmacenamiento", "abrirAjustesRed":
+        result(false)
+      case "googleConfigurado":
+        let argumentos = call.arguments as? [String: Any]
+        result(googleConfigurado(clienteIos: argumentos?["clienteIos"] as? String))
       default:
         result(FlutterMethodNotImplemented)
       }
     }
   }
+}
+
+/// Abre [url] con el sistema y responde si se abrió. Sin URL responde `false`.
+private func abrirConElSistema(_ url: URL?, _ result: @escaping FlutterResult) {
+  guard let url = url else {
+    result(false)
+    return
+  }
+  DispatchQueue.main.async {
+    UIApplication.shared.open(url, options: [:]) { abierta in result(abierta) }
+  }
+}
+
+/// Si este build tiene lo que el SDK de Google exige para abrir su pantalla: un ID de cliente de iOS
+/// (`clienteIos`, o `GIDClientID` del `Info.plist`) y su esquema URL invertido registrado en
+/// `CFBundleURLTypes`. El ID es `<algo>.apps.googleusercontent.com` y el esquema,
+/// `com.googleusercontent.apps.<algo>`.
+private func googleConfigurado(clienteIos: String?) -> Bool {
+  let info = Bundle.main.infoDictionary ?? [:]
+  let delPlist = info["GIDClientID"] as? String
+  let candidatos = [clienteIos, delPlist].compactMap { $0 }.filter { !$0.isEmpty }
+  guard let cliente = candidatos.first else { return false }
+  let sufijo = ".apps.googleusercontent.com"
+  guard cliente.hasSuffix(sufijo), cliente.count > sufijo.count else { return false }
+  let invertido = "com.googleusercontent.apps." + String(cliente.dropLast(sufijo.count))
+  let tipos = info["CFBundleURLTypes"] as? [[String: Any]] ?? []
+  for tipo in tipos {
+    let esquemas = tipo["CFBundleURLSchemes"] as? [String] ?? []
+    if esquemas.contains(where: { $0.caseInsensitiveCompare(invertido) == .orderedSame }) {
+      return true
+    }
+  }
+  return false
 }
