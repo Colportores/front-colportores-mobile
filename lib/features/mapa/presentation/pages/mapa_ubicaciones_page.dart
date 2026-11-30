@@ -20,6 +20,7 @@ import '../../domain/services/ubicaciones_en_el_punto.dart';
 import '../../domain/value_objects/area_mapa.dart';
 import '../../domain/value_objects/camara_mapa.dart';
 import '../../domain/value_objects/coordenadas.dart';
+import '../../domain/value_objects/limites_camara.dart';
 import '../../domain/value_objects/modo_seguimiento.dart';
 import '../formato_mapa_ubicaciones.dart';
 import '../formato_ubicaciones.dart';
@@ -114,6 +115,10 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
   Size _tamano = Size.zero;
   var _altura = AlturaHoja.minimizada;
   var _encuadre = _Encuadre.ninguno;
+
+  /// Hasta dónde llega la cámara (el paquete de mapa de la ciudad), si ya se sabe; la pone `build`.
+  /// Sin ellos el mapa no tiene límites.
+  LimitesCamara? _limites;
 
   /// Una intención del shell (`irALaCasa`, `volverAlMapa`) ya movió la cámara: el encuadre automático
   /// de la primera vez (el GPS, o todas las ubicaciones) no se la vuelve a sacar.
@@ -362,7 +367,9 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     // Con un alta abierta el mapa no se mueve solo (vista 41).
     if (_altaEnCurso != null) return;
     final lectura = estado.lectura;
-    if (lectura != null) {
+    // Con el GPS afuera del mapa descargado no hay a dónde ir: se encuadran las ubicaciones, como
+    // sin GPS (el aviso sale solo si la colportora toca «Mi ubicación»).
+    if (lectura != null && !_fueraDelMapa(lectura.coordenadas)) {
       if (_encuadre == _Encuadre.gps) return;
       _encuadre = _Encuadre.gps;
       // El punto azul queda en la parte que la hoja deja libre, no detrás de ella.
@@ -386,6 +393,12 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
       zoomMaximo: MapaAlta.zoomCalle,
     );
     unawaited(mapa.moverCamara(camara));
+  }
+
+  /// ¿[punto] cae fuera del mapa descargado? Sin límites conocidos, nunca.
+  bool _fueraDelMapa(Coordenadas punto) {
+    final limites = _limites;
+    return limites != null && !limites.contiene(punto);
   }
 
   /// Lo que ocupan los botones flotantes («Mi ubicación» y el pin, con 10 entre ellos y 14 de margen
@@ -433,6 +446,12 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     if (!gps.modo.sigue || lectura == null) return;
     // Con una hoja de alta abierta el seguimiento se pausa: la cámara no se mueve sola (41E·03C).
     if (_altaEnCurso != null) return;
+    // Afuera del mapa descargado la cámara se queda donde está (sin pantalla vacía); al entrar al
+    // modo, que es lo que toca la colportora, se le dice por qué.
+    if (_fueraDelMapa(lectura.coordenadas)) {
+      if (alEntrar) _avisarFueraDelMapa();
+      return;
+    }
     final rumbo = gps.modo.gira ? lectura.rumboGrados ?? _mapa?.camara.rumbo ?? 0 : 0.0;
     _centrarEn(
       lectura.coordenadas,
@@ -514,6 +533,18 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     if (camara == null) return false;
     final rumbo = camara.rumbo % 360;
     return rumbo > .5 && rumbo < 359.5;
+  }
+
+  /// «Mi ubicación» con la colportora fuera del mapa descargado: se dice dónde está el problema y qué
+  /// hacer. Un solo aviso a la vez (no se apilan si toca dos veces).
+  void _avisarFueraDelMapa() {
+    final mensajero = ScaffoldMessenger.maybeOf(context);
+    if (mensajero == null) return;
+    mensajero
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(TextosMapaUbicaciones.fueraDelMapaDescargado(_limites?.nombre))),
+      );
   }
 
   /// El seguimiento se cortó solo: se dice qué pasó y qué hacer (con «Activar GPS» a mano si el
@@ -902,6 +933,8 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     final parametrosAlta = modoMapa is ColocandoPin ? modoMapa.alta : null;
     final alta = parametrosAlta == null ? null : ref.watch(altaUbicacionProvider(parametrosAlta));
     final ambito = ref.watch(ambitoMapaUbicacionesProvider(widget.colportorId));
+    final limites = ref.watch(limitesMapaProvider(ambito)).value;
+    _limites = limites;
     final ahora = ref.watch(relojListaUbicacionesProvider)();
     final avisoVisible = ref.watch(avisoMapaVisibleProvider(ambito));
     final zonas = ref.watch(zonasParaElMapaProvider(widget.colportorId));
@@ -909,6 +942,17 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
       if (intencion != null) _atenderIntencion();
     });
     ref.listen(ubicacionColportorProvider, _alCambiarElGps);
+    // Los límites se leen del paquete y pueden llegar después de que el GPS ya mandó la cámara: si
+    // la colportora resulta estar afuera del mapa descargado, el mapa se encuadra como sin GPS
+    // (no se queda en el borde del paquete mirando un recuadro vacío).
+    ref.listen(limitesMapaProvider(ambito), (_, nuevo) {
+      _limites = nuevo.value;
+      final lectura = ref.read(_proveedor).lectura;
+      if (_encuadre == _Encuadre.gps && lectura != null && _fueraDelMapa(lectura.coordenadas)) {
+        _encuadre = _Encuadre.ninguno;
+      }
+      _encuadrarSiHaceFalta(ref.read(_proveedor));
+    });
     ref.listen(_proveedor, (anterior, nuevo) {
       // Sin ubicaciones o sin poder leerlas, la hoja sube sola para decir qué hacer: minimizada solo
       // se ve la pestaña, y a un tercio, en un teléfono chico, el botón quedaría debajo del borde.
@@ -983,6 +1027,7 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                   ),
                   zoomMinimo: MapaAlta.zoomMinimo,
                   zoomMaximo: MapaAlta.zoomMaximo,
+                  limites: _limites,
                   agruparPuntos: true,
                   puntos: _puntos(estado, cuadrados: cuadrados, alta: alta),
                   zonas: zonas.dibujo,

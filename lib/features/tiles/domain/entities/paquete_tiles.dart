@@ -107,6 +107,57 @@ final class ParteTiles extends Equatable {
 
 const _largoHuella = 12;
 
+/// El rectángulo que cubre un paquete, en grados, como lo trae el catálogo (`bbox`: `[oeste, sur,
+/// este, norte]`) y como lo guarda el encabezado de un PMTiles. Nunca cruza el antimeridiano
+/// (Uruguay no llega): un rectángulo que no cumple eso no se construye.
+final class BboxPaquete extends Equatable {
+  const BboxPaquete({
+    required this.oeste,
+    required this.sur,
+    required this.este,
+    required this.norte,
+  });
+
+  /// Lee `[oeste, sur, este, norte]`; `null` si no es una lista de cuatro números finitos que
+  /// formen un rectángulo válido (oeste < este, sur < norte, dentro del rango de la Tierra).
+  static BboxPaquete? desdeLista(Object? valor) {
+    if (valor is! List<dynamic> || valor.length != 4) return null;
+    final numeros = [for (final v in valor) v is num ? v.toDouble() : double.nan];
+    final bbox = BboxPaquete(
+      oeste: numeros[0],
+      sur: numeros[1],
+      este: numeros[2],
+      norte: numeros[3],
+    );
+    return bbox.esValido ? bbox : null;
+  }
+
+  final double oeste;
+  final double sur;
+  final double este;
+  final double norte;
+
+  bool get esValido =>
+      [oeste, sur, este, norte].every((v) => v.isFinite) &&
+      oeste >= -180 &&
+      este <= 180 &&
+      sur >= -90 &&
+      norte <= 90 &&
+      oeste < este &&
+      sur < norte;
+
+  /// El rectángulo que abarca a los dos.
+  BboxPaquete union(BboxPaquete otro) => BboxPaquete(
+    oeste: oeste < otro.oeste ? oeste : otro.oeste,
+    sur: sur < otro.sur ? sur : otro.sur,
+    este: este > otro.este ? este : otro.este,
+    norte: norte > otro.norte ? norte : otro.norte,
+  );
+
+  @override
+  List<Object?> get props => [oeste, sur, este, norte];
+}
+
 /// Un paquete PMTiles del catálogo: lo que se puede descargar (HU-SYNC-010, ADR-011).
 ///
 /// Sale de `catalogo.json` del bucket público `mapas` (backend-supabase, `docs/mapas-tiles.md`).
@@ -121,6 +172,7 @@ final class PaqueteTiles extends Equatable {
     this.nombre,
     required this.version,
     required this.partes,
+    this.bbox,
   });
 
   /// Identifica al paquete dentro del catálogo (`ciudad-montevideo`) y nombra sus archivos en el
@@ -139,6 +191,11 @@ final class PaqueteTiles extends Equatable {
   /// Qué mapa es: cambia cuando se publica uno nuevo (`hayActualizacion`).
   final String version;
   final List<ParteTiles> partes;
+
+  /// El rectángulo que cubre el paquete (el `bbox` del catálogo), si lo trae y es válido: el mapa
+  /// limita la cámara a él. No es parte de la identidad del paquete (la fija [version]) y por eso
+  /// no entra en [props].
+  final BboxPaquete? bbox;
 
   /// Lo que pesa el paquete entero: la suma de sus partes.
   int get tamanoBytes => partes.fold(0, (suma, parte) => suma + parte.tamanoBytes);
