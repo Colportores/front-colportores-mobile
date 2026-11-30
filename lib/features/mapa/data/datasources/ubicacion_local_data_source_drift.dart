@@ -183,6 +183,11 @@ final class UbicacionLocalDataSourceDrift extends DatabaseAccessor<AppDatabase>
     // (S13, decisión de Cristian 21/10 «Casa vacía»).
     EspacioFila? deptoConNumero;
     var creaEspacio = false;
+    // Las notas cambian de dueño con el tipo (#784, decisión de Cristian 30/11 «Notas y tipo»): el
+    // único depto activo y el sentido en que van (del depto al lugar, o del lugar al depto).
+    String? unicoDepto;
+    var notasDelDeptoAlLugar = false;
+    var notasDelLugarAlDepto = false;
     if (reduceAUnEspacio) {
       final activos = await (select(
         espacios,
@@ -190,6 +195,17 @@ final class UbicacionLocalDataSourceDrift extends DatabaseAccessor<AppDatabase>
       if (activos.length > 1) throw UbicacionConEspaciosException(activos.length);
       deptoConNumero = activos.where((e) => e.numeroDepto != null).firstOrNull;
       creaEspacio = activos.isEmpty && espacioSiNoTiene != null;
+      unicoDepto = activos.firstOrNull?.id;
+      notasDelDeptoAlLugar = unicoDepto != null;
+    } else if (fila.tipo == UbicacionModel.codigoDeTipo(TipoUbicacion.casa) &&
+        nueva.tipo != TipoUbicacion.casa) {
+      // De casa a edificio o a negocio: con un solo depto activo, las notas del lugar pasan a él; con
+      // dos o más no hay a cuál mandarlas y se quedan donde están.
+      final activos = await (select(
+        espacios,
+      )..where((e) => e.ubicacionId.equals(nueva.id) & e.deletedAt.isNull())).get();
+      unicoDepto = activos.length == 1 ? activos.single.id : null;
+      notasDelLugarAlDepto = unicoDepto != null;
     }
 
     if (duplicados != null) {
@@ -228,9 +244,46 @@ final class UbicacionLocalDataSourceDrift extends DatabaseAccessor<AppDatabase>
       await into(espacios).insert(_aFilaEspacio(espacioSiNoTiene!));
       await _encolador.encolar('espacio', OperacionSync.insert, espacioSiNoTiene.toJson());
     }
+    if (notasDelDeptoAlLugar) {
+      await _moverNotas(
+        deTipo: TipoObjetivoNota.espacio,
+        deId: unicoDepto!,
+        aTipo: TipoObjetivoNota.ubicacion,
+        aId: guardada.id,
+        instante: guardada.auditoria.updatedAt,
+      );
+    }
+    if (notasDelLugarAlDepto) {
+      await _moverNotas(
+        deTipo: TipoObjetivoNota.ubicacion,
+        deId: guardada.id,
+        aTipo: TipoObjetivoNota.espacio,
+        aId: unicoDepto!,
+        instante: guardada.auditoria.updatedAt,
+      );
+    }
     await _guardarJustificacion(guardada.id, justificacion, guardada.auditoria.updatedAt);
     return guardada;
   });
+
+  /// Pasa todas las notas de `(deTipo, deId)` a `(aTipo, aId)`, las vivas y las borradas (siguen en
+  /// «Ver borradas» de su nuevo dueño con su `deleted_at`, así que el plazo de los 90 días no se
+  /// toca). Son locales (`SyncSpec.local`): no hay nada que encolar. Va dentro de la transacción de
+  /// quien la llama, para que el cambio de tipo y el de las notas salgan juntos o no salgan.
+  Future<void> _moverNotas({
+    required String deTipo,
+    required String deId,
+    required String aTipo,
+    required String aId,
+    required DateTime instante,
+  }) async {
+    final db = attachedDatabase;
+    await (db.update(
+      db.notas,
+    )..where((x) => x.targetType.equals(deTipo) & x.targetId.equals(deId))).write(
+      NotasCompanion(targetType: Value(aTipo), targetId: Value(aId), updatedAt: Value(instante)),
+    );
+  }
 
   /// La justificación de «Crear igual» (HU-UBI-001, #282) en la auditoría local, dentro de la
   /// transacción que escribe la ubicación. Sin texto (o en blanco) no escribe nada. Nunca entra a
