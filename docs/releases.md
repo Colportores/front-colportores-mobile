@@ -79,7 +79,7 @@ Los PR se mergean a develop con **squash**: el título del PR es el commit que c
    con squash release-please vería un solo commit y el CHANGELOG quedaría con una línea). El ruleset de production lo
    permite (merge o squash, con una aprobación).
 2. El push a production corre `production.yml` → job **Release PR / GitHub Release**: release-please abre (o actualiza)
-   el PR `chore(production): release X.Y.Z` desde la rama `release-please--branches--production`, con el CHANGELOG y el
+   el PR `chore(production): release X.Y.Z` desde la rama `release-please--branches--production--components--colportores_mobile`, con el CHANGELOG y el
    pubspec. Ese push **no despliega nada** (el job «Qué se despliega» lo avisa).
 3. **Revisar el Release PR**: la versión propuesta y las notas. Si algo no va, se corrige el commit en develop (o se usa
    `Release-As`) y se vuelve a promover; release-please reescribe el PR. El PR lo crea el `GITHUB_TOKEN`, así que **no
@@ -114,7 +114,15 @@ Usá el AAB del ensayo de `v0.1.0`: ya sale firmado con la clave de subida y con
 que el siguiente release automático lo supera.
 
 Lo que se prueba sin tocar producción (hecho en el PR que trajo esto): `actionlint` de los workflows y
-`release-please release-pr --dry-run` contra la rama del PR (versión, título y notas que propondría).
+`release-please release-pr --dry-run` (release-please 17.6.0, el de la acción v5.0.0) contra la rama del PR, que tiene
+toda la historia de develop: propone `chore(<rama>): release 0.1.0` con 371 commits, las notas en las secciones de
+arriba e ignora los pre-releases `staging-<n>` y los commits que no son Conventional («Lote de integración …»).
+
+```
+docker run --rm -e GH_TOKEN node:22-bookworm sh -c 'cd /tmp && npm i -s release-please@17.6.0 && \
+  npx release-please release-pr --dry-run --token="$GH_TOKEN" --repo-url=Colportores/front-colportores-mobile \
+  --target-branch=<rama> --config-file=release-please-config.json --manifest-file=.release-please-manifest.json'
+```
 
 ## Hotfix y rollback
 
@@ -173,7 +181,7 @@ el environment `production` solo acepta la rama `production`.
 - **Settings → Actions → General → «Allow GitHub Actions to create and approve pull requests»**: hoy está apagado y
   release-please no puede abrir el Release PR (el job falla con «GitHub Actions is not permitted to create or approve
   pull requests»).
-- **Ruleset «nomenclatura de ramas»**: la rama del Release PR es `release-please--branches--production` y no cumple
+- **Ruleset «nomenclatura de ramas»**: la rama del Release PR es `release-please--branches--production--components--colportores_mobile` y no cumple
   `tipo/descripcion`; hay que excluir `refs/heads/release-please--*` (o dar bypass a GitHub Actions). Si no, el job falla
   al crear la rama.
 - Environment `production`: ya tiene revisor requerido (Cristian) y solo la rama `production`. Cada job que lo usa
