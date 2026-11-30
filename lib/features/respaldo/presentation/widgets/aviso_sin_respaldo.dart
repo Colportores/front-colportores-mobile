@@ -24,7 +24,9 @@ import 'aviso_drive.dart';
 class AvisoSinRespaldo extends ConsumerStatefulWidget {
   const AvisoSinRespaldo({super.key, this.ahora});
 
-  /// La hora de «ahora», para los tests.
+  /// La hora de «ahora», para los tests. Sin ella se usa `relojRespaldoDriveProvider`, el mismo reloj
+  /// con el que se arma el resto del respaldo (un test que lo fija no puede dejar este aviso en la
+  /// fecha real).
   final DateTime Function()? ahora;
 
   @override
@@ -105,12 +107,9 @@ class _AvisoSinRespaldoState extends ConsumerState<AvisoSinRespaldo> {
     final desde = ultimoLeido.hasValue && ultimoLeido.value == null
         ? ref.watch(conectadaDesdeDriveProvider).value
         : null;
+    final DateTime Function() ahora = widget.ahora ?? ref.watch(relojRespaldoDriveProvider);
     final dias = conectada
-        ? diasSinRespaldo(
-            ultimo: ultimoLeido.value,
-            conectadaDesde: desde,
-            ahora: (widget.ahora ?? DateTime.now)(),
-          )
+        ? diasSinRespaldo(ultimo: ultimoLeido.value, conectadaDesde: desde, ahora: ahora())
         : null;
     if (dias == null) return const SizedBox.shrink();
 
