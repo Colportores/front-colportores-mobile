@@ -168,8 +168,8 @@ jobs:
         run: |
           git status --short -- ios
           if ! git ls-files --error-unmatch ios/Podfile.lock >/dev/null 2>&1; then
-            echo "::warning title=iOS::ios/Podfile.lock no está versionado: bajar el artefacto «ios-generado» de esta corrida y commitearlo."
-            exit 0
+            echo "::error title=iOS::ios/Podfile.lock no está versionado: bajar el artefacto «ios-generado» de esta corrida y commitearlo."
+            exit 1
           fi
           git diff --exit-code -- ios || {
             echo "::error title=iOS::el build cambió archivos versionados de ios/ (arriba, el diff): bajar el artefacto «ios-generado» de esta corrida y commitearlo."
