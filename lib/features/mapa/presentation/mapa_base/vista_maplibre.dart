@@ -57,6 +57,64 @@ class _VistaMapLibreState extends ConsumerState<VistaMapLibre> {
   /// otro, el viejo se descarta (no pisa lo nuevo).
   var _secuenciaPuntos = 0;
 
+  /// Cuántas veces se armó el mapa nativo: «Reintentar» descarta el que no avisó que cargó el
+  /// estilo y arma otro (otra vista de plataforma), con la cámara donde estaba ([_camaraAlRearmar]).
+  var _armado = 0;
+  ml.CameraPosition? _camaraAlRearmar;
+
+  @override
+  void initState() {
+    super.initState();
+    // En qué está la preparación se le avisa a `MapaBase`, que es quien se lo dice al colportor
+    // (#780): acá, mientras prepara o si no pudo, solo queda el color liso.
+    ref.listenManual(
+      recursosMapaProvider,
+      (_, recursos) => _alCambiarRecursos(recursos),
+      fireImmediately: true,
+    );
+  }
+
+  void _avisarCarga(CargaVistaMapa estado) => widget.eventos.carga(estado, reintentar: _reintentar);
+
+  void _alCambiarRecursos(AsyncValue<RecursosMapa> recursos) {
+    // Con los recursos listos lo que falta es el estilo: lo avisan [_estiloPara] y [_alCargarEstilo].
+    if (recursos.hasValue) return;
+    if (recursos.isLoading) {
+      _avisarCarga(CargaVistaMapa.preparando);
+      return;
+    }
+    if (!_avisoError) {
+      _avisoError = true;
+      AppLogger.instance.error(
+        _modulo,
+        'recursos',
+        'No se pudieron preparar los recursos',
+        {},
+        recursos.error,
+        recursos.stackTrace,
+      );
+    }
+    _avisarCarga(CargaVistaMapa.falloAlPreparar);
+  }
+
+  /// El «Reintentar» del aviso de `MapaBase`. Sin recursos, los prepara de nuevo (el resultado
+  /// llega por [_alCambiarRecursos]). Con recursos, lo que falló es el mapa nativo, que no avisó que
+  /// cargó el estilo: se arma otro.
+  void _reintentar() {
+    if (!mounted) return;
+    if (!ref.read(recursosMapaProvider).hasValue) {
+      ref.invalidate(recursosMapaProvider);
+      return;
+    }
+    setState(() {
+      _camaraAlRearmar = _controlador?.cameraPosition ?? _camaraAlRearmar;
+      _controlador = null;
+      _estiloListo = false;
+      _armado++;
+    });
+    _avisarCarga(CargaVistaMapa.dibujando);
+  }
+
   @override
   void didUpdateWidget(VistaMapLibre anterior) {
     super.didUpdateWidget(anterior);
@@ -87,6 +145,8 @@ class _VistaMapLibreState extends ConsumerState<VistaMapLibre> {
             );
       _claveEstilo = clave;
       _estiloListo = false;
+      // Un estilo nuevo es otra espera: el plazo de `MapaBase` vuelve a correr.
+      _avisarCarga(CargaVistaMapa.dibujando);
     }
     return _estilo!;
   }
@@ -222,6 +282,8 @@ class _VistaMapLibreState extends ConsumerState<VistaMapLibre> {
 
   void _alCargarEstilo() {
     _estiloListo = true;
+    // También si llega tarde, con el aviso ya puesto: el mapa se ve y el aviso se va solo.
+    _avisarCarga(CargaVistaMapa.lista);
     // Un estilo nuevo arranca sin las imágenes que se habían registrado.
     _generacionEstilo++;
     _etiquetas.clear();
@@ -377,35 +439,24 @@ class _VistaMapLibreState extends ConsumerState<VistaMapLibre> {
   @override
   Widget build(BuildContext context) {
     final config = widget.config;
-    final recursos = ref.watch(recursosMapaProvider);
-    return recursos.when(
-      data: (r) => _mapa(config, _estiloPara(r)),
-      loading: () => ColoredBox(color: config.fondo),
-      error: (e, s) {
-        if (!_avisoError) {
-          _avisoError = true;
-          AppLogger.instance.error(
-            _modulo,
-            'recursos',
-            'No se pudieron preparar los recursos',
-            {},
-            e,
-            s,
-          );
-        }
-        return ColoredBox(color: config.fondo);
-      },
-    );
+    final recursos = ref.watch(recursosMapaProvider).value;
+    // Mientras prepara, o si no pudo, el color liso: encima `MapaBase` dice qué pasa («Cargando el
+    // mapa…», o el aviso con «Reintentar»), según lo que le avisó [_alCambiarRecursos].
+    if (recursos == null) return ColoredBox(color: config.fondo);
+    return _mapa(config, _estiloPara(recursos));
   }
 
   Widget _mapa(ConfigVistaMapa config, String estilo) {
     final camara = config.camaraInicial;
     return ml.MapLibreMap(
+      key: ValueKey(_armado),
       styleString: estilo,
-      initialCameraPosition: ml.CameraPosition(
-        target: ml.LatLng(camara.centro.lat, camara.centro.lon),
-        zoom: camara.zoom,
-      ),
+      initialCameraPosition:
+          _camaraAlRearmar ??
+          ml.CameraPosition(
+            target: ml.LatLng(camara.centro.lat, camara.centro.lon),
+            zoom: camara.zoom,
+          ),
       minMaxZoomPreference: ml.MinMaxZoomPreference(config.zoomMinimo, config.zoomMaximo),
       scrollGesturesEnabled: config.interaccion.desplazar,
       zoomGesturesEnabled: config.interaccion.zoom,

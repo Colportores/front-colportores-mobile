@@ -53,6 +53,13 @@ abstract final class TextosAvisoMapa {
   static const seDescargaSola = 'Se descarga sola cuando vuelva la señal.';
   static const descargandoMapa = 'Descargando el mapa…';
 
+  // El mapa no se dibuja (#780): la vista no pudo preparar lo que necesita, o el mapa nativo no
+  // avisó a tiempo que cargó. No es «No pudimos cargar el mapa de esta ciudad»: acá tampoco se ven
+  // las ubicaciones, y no depende de la ciudad ni de la descarga. Textos propuestos (pendientes de
+  // confirmar); el botón es [reintentar].
+  static const noSeDibujaTitulo = 'No pudimos mostrar el mapa';
+  static const cargandoElMapa = 'Cargando el mapa…';
+
   /// Se suma a una falla del servidor, que dice qué pasó pero no qué hacer.
   static const probarDeNuevoEnUnosMinutos = 'Probá de nuevo en unos minutos.';
 
@@ -71,6 +78,10 @@ abstract final class ClavesAvisoMapa {
 
   /// El contenido del botón «Reintentar» mientras revisa (círculo + «Revisando el mapa…»).
   static const revisando = Key('aviso_mapa_revisando');
+
+  /// «No pudimos mostrar el mapa» y «Cargando el mapa…», sobre el mapa (#780).
+  static const noSeDibuja = Key('aviso_mapa_no_se_dibuja');
+  static const cargando = Key('aviso_mapa_cargando');
 }
 
 /// Dónde va el aviso.
@@ -282,7 +293,7 @@ class _TarjetaAvisoMapa extends StatelessWidget {
     required this.fondo,
     required this.insignia,
     required this.titulo,
-    required this.cuerpo,
+    this.cuerpo,
     required this.colorTitulo,
     required this.colorCuerpo,
     required this.pesoTitulo,
@@ -299,7 +310,9 @@ class _TarjetaAvisoMapa extends StatelessWidget {
   final Color? borde;
   final Widget insignia;
   final String titulo;
-  final String cuerpo;
+
+  /// `null`: la tarjeta es el título y sus botones («No pudimos mostrar el mapa»).
+  final String? cuerpo;
   final Color colorTitulo;
   final Color colorCuerpo;
   final FontWeight pesoTitulo;
@@ -350,11 +363,13 @@ class _TarjetaAvisoMapa extends StatelessWidget {
                           color: colorTitulo,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        cuerpo,
-                        style: TextStyle(fontSize: 13.5, height: 1.45, color: colorCuerpo),
-                      ),
+                      if (cuerpo != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          cuerpo!,
+                          style: TextStyle(fontSize: 13.5, height: 1.45, color: colorCuerpo),
+                        ),
+                      ],
                       if (avance != null) ...[
                         const SizedBox(height: 6),
                         Semantics(
@@ -765,6 +780,121 @@ class _TarjetaNoCarga extends StatelessWidget {
               : const Text(TextosAvisoMapa.reintentar, textAlign: TextAlign.center),
         ),
       ],
+    );
+  }
+}
+
+/// El mapa no se pudo dibujar (#780): la vista no pudo preparar lo que necesita o el mapa nativo no
+/// avisó a tiempo que cargó. La misma tarjeta de «No pudimos cargar el mapa de esta ciudad» (blanca,
+/// «!» roja, un botón), con su título y sin cuerpo: «Reintentar» es lo que hay para hacer.
+///
+/// La pone `MapaBase` encima del mapa, centrada en lo que queda a la vista. No tapa los toques fuera
+/// de sí misma, y si no entra (un mapa chico, el texto grande) se desliza.
+class AvisoMapaSinDibujar extends StatelessWidget {
+  const AvisoMapaSinDibujar({super.key, required this.alReintentar});
+
+  /// El ancho máximo de la tarjeta: en una pantalla ancha no se estira de lado a lado.
+  static const anchoMaximo = 360.0;
+
+  final VoidCallback alReintentar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: anchoMaximo),
+          child: SingleChildScrollView(
+            child: _TarjetaAvisoMapa(
+              key: ClavesAvisoMapa.noSeDibuja,
+              fondo: Colors.white,
+              borde: ColoresAlta.grisBorde,
+              insignia: const _Insignia(
+                fondo: ColoresAlta.rojo,
+                colorGlyph: Colors.white,
+                glyph: '!',
+              ),
+              titulo: TextosAvisoMapa.noSeDibujaTitulo,
+              colorTitulo: _tintaAviso,
+              colorCuerpo: ColoresAlta.tinta,
+              pesoTitulo: FontWeight.w600,
+              tamanoTitulo: 15,
+              botones: [
+                FilledButton(
+                  onPressed: alReintentar,
+                  style: _estiloPildora(
+                    fondo: _azulBoton,
+                    texto: Colors.white,
+                    peso: FontWeight.w600,
+                  ),
+                  child: const Text(TextosAvisoMapa.reintentar, textAlign: TextAlign.center),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «Cargando el mapa…» (#780): lo que se ve sobre el mapa mientras la vista prepara lo que necesita
+/// o el mapa nativo tarda en dibujar, en vez de un color liso sin explicación. Un círculo girando y
+/// el texto, con los colores de la tarjeta blanca; el lector de pantalla lo anuncia (región viva) y
+/// el círculo no le suma nada. No recibe toques: el mapa de abajo sigue respondiendo.
+class AvisoCargandoMapa extends StatelessWidget {
+  const AvisoCargandoMapa({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: SingleChildScrollView(
+            child: Semantics(
+              liveRegion: true,
+              container: true,
+              child: Container(
+                key: ClavesAvisoMapa.cargando,
+                padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: ColoresAlta.grisBorde, width: 1.5),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 10,
+                  children: [
+                    ExcludeSemantics(
+                      child: SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _azulBoton,
+                          backgroundColor: ColoresAlta.grisFondo,
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        TextosAvisoMapa.cargandoElMapa,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: _tintaAviso,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
