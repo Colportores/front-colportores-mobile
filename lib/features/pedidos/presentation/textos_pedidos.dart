@@ -261,9 +261,13 @@ abstract final class TextosPedidos {
 
   /// 37C·05.
   static const confirmarTitulo = '¿Confirmar lo recibido?';
+
+  /// El canvas manda a «Mi stock» para corregir; esa pantalla no existe todavía (#549), así que la hoja no la
+  /// nombra y dice a quién avisar (decisión del orquestador, mapa §2: coherencia entre pantallas; vuelve con
+  /// #549).
   static String confirmarTexto(int unidades) =>
-      'Se suman ${productos(unidades)} a tu stock. Después no se cambia: si contaste mal, ajustás tu stock '
-      'desde «Mi stock».';
+      'Se suman ${productos(unidades)} a tu stock. Después no se cambia: si contaste mal, avisale a tu '
+      'coordinador.';
   static const confirmar = 'Confirmar';
   static const guardando = 'Guardando…';
 

@@ -256,8 +256,8 @@ void main() {
       expect(_t('¿Confirmar lo recibido?'), findsOneWidget);
       expect(
         _t(
-          'Se suman 25 productos a tu stock. Después no se cambia: si contaste mal, ajustás tu stock '
-          'desde «Mi stock».',
+          'Se suman 25 productos a tu stock. Después no se cambia: si contaste mal, avisale a tu '
+          'coordinador.',
         ),
         findsOneWidget,
       );
@@ -670,7 +670,7 @@ void main() {
       expect(find.byKey(const Key('recibido_hoja')), findsOneWidget);
       expect(
         _t(
-          'Se suman 90 productos a tu stock. Después no se cambia: si contaste mal, ajustás tu stock desde «Mi stock».',
+          'Se suman 90 productos a tu stock. Después no se cambia: si contaste mal, avisale a tu coordinador.',
         ),
         findsOneWidget,
       );
