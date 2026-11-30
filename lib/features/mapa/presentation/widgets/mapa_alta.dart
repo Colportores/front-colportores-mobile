@@ -166,6 +166,9 @@ class _MapaAltaState extends ConsumerState<MapaAlta> {
         ),
         zoomMinimo: MapaAlta.zoomMinimo,
         zoomMaximo: MapaAlta.zoomMaximo,
+        // Solo el zoom mínimo del paquete: el pin está fijo en el centro y el punto que se guarda es el
+        // centro del mapa, así que el rectángulo del paquete no limita adónde se lo puede llevar.
+        limites: ref.watch(limitesMapaProvider(estado.ambitoMapa)).value?.conSoloElZoom(),
         fondo: ColoresAlta.fondoMapa,
         // Sin rotar y con el zoom sobre el centro: el pin está fijo en el centro, así el punto no se
         // corre al acercar o alejar el mapa.
