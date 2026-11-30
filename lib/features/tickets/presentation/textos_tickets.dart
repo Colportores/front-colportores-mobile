@@ -162,9 +162,18 @@ abstract final class TextosTickets {
 
   /// 38B·02: «Tu coordinador lo rechazó: «La foto no se lee». No se acreditó.» Sin motivo se dice solo lo que
   /// pasó.
-  static String rechazado(String? motivo) => motivo == null
-      ? 'Tu coordinador lo rechazó. No se acreditó.'
-      : 'Tu coordinador lo rechazó: «$motivo». No se acreditó.';
+  ///
+  /// [sinCobro]: el ticket rechazado de un cobro con tarjeta que ya no tiene cobro vivo (se anuló): se
+  /// dice que no hay nada que volver a cargar (decisión §2 de #728, sin «Cargar de nuevo»).
+  static String rechazado(String? motivo, {bool sinCobro = false}) {
+    final base = motivo == null
+        ? 'Tu coordinador lo rechazó. No se acreditó.'
+        : 'Tu coordinador lo rechazó: «$motivo». No se acreditó.';
+    return sinCobro ? '$base $cobroAnuladoSinNadaQueCargar' : base;
+  }
+
+  static const cobroAnuladoSinNadaQueCargar =
+      'El cobro de este ticket se anuló, así que no hay nada que volver a cargar.';
 
   /// 38B·03: «Validado por Marta Pérez el 16/10. Se acreditó al alquiler.» El teléfono no tiene el
   /// nombre del coordinador (no baja con el sync): dice la fecha (el nombre va en el seguimiento #728).

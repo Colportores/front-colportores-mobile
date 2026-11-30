@@ -249,7 +249,10 @@ void main() {
       await _abrirDetalle(tester, items: [_rechazado(cobroId: '')]);
 
       expect(
-        _texto('Tu coordinador lo rechazó: «No se lee el número». No se acreditó.'),
+        _texto(
+          'Tu coordinador lo rechazó: «No se lee el número». No se acreditó. '
+          'El cobro de este ticket se anuló, así que no hay nada que volver a cargar.',
+        ),
         findsOneWidget,
       );
       expect(_botonCargarDeNuevo, findsNothing);
@@ -266,7 +269,7 @@ void main() {
 
       expect(_botonCargarDeNuevo, findsNothing);
       expect(
-        _texto('Tu coordinador lo rechazó: «No se lee el número». No se acreditó.'),
+        find.textContaining(TextosTickets.cobroAnuladoSinNadaQueCargar, findRichText: true),
         findsOneWidget,
       );
     });
