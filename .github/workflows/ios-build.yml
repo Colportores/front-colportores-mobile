@@ -1,16 +1,49 @@
 name: iOS build
 
-# Primera corrida de reconocimiento (#780): qué trae el runner y si el árbol actual compila para iOS.
-# Se reemplaza por el workflow completo en este mismo PR.
+# Verifica que la app de iOS compila, que trae todo lo declarado y que abre sin pantalla en negro (#780).
+# No firma ni publica nada: eso es ios-release.yml (solo a mano). Corre en cada PR que toque lo que puede
+# romper el build de iOS, y en develop/staging/production para dejar las cachés listas.
+#
+# El equipo desarrolla en Linux, sin Xcode: este workflow ES la verificación de iOS. Qué prueba:
+#   1. `declaraciones` (Linux, 1 min): Info.plist, entitlements, privacidad, proyecto, Podfile e íconos
+#      contra lo que el código usa (scripts/ios/verificar_declaraciones.py), y que ios-release.yml
+#      rechaza un environment incompleto (scripts/ios/probar_validar_release.sh).
+#   2. `build` (macOS): pod install, análisis, los tests del arranque, `flutter build ios --release
+#      --no-codesign` (lo que va a App Store, sin firmar) y el build de simulador con la identidad de
+#      staging; cada .app se inspecciona (scripts/ios/verificar_build.py). Después, la prueba de humo:
+#      el .app de simulador se abre en un iPhone simulado y la captura tiene que mostrar la pantalla de
+#      inicio de sesión (ni lisa ni otra cosa), sin Firebase, con un Firebase de valores falsos, con el
+#      servidor inalcanzable y al recibir un deep link.
+#
+# Límite conocido: Flutter no compila en modo release para el simulador («Release mode is not
+# supported for simulators»), así que la prueba de humo corre el build de DEBUG; el de release se
+# compila y se inspecciona, pero abrirlo exige un iPhone (docs/ios-deploy.md § Prueba en dispositivo).
+#
+# Variables que usa (las del repositorio, públicas; ningún secreto): SUPABASE_URL, SUPABASE_ANON_KEY.
 
 on:
   pull_request:
     paths:
       - "ios/**"
       - "lib/**"
+      - "integration_test/**"
       - "pubspec.yaml"
       - "pubspec.lock"
+      - "scripts/ios/**"
       - ".github/workflows/ios-build.yml"
+      - ".github/workflows/ios-release.yml"
+  push:
+    branches: [develop, staging, production]
+    paths:
+      - "ios/**"
+      - "lib/**"
+      - "integration_test/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "scripts/ios/**"
+      - ".github/workflows/ios-build.yml"
+      - ".github/workflows/ios-release.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,33 +53,47 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Misma versión que ci.yml, android-build.yml y dockerfile.dev. Subirlas juntas.
   FLUTTER_VERSION: "3.44.0"
+  # Identidad de staging para el build de simulador: prueba el mismo mecanismo que usa ios-release.yml.
+  SUFIJO_STAGING: ".staging"
+  NOMBRE_STAGING: "Colportores (staging)"
+  # Un cliente de Google de mentira, con la forma de uno real: prueba que el build suma GIDClientID y
+  # el esquema invertido. No existe en ningún proyecto.
+  CLIENTE_GOOGLE_FALSO: "1234567890-colportoresdeprueba.apps.googleusercontent.com"
 
 jobs:
-  reconocimiento:
-    name: reconocimiento (${{ matrix.runner }})
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-26]
+  declaraciones:
+    name: declaraciones de iOS
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Info.plist, entitlements, privacidad, proyecto e íconos contra el código
+        run: python3 scripts/ios/verificar_declaraciones.py
+      - name: ios-release.yml rechaza un environment incompleto
+        run: bash scripts/ios/probar_validar_release.sh
+
+  build:
+    name: build · humo (iPhone simulado)
+    needs: declaraciones
+    runs-on: macos-26
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Qué trae el runner
+      - name: Xcode y simuladores del runner
         run: |
-          sw_vers
-          uname -m
+          sw_vers -productVersion
           xcodebuild -version
-          ls /Applications | grep -i xcode || true
-          xcrun simctl list devices available | head -60
-          xcrun simctl list runtimes
-          python3 --version
-          python3 -c "import PIL; print('PIL', PIL.__version__)" || echo "sin PIL"
-          which pod && pod --version || echo "sin cocoapods"
+          pod --version || echo "sin CocoaPods en el runner"
+
+      - name: La fase de configuración por entorno (Firebase y Google) rechaza lo que rompe la app
+        run: bash scripts/ios/probar_configurar_entorno.sh
 
       - uses: subosito/flutter-action@v2
         with:
@@ -54,53 +101,255 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Caché de Pods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods
+          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'pubspec.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
+
       - run: flutter --version
-      - run: flutter config --list
       - run: flutter pub get
       - run: dart run build_runner build
 
+      # El análisis del proyecto (el mismo comando que ci.yml) y los tests de lo que solo iOS ejercita:
+      # el arranque, la guarda de errores y los canales nativos. La suite completa corre en ci.yml, en
+      # Linux, en cada PR: es Dart puro y no cambia con el sistema.
+      - run: dart analyze --fatal-infos
+      - name: Tests del arranque y de los canales nativos
+        run: >-
+          flutter test
+          test/widget/core/arranque_de_la_app_test.dart
+          test/widget/core/guardia_de_errores_test.dart
+          test/unit/core/dispositivo
+          test/unit/features/respaldo/data/services/google_en_esta_plataforma_test.dart
+
+      # Igual que android-build.yml: a un archivo (no a la línea de comandos) y solo las que tienen valor.
+      - name: Archivo de dart-defines
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          APP_VERSION: ci-${{ github.run_number }}
+        run: |
+          python3 - "$RUNNER_TEMP/dart-defines.json" <<'PY'
+          import json, os, sys
+          claves = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "APP_VERSION"]
+          defines = {k: os.environ[k] for k in claves if os.environ.get(k, "").strip()}
+          with open(sys.argv[1], "w", encoding="utf-8") as f:
+              json.dump(defines, f)
+          print("dart-defines:", ", ".join(sorted(defines)))  # solo los nombres
+          PY
+
+      # ---------------------------------------------------------------------------------------------
+      # 1. Lo que va a App Store, sin firmar: identidad de producción, sin Firebase ni Google.
+      # ---------------------------------------------------------------------------------------------
       - name: flutter build ios --release --no-codesign
-        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+        run: >-
+          flutter build ios --release --no-codesign
+          --dart-define-from-file="$RUNNER_TEMP/dart-defines.json"
+          --build-number=${{ github.run_number }}
 
-      - name: Qué salió (release)
-        if: always()
+      - name: El .app de release trae lo declarado (identidad, versión, arm64, privacidad)
+        run: >-
+          python3 scripts/ios/verificar_build.py build/ios/iphoneos/Runner.app
+          --bundle-id com.colportores.colportoresMobile
+          --nombre "Colportores Mobile"
+          --numero ${{ github.run_number }}
+          --firebase no
+
+      # `pod install` no puede cambiar nada versionado: Podfile.lock y el proyecto integrado están en
+      # el repo. Si cambian, alguien subió una dependencia sin regenerarlos (bajar el artefacto
+      # `ios-generado` de esta corrida y commitearlo).
+      - name: pod install limpio (nada versionado cambió)
         run: |
-          ls -la ios | head -40
-          ls build/ios/iphoneos || true
-          app=build/ios/iphoneos/Runner.app
-          plutil -p "$app/Info.plist" || true
-          ls "$app" "$app/Frameworks" || true
-          lipo -info "$app/Runner" || true
-          du -sh "$app" || true
-          git status --short | head -40
-          find ios -name Package.resolved -print -exec cat {} \; || true
-          ls ~/Library/Developer/Xcode/DerivedData || true
-          ls ~/Library/Developer/Xcode/DerivedData/*/SourcePackages || true
-          ls ~/Library/Caches/org.swift.swiftpm || true
-
-      - name: flutter build ios --simulator --release (¿lo admite?)
-        continue-on-error: true
-        run: flutter build ios --simulator --release
-
-      - name: flutter build ios --simulator (debug)
-        run: flutter build ios --simulator --debug
-
-      - name: Qué salió (simulador)
-        if: always()
-        run: |
-          ls build/ios/iphonesimulator || true
-          lipo -info build/ios/iphonesimulator/Runner.app/Runner || true
-          du -sh build/ios/iphonesimulator/Runner.app || true
+          git status --short -- ios
+          if ! git ls-files --error-unmatch ios/Podfile.lock >/dev/null 2>&1; then
+            echo "::warning title=iOS::ios/Podfile.lock no está versionado: bajar el artefacto «ios-generado» de esta corrida y commitearlo."
+            exit 0
+          fi
+          git diff --exit-code -- ios || {
+            echo "::error title=iOS::el build cambió archivos versionados de ios/ (arriba, el diff): bajar el artefacto «ios-generado» de esta corrida y commitearlo."
+            exit 1
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reconocimiento-${{ matrix.runner }}
+          name: ios-generado
           path: |
-            ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved
-            ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-            ios/Flutter/Generated.xcconfig
-            ios/Podfile
             ios/Podfile.lock
+            ios/Runner.xcodeproj/project.pbxproj
+            ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
+            ios/Runner.xcworkspace/contents.xcworkspacedata
+            ios/Flutter/Debug.xcconfig
+            ios/Flutter/Release.xcconfig
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 7
+
+      # ---------------------------------------------------------------------------------------------
+      # 2. Simulador, con la identidad de staging, un Firebase de valores falsos y un cliente de Google
+      #    de mentira: prueba el mecanismo por entorno completo sin ningún secreto.
+      # ---------------------------------------------------------------------------------------------
+      - name: Firebase de prueba (valores falsos con la forma que Firebase exige)
+        run: |
+          python3 - ios/Runner/GoogleService-Info.plist "com.colportores.colportoresMobile${SUFIJO_STAGING}" <<'PY'
+          import plistlib, sys
+          # Nada de esto existe: es para ver que la app abre con un Firebase que no puede registrar nada.
+          datos = {
+              "API_KEY": "A" + "x" * 38,
+              "GCM_SENDER_ID": "123456789012",
+              "PLIST_VERSION": "1",
+              "BUNDLE_ID": sys.argv[2],
+              "PROJECT_ID": "colportores-de-prueba",
+              "STORAGE_BUCKET": "colportores-de-prueba.firebasestorage.app",
+              "IS_ADS_ENABLED": False,
+              "IS_ANALYTICS_ENABLED": False,
+              "IS_APPINVITE_ENABLED": True,
+              "IS_GCM_ENABLED": True,
+              "IS_SIGNIN_ENABLED": True,
+              "GOOGLE_APP_ID": "1:123456789012:ios:0123456789abcdef012345",
+          }
+          with open(sys.argv[1], "wb") as f:
+              plistlib.dump(datos, f)
+          PY
+
+      - name: flutter build ios --simulator (identidad de staging)
+        env:
+          FLUTTER_XCODE_COLPORTORES_APP_ID_SUFFIX: ${{ env.SUFIJO_STAGING }}
+          FLUTTER_XCODE_COLPORTORES_APP_NAME: ${{ env.NOMBRE_STAGING }}
+          FLUTTER_XCODE_COLPORTORES_GOOGLE_IOS_CLIENT_ID: ${{ env.CLIENTE_GOOGLE_FALSO }}
+        run: >-
+          flutter build ios --simulator --debug
+          --dart-define-from-file="$RUNNER_TEMP/dart-defines.json"
+          --dart-define=GOOGLE_IOS_CLIENT_ID="$CLIENTE_GOOGLE_FALSO"
+          --build-number=${{ github.run_number }}
+
+      - name: El .app de simulador trae la identidad de staging, el Firebase y el cliente de Google
+        run: >-
+          python3 scripts/ios/verificar_build.py build/ios/iphonesimulator/Runner.app
+          --bundle-id "com.colportores.colportoresMobile${SUFIJO_STAGING}"
+          --nombre "$NOMBRE_STAGING"
+          --numero ${{ github.run_number }}
+          --firebase si
+          --google "$CLIENTE_GOOGLE_FALSO"
+          --simulador
+
+      - name: Borrar el Firebase de prueba y los dart-defines
+        if: always()
+        run: rm -f ios/Runner/GoogleService-Info.plist "$RUNNER_TEMP/dart-defines.json"
+
+      - name: Empaquetar el .app de simulador
+        run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app "$RUNNER_TEMP/Runner-simulador.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Runner-simulador.app
+          path: ${{ runner.temp }}/Runner-simulador.zip
+          retention-days: 7
+          if-no-files-found: error
+
+      # ---------------------------------------------------------------------------------------------
+      # 3. Prueba de humo: abrir el .app en un iPhone simulado y mirar la pantalla.
+      # ---------------------------------------------------------------------------------------------
+      - name: Variantes del .app y analizador de capturas
+        run: |
+          set -euo pipefail
+          base=build/ios/iphonesimulator/Runner.app
+          mkdir -p "$RUNNER_TEMP/variantes" "$RUNNER_TEMP/capturas"
+          # a) como sale hoy cualquier build sin el secreto: sin GoogleService-Info.plist.
+          ditto "$base" "$RUNNER_TEMP/variantes/sin-firebase/Runner.app"
+          rm -f "$RUNNER_TEMP/variantes/sin-firebase/Runner.app/GoogleService-Info.plist"
+          # b) tal como se compiló: con el Firebase de valores falsos.
+          ditto "$base" "$RUNNER_TEMP/variantes/firebase-falso/Runner.app"
+          # d) lo que la fase de configuración NO deja pasar: un plist que no es un plist.
+          ditto "$base" "$RUNNER_TEMP/variantes/firebase-corrupto/Runner.app"
+          printf 'esto no es un plist' > "$RUNNER_TEMP/variantes/firebase-corrupto/Runner.app/GoogleService-Info.plist"
+          swiftc -O scripts/ios/analizar_captura.swift -o "$RUNNER_TEMP/analizar_captura"
+          echo "ANALIZADOR=$RUNNER_TEMP/analizar_captura" >> "$GITHUB_ENV"
+
+      - name: Encender un iPhone simulado
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          # El runtime de iOS más nuevo que tenga un «iPhone 17» (o, si no, cualquier iPhone).
+          def version(r): return tuple(int(x) for x in r.rsplit('iOS-', 1)[1].split('-'))
+          runtimes = sorted((r for r in d if 'SimRuntime.iOS-' in r), key=version, reverse=True)
+          for exacto in (True, False):
+              for r in runtimes:
+                  for disp in d[r]:
+                      if (disp['name'] == 'iPhone 17') if exacto else disp['name'].startswith('iPhone'):
+                          print(disp['udid']); sys.exit(0)
+          sys.exit('no hay ningún iPhone simulado')
+          ")
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl list devices | grep "$udid"
+
+      - name: Humo · sin Firebase (y un deep link)
+        env:
+          ABRIR_URL: "io.supabase.colportores://login-callback/?error=access_denied&error_description=prueba"
+        run: bash scripts/ios/humo.sh "$RUNNER_TEMP/variantes/sin-firebase/Runner.app" "$UDID" sin-firebase "$RUNNER_TEMP/capturas"
+
+      - name: Humo · Firebase con valores falsos
+        run: bash scripts/ios/humo.sh "$RUNNER_TEMP/variantes/firebase-falso/Runner.app" "$UDID" firebase-falso "$RUNNER_TEMP/capturas"
+
+      # El simulador no tiene modo avión: usa la red del runner. Se deja inalcanzable el servidor de la
+      # app (Supabase) apuntando su nombre a esta misma máquina, que es lo que la app ve sin conexión.
+      - name: Humo · servidor inalcanzable
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+        run: |
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "::notice title=Humo::sin SUPABASE_URL (variable del repositorio) la app ya corre sin servidor: esta variante es la misma que «sin Firebase»."
+          else
+            servidor=$(python3 -c "import sys, urllib.parse; print(urllib.parse.urlparse(sys.argv[1]).hostname)" "$SUPABASE_URL")
+            echo "127.0.0.1 $servidor" | sudo tee -a /etc/hosts >/dev/null
+            sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          fi
+          estado=0
+          bash scripts/ios/humo.sh "$RUNNER_TEMP/variantes/sin-firebase/Runner.app" "$UDID" servidor-inalcanzable "$RUNNER_TEMP/capturas" || estado=$?
+          if [ -n "$SUPABASE_URL" ]; then
+            sudo sed -i '' "/ $servidor\$/d" /etc/hosts
+            sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          fi
+          exit "$estado"
+
+      # Informativo: qué pasa si un GoogleService-Info.plist roto llegara al bundle. No puede llegar
+      # (ios/scripts/configurar_entorno.sh corta el build), y este paso deja a la vista por qué.
+      - name: Humo · Firebase corrupto (informativo, no decide el resultado)
+        continue-on-error: true
+        env:
+          TIEMPO: "45"
+        run: bash scripts/ios/humo.sh "$RUNNER_TEMP/variantes/firebase-corrupto/Runner.app" "$UDID" firebase-corrupto "$RUNNER_TEMP/capturas"
+
+      - name: Resumen de la prueba de humo
+        if: always()
+        run: |
+          {
+            echo "### Prueba de humo en el simulador"
+            echo ""
+            echo "| variante | color dominante | colores | texto que se lee |"
+            echo "|---|---|---|---|"
+            for f in "$RUNNER_TEMP"/capturas/*.json; do
+              [ -f "$f" ] || continue
+              python3 -c "
+          import json, os, sys
+          d = json.load(open(sys.argv[1], encoding='utf-8'))
+          print(f\"| {os.path.basename(sys.argv[1])[:-5]} | {d['dominante']:.3f} {d['colorDominante']} | {d['colores']} | {' · '.join(d['textos'])[:140]} |\")
+          " "$f"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-humo
+          path: ${{ runner.temp }}/capturas
+          retention-days: 14
+          if-no-files-found: warn

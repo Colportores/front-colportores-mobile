@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Valida que el environment tenga todo lo que hace falta para firmar y subir la app de iOS (#780).
+# Lo corre ios-release.yml ANTES de compilar o firmar nada: si falta algo, lista todo lo que falta
+# (qué es, dónde se carga y con qué comando) y corta. Nunca imprime un valor.
+#
+# No lee secretos: el workflow le pasa «true/false» por cada secreto (HAY_…) y las variables, que no
+# son secretas. Se prueba en Linux con scripts/ios/probar_validar_release.sh.
+#
+# Entradas (variables de entorno):
+#   ENTORNO                         staging | production
+#   RAMA                            la rama desde la que se corre (github.ref_name)
+#   SUBIR                           true = además de firmar, sube a App Store Connect (TestFlight)
+#   APPLE_TEAM_ID                   variable: Team ID de la cuenta de Apple Developer (10 caracteres)
+#   APP_STORE_CONNECT_KEY_ID        variable: Key ID de la API key de App Store Connect
+#   APP_STORE_CONNECT_ISSUER_ID     variable: Issuer ID (UUID) de esa API key
+#   HAY_API_KEY                     secreto APP_STORE_CONNECT_API_KEY_P8_BASE64 (el .p8 en base64)
+#   HAY_FIREBASE                    secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64
+#   GOOGLE_IOS_CLIENT_ID            variable: cliente OAuth de iOS (respaldo en Drive)
+#   GOOGLE_SERVER_CLIENT_ID         variable: cliente OAuth web (ya existe para Android)
+#   APP_ENV, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_REF_DEV, SUPABASE_ANON_KEY_DEV
+#                                   como en android-build.yml: producción lee PRODUCTION_SUPABASE_*
+#                                   (el workflow ya le pasa acá las que correspondan al entorno)
+#   SUFIJO                          sufijo del bundle id que se va a compilar ("" en producción)
+set -uo pipefail
+
+entorno="${ENTORNO:-}"
+fallas=0
+falla() { echo "::error title=iOS ${entorno}::$1"; fallas=$((fallas + 1)); }
+aviso() { echo "::warning title=iOS ${entorno}::$1"; }
+donde="Settings → Environments → ${entorno}"
+var() { echo "se carga en ${donde} → Variables, o con: gh variable set $1 --env ${entorno} --body <valor>"; }
+sec() { echo "se carga en ${donde} → Secrets, o con: gh secret set $1 --env ${entorno} < archivo"; }
+
+case "$entorno" in
+  staging|production) ;;
+  *) echo "::error title=iOS::entorno «${entorno}» inválido: staging o production."; exit 1 ;;
+esac
+
+# --- Desde dónde -------------------------------------------------------------------------------
+if [ "$entorno" = production ] && [ "${RAMA:-}" != production ]; then
+  falla "producción solo se compila desde la rama production (se pidió desde «${RAMA:-?}»)."
+fi
+
+# --- Cuenta de Apple y firma -------------------------------------------------------------------
+if [ -z "${APPLE_TEAM_ID:-}" ]; then
+  falla "falta la variable APPLE_TEAM_ID (Team ID de la cuenta de Apple Developer: developer.apple.com → Membership): $(var APPLE_TEAM_ID)"
+elif ! printf '%s' "$APPLE_TEAM_ID" | grep -Eq '^[A-Z0-9]{10}$'; then
+  falla "APPLE_TEAM_ID tiene que ser el Team ID de 10 letras mayúsculas y números (no el nombre del equipo ni el Apple ID)."
+fi
+if [ -z "${APP_STORE_CONNECT_KEY_ID:-}" ]; then
+  falla "falta la variable APP_STORE_CONNECT_KEY_ID (Key ID de la API key: App Store Connect → Usuarios y acceso → Integraciones → App Store Connect API): $(var APP_STORE_CONNECT_KEY_ID)"
+elif ! printf '%s' "$APP_STORE_CONNECT_KEY_ID" | grep -Eq '^[A-Z0-9]{8,12}$'; then
+  falla "APP_STORE_CONNECT_KEY_ID no tiene la forma de un Key ID (unas 10 letras mayúsculas y números)."
+fi
+if [ -z "${APP_STORE_CONNECT_ISSUER_ID:-}" ]; then
+  falla "falta la variable APP_STORE_CONNECT_ISSUER_ID (Issuer ID, arriba de la lista de claves en la misma pantalla): $(var APP_STORE_CONNECT_ISSUER_ID)"
+elif ! printf '%s' "$APP_STORE_CONNECT_ISSUER_ID" | grep -Eiq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'; then
+  falla "APP_STORE_CONNECT_ISSUER_ID tiene que ser el UUID del emisor (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)."
+fi
+if [ "${HAY_API_KEY:-false}" != true ]; then
+  falla "falta el secreto APP_STORE_CONNECT_API_KEY_P8_BASE64 (el archivo AuthKey_<KEY_ID>.p8 en base64: base64 -i AuthKey_XXXX.p8 | tr -d '\\n'): $(sec APP_STORE_CONNECT_API_KEY_P8_BASE64). Sin ella no se firma ni se sube nada."
+fi
+
+# --- Firebase (push) ---------------------------------------------------------------------------
+if [ "${HAY_FIREBASE:-false}" != true ]; then
+  mensaje="falta el secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 (el GoogleService-Info.plist de la app de iOS «com.colportores.colportoresMobile${SUFIJO:-}» del proyecto de Firebase, en base64): $(sec IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64). Sin él la app sale sin push remotas"
+  if [ "$entorno" = production ]; then falla "${mensaje}, y producción no puede salir así."; else aviso "${mensaje}."; fi
+fi
+
+# --- Google (respaldo en Drive) ----------------------------------------------------------------
+if [ -z "${GOOGLE_IOS_CLIENT_ID:-}" ]; then
+  mensaje="falta la variable GOOGLE_IOS_CLIENT_ID (cliente OAuth de tipo iOS del proyecto de Google Cloud, para el bundle id «com.colportores.colportoresMobile${SUFIJO:-}»; docs/google-drive-oauth.md paso 5): $(var GOOGLE_IOS_CLIENT_ID). Sin ella el respaldo en Drive no se puede conectar en iOS"
+  if [ "$entorno" = production ]; then falla "${mensaje}, y producción no puede salir así."; else aviso "${mensaje}."; fi
+elif ! printf '%s' "$GOOGLE_IOS_CLIENT_ID" | grep -Eq '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'; then
+  falla "GOOGLE_IOS_CLIENT_ID tiene que ser un ID de cliente de Google (<número>-<letras>.apps.googleusercontent.com)."
+fi
+if [ -n "${GOOGLE_IOS_CLIENT_ID:-}" ] && [ -z "${GOOGLE_SERVER_CLIENT_ID:-}" ]; then
+  mensaje="está GOOGLE_IOS_CLIENT_ID pero falta GOOGLE_SERVER_CLIENT_ID (cliente web): sin él la app no ofrece conectar Drive"
+  if [ "$entorno" = production ]; then falla "${mensaje}."; else aviso "${mensaje}."; fi
+fi
+
+# --- Supabase: las mismas reglas que android-build.yml ------------------------------------------
+if [ "$entorno" = production ]; then
+  url_nombre=PRODUCTION_SUPABASE_URL; key_nombre=PRODUCTION_SUPABASE_ANON_KEY
+else
+  url_nombre=SUPABASE_URL; key_nombre=SUPABASE_ANON_KEY
+fi
+for par in "${url_nombre}:${SUPABASE_URL:-}" "${key_nombre}:${SUPABASE_ANON_KEY:-}"; do
+  if [ -z "${par#*:}" ]; then
+    mensaje="falta la variable ${par%%:*} en el environment «${entorno}»: $(var "${par%%:*}")"
+    if [ "$entorno" = production ]; then falla "${mensaje}."; else aviso "${mensaje}. Se compila sin conexión a Supabase."; fi
+  fi
+done
+case "${SUPABASE_URL:-}" in ""|https://*) ;; *) falla "${url_nombre} tiene que empezar con https:// (iOS bloquea http)." ;; esac
+if [ "$entorno" = production ]; then
+  [ "${APP_ENV:-}" = production ] || falla "la variable APP_ENV del environment production tiene que valer «production»: sin ella se compilaría con las variables de dev del repo (gh variable set APP_ENV --env production --body production)."
+  for ref in "${SUPABASE_REF_DEFECTO:-}" "${SUPABASE_REF_DEV:-}"; do
+    [ -n "$ref" ] || continue
+    case "${SUPABASE_URL:-}" in *"$ref"*) falla "${url_nombre} apunta a un proyecto de desarrollo: producción necesita su propio proyecto Supabase." ;; esac
+  done
+  if [ -n "${SUPABASE_ANON_KEY_DEV:-}" ] && [ "${SUPABASE_ANON_KEY:-}" = "$SUPABASE_ANON_KEY_DEV" ]; then
+    falla "${key_nombre} es igual a la SUPABASE_ANON_KEY de nivel repositorio (proyecto dev): producción necesita la clave de su propio proyecto."
+  fi
+  [ -z "${SUFIJO:-}" ] || falla "producción se compila sin sufijo en el bundle id (com.colportores.colportoresMobile); el sufijo es de staging."
+fi
+
+if [ "$fallas" -gt 0 ]; then
+  echo "::error title=iOS ${entorno}::faltan ${fallas} datos para firmar la app de iOS. No se compiló ni se firmó nada. La lista completa, con cómo conseguir cada uno, está en docs/ios-deploy.md."
+  exit 1
+fi
+echo "Configuración de iOS para «${entorno}»: completa."

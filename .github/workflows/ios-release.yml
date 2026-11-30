@@ -1,0 +1,287 @@
+name: iOS release (TestFlight)
+
+# Firma la app de iOS con las credenciales del environment elegido y, si se pide, la sube a App Store
+# Connect (TestFlight). SOLO a mano (Actions → iOS release → Run workflow). No hay disparo por rama ni
+# por tag: cuándo se publica lo decide Cristian (docs/ios-deploy.md § Publicar).
+#
+# ESTADO (#780): preparado y sin credenciales. Nunca corrió con una cuenta de Apple; el primer paso
+# («Validar…») corta con la lista de lo que falta y no compila ni firma nada. La validación sí está
+# probada (scripts/ios/probar_validar_release.sh, en cada PR); la firma y la subida no se pueden probar
+# sin la cuenta: la primera corrida real puede pedir ajustes (docs/ios-deploy.md § Lo que no se pudo
+# verificar).
+#
+# Firma: automática, con la API key de App Store Connect (Xcode crea y renueva el certificado de
+# distribución y el perfil en la nube de Apple). No hay .p12 ni .mobileprovision que guardar ni rotar.
+#
+# Environment (staging | production). Tabla completa, con cómo conseguir cada dato, en docs/ios-deploy.md.
+#   Variables: APPLE_TEAM_ID, APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, GOOGLE_IOS_CLIENT_ID,
+#              GOOGLE_SERVER_CLIENT_ID; producción además APP_ENV, PRODUCTION_SUPABASE_URL y
+#              PRODUCTION_SUPABASE_ANON_KEY (las mismas de android-build.yml); staging, las opcionales
+#              COLPORTORES_APP_ID_SUFFIX y COLPORTORES_APP_NAME (identidad, como en Android).
+#   Secretos:  APP_STORE_CONNECT_API_KEY_P8_BASE64, IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64.
+# Ningún paso imprime un valor: los mensajes dicen qué falta, nunca el contenido.
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: "Environment del que salen variables y secretos"
+        type: choice
+        options: [staging, production]
+        default: staging
+      subir:
+        description: "Subir a App Store Connect (TestFlight). Sin tildar: firma y deja el .ipa como artefacto"
+        type: boolean
+        default: false
+  # Solo para que GitHub registre el workflow cuando un PR lo toca (ver staging.yml). En un PR no corre ningún job.
+  pull_request:
+    paths: [".github/workflows/ios-release.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release-${{ inputs.entorno }}
+  cancel-in-progress: false
+
+env:
+  # Misma versión que ci.yml, android-build.yml, ios-build.yml y dockerfile.dev. Subirlas juntas.
+  FLUTTER_VERSION: "3.44.0"
+  # Proyecto Supabase de desarrollo/demo: producción no puede apuntar acá (igual que android-build.yml).
+  SUPABASE_REF_DEV_DEFECTO: ohdsavwpasfpapbyutrv
+
+jobs:
+  release:
+    name: firmar${{ inputs.subir && ' y subir a TestFlight' || '' }} (${{ inputs.entorno }})
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: ${{ inputs.entorno }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Staging: sufijo y nombre propios, para instalarla al lado de producción (como el APK).
+      # Producción: el bundle id y el nombre de siempre (com.colportores.colportoresMobile).
+      - name: Identidad de la app (bundle id y nombre)
+        id: identidad
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          SUFIJO_VAR: ${{ vars.COLPORTORES_APP_ID_SUFFIX }}
+          NOMBRE_VAR: ${{ vars.COLPORTORES_APP_NAME }}
+        run: |
+          if [ "$ENTORNO" = production ]; then
+            SUFIJO=""; NOMBRE=""
+          else
+            SUFIJO="${SUFIJO_VAR:-.staging}"; NOMBRE="${NOMBRE_VAR:-Colportores (staging)}"
+            [ "$SUFIJO" != ninguno ] || SUFIJO=""
+            [ "$NOMBRE" != ninguno ] || NOMBRE=""
+          fi
+          NOMBRE=$(printf '%s' "$NOMBRE" | tr -d '\r\n')
+          if [ -n "$SUFIJO" ] && ! printf '%s' "$SUFIJO" | grep -Eq '^(\.[A-Za-z][A-Za-z0-9-]*)+$'; then
+            echo "::error title=iOS ${ENTORNO}::COLPORTORES_APP_ID_SUFFIX tiene que empezar con un punto y seguir con letras, números o guion (ejemplo: .staging); en iOS el bundle id no admite guion bajo."
+            exit 1
+          fi
+          { echo "sufijo=${SUFIJO}"; echo "nombre=${NOMBRE}"; } >> "$GITHUB_OUTPUT"
+          echo "bundle id: com.colportores.colportoresMobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
+
+      - name: Validar variables y secretos (corta acá si falta algo; todavía no se compiló ni firmó nada)
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          RAMA: ${{ github.ref_name }}
+          SUBIR: ${{ inputs.subir }}
+          SUFIJO: ${{ steps.identidad.outputs.sufijo }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
+          HAY_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 != '' }}
+          HAY_FIREBASE: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 != '' }}
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+          APP_ENV: ${{ vars.APP_ENV }}
+          # Producción nunca lee SUPABASE_URL / SUPABASE_ANON_KEY (pueden venir del repo, con valores de dev).
+          SUPABASE_URL: ${{ inputs.entorno == 'production' && vars.PRODUCTION_SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ inputs.entorno == 'production' && vars.PRODUCTION_SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+          SUPABASE_ANON_KEY_DEV: ${{ vars.SUPABASE_ANON_KEY }}
+          SUPABASE_REF_DEFECTO: ${{ env.SUPABASE_REF_DEV_DEFECTO }}
+          SUPABASE_REF_DEV: ${{ vars.SUPABASE_REF_DEV }}
+        run: bash scripts/ios/validar_release.sh
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Caché de Pods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods
+          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'pubspec.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
+
+      - run: flutter pub get
+      - run: dart run build_runner build
+
+      - name: Versión (pubspec + número de corrida)
+        id: version
+        run: |
+          nombre=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml)
+          numero="${{ github.run_number }}"
+          { echo "nombre=${nombre}"; echo "numero=${numero}"; echo "version=${nombre}+${numero}"; } >> "$GITHUB_OUTPUT"
+
+      - name: Archivo de dart-defines
+        env:
+          SUPABASE_URL: ${{ inputs.entorno == 'production' && vars.PRODUCTION_SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ inputs.entorno == 'production' && vars.PRODUCTION_SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+          SOPORTE_WHATSAPP: ${{ vars.SOPORTE_WHATSAPP }}
+          SOPORTE_WHATSAPP_VISIBLE: ${{ vars.SOPORTE_WHATSAPP_VISIBLE }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL }}
+          APP_VERSION: ${{ steps.version.outputs.version }}-${{ inputs.entorno }}-ios
+        run: |
+          python3 - "$RUNNER_TEMP/dart-defines.json" <<'PY'
+          import json, os, sys
+          claves = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "GOOGLE_SERVER_CLIENT_ID", "GOOGLE_IOS_CLIENT_ID",
+                    "SOPORTE_WHATSAPP", "SOPORTE_WHATSAPP_VISIBLE", "LOG_LEVEL", "APP_VERSION"]
+          defines = {k: os.environ[k] for k in claves if os.environ.get(k, "").strip()}
+          with open(sys.argv[1], "w", encoding="utf-8") as f:
+              json.dump(defines, f)
+          print("dart-defines:", ", ".join(sorted(defines)))  # solo los nombres
+          PY
+
+      - name: Firebase y API key desde los secretos (archivos temporales, se borran al final)
+        id: credenciales
+        env:
+          FIREBASE_BASE64: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+          API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+          KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          set -euo pipefail
+          if [ -n "$FIREBASE_BASE64" ]; then
+            printf '%s' "$FIREBASE_BASE64" | base64 --decode > ios/Runner/GoogleService-Info.plist
+            plutil -lint ios/Runner/GoogleService-Info.plist >/dev/null || {
+              echo "::error title=iOS::el secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 no es un GoogleService-Info.plist en base64 (base64 -i GoogleService-Info.plist | tr -d '\n')."
+              exit 1
+            }
+            echo "firebase=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "firebase=no" >> "$GITHUB_OUTPUT"
+          fi
+          mkdir -p "$RUNNER_TEMP/claves"
+          clave="$RUNNER_TEMP/claves/AuthKey_${KEY_ID}.p8"
+          printf '%s' "$API_KEY_BASE64" | base64 --decode > "$clave"
+          grep -q "BEGIN PRIVATE KEY" "$clave" || {
+            echo "::error title=iOS::el secreto APP_STORE_CONNECT_API_KEY_P8_BASE64 no es un archivo .p8 en base64 (base64 -i AuthKey_XXXX.p8 | tr -d '\n')."
+            exit 1
+          }
+          chmod 600 "$clave"
+          echo "clave=$clave" >> "$GITHUB_OUTPUT"
+
+      # Compila sin firmar con la identidad y los dart-defines del entorno: corre pod install, deja
+      # ios/Flutter/Generated.xcconfig con la versión y los defines, y falla acá (no al firmar) si el
+      # Firebase o el cliente de Google del entorno están mal (ios/scripts/configurar_entorno.sh).
+      - name: flutter build ios --release --no-codesign
+        env:
+          FLUTTER_XCODE_COLPORTORES_APP_ID_SUFFIX: ${{ steps.identidad.outputs.sufijo }}
+          FLUTTER_XCODE_COLPORTORES_APP_NAME: ${{ steps.identidad.outputs.nombre }}
+          FLUTTER_XCODE_COLPORTORES_GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+          FLUTTER_XCODE_COLPORTORES_EXIGIR_FIREBASE: ${{ inputs.entorno == 'production' && '1' || '0' }}
+        run: |
+          # Un valor vacío pisaría el de ios/Flutter/Identidad.xcconfig: solo se pasan los que tienen valor.
+          [ -n "$FLUTTER_XCODE_COLPORTORES_APP_ID_SUFFIX" ] || unset FLUTTER_XCODE_COLPORTORES_APP_ID_SUFFIX
+          [ -n "$FLUTTER_XCODE_COLPORTORES_APP_NAME" ] || unset FLUTTER_XCODE_COLPORTORES_APP_NAME
+          [ -n "$FLUTTER_XCODE_COLPORTORES_GOOGLE_IOS_CLIENT_ID" ] || unset FLUTTER_XCODE_COLPORTORES_GOOGLE_IOS_CLIENT_ID
+          flutter build ios --release --no-codesign \
+            --dart-define-from-file="$RUNNER_TEMP/dart-defines.json" \
+            --build-number=${{ steps.version.outputs.numero }}
+
+      - name: Archivar y firmar (firma automática con la API key de App Store Connect)
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
+          CLAVE: ${{ steps.credenciales.outputs.clave }}
+          SUFIJO: ${{ steps.identidad.outputs.sufijo }}
+          NOMBRE: ${{ steps.identidad.outputs.nombre }}
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+          EXIGIR_FIREBASE: ${{ inputs.entorno == 'production' && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          ajustes=("DEVELOPMENT_TEAM=${APPLE_TEAM_ID}" "CODE_SIGN_STYLE=Automatic" "COLPORTORES_EXIGIR_FIREBASE=${EXIGIR_FIREBASE}")
+          [ -z "$SUFIJO" ] || ajustes+=("COLPORTORES_APP_ID_SUFFIX=${SUFIJO}")
+          [ -z "$NOMBRE" ] || ajustes+=("COLPORTORES_APP_NAME=${NOMBRE}")
+          [ -z "$GOOGLE_IOS_CLIENT_ID" ] || ajustes+=("COLPORTORES_GOOGLE_IOS_CLIENT_ID=${GOOGLE_IOS_CLIENT_ID}")
+          xcodebuild archive \
+            -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$CLAVE" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" \
+            "${ajustes[@]}"
+
+      - name: El .app firmado trae lo declarado
+        env:
+          SUFIJO: ${{ steps.identidad.outputs.sufijo }}
+          NOMBRE: ${{ steps.identidad.outputs.nombre }}
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+        run: >-
+          python3 scripts/ios/verificar_build.py "$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
+          --bundle-id "com.colportores.colportoresMobile${SUFIJO}"
+          --nombre "${NOMBRE:-Colportores Mobile}"
+          --numero ${{ steps.version.outputs.numero }}
+          --firebase ${{ steps.credenciales.outputs.firebase }}
+          --google "$GOOGLE_IOS_CLIENT_ID"
+
+      - name: Exportar${{ inputs.subir && ' y subir a App Store Connect (TestFlight)' || ' el .ipa (sin subir)' }}
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
+          CLAVE: ${{ steps.credenciales.outputs.clave }}
+          DESTINO: ${{ inputs.subir && 'upload' || 'export' }}
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/ExportOptions.plist" <<'PY'
+          import os, plistlib, sys
+          opciones = {
+              "method": "app-store-connect",
+              "destination": os.environ["DESTINO"],  # upload = sube a App Store Connect; export = deja el .ipa
+              "teamID": os.environ["APPLE_TEAM_ID"],
+              "signingStyle": "automatic",
+              "uploadSymbols": True,
+              # El número de build lo pone este workflow (pubspec + número de corrida), no Apple.
+              "manageAppVersionAndBuildNumber": False,
+          }
+          with open(sys.argv[1], "wb") as f:
+              plistlib.dump(opciones, f)
+          PY
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/ipa" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$CLAVE" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+          if [ "$DESTINO" = upload ]; then
+            echo "::notice title=iOS::build ${{ steps.version.outputs.version }} subido a App Store Connect. Apple lo procesa unos minutos y aparece en TestFlight; ahí se contesta el cumplimiento de exportación (docs/ios-deploy.md)."
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.subir }}
+        with:
+          name: colportores-${{ inputs.entorno }}-${{ steps.version.outputs.version }}.ipa
+          path: ${{ runner.temp }}/ipa/*.ipa
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Borrar las credenciales del runner
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/claves" "$RUNNER_TEMP/dart-defines.json" "$RUNNER_TEMP/ExportOptions.plist" ios/Runner/GoogleService-Info.plist
