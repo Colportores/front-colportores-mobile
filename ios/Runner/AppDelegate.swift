@@ -18,11 +18,12 @@ import workmanager_apple
     // (BGTaskSchedulerPermittedIdentifiers) y de `nombreTareaRespaldoNocturno` en Dart. La app que
     // despierta el sistema corre en un motor sin UI: se le registran los plugins (el Keychain, la
     // conectividad, Google, la DB).
-    WorkmanagerPlugin.setPluginRegistrantCallback { [weak self] registry in
+    WorkmanagerPlugin.setPluginRegistrantCallback { registry in
       GeneratedPluginRegistrant.register(with: registry)
       // El respaldo le pregunta a este canal si el build trae la configuración de Google
-      // (`googleConfigurado`, #780): sin él, en iOS no usaría Drive.
-      self?.registrarCanalSeguridadDispositivo(registry)
+      // (`googleConfigurado`, #780): sin él, en iOS no usaría Drive. El plugin recibe esto como un
+      // puntero a función de C, que no puede capturar `self`: por eso el registro es estático.
+      AppDelegate.registrarCanalSeguridadDispositivo(registry)
     }
     WorkmanagerPlugin.registerBGProcessingTask(withIdentifier: "com.colportores.respaldo_nocturno")
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
@@ -30,7 +31,7 @@ import workmanager_apple
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    registrarCanalSeguridadDispositivo(engineBridge.pluginRegistry)
+    AppDelegate.registrarCanalSeguridadDispositivo(engineBridge.pluginRegistry)
     registrarCanalAlmacenamientoTiles(engineBridge.pluginRegistry)
     registrarCanalNotificaciones(engineBridge.pluginRegistry)
     registrarCanalBateria(engineBridge.pluginRegistry)
@@ -182,7 +183,7 @@ import workmanager_apple
   ///   pantalla de Google sin romperse: hay ID de cliente (el que llega o `GIDClientID` del
   ///   `Info.plist`) y su esquema URL invertido está en `CFBundleURLTypes`. El SDK de Google lanza
   ///   una excepción nativa, que cierra la app, si falta cualquiera de los dos (#780).
-  private func registrarCanalSeguridadDispositivo(_ registry: FlutterPluginRegistry) {
+  private static func registrarCanalSeguridadDispositivo(_ registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "SeguridadDispositivo") else { return }
     let canal = FlutterMethodChannel(
       name: "colportores/seguridad_dispositivo",
