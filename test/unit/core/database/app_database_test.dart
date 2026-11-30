@@ -32,7 +32,7 @@ void main() {
       final fila = await db.customSelect('PRAGMA user_version').getSingle();
 
       expect(fila.read<int>('user_version'), db.schemaVersion);
-      expect(db.schemaVersion, 13);
+      expect(db.schemaVersion, 47);
       expect(AppDatabase.versionEsquema, db.schemaVersion);
     });
 
@@ -47,6 +47,7 @@ void main() {
           'table espacio',
           'index espacio_ubicacion_idx',
           'table ubicacion_par_decidido',
+          'table ubicacion_union_local',
           'table campania_ciudad',
           'index campania_ciudad_ciudad_id_idx',
           'table zona',
@@ -68,6 +69,44 @@ void main() {
           'table house_status',
           'table notificacion_historial',
           'index notificacion_historial_recibida_idx',
+          'table producto',
+          'table coleccion',
+          'table producto_coleccion',
+          'index producto_coleccion_coleccion_idx',
+          'table precio_por_ciudad',
+          'index precio_por_ciudad_campania_ciudad_idx',
+          'index precio_por_ciudad_producto_idx',
+          'index precio_por_ciudad_coleccion_idx',
+          'table precio_general',
+          'index precio_general_producto_idx',
+          'index precio_general_coleccion_idx',
+          'table parametro_global',
+          'table stock',
+          'index stock_usuario_idx',
+          'table venta',
+          'index venta_colportor_idx',
+          'index venta_espacio_persona_idx',
+          'table venta_item',
+          'index venta_item_venta_idx',
+          'table entrega',
+          'index entrega_venta_idx',
+          'table devolucion',
+          'index devolucion_venta_idx',
+          'table deposito',
+          'table cuenta_colportor',
+          'index cuenta_colportor_usuario_idx',
+          'table cuenta_deuda_historial',
+          'index cuenta_deuda_historial_usuario_idx',
+          'table pedido_casa_editora',
+          'index pedido_casa_editora_colportor_idx',
+          'table pedido_item',
+          'index pedido_item_pedido_idx',
+          'index deposito_ticket_idx',
+          'table ticket',
+          'table ticket_foto_local',
+          'table preferencia_de_avisos',
+          'table campania_companiero',
+          'index campania_companiero_campania_idx',
           'table sync_meta',
         ]),
       );
@@ -76,7 +115,7 @@ void main() {
     test('dado una DB nueva, cuando abre, loguea DB_CREADA con la versión', () async {
       await db.customSelect('SELECT 1').get();
 
-      expect(salida.lineas, ['[INFO][DB][DB_CREADA] esquema inicial creado — {"version":13}']);
+      expect(salida.lineas, ['[INFO][DB][DB_CREADA] esquema inicial creado — {"version":47}']);
     });
 
     test('dado una DB ya creada, cuando se vuelve a abrir, no loguea nada', () async {
@@ -116,7 +155,7 @@ void main() {
 
       final fila = await db.customSelect('PRAGMA user_version').getSingle();
 
-      expect(fila.read<int>('user_version'), 13);
+      expect(fila.read<int>('user_version'), 47);
       expect(
         await _esquema(db),
         containsAll([
@@ -124,6 +163,7 @@ void main() {
           'table ubicacion',
           'table espacio',
           'table ubicacion_par_decidido',
+          'table ubicacion_union_local',
           'table campania_ciudad',
           'table zona',
           'table zona_vertice',
@@ -134,10 +174,39 @@ void main() {
           'table visita',
           'table house_status',
           'table notificacion_historial',
+          'table producto',
+          'table coleccion',
+          'table producto_coleccion',
+          'table precio_por_ciudad',
+          'table precio_general',
+          'table parametro_global',
+          'table stock',
+          'table venta',
+          'table venta_item',
+          'table cobranza',
+          'table entrega',
+          'index entrega_venta_idx',
+          'table devolucion',
+          'index devolucion_venta_idx',
+          'table deposito',
+          'table cuenta_colportor',
+          'index cuenta_colportor_usuario_idx',
+          'table cuenta_deuda_historial',
+          'index cuenta_deuda_historial_usuario_idx',
+          'table pedido_casa_editora',
+          'index pedido_casa_editora_colportor_idx',
+          'table pedido_item',
+          'index pedido_item_pedido_idx',
+          'index deposito_ticket_idx',
+          'table ticket',
+          'table ticket_foto_local',
+          'table preferencia_de_avisos',
+          'table campania_companiero',
+          'index campania_companiero_campania_idx',
           'table sync_meta',
         ]),
       );
-      expect(salida.lineas, ['[INFO][DB][MIGRATION] migración ejecutada — {"from":1,"to":13}']);
+      expect(salida.lineas, ['[INFO][DB][MIGRATION] migración ejecutada — {"from":1,"to":47}']);
     });
   });
 }

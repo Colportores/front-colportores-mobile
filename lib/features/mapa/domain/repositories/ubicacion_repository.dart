@@ -35,11 +35,17 @@ abstract interface class UbicacionRepository {
   /// [origen] es el `coords_source` de HU-UBI-001 ("para auditoría"). La tabla `ubicacion` no
   /// tiene esa columna —ni local ni en el cloud—, así que hoy queda en el log del alta. Dónde se
   /// guarda está para decidir en #192.
+  ///
+  /// [justificacion] es el texto de «Crear igual»: se guarda en la auditoría local (`audit_log`,
+  /// evento `ubicacion_crear_igual`, R-UB09) con el `id` de la ubicación, en la misma transacción que
+  /// el alta y solo si el alta se escribe. Nunca va a la cola de sync, a una columna ni a los logs
+  /// (decisión de Cristian, 06/10, «Justificar»).
   Future<Either<Failure, ResultadoAltaUbicacion>> registrar(
     Ubicacion ubicacion, {
     Espacio? espacio,
     required OrigenCoordenadas origen,
     CriterioDuplicadoUbicacion? duplicados,
+    String? justificacion,
   });
 
   /// La ubicación [id], **con baja o sin ella**, o `null` si no está en el teléfono.
@@ -77,7 +83,7 @@ abstract interface class UbicacionRepository {
   /// compare-and-swap del servidor, que es quien la incrementa (backend-supabase 0002).
   ///
   /// [reduceAUnEspacio] es `true` cuando la edición deja a la ubicación con un solo espacio: de
-  /// `EDIFICIO` a `CASA` o `NEGOCIO`, o de `NEGOCIO` a `CASA` (S17). Dentro de la misma transacción se cuentan los espacios activos: con dos o más
+  /// `EDIFICIO` o de `NEGOCIO` a `CASA` (S17). Dentro de la misma transacción se cuentan los espacios activos: con dos o más
   /// no escribe nada y devuelve [FailureUbicacionConEspacios]; con exactamente uno, ese depto pasa a
   /// ser el espacio de la casa y se le quita el `numero_depto` (decisión de Cristian, 07/10), y el
   /// `update` del espacio se encola junto al de la ubicación. Contar acá y no antes evita que un
@@ -87,12 +93,16 @@ abstract interface class UbicacionRepository {
   /// decisión de Cristian 21/10): si al contar dentro de la transacción no hay ningún espacio
   /// activo, se inserta y se encola su `insert` junto al `update` de la ubicación; con alguno, no
   /// se crea otro.
+  ///
+  /// [justificacion] es el texto del «Crear igual» de la edición: va a la auditoría local como en
+  /// [registrar], con el `id` de [nueva], y solo si la edición se escribe.
   Future<Either<Failure, ResultadoModificacionUbicacion>> modificar(
     Ubicacion nueva, {
     required DateTime baseUpdatedAt,
     CriterioDuplicadoUbicacion? duplicados,
     bool reduceAUnEspacio = false,
     Espacio? espacioSiNoTiene,
+    String? justificacion,
   });
 
   /// Da de baja ([baja] `true`, `deleted_at` = [ahora]) o reactiva ([baja] `false`) la ubicación

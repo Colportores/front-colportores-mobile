@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/colores_colportaje.dart';
+import '../../../agenda/presentation/formato_agenda.dart' show TextosAgenda;
 import '../../domain/entities/estado_casa.dart';
 import '../../domain/entities/lista_ubicaciones.dart';
 import '../../domain/entities/ubicacion.dart';
@@ -24,6 +25,27 @@ abstract final class TextosEstadosHojaCasa {
   // E·04 — casa dada de baja.
   static const dadaDeBaja =
       'Esta casa está dada de baja: podés ver lo que pasó, pero no registrar nada.';
+
+  /// El lugar que muestra la hoja, para los avisos: «esta casa», «este edificio» o «este negocio» (en el
+  /// depto, [esteDepto]). El canvas dibuja los avisos para una casa; en un edificio o en un depto dicen
+  /// el lugar del que hablan (P2 de `452-qa-261111-1635`).
+  static String esteLugar(TipoUbicacion tipo) => switch (tipo) {
+    TipoUbicacion.casa => 'esta casa',
+    TipoUbicacion.edificio => 'este edificio',
+    TipoUbicacion.negocio => 'este negocio',
+  };
+  static const esteDepto = 'este depto';
+
+  /// E·02 dicho del lugar: «No pudimos leer este depto en tu teléfono.» ([esteLugar] o [esteDepto]).
+  static String errorAlLeerDe(String lugar) => 'No pudimos leer $lugar en tu teléfono.';
+
+  /// E·04 dicho de la ubicación de tipo [tipo]: la casa como el canvas, «Este edificio está dado de
+  /// baja: …» en un edificio (también en sus deptos: la baja es del edificio).
+  static String dadaDeBajaDe(TipoUbicacion tipo) => switch (tipo) {
+    TipoUbicacion.casa => dadaDeBaja,
+    TipoUbicacion.edificio || TipoUbicacion.negocio =>
+      'E${esteLugar(tipo).substring(1)} está dado de baja: podés ver lo que pasó, pero no registrar nada.',
+  };
   static const reactivar = 'Reactivar';
 
   // E·06 — varias ubicaciones en el mismo punto.
@@ -54,6 +76,7 @@ abstract final class TextosEstadosHojaCasa {
 abstract final class ClavesEstadosHojaCasa {
   static const cargando = Key('hoja_casa_cargando');
   static const avisoErrorAlLeer = Key('hoja_casa_aviso_error');
+  static const avisoErrorAlLeerAgendas = Key('hoja_casa_aviso_error_agendas');
   static const avisoDadaDeBaja = Key('hoja_casa_aviso_baja');
   static const avisoLejos = Key('hoja_casa_aviso_lejos');
   static const accionDelAviso = Key('hoja_casa_aviso_accion');
@@ -142,29 +165,53 @@ class AvisoHojaCasa extends StatefulWidget {
     required this.texto,
     this.etiquetaDeLaAccion,
     this.alAccionar,
+    this.accionAlLado = false,
   });
 
-  /// E·02 · «No pudimos leer esta casa en tu teléfono.» con «Reintentar».
-  factory AvisoHojaCasa.errorAlLeer({Key? key, required FutureOr<void> Function() alReintentar}) =>
-      AvisoHojaCasa._(
-        key: key ?? ClavesEstadosHojaCasa.avisoErrorAlLeer,
-        tono: TonoAvisoHojaCasa.error,
-        texto: TextosEstadosHojaCasa.errorAlLeer,
-        etiquetaDeLaAccion: TextosEstadosHojaCasa.reintentar,
-        alAccionar: alReintentar,
-      );
+  /// E·02 · «No pudimos leer esta casa en tu teléfono.» con «Reintentar». Con [lugar] (ver
+  /// [TextosEstadosHojaCasa.esteLugar]) dice ese lugar en vez de «esta casa».
+  factory AvisoHojaCasa.errorAlLeer({
+    Key? key,
+    required FutureOr<void> Function() alReintentar,
+    String? lugar,
+  }) => AvisoHojaCasa._(
+    key: key ?? ClavesEstadosHojaCasa.avisoErrorAlLeer,
+    tono: TonoAvisoHojaCasa.error,
+    texto: lugar == null
+        ? TextosEstadosHojaCasa.errorAlLeer
+        : TextosEstadosHojaCasa.errorAlLeerDe(lugar),
+    etiquetaDeLaAccion: TextosEstadosHojaCasa.reintentar,
+    alAccionar: alReintentar,
+  );
+
+  /// «No pudimos leer tu agenda.» con «Reintentar», cuando no se puede leer la lista de «Visitas
+  /// agendadas» de la casa (23B·09, el mismo aviso de la pestaña Agenda).
+  factory AvisoHojaCasa.errorAlLeerAgendas({
+    Key? key,
+    required FutureOr<void> Function() alReintentar,
+  }) => AvisoHojaCasa._(
+    key: key ?? ClavesEstadosHojaCasa.avisoErrorAlLeerAgendas,
+    tono: TonoAvisoHojaCasa.error,
+    texto: TextosAgenda.errorLectura,
+    etiquetaDeLaAccion: TextosAgenda.reintentar,
+    alAccionar: alReintentar,
+    accionAlLado: true,
+  );
 
   /// E·04 · «Esta casa está dada de baja: podés ver lo que pasó, pero no registrar nada.» con
   /// «Reactivar». Sin [alReactivar] (la baja por unión de duplicados no se reactiva, HU-UBI-005) el
-  /// aviso va sin acción.
-  factory AvisoHojaCasa.dadaDeBaja({Key? key, FutureOr<void> Function()? alReactivar}) =>
-      AvisoHojaCasa._(
-        key: key ?? ClavesEstadosHojaCasa.avisoDadaDeBaja,
-        tono: TonoAvisoHojaCasa.atencion,
-        texto: TextosEstadosHojaCasa.dadaDeBaja,
-        etiquetaDeLaAccion: alReactivar == null ? null : TextosEstadosHojaCasa.reactivar,
-        alAccionar: alReactivar,
-      );
+  /// aviso va sin acción. Con [tipo] dice el lugar ([TextosEstadosHojaCasa.dadaDeBajaDe]).
+  factory AvisoHojaCasa.dadaDeBaja({
+    Key? key,
+    FutureOr<void> Function()? alReactivar,
+    TipoUbicacion tipo = TipoUbicacion.casa,
+  }) => AvisoHojaCasa._(
+    key: key ?? ClavesEstadosHojaCasa.avisoDadaDeBaja,
+    tono: TonoAvisoHojaCasa.atencion,
+    texto: TextosEstadosHojaCasa.dadaDeBajaDe(tipo),
+    etiquetaDeLaAccion: alReactivar == null ? null : TextosEstadosHojaCasa.reactivar,
+    alAccionar: alReactivar,
+  );
 
   /// E·05 · «Estás a 650 m de esta casa.» Solo informa: no bloquea ni pide confirmar (pregunta 6
   /// abierta). Con una distancia que no existe (NaN, infinita o negativa) no dibuja nada.
@@ -180,6 +227,11 @@ class AvisoHojaCasa extends StatefulWidget {
   /// `null`: el aviso no tiene acción.
   final String? etiquetaDeLaAccion;
   final FutureOr<void> Function()? alAccionar;
+
+  /// La acción va a la derecha del texto y no debajo: el aviso mide lo que el botón (48 dp) y entra
+  /// bajo el título en la hoja a un tercio de la pantalla (360×640). Con el texto grande (desde 1,3×)
+  /// no queda ancho para las dos cosas y va debajo, como los demás avisos.
+  final bool accionAlLado;
 
   @override
   State<AvisoHojaCasa> createState() => _AvisoHojaCasaState();
@@ -210,6 +262,33 @@ class _AvisoHojaCasaState extends State<AvisoHojaCasa> {
     if (widget.texto.isEmpty) return const SizedBox.shrink();
     final tono = widget.tono;
     final etiqueta = widget.etiquetaDeLaAccion;
+    final texto = Text(
+      widget.texto,
+      style: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 13.5,
+        height: 1.45,
+        color: Color(0xFF0E1A2B),
+      ),
+    );
+    final accion = etiqueta == null
+        ? null
+        : TextButton(
+            key: ClavesEstadosHojaCasa.accionDelAviso,
+            onPressed: _enCurso ? null : _accionar,
+            style: TextButton.styleFrom(
+              foregroundColor: ColoresAlta.azul,
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              textStyle: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            child: Text(etiqueta),
+          );
     return Semantics(
       container: true,
       liveRegion: true,
@@ -221,50 +300,35 @@ class _AvisoHojaCasaState extends State<AvisoHojaCasa> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: tono.color, width: 1.5),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            InsigniaCirculo(color: tono.color, glyph: tono.glifo),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+        child: widget.accionAlLado && accion != null && !textoGrande(context)
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
-                    widget.texto,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13.5,
-                      height: 1.45,
-                      color: Color(0xFF0E1A2B),
+                  InsigniaCirculo(color: tono.color, glyph: tono.glifo),
+                  const SizedBox(width: 12),
+                  Expanded(child: texto),
+                  const SizedBox(width: 4),
+                  accion,
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  InsigniaCirculo(color: tono.color, glyph: tono.glifo),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        texto,
+                        if (accion != null)
+                          Align(alignment: AlignmentDirectional.centerStart, child: accion),
+                      ],
                     ),
                   ),
-                  if (etiqueta != null)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        key: ClavesEstadosHojaCasa.accionDelAviso,
-                        onPressed: _enCurso ? null : _accionar,
-                        style: TextButton.styleFrom(
-                          foregroundColor: ColoresAlta.azul,
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          tapTargetSize: MaterialTapTargetSize.padded,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        child: Text(etiqueta),
-                      ),
-                    ),
                 ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

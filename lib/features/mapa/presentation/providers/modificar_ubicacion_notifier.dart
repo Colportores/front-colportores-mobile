@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:dartz/dartz.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/logging/app_logger.dart';
-import '../../../../core/usecases/use_case.dart';
 import '../../../tiles/domain/entities/paquete_tiles.dart' show AmbitoTrabajo;
 import '../../domain/entities/duplicado_ubicacion.dart';
 import '../../domain/entities/espacios_activos.dart';
@@ -18,6 +18,7 @@ import '../../domain/value_objects/coordenadas.dart';
 import '../../domain/value_objects/punto_capturado.dart';
 import 'alta_ubicacion_providers.dart';
 import 'modificar_ubicacion_providers.dart';
+import 'ubicacion_colportor_provider.dart';
 
 /// Con qué se abre la edición de una ubicación (vista 07).
 final class ParametrosModificar extends Equatable {
@@ -75,6 +76,7 @@ final class ModificarUbicacionState extends Equatable {
     this.ciudadNombre,
     this.calle = '',
     this.numero = '',
+    this.nombre = '',
     this.punto,
     this.modo = ModoEdicion.datos,
     this.puntoMover,
@@ -96,7 +98,7 @@ final class ModificarUbicacionState extends Equatable {
 
   /// Cuántos espacios sin baja tiene ahora, mientras la hoja está abierta (la hoja sigue la cuenta:
   /// si llega o se va un espacio, esto cambia solo); `null` si no se pudo contar (el caso de uso igual
-  /// bloquea el cambio de edificio a otro tipo).
+  /// bloquea el cambio de edificio o negocio a casa).
   final int? espacios;
 
   /// El `numero_depto` del único espacio activo, cuando [espacios] es 1 y ese tiene número; `null`
@@ -113,6 +115,9 @@ final class ModificarUbicacionState extends Equatable {
   final String? ciudadNombre;
   final String calle;
   final String numero;
+
+  /// El nombre opcional del lugar («Nombre ubic.»); en blanco = sin nombre.
+  final String nombre;
   final Coordenadas? punto;
 
   final ModoEdicion modo;
@@ -152,10 +157,16 @@ final class ModificarUbicacionState extends Equatable {
   bool get ciudadCambiada => original != null && ciudadId != original!.ciudadId;
   bool get calleCambiada => original != null && _t(calle) != _t(original!.calle);
   bool get numeroCambiado => original != null && _t(numero) != _t(original!.numero);
+  bool get nombreCambiado => original != null && _t(nombre) != _t(original!.nombre);
   bool get puntoCambiado => original != null && punto != original!.coordenadas;
 
   bool get hayCambios =>
-      tipoCambiado || ciudadCambiada || calleCambiada || numeroCambiado || puntoCambiado;
+      tipoCambiado ||
+      ciudadCambiada ||
+      calleCambiada ||
+      numeroCambiado ||
+      nombreCambiado ||
+      puntoCambiado;
 
   /// Cuántos metros se corrió el punto respecto de la ubicación guardada (lo que mide el aviso de
   /// más de 100 m), o `null` si todavía no hay punto.
@@ -166,7 +177,7 @@ final class ModificarUbicacionState extends Equatable {
     return p.distanciaMetrosA(o.coordenadas);
   }
 
-  /// Si el borrador deja a la ubicación con un solo espacio (S17: de edificio a casa o negocio, de
+  /// Si el borrador deja a la ubicación con un solo espacio (S17: de edificio o
   /// negocio a casa; [TipoUbicacion.reduceAUnEspacioHacia]).
   bool get _reduceAUnEspacio {
     final guardado = original?.tipo;
@@ -213,6 +224,7 @@ final class ModificarUbicacionState extends Equatable {
     if (ciudadCambiada) 'la ciudad',
     if (calleCambiada) 'la calle',
     if (numeroCambiado) 'el número',
+    if (nombreCambiado) 'el nombre',
     if (puntoCambiado) 'la posición',
   ];
 
@@ -231,6 +243,7 @@ final class ModificarUbicacionState extends Equatable {
     bool borrarCiudadNombre = false,
     String? calle,
     String? numero,
+    String? nombre,
     Coordenadas? punto,
     ModoEdicion? modo,
     Coordenadas? puntoMover,
@@ -254,6 +267,7 @@ final class ModificarUbicacionState extends Equatable {
     ciudadNombre: borrarCiudadNombre ? null : (ciudadNombre ?? this.ciudadNombre),
     calle: calle ?? this.calle,
     numero: numero ?? this.numero,
+    nombre: nombre ?? this.nombre,
     punto: punto ?? this.punto,
     modo: modo ?? this.modo,
     puntoMover: puntoMover ?? this.puntoMover,
@@ -276,6 +290,7 @@ final class ModificarUbicacionState extends Equatable {
     ciudadNombre,
     calle,
     numero,
+    nombre,
     punto,
     modo,
     puntoMover,
@@ -434,6 +449,7 @@ final class ModificarUbicacionNotifier extends Notifier<ModificarUbicacionState>
         ciudadNombre: nombre,
         calle: ubicacion.calle ?? '',
         numero: ubicacion.numero ?? '',
+        nombre: ubicacion.nombre ?? '',
         punto: ubicacion.coordenadas,
         movimientosCamara: state.movimientosCamara + 1,
       );
@@ -551,6 +567,11 @@ final class ModificarUbicacionNotifier extends Notifier<ModificarUbicacionState>
     state = state.copyWith(numero: texto, borrarFalla: !state.desactualizada);
   }
 
+  void editarNombre(String texto) {
+    if (!_editable) return;
+    state = state.copyWith(nombre: texto, borrarFalla: !state.desactualizada);
+  }
+
   /// «Cambiar»: la ciudad la elige el colportor de la lista de su campaña.
   void elegirCiudad(CiudadCatalogo ciudad) {
     if (!_editable) return;
@@ -598,7 +619,12 @@ final class ModificarUbicacionNotifier extends Notifier<ModificarUbicacionState>
   Future<Failure?> volverAMiUbicacion() async {
     if (state.modo != ModoEdicion.moverPunto || state.guardando) return null;
     final numero = ++_secuenciaGps;
-    final resultado = await ref.read(capturarPosicionGpsUseCaseProvider)(const NoParams());
+    // Con el mapa siguiendo a la colportora (#670) la posición ya es la de ahora, sin otra lectura
+    // ni diálogo: el pin va ahí. Sin seguimiento se lee de nuevo, como siempre.
+    final viva = ref.read(ubicacionColportorProvider).lecturaViva;
+    final Either<Failure, LecturaGps> resultado = viva != null
+        ? Right(viva)
+        : await ref.read(ubicacionColportorProvider.notifier).refrescar();
     if (!ref.mounted || numero != _secuenciaGps || state.modo != ModoEdicion.moverPunto) {
       return null;
     }
@@ -736,6 +762,7 @@ final class ModificarUbicacionNotifier extends Notifier<ModificarUbicacionState>
           ciudadId: state.ciudadId,
           calle: state.calle,
           numero: state.numero,
+          nombre: state.nombre,
           confirmadas: confirmadas,
           justificacionDuplicado: justificacion,
         ),

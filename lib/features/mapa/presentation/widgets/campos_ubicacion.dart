@@ -15,6 +15,14 @@ abstract final class TextosCampos {
   static const ciudadObligatoria = 'CIUDAD · OBLIGATORIA';
   static const calle = 'CALLE · OPCIONAL';
   static const numero = 'NÚMERO';
+
+  /// El nombre opcional del lugar («Nombre ubic.» de Cristian, 24/11): hasta 80 caracteres.
+  static const nombre = 'NOMBRE DEL LUGAR · OPCIONAL';
+  static const nombreSugerencia = 'Ej.: Farmacia Italia';
+
+  /// Lo que dice debajo del campo: es el nombre de un lugar, no de una persona (Ley 18.331: no se escriben
+  /// datos de los clientes).
+  static const nombreAviso = 'Es el nombre del lugar. No pongas nombres ni datos de tus clientes.';
   static const delMapa = 'Del mapa';
   static const editado = 'Editado';
   static const cambiar = 'Cambiar';
@@ -22,10 +30,25 @@ abstract final class TextosCampos {
 }
 
 class SelectorTipoUbicacion extends StatelessWidget {
-  const SelectorTipoUbicacion({super.key, required this.tipo, required this.alElegir});
+  const SelectorTipoUbicacion({
+    super.key,
+    required this.tipo,
+    required this.alElegir,
+    this.conDescripcion = false,
+  });
 
   final TipoUbicacion? tipo;
   final ValueChanged<TipoUbicacion> alElegir;
+
+  /// Cada botón dice qué es debajo de su nombre (N·02 de la vista 41: «Una o varias personas»).
+  final bool conDescripcion;
+
+  /// Lo que dice cada tipo debajo de su nombre (vista 41, N·02).
+  static const descripciones = {
+    TipoUbicacion.casa: 'Una o varias personas',
+    TipoUbicacion.edificio: 'Varios deptos',
+    TipoUbicacion.negocio: 'Un comercio',
+  };
 
   static const _iconos = {
     TipoUbicacion.casa: Icons.home_outlined,
@@ -72,6 +95,7 @@ class SelectorTipoUbicacion extends StatelessWidget {
               icono: _iconos[t]!,
               elegido: tipo == t,
               enFila: enFila,
+              descripcion: conDescripcion ? descripciones[t] : null,
               alTocar: () => alElegir(t),
             ),
         ];
@@ -106,9 +130,13 @@ class _BotonTipo extends StatelessWidget {
     required this.elegido,
     required this.enFila,
     required this.alTocar,
+    this.descripcion,
   });
 
   final String etiqueta;
+
+  /// Qué es, debajo del nombre (vista 41); `null` sin descripción.
+  final String? descripcion;
   final IconData icono;
   final bool elegido;
 
@@ -134,11 +162,23 @@ class _BotonTipo extends StatelessWidget {
         style: estiloEtiqueta(elegido: elegido).copyWith(color: color),
       ),
     );
+    final detalle = descripcion;
+    final textoDescripcion = detalle == null
+        ? null
+        : Text(
+            detalle,
+            textAlign: enFila ? TextAlign.center : TextAlign.start,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.25,
+              color: elegido ? Colors.white.withValues(alpha: 0.85) : ColoresAlta.gris,
+            ),
+          );
     return Semantics(
       button: true,
       selected: elegido,
       inMutuallyExclusiveGroup: true,
-      label: etiqueta,
+      label: detalle == null ? etiqueta : '$etiqueta. $detalle',
       excludeSemantics: true,
       onTap: alTocar,
       child: Material(
@@ -169,16 +209,36 @@ class _BotonTipo extends StatelessWidget {
                             textoEtiqueta,
                           ],
                         ),
+                        if (textoDescripcion != null) ...[
+                          const SizedBox(height: 2),
+                          textoDescripcion,
+                        ],
                       ],
                     )
                   : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisAlignment: textoDescripcion == null
+                          ? MainAxisAlignment.center
+                          : MainAxisAlignment.start,
                       children: [
                         Icon(icono, size: 20, color: color),
                         const SizedBox(width: 8),
                         if (elegido) Icon(Icons.check, size: 14, color: color),
                         if (elegido) const SizedBox(width: 2),
-                        textoEtiqueta,
+                        if (textoDescripcion == null)
+                          textoEtiqueta
+                        else
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  etiqueta,
+                                  style: estiloEtiqueta(elegido: elegido).copyWith(color: color),
+                                ),
+                                textoDescripcion,
+                              ],
+                            ),
+                          ),
                       ],
                     ),
             ),
@@ -344,6 +404,55 @@ class CampoDireccionUbicacion extends StatelessWidget {
             enabledBorder: borde(editado ? ColoresAlta.azul : ColoresAlta.grisBorde),
             focusedBorder: borde(Theme.of(context).colorScheme.primary),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// El campo «Nombre del lugar · opcional» de la ficha de una ubicación (alta y edición): hasta
+/// [Ubicacion.largoMaximoDelNombre] caracteres y, debajo, el aviso de que es el nombre del lugar y no de un
+/// cliente. No lleva insignia («Del mapa» ni «Editado»): lo escribe siempre la persona.
+class CampoNombreUbicacion extends StatelessWidget {
+  const CampoNombreUbicacion({
+    super.key,
+    required this.controlador,
+    required this.alCambiar,
+    required this.accion,
+    this.bloqueado = false,
+    this.claveCampo,
+  });
+
+  final TextEditingController controlador;
+  final ValueChanged<String> alCambiar;
+  final TextInputAction accion;
+
+  /// El campo no recibe teclas (por ejemplo, mientras se guarda): lo que se ve es lo que se guarda.
+  final bool bloqueado;
+
+  /// La clave del `TextField`.
+  final Key? claveCampo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CampoDireccionUbicacion(
+          etiqueta: TextosCampos.nombre,
+          sugerencia: TextosCampos.nombreSugerencia,
+          campo: const CampoDireccion(),
+          controlador: controlador,
+          alCambiar: alCambiar,
+          limite: Ubicacion.largoMaximoDelNombre,
+          accion: accion,
+          bloqueado: bloqueado,
+          claveCampo: claveCampo,
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          TextosCampos.nombreAviso,
+          style: TextStyle(fontSize: 12, color: ColoresAlta.gris),
         ),
       ],
     );

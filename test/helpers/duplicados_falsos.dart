@@ -5,6 +5,7 @@ import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/duplicado_ubicacion.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/espacio.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/espacios_activos.dart';
+import 'package:colportores_mobile/features/mapa/domain/entities/estado_alta_ubicacion.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/estado_casa.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/marcador_mapa.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/resultado_alta_ubicacion.dart';
@@ -14,6 +15,7 @@ import 'package:colportores_mobile/features/mapa/domain/entities/ubicacion.dart'
 import 'package:colportores_mobile/features/mapa/domain/entities/ubicacion_con_resumen.dart';
 import 'package:colportores_mobile/features/mapa/domain/repositories/pares_duplicados_repository.dart';
 import 'package:colportores_mobile/features/mapa/domain/repositories/ubicacion_repository.dart';
+import 'package:colportores_mobile/features/mapa/domain/services/consultor_alta_ubicacion.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/criterio_duplicado_ubicacion.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/encolador_marcar_duplicado.dart';
 import 'package:colportores_mobile/features/mapa/domain/value_objects/area_mapa.dart';
@@ -60,14 +62,43 @@ final class EncoladorMarcarDuplicadoFalso implements EncoladorMarcarDuplicado {
   Object? fallarCon;
   final encolados = <({String duplicadaId, String conservadaId})>[];
 
+  /// El `id` que devuelve cada trabajo encolado: `trabajo-1`, `trabajo-2`…
   @override
-  Future<void> encolarMarcarDuplicado({
+  Future<String> encolarMarcarDuplicado({
     required String duplicadaId,
     required String conservadaId,
   }) async {
     final error = fallarCon;
     if (error != null) throw error;
     encolados.add((duplicadaId: duplicadaId, conservadaId: conservadaId));
+    return 'trabajo-${encolados.length}';
+  }
+}
+
+/// [ConsultorAltaUbicacion] en memoria (HU-UBI-006, «Par local»): [poner] cambia dónde está el alta de
+/// una ubicación y el stream emite de nuevo. Lo que no se pone está en el servidor.
+final class ConsultorAltaUbicacionFalso implements ConsultorAltaUbicacion {
+  ConsultorAltaUbicacionFalso([Map<String, EstadoAltaUbicacion> inicial = const {}])
+    : _actual = {...inicial};
+
+  Map<String, EstadoAltaUbicacion> _actual;
+  final _cambios = StreamController<Map<String, EstadoAltaUbicacion>>.broadcast(sync: true);
+
+  /// Hace que el alta de [id] esté en [estado]; [EstadoAltaUbicacion.enServidor] la saca de la lista.
+  void poner(String id, EstadoAltaUbicacion estado) {
+    _actual = {..._actual};
+    if (estado == EstadoAltaUbicacion.enServidor) {
+      _actual.remove(id);
+    } else {
+      _actual[id] = estado;
+    }
+    _cambios.add(_actual);
+  }
+
+  @override
+  Stream<Map<String, EstadoAltaUbicacion>> observarSinConfirmar() async* {
+    yield _actual;
+    yield* _cambios.stream;
   }
 }
 
@@ -89,6 +120,16 @@ final class DuplicadosEnMemoria {
   final Map<String, EstadoCasa> estados = {};
   Map<String, ParDecidido> decididos = {};
   var ahora = DateTime.utc(2026, 10, 9, 12);
+
+  /// Los pares cuya unión rechazó el servidor (#679), por clave, con el código. Cambiarlo con
+  /// [rechazarUnion].
+  final Map<String, String> unionesRechazadas = {};
+
+  /// El servidor rechazó la unión del par [clave] con [codigo] y quedó separado.
+  void rechazarUnion(String clave, String codigo) {
+    unionesRechazadas[clave] = codigo;
+    _cambios.add(null);
+  }
 
   late final UbicacionRepository ubicacionesRepo;
   late final ParesDuplicadosRepository paresRepo;
@@ -256,6 +297,7 @@ final class _Ubicaciones with UbicacionRepositorySinModificar implements Ubicaci
     Espacio? espacio,
     required OrigenCoordenadas origen,
     CriterioDuplicadoUbicacion? duplicados,
+    String? justificacion,
   }) => throw UnimplementedError();
 
   @override
@@ -275,6 +317,10 @@ final class _Pares implements ParesDuplicadosRepository {
 
   @override
   Stream<Map<String, ParDecidido>> observarDecididos() => _d._decididos();
+
+  @override
+  Stream<Map<String, String>> observarUnionesRechazadas() =>
+      _d._reactivo(() => Map.of(_d.unionesRechazadas));
 
   @override
   Future<Either<Failure, Unit>> decidir(
@@ -302,7 +348,9 @@ List<Override> overridesDuplicados(
   bool conMapa = false,
   FabricaMapaFalsa? mapa,
   SituacionMapa? situacion,
+  ConsultorAltaUbicacion? altas,
 }) => [
+  if (altas != null) consultorAltaUbicacionProvider.overrideWithValue(altas),
   if (conMapa)
     // `overridesAlta` ya sobrescribe el repositorio y el reloj: un provider no se puede sobrescribir
     // dos veces en el mismo contenedor.

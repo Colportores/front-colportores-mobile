@@ -10,12 +10,15 @@ enum TipoUbicacion {
   edificio;
 
   /// S17 (HU-UBI-004): si cambiar de este tipo a [nuevo] deja a la ubicación con un solo espacio
-  /// —el de la casa o el del negocio—: de `EDIFICIO` a `CASA` o `NEGOCIO`, y de `NEGOCIO` a `CASA`.
-  /// Con dos o más espacios activos esos cambios se bloquean; con uno pasan y ese espacio queda
-  /// sin `numero_depto` (decisión de Cristian, 07/10).
+  /// —el de la casa—: de `EDIFICIO` o `NEGOCIO` a `CASA`. Con dos o más espacios activos esos
+  /// cambios se bloquean; con uno pasan y ese espacio queda sin `numero_depto` (decisión de Cristian,
+  /// 07/10).
+  ///
+  /// De `EDIFICIO` a `NEGOCIO` ya no reduce nada: el negocio es como un edificio en toda la app y un
+  /// edificio con varios deptos pasa a negocio sin perder ninguno, cada uno con su número (decisión de
+  /// Cristian, 09/11, «Negocio mapa»).
   bool reduceAUnEspacioHacia(TipoUbicacion nuevo) => switch ((this, nuevo)) {
-    (TipoUbicacion.edificio, TipoUbicacion.casa || TipoUbicacion.negocio) => true,
-    (TipoUbicacion.negocio, TipoUbicacion.casa) => true,
+    (TipoUbicacion.edificio || TipoUbicacion.negocio, TipoUbicacion.casa) => true,
     _ => false,
   };
 }
@@ -35,6 +38,7 @@ class Ubicacion extends Equatable {
     required this.tipo,
     this.calle,
     this.numero,
+    this.nombre,
     required this.lat,
     required this.lon,
     required this.ciudadId,
@@ -54,6 +58,14 @@ class Ubicacion extends Equatable {
   /// Opcional (R-UB02). Texto: en la práctica aparece "1234 bis" o "S/N".
   final String? numero;
 
+  /// Nombre opcional del lugar, por ejemplo «Farmacia Italia» (backend-supabase 0206, «Nombre ubic.» de Cristian,
+  /// 24/11): de 1 a [largoMaximoDelNombre] caracteres sin espacios en los extremos, o `null`. Nombra un lugar, no
+  /// a una persona: no es para datos de clientes. Sube y baja con el sync como el resto de la fila.
+  final String? nombre;
+
+  /// Cuántos caracteres admite el [nombre] (el `CHECK` de la columna en el servidor).
+  static const largoMaximoDelNombre = 80;
+
   final double lat;
   final double lon;
 
@@ -71,5 +83,16 @@ class Ubicacion extends Equatable {
   bool get estaBorrada => auditoria.estaBorrada;
 
   @override
-  List<Object?> get props => [id, tipo, calle, numero, lat, lon, ciudadId, zonaId, auditoria];
+  List<Object?> get props => [
+    id,
+    tipo,
+    calle,
+    numero,
+    nombre,
+    lat,
+    lon,
+    ciudadId,
+    zonaId,
+    auditoria,
+  ];
 }

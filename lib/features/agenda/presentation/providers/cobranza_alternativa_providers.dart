@@ -7,8 +7,10 @@ import '../../domain/entities/destino_de_cobranza.dart';
 import '../../domain/repositories/cobranzas_en_otra_ubicacion_repository.dart';
 import '../../domain/usecases/observar_destino_de_cobranza_use_case.dart';
 
-// Cableado de HU-VIS-006 (agendar una cobranza en la ubicación alternativa), sin pantalla: la vista 22
-// que la dibuja no está en `disenio-vistas/` (docs/vistas-por-sprint.md: «Sin artboard / falta»).
+// Cableado de HU-VIS-006 (agendar una cobranza en la ubicación alternativa; vista 22, grupos B, C y D).
+// Las pantallas de agendar y modificar leen dónde cobrar con `ubicacionAlternativaProvider` (la misma
+// lectura de la ficha) y la arman con `DondeCobrar`; [destinoDeCobranzaProvider] es esa lectura ya
+// resuelta a un destino, para quien no dibuja la tarjeta.
 
 /// Riverpod 3 reintenta 10 veces lo que falla: la pantalla muestra el error enseguida y el
 /// «Reintentar» es de quien lo toca.
@@ -34,7 +36,8 @@ final cobranzasEnOtraUbicacionRepositoryProvider = Provider<CobranzasEnOtraUbica
 });
 
 /// Los ids de las ubicaciones cuyo marcador lleva el indicador «cobranza pendiente proveniente de
-/// otra ubicación» (HU-VIS-006). El marcador todavía no lo dibuja: falta el diseño.
+/// otra ubicación» (HU-VIS-006). El marcador no cambia (decidido el 10/11 en el canvas, vista 22D): es
+/// el de cualquier cobranza pendiente y lo dice la hoja de esa ubicación («De otra casa»).
 final ubicacionesConCobranzaDeOtraProvider = StreamProvider.autoDispose.family<Set<String>, String>(
   (ref, colportorId) => ref
       .watch(cobranzasEnOtraUbicacionRepositoryProvider)

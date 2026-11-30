@@ -57,15 +57,15 @@ final class HistorialNotificacionesRepositoryImpl implements HistorialNotificaci
       });
 
   @override
-  Future<Either<Failure, Unit>> marcarTodasLeidas({required DateTime ahora}) =>
+  Future<Either<Failure, Unit>> marcarTodasLeidas({required DateTime ahora, Set<String>? ids}) =>
       _correr('NOTIF_LEER_TODAS', const {}, () async {
-        await _local.marcarTodasLeidas(ahora: ahora);
+        await _local.marcarTodasLeidas(ahora: ahora, ids: ids);
         return unit;
       });
 
   @override
-  Future<Either<Failure, int>> borrarTodas({DateTime? hasta}) =>
-      _correr('NOTIF_BORRAR_TODAS', const {}, () => _local.borrarTodas(hasta: hasta));
+  Future<Either<Failure, int>> borrarTodas({Set<String>? ids}) =>
+      _correr('NOTIF_BORRAR_TODAS', const {}, () => _local.borrarTodas(ids: ids));
 
   @override
   Future<Either<Failure, int>> purgarVencidas({required DateTime ahora}) =>

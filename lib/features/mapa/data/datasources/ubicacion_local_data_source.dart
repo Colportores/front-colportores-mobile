@@ -18,15 +18,37 @@ typedef UnionLocal = ({
   bool conservadaPasoAEdificio,
 });
 
+/// Una unión de duplicados que `UbicacionLocalDataSourceDrift.deshacerUnionesRechazadas` deshizo
+/// porque el servidor rechazó su trabajo con [codigo] (#679). [sinVolver] cuenta lo que no volvió a
+/// su lugar porque ya no estaba donde lo dejó la unión (se movió después).
+final class UnionDeshecha {
+  const UnionDeshecha({
+    required this.conservadaId,
+    required this.duplicadaId,
+    required this.codigo,
+    required this.duplicadaReactivada,
+    required this.conservadaVolvioACasa,
+    required this.sinVolver,
+  });
+
+  final String conservadaId;
+  final String duplicadaId;
+  final String codigo;
+  final bool duplicadaReactivada;
+  final bool conservadaVolvioACasa;
+  final int sinVolver;
+}
+
 /// Una ubicación con la cantidad de espacios sin baja que tiene, el color de su fila de
 /// `house_status` (`null` si no tiene: la casa es «Sin visita») y, si está de baja, el motivo con que
-/// se dio de baja (`audit_log` local), para la lista y el mapa (HU-UBI-002, HU-UBI-003, HU-UBI-005,
-/// HU-VIS-005).
+/// se dio de baja (`audit_log` local) y la hora de su próxima entrevista agendada (`null` si no tiene),
+/// para la lista y el mapa (HU-UBI-002, HU-UBI-003, HU-UBI-005, HU-VIS-005, #491).
 typedef UbicacionConEspacios = ({
   UbicacionModel ubicacion,
   int cantidadEspacios,
   ColorHouseStatus? color,
   String? motivoBaja,
+  DateTime? proximaEntrevista,
 });
 
 /// Persistencia local de las ubicaciones y sus espacios.
@@ -42,10 +64,14 @@ abstract interface class UbicacionLocalDataSource {
   /// - Si llega [duplicados] y hay candidatas, no escribe nada y lanza
   ///   [UbicacionDuplicadaException].
   /// - Si el encolado falla, la transacción se revierte y la excepción sale tal cual.
+  /// - Si llega [justificacion] (el texto de «Crear igual»), se guarda en el `audit_log` local
+  ///   (`ubicacion_crear_igual`) con el `id` de la ubicación, **en la misma transacción** y solo si
+  ///   la inserta (no si ya estaba ni si frena por duplicados). No va a la cola de sync.
   Future<InsercionUbicacion> insertar(
     UbicacionModel ubicacion, {
     EspacioModel? espacio,
     CriterioDuplicadoUbicacion? duplicados,
+    String? justificacion,
   });
 
   /// La ubicación [id] (con baja o sin ella) o `null` si no está.
@@ -86,12 +112,16 @@ abstract interface class UbicacionLocalDataSource {
   /// - Si llega [duplicados] y hay candidatas (que nunca incluyen a la misma ubicación): no
   ///   escribe y lanza [UbicacionDuplicadaException].
   /// - Si el encolado falla, la transacción se revierte y la excepción sale tal cual.
+  /// - Si llega [justificacion] («Crear igual» de la edición), se guarda en el `audit_log` local
+  ///   (`ubicacion_crear_igual`) con el `id` de la ubicación y el `updated_at` nuevo, en la misma
+  ///   transacción y solo si escribe. No va a la cola de sync.
   Future<UbicacionModel> actualizar(
     UbicacionModel nueva, {
     required DateTime baseUpdatedAt,
     CriterioDuplicadoUbicacion? duplicados,
     bool reduceAUnEspacio = false,
     EspacioModel? espacioSiNoTiene,
+    String? justificacion,
   });
 
   /// Pone o saca la baja de la ubicación [id] (`deleted_at` = [deletedAt], `null` reactiva), con
@@ -136,8 +166,12 @@ abstract interface class UbicacionLocalDataSource {
   /// `UbicacionRepository.unirDuplicada`.
   ///
   /// Lanza [UbicacionInexistenteException] si falta una de las dos y [ConservadaDeBajaException] si
-  /// la conservada está de baja. Lo que lance el encolado (no hay motor de sync, #178) revierte la
-  /// transacción entera.
+  /// la conservada está de baja. Si el alta de alguna está viajando, [AltaSubiendoException]; si se
+  /// pide conservar la que solo está en el teléfono teniendo la otra en el servidor,
+  /// [ConservadaSoloEnTelefonoException]. Lo que lance el encolado revierte la transacción entera.
+  ///
+  /// **«Par local»** (alguna de las dos no está en el servidor): se hace en el teléfono y no se encola
+  /// el trabajo «marcar como duplicado» (contrato del motor, §6.2).
   Future<UnionLocal> unirDuplicada(
     String conservadaId,
     String duplicadaId, {
@@ -199,7 +233,7 @@ final class UbicacionCambioException implements Exception {
   String toString() => 'UbicacionCambioException';
 }
 
-/// Se quiso reducir una ubicación a un solo espacio (de `EDIFICIO` a `CASA` o `NEGOCIO`, o de
+/// Se quiso reducir una ubicación a un solo espacio (de `EDIFICIO` a `CASA`, o de
 /// `NEGOCIO` a `CASA`) teniendo [cantidad] espacios activos (dos o más, S17); el repositorio la
 /// traduce a `FailureUbicacionConEspacios`.
 final class UbicacionConEspaciosException implements Exception {
@@ -232,4 +266,24 @@ final class ConservadaDeBajaException implements Exception {
 
   @override
   String toString() => 'ConservadaDeBajaException';
+}
+
+/// Al marcar un duplicado, el alta de alguna de las dos está viajando (`IN_FLIGHT`): no se sabe si el
+/// servidor la va a aceptar, así que la unión espera su respuesta (HU-UBI-006, «Par local»; contrato
+/// del motor, §6.2). No cambia nada.
+final class AltaSubiendoException implements Exception {
+  const AltaSubiendoException();
+
+  @override
+  String toString() => 'AltaSubiendoException';
+}
+
+/// Al marcar un duplicado, se pidió conservar la que solo está en el teléfono teniendo la otra en el
+/// servidor (HU-UBI-006, «Par local»): no puede subir mientras la otra esté viva (D1). La vista 10
+/// no lo ofrece; esto es la guarda si el par cambió mientras corría la espera de «Deshacer».
+final class ConservadaSoloEnTelefonoException implements Exception {
+  const ConservadaSoloEnTelefonoException();
+
+  @override
+  String toString() => 'ConservadaSoloEnTelefonoException';
 }

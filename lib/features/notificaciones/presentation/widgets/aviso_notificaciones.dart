@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/colores_colportaje.dart';
 
+/// Cuál de las dos horas de la pantalla es: la del aviso de cuotas (en AVISOS) o la del aviso de las
+/// visitas de mañana (en RECORDATORIOS).
+enum HoraDeAviso { cuotas, visitasDeManana }
+
 /// Los textos de la vista 24, grupo A (permiso de notificaciones, HU-NOT-001).
 ///
 /// Salen del canvas (`24 Notificaciones.dc.html`, 24A·01 a 24A·06) salvo los marcados «propuesta»:
@@ -24,9 +28,10 @@ abstract final class TextosNotificaciones {
   /// Lo mismo, pero desde Configuración, donde no hay «Ahora no». Propuesta.
   static const activarFallo = 'No pudimos pedir el permiso. Probá de nuevo.';
 
-  /// 24A·03. El texto es el de la HU; el canvas dice «Las notificaciones están apagadas. Podés
-  /// activarlas en configuración.» y la diferencia va en el PR (manda la HU).
-  static const avisoApagadas = 'Notificaciones desactivadas. Activá en Configuración.';
+  /// 24A·03. El texto es el del canvas (decisión del orquestador, 26/10, P4: gana el canvas
+  /// aprobado); la HU decía «Notificaciones desactivadas. Activá en Configuración.».
+  static const avisoApagadas =
+      'Las notificaciones están apagadas. Podés activarlas en configuración.';
   static const avisoIrAConfiguracion = 'Ir a configuración';
   static const avisoCerrar = 'Cerrar aviso';
 
@@ -43,9 +48,11 @@ abstract final class TextosNotificaciones {
   static const abrirAjustes = 'Abrir ajustes del teléfono';
 
   /// Cuando el teléfono no pudo abrir la pantalla de ajustes. Propuesta: el canvas no lo dibuja.
+  /// Sin el nombre de la app (decisión del orquestador, 26/10, P3): el teléfono la muestra como
+  /// «colportores_mobile» y nombrarla con otra palabra mentiría.
   static const ajustesNoAbren =
-      'No pudimos abrir los ajustes. Buscá «Colportaje» en los ajustes del teléfono, en '
-      'Notificaciones.';
+      'No pudimos abrir los ajustes. Abrí los ajustes del teléfono, buscá esta app y activá las '
+      'notificaciones.';
 
   /// 24B·04: Configuración › Notificaciones con el permiso del teléfono sin pedir.
   static const apagadas =
@@ -55,6 +62,19 @@ abstract final class TextosNotificaciones {
   /// No se pudo leer el estado. Propuesta.
   static const errorAlLeer = 'No pudimos revisar las notificaciones.';
   static const reintentar = 'Reintentar';
+
+  /// «Aviso exacto» (HU-NOT-002, #510): el permiso «Alarmas y recordatorios» de Android está apagado.
+  /// El texto y «Abrir ajustes» son los propuestos en el issue; el canvas no los dibuja.
+  static const alarmasApagadas =
+      'Los recordatorios pueden llegar tarde. Activá «Alarmas y recordatorios» para que suenen a la '
+      'hora justa.';
+  static const alarmasAbrirAjustes = 'Abrir ajustes';
+
+  /// Cuando el teléfono no pudo abrir esa pantalla. Propuesta: el canvas no la dibuja. Como
+  /// [ajustesNoAbren], sin el nombre de la app.
+  static const alarmasAjustesNoAbren =
+      'No pudimos abrir los ajustes. Abrí los ajustes del teléfono, buscá esta app y activá '
+      '«Alarmas y recordatorios».';
 
   static const filaConfiguracion = 'Notificaciones';
 
@@ -77,6 +97,12 @@ abstract final class TextosNotificaciones {
   static const errorAlGuardar =
       'No pudimos guardar el cambio. El interruptor volvió a como estaba.';
 
+  /// 24B·06 cuando todavía no bajó la fila de preferencias de la persona (decisión del 26/11, mapa §2, a la
+  /// espera de la respuesta de Cristian a «Avisos antes»): «Reintentar» funciona cuando termine la
+  /// sincronización.
+  static const errorAlGuardarSinBajar =
+      'Todavía no recibimos tus preferencias de avisos. Cuando termine la sincronización, probá de nuevo.';
+
   /// 24B·06 cuando lo que no se guardó es la anticipación, o más de un cambio (decidido el 27/10, mapa
   /// §2: el aviso dice lo que volvió; «Reintentar» repite todo).
   static const errorAlGuardarVarios = 'No pudimos guardar los cambios. Volvieron a como estaban.';
@@ -94,6 +120,40 @@ abstract final class TextosNotificaciones {
 
   /// No se pudieron leer las preferencias. Propuesta: el canvas no lo dibuja.
   static const errorAlLeerPreferencias = 'No pudimos leer tus preferencias de recordatorios.';
+
+  // Vista 24, grupo B, sección AVISOS (HU-NOT-004, #516). Los nombres salen del canvas 24B·01; sin
+  // «Promociones» (decisión de Cristian, 04/11). Los textos de la hora y de los errores son propuestas.
+  static const seccionAvisos = 'AVISOS';
+  static const avisoPedidos = 'Pedidos';
+  static const avisoTickets = 'Tickets';
+  static const avisoCuotas = 'Cuotas';
+  static const avisoAsignaciones = 'Asignaciones';
+  static const avisoAsignacionesDetalle = 'Zona y campaña';
+
+  /// La hora de «Tenés una cuota por cobrar» (por defecto 09:00), debajo del interruptor de Cuotas.
+  static const horaCuotaTitulo = 'Hora del aviso';
+  static const horaCuotaDetalle = 'Cuándo te avisamos de las cuotas por cobrar';
+
+  /// La hora de «Mañana tenés visitas» (por defecto 20:00), debajo de la anticipación.
+  static const horaAgendaTitulo = 'Aviso de las visitas de mañana';
+  static const horaAgendaDetalle = 'A esta hora te avisamos de lo que tenés agendado para mañana';
+
+  /// La ayuda del selector de hora del sistema.
+  static const horaElegirAyuda = 'Hora del aviso';
+
+  /// Lo que se lee en voz alta de la hora: «09:00, tocá para cambiarla».
+  static String horaValorAccesible(String hora) => '$hora, tocá para cambiarla';
+
+  /// 24B·06 cuando lo que no se guardó es la hora de un aviso: dice cuál (hay dos horas en la
+  /// pantalla, una arriba y otra abajo, y la persona tiene que saber cuál volvió a como estaba).
+  static String errorAlGuardarHora(HoraDeAviso hora) => switch (hora) {
+    HoraDeAviso.cuotas => 'No pudimos guardar la hora del aviso de cuotas. Volvió a como estaba.',
+    HoraDeAviso.visitasDeManana =>
+      'No pudimos guardar la hora del aviso de las visitas de mañana. Volvió a como estaba.',
+  };
+
+  /// No se pudieron leer los avisos del servidor.
+  static const errorAlLeerAvisos = 'No pudimos leer tus avisos.';
 }
 
 enum TonoAviso { info, advertencia, error }

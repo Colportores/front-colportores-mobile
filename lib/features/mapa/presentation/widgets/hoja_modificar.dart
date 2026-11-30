@@ -78,12 +78,12 @@ abstract final class TextosModificar {
   static const abrirDeNuevo = 'Abrir de nuevo';
 
   /// S17, decisión de Cristian del 07/10: «El departamento 3B queda como el espacio de la casa,
-  /// sin número.» (o «del negocio»). Solo informa; la pone el cambio de tipo a Casa o Negocio con
-  /// un único depto que tiene número.
-  static String deptoSinNumero(String numeroDepto, TipoUbicacion tipoNuevo) {
-    final lugar = tipoNuevo == TipoUbicacion.negocio ? 'del negocio' : 'de la casa';
-    return 'El departamento $numeroDepto queda como el espacio $lugar, sin número.';
-  }
+  /// sin número.» Solo informa; la pone el cambio de tipo a Casa con un único depto que tiene número.
+  ///
+  /// Solo al pasar de Edificio a Casa: un negocio es como un edificio y el depto conserva su número
+  /// (P1 de `452-rev-261111-1650`, por «Negocio mapa» del 09/11).
+  static String deptoSinNumero(String numeroDepto) =>
+      'El departamento $numeroDepto queda como el espacio de la casa, sin número.';
 
   /// «2 espacios», «1 espacio», «Sin espacios».
   static String espacios(int n) => switch (n) {
@@ -113,7 +113,7 @@ String mensajeFallaEdicion(Failure falla) => switch (falla) {
 /// «Dar de baja».
 ///
 /// - «Guardar cambios» se habilita recién cuando hay un cambio; los campos cambiados dicen «Editado».
-/// - Pasar a un solo espacio (de edificio a casa o negocio, de negocio a casa) con dos o más
+/// - Pasar a un solo espacio (de edificio o de negocio a casa; de edificio a negocio ya no, decisión del 09/11) con dos o más
 ///   espacios no se puede (S17): el aviso lo dice y el botón queda sin efecto. Con un solo depto sí,
 ///   sin paso de más: el depto pasa a ser el espacio de la casa o del negocio y, si tenía número,
 ///   una línea informativa avisa que queda sin número. El aviso de bloqueo y esa línea se llevan a
@@ -155,6 +155,7 @@ class HojaModificarDatos extends ConsumerStatefulWidget {
 class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
   late final TextEditingController _calle;
   late final TextEditingController _numero;
+  late final TextEditingController _nombre;
 
   /// El aviso de falla: cuando aparece se lleva a la vista, arriba del botón fijo.
   final _claveFalla = GlobalKey();
@@ -181,6 +182,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
     final estado = ref.read(modificarUbicacionProvider(widget.parametros));
     _calle = TextEditingController(text: estado.calle);
     _numero = TextEditingController(text: estado.numero);
+    _nombre = TextEditingController(text: estado.nombre);
     // Al volver de «Mover el punto» la hoja se arma de nuevo con el aviso de tipo (bloqueo por
     // espacios o depto sin número) ya en pantalla: `ref.listen` solo ve cambios, no lo que ya estaba.
     // Se lo lleva a la vista, arriba del botón fijo, y no queda abajo del borde.
@@ -238,6 +240,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
   void dispose() {
     _calle.dispose();
     _numero.dispose();
+    _nombre.dispose();
     super.dispose();
   }
 
@@ -269,6 +272,9 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
     });
     ref.listen(proveedor.select((s) => s.numero), (_, n) {
       if (n != _numero.text) _numero.text = n;
+    });
+    ref.listen(proveedor.select((s) => s.nombre), (_, n) {
+      if (n != _nombre.text) _nombre.text = n;
     });
     ref.listen(proveedor.select((s) => s.falla), (anterior, nueva) {
       if (nueva == null || nueva == anterior) return;
@@ -345,7 +351,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
                     key: _claveAvisoTipo,
                     color: ColoresAlta.gris,
                     glyph: 'i',
-                    texto: TextosModificar.deptoSinNumero(deptoSinNumero, estado.tipo!),
+                    texto: TextosModificar.deptoSinNumero(deptoSinNumero),
                   ),
                 ],
                 const SizedBox(height: 14),
@@ -388,12 +394,19 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
                         controlador: _numero,
                         alCambiar: _notificador.editarNumero,
                         limite: 20,
-                        accion: TextInputAction.done,
+                        accion: TextInputAction.next,
                         bloqueado: estado.guardando,
                         claveCampo: _claveCampo,
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 14),
+                CampoNombreUbicacion(
+                  controlador: _nombre,
+                  alCambiar: _notificador.editarNombre,
+                  accion: TextInputAction.done,
+                  bloqueado: estado.guardando,
                 ),
                 if (mostrarFalla) ...[
                   const SizedBox(height: 14),
@@ -476,28 +489,86 @@ class _Encabezado extends ConsumerWidget {
       if (espacios != null) TextosModificar.espacios(espacios!),
       TextosModificar.creada(original.auditoria.createdAt, ahora),
     ].join(' · ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            FormatoUbicaciones.direccion(original),
-            style: const TextStyle(
-              fontFamily: 'SourceSerif4',
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
+    return _SinPisarCerrar(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              FormatoUbicaciones.direccion(original),
+              style: const TextStyle(
+                fontFamily: 'SourceSerif4',
+                fontSize: 22,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          resumen,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: ColoresAlta.gris, fontSize: 13),
-        ),
-      ],
+          const SizedBox(height: 2),
+          Text(
+            resumen,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: ColoresAlta.gris, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Corre el encabezado a la derecha de «Cerrar» cuando quedaría debajo de él (#540, QA).
+///
+/// «Cerrar» (48 dp, a 14 dp del borde izquierdo y a `barra + 8` dp de arriba) va sobre el mapa y por
+/// encima de la hoja (canvas 07·01). Con el teclado arriba, el texto grande y una barra de estado alta
+/// (320×568, barra de 48 dp) el mapa mide menos que eso y la hoja empieza más arriba que el borde de
+/// abajo de «Cerrar»: el botón tapa el comienzo de «Av. Italia 1234». En ese caso, y solo en ese, el
+/// encabezado deja libre el ancho de «Cerrar» (más 8 dp de aire); «Cerrar» no se mueve.
+class _SinPisarCerrar extends StatefulWidget {
+  const _SinPisarCerrar({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SinPisarCerrar> createState() => _SinPisarCerrarState();
+}
+
+class _SinPisarCerrarState extends State<_SinPisarCerrar> {
+  /// El origen de la hoja (sin el relleno de acá): su posición no depende de [_izquierda].
+  final _origen = GlobalKey();
+
+  /// Cuánto se corre el encabezado a la derecha; 0 si «Cerrar» no lo tapa.
+  double _izquierda = 0;
+
+  /// Borde derecho de «Cerrar» (14 + 48) más 8 dp de aire.
+  static const _libreAIzquierda = 14.0 + 48 + 8;
+
+  void _medir() {
+    if (!mounted) return;
+    final caja = _origen.currentContext?.findRenderObject();
+    if (caja is! RenderBox || !caja.attached || !caja.hasSize) return;
+    // Con la hoja desplazada el encabezado sube y se esconde debajo del borde de la hoja: no se mide, se
+    // queda con lo que se decidió con la hoja en su lugar.
+    if ((Scrollable.maybeOf(context)?.position.pixels ?? 0) > 0.5) return;
+    final origen = caja.localToGlobal(Offset.zero);
+    // Menos de 2 dp de roce no cuenta: es el borde de la caja, no el texto (barra de 24 dp: 0,4 dp).
+    final abajoDeCerrar = MediaQuery.paddingOf(context).top + 8 + 48 - 2;
+    final nueva = origen.dy < abajoDeCerrar
+        ? (_libreAIzquierda - origen.dx).clamp(0.0, 200.0)
+        : 0.0;
+    if ((nueva - _izquierda).abs() > 0.5) setState(() => _izquierda = nueva);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _medir());
+    return ConstrainedBox(
+      key: _origen,
+      constraints: const BoxConstraints(),
+      child: Padding(
+        padding: EdgeInsets.only(left: _izquierda),
+        child: widget.child,
+      ),
     );
   }
 }

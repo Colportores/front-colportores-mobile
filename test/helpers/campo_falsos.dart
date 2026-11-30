@@ -32,6 +32,7 @@ Future<void> sembrarUbicacion(
   double lon = -56.16,
   String? calle,
   String? numero,
+  String ciudadId = 'ciu-1',
   DateTime? borrada,
 }) => db
     .into(db.ubicaciones)
@@ -43,7 +44,7 @@ Future<void> sembrarUbicacion(
         numero: Value(numero),
         lat: lat,
         lon: lon,
-        ciudadId: 'ciu-1',
+        ciudadId: ciudadId,
         createdAt: t0,
         updatedAt: t0,
         deletedAt: Value(borrada),
@@ -90,12 +91,37 @@ Future<void> sembrarVinculo(
       ),
     );
 
+/// Una jornada del colportor `col-1` (por defecto `jor-1`): las visitas con `jornada_id` la exigen en
+/// el teléfono (la FK de `visita.jornada_id`).
+Future<void> sembrarJornada(AppDatabase db, {String id = 'jor-1', DateTime? borrada}) => db
+    .into(db.jornadas)
+    .insert(
+      JornadasCompanion.insert(
+        id: id,
+        colportorId: 'col-1',
+        inicio: t0,
+        createdAt: t0,
+        updatedAt: t0,
+        deletedAt: Value(borrada),
+      ),
+    );
+
 /// Una casa con un espacio y una persona: `ub-1` → `esp-1` → `ep-1`.
 Future<void> sembrarCasa(AppDatabase db) async {
   await sembrarUbicacion(db);
   await sembrarEspacio(db);
   await sembrarVinculo(db);
 }
+
+/// Fija [ubicacionId] como la ubicación alternativa de cobranza del vínculo [vinculoId] (HU-UBI-013): la
+/// agenda de una cobranza con esa alternativa solo se acepta si es la vigente de la persona (HU-VIS-006).
+Future<void> ponerAlternativaDelVinculo(
+  AppDatabase db,
+  String? ubicacionId, {
+  String vinculoId = 'ep-1',
+}) => (db.update(db.espacioPersonas)..where((v) => v.id.equals(vinculoId))).write(
+  EspacioPersonasCompanion(ubicacionCobranzaAltId: Value(ubicacionId)),
+);
 
 /// Un edificio con dos deptos y una persona en cada uno: `ub-1` → `esp-1`/`esp-2` → `ep-1`/`ep-2`.
 Future<void> sembrarEdificio(AppDatabase db) async {
@@ -118,18 +144,23 @@ Agenda agendaDe(
   bool esEstricta = false,
   String? slot,
   String? ubicacionAlt,
+  String? ventaId,
+  String? entregaId,
+  DateTime? fecha,
 }) => Agenda(
   id: id,
   espacioId: espacio,
   espacioPersonaId: vinculo,
   tipo: tipo,
-  fechaProgramada: DateTime.utc(2026, 10, 25, 14),
+  fechaProgramada: fecha ?? DateTime.utc(2026, 10, 25, 14),
   slotCodigo: slot,
   esEstricta: esEstricta,
   ubicacionAltId: ubicacionAlt,
   estado: estado,
   colportorId: 'col-1',
   visitaId: visitaId,
+  ventaId: ventaId,
+  entregaId: entregaId,
   auditoria: auditoriaDe(creada: creada, borrada: borrada),
 );
 

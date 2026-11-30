@@ -10,14 +10,15 @@ abstract final class FormatoUbicaciones {
   };
 
   /// «12 m», o «1,2 km» desde el kilómetro. Nunca «0 m»: lo que está a menos de 1 m se ve como «1 m».
+  /// Nunca «1000 m»: lo que redondea a 1000 m (desde 999,5) ya es «1,0 km».
   /// Entre el número y la unidad va un espacio duro ([espacioDuro]): en un renglón angosto la unidad
   /// no queda sola.
   static String distancia(double metros) {
     if (!metros.isFinite || metros < 0) return '';
-    if (metros >= 1000) {
+    final redondeado = metros.round();
+    if (redondeado >= 1000) {
       return '${(metros / 1000).toStringAsFixed(1).replaceAll('.', ',')}${espacioDuro}km';
     }
-    final redondeado = metros.round();
     return '${redondeado < 1 ? 1 : redondeado}${espacioDuro}m';
   }
 
@@ -53,6 +54,21 @@ abstract final class FormatoUbicaciones {
         if (p != null && p.trim().isNotEmpty) p.trim(),
     ];
     return partes.join(' ');
+  }
+
+  /// Cómo se llama una ubicación donde hoy va la dirección sola (la tarjeta de la alternativa, vista 22A):
+  /// su nombre («Farmacia Italia», «Nombre ubic.» de Cristian, 24/11) si lo tiene y, si no, la dirección.
+  static String titulo(Ubicacion u) {
+    final nombre = u.nombre?.trim();
+    return nombre == null || nombre.isEmpty ? direccion(u) : nombre;
+  }
+
+  /// Lo que va debajo del [titulo]: con nombre, «Av. Italia 2810 · Negocio» (la dirección y el tipo); sin
+  /// nombre, solo el tipo, porque la dirección ya es el título.
+  static String detalleDelTitulo(Ubicacion u) {
+    final nombre = u.nombre?.trim();
+    if (nombre == null || nombre.isEmpty) return tipo(u.tipo);
+    return '${direccion(u)} · ${tipo(u.tipo)}';
   }
 
   /// La dirección que nombran los avisos de una unión: la de la ubicación que se conserva; si no tiene

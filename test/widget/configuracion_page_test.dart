@@ -3,7 +3,11 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/app.dart';
+import 'package:colportores_mobile/core/database/database_providers.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
+import 'package:colportores_mobile/core/notificaciones/fakes/push_remotas_en_memoria.dart';
+import 'package:colportores_mobile/core/notificaciones/notificaciones_providers.dart';
+import 'package:colportores_mobile/core/sync/sync_providers.dart';
 import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/estado_cuenta_local_data_source.dart';
@@ -27,6 +31,11 @@ import 'package:colportores_mobile/features/configuracion/presentation/providers
 import 'package:colportores_mobile/features/configuracion/presentation/providers/nombre_cuenta_provider.dart';
 import 'package:colportores_mobile/features/configuracion/presentation/widgets/hoja_cerrar_sesion.dart';
 import 'package:colportores_mobile/features/inicio/presentation/pages/inicio_page.dart';
+import 'package:colportores_mobile/features/notificaciones/presentation/providers/push_remotas_providers.dart';
+import 'package:colportores_mobile/features/respaldo/domain/entities/estado_respaldo_drive.dart';
+import 'package:colportores_mobile/features/respaldo/domain/services/servicio_respaldo.dart';
+import 'package:colportores_mobile/features/respaldo/presentation/providers/respaldo_automatico_providers.dart';
+import 'package:colportores_mobile/features/respaldo/presentation/providers/respaldo_drive_providers.dart';
 import 'package:colportores_mobile/features/tiles/domain/entities/paquete_tiles.dart';
 import 'package:colportores_mobile/features/tiles/presentation/providers/mapas_offline_providers.dart';
 import 'package:colportores_mobile/features/tiles/presentation/providers/tiles_providers.dart';
@@ -36,9 +45,33 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sync_engine/sync_engine.dart'
+    show
+        BackupEntry,
+        BackupService,
+        JobState,
+        Op,
+        PullDelta,
+        PushBatch,
+        PushResult,
+        SpecRegistry,
+        SyncEngine,
+        SyncSpec;
+import 'package:sync_engine/testing.dart'
+    show
+        FakeArchive,
+        FakeCrypto,
+        FakeSnapshot,
+        FakeSyncTransport,
+        InMemoryJobStore,
+        InMemoryLocalStore;
 
+import '../helpers/auditoria_push_en_memoria.dart';
+import '../helpers/datos_locales_de_push_en_memoria.dart';
 import '../helpers/db_local_repository_en_memoria.dart';
+import '../helpers/historial_notificaciones_falsos.dart';
 import '../helpers/mapa_descargas_arnes.dart';
+import '../helpers/respaldo_drive_falsos.dart';
 import '../helpers/tiles_falsos.dart';
 
 const _resumenBase = ResumenDatosLocales(
@@ -57,10 +90,14 @@ final class _DatosLocalesFake implements DatosLocalesRepository {
   Completer<void>? demoraBorrado;
   final List<bool> borrados = [];
 
+  int llamadasResumen = 0;
+
   @override
   Future<Either<Failure, ResumenDatosLocales>> resumen() async {
+    llamadasResumen++;
+    final respuesta = respuestaResumen;
     await demoraResumen?.future;
-    return respuestaResumen;
+    return respuesta;
   }
 
   @override
@@ -101,6 +138,85 @@ final class _LocalQueNoBorra implements AuthLocalDataSource {
     _sesion = null;
   }
 }
+
+/// Backend en memoria cuyas llamadas esperan a que el test las suelte: un ciclo de sync "en vuelo".
+final class _TransporteQueSeTraba extends FakeSyncTransport {
+  final Completer<void> compuerta = Completer<void>();
+
+  /// Cuántas llamadas (push o pull) llegaron a la compuerta.
+  int llamadas = 0;
+
+  @override
+  Future<PushResult> push(PushBatch batch) async {
+    llamadas++;
+    await compuerta.future;
+    return super.push(batch);
+  }
+
+  @override
+  Future<PullDelta> pull({required List<String> entities, String? watermark, int? limit}) async {
+    llamadas++;
+    await compuerta.future;
+    return super.pull(entities: entities, watermark: watermark, limit: limit);
+  }
+}
+
+/// Backend en memoria que **aplica** el primer lote y cuya respuesta no llega hasta que el test la
+/// suelta: la señal se corta justo después de que el servidor guardó la operación, y el teléfono no
+/// se entera.
+final class _TransporteQuePierdeLaPrimeraRespuesta extends FakeSyncTransport {
+  final Completer<void> respuesta = Completer<void>();
+  int _lotes = 0;
+
+  @override
+  Future<PushResult> push(PushBatch batch) async {
+    final resultado = await super.push(batch);
+    if (++_lotes == 1) await respuesta.future;
+    return resultado;
+  }
+}
+
+/// Un Drive remoto cuya subida no termina hasta que el test la suelta: un respaldo «en vuelo».
+final class _ArchivoQueSeTraba extends FakeArchive {
+  _ArchivoQueSeTraba() : super(authorized: true, informaHashRemoto: true);
+
+  final Completer<void> compuerta = Completer<void>();
+
+  /// Cuántas subidas llegaron a la compuerta.
+  int subidas = 0;
+
+  @override
+  Future<BackupEntry> upload({
+    required List<int> payload,
+    required String? parentId,
+    required String watermark,
+    DateTime? exportedAt,
+    String? keyId,
+    String? firma,
+  }) async {
+    subidas++;
+    await compuerta.future;
+    return super.upload(
+      payload: payload,
+      parentId: parentId,
+      watermark: watermark,
+      exportedAt: exportedAt,
+      keyId: keyId,
+      firma: firma,
+    );
+  }
+}
+
+const _pedidoDelPush = '3f2b8c1e-9a4d-4e7b-8c1a-5d6e7f8a9b0c';
+const _eventoDelPush = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+const _otroEventoDelPush = 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e';
+const _eventoDeLaSesionCerrada = 'c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f';
+
+Map<String, Object?> _pedidoAutorizado(String evento) => {
+  'type': 'pedido_autorizado',
+  'pedido_id': _pedidoDelPush,
+  'event_id': evento,
+};
 
 late AuthRemoteDataSourceEnMemoria _remote;
 late _DatosLocalesFake _datos;
@@ -464,7 +580,7 @@ void main() {
 
         expect(find.byType(ConfiguracionPage), findsOneWidget);
         expect(find.byKey(const Key('inicio_barra')), findsOneWidget);
-        expect(find.byIcon(Icons.lock_outline), findsNWidgets(4));
+        expect(find.byIcon(Icons.lock_outline), findsNWidgets(5));
         expect(find.byKey(const Key('configuracion_cerrar_sesion')), findsOneWidget);
       });
 
@@ -595,6 +711,21 @@ void main() {
         );
       });
 
+      testWidgets('A03 con una sola pendiente el aviso va en singular (#679)', (tester) async {
+        conPendientes(1);
+        await _montar(tester);
+        await abrirHoja(tester);
+
+        expect(
+          find.text(
+            'Tenés 1 operación sin sincronizar. Si cerrás sesión ahora, se subirá cuando vuelvas a '
+            'iniciar sesión.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('operaciones'), findsNothing);
+      });
+
       testWidgets('A03 «Cerrar sesión igual» cierra la sesión', (tester) async {
         conPendientes(3);
         final container = await _montar(tester);
@@ -618,15 +749,249 @@ void main() {
         expect(find.textContaining('Tenés 12345 operaciones sin sincronizar'), findsOneWidget);
       });
 
-      testWidgets('si no se pueden contar las pendientes, se confirma con el texto común', (
+      testWidgets('con una sola operación pendiente, singular: «Tenés 1 operación»', (
         tester,
       ) async {
-        _datos.respuestaResumen = const Left(FailureInesperado(causa: 'sin db'));
+        conPendientes(1);
         await _montar(tester);
         await abrirHoja(tester);
 
-        expect(find.text('Todo sincronizado'), findsOneWidget);
-        expect(find.byKey(const Key('configuracion_aviso_pendientes')), findsNothing);
+        expect(
+          find.text(
+            'Tenés 1 operación sin sincronizar. Si cerrás sesión ahora, se subirá cuando vuelvas '
+            'a iniciar sesión.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('1 operaciones'), findsNothing);
+        expect(find.text('1'), findsOneWidget);
+      });
+
+      testWidgets('con 2 pendientes, plural: «Tenés 2 operaciones»', (tester) async {
+        conPendientes(2);
+        await _montar(tester);
+        await abrirHoja(tester);
+
+        expect(find.textContaining('Tenés 2 operaciones sin sincronizar'), findsOneWidget);
+      });
+
+      group('si no se pueden contar las pendientes', () {
+        void sinConteo() =>
+            _datos.respuestaResumen = const Left(FailureInesperado(causa: 'sin db'));
+
+        testWidgets('no dice «Todo sincronizado»: dice que no pudo revisar y qué hacer', (
+          tester,
+        ) async {
+          sinConteo();
+          await _montar(tester);
+          await abrirHoja(tester);
+
+          expect(find.text('Todo sincronizado'), findsNothing);
+          expect(find.byKey(const Key('configuracion_todo_sincronizado')), findsNothing);
+          expect(find.byKey(const Key('configuracion_aviso_pendientes')), findsNothing);
+          expect(find.text(TextosCerrarSesion.sinRevisar), findsOneWidget);
+          // El único que queda es el de la pantalla de atrás: la hoja no lo repite.
+          expect(find.text(TextosCerrarSesion.datosGuardados), findsOneWidget);
+          expect(find.byKey(const Key('configuracion_reintentar_conteo')), findsOneWidget);
+          expect(
+            tester.widget(find.byKey(const Key('configuracion_reintentar_conteo'))),
+            isA<FilledButton>(),
+          );
+          final igual = find.byKey(const Key('configuracion_dialogo_confirmar'));
+          expect(
+            find.descendant(of: igual, matching: find.text('Cerrar sesión igual')),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('configuracion_dialogo_cancelar')), findsOneWidget);
+        });
+
+        testWidgets('un conteo sin número (null) también cuenta como no revisado', (tester) async {
+          _datos.respuestaResumen = const Right(
+            ResumenDatosLocales(
+              personas: 1,
+              visitas: 1,
+              operacionesSinSincronizar: null,
+              hayBackupEnDrive: false,
+            ),
+          );
+          await _montar(tester);
+          await abrirHoja(tester);
+
+          expect(find.text('Todo sincronizado'), findsNothing);
+          expect(find.text(TextosCerrarSesion.sinRevisar), findsOneWidget);
+        });
+
+        testWidgets(
+          '«Reintentar» vuelve a contar: sin nada pendiente muestra «Todo sincronizado»',
+          (tester) async {
+            sinConteo();
+            await _montar(tester);
+            await abrirHoja(tester);
+
+            _datos.respuestaResumen = const Right(_resumenBase);
+            await tester.tap(find.byKey(const Key('configuracion_reintentar_conteo')));
+            await tester.pumpAndSettle();
+
+            expect(find.text('Todo sincronizado'), findsOneWidget);
+            expect(find.text(TextosCerrarSesion.sinRevisar), findsNothing);
+            expect(find.byKey(const Key('configuracion_reintentar_conteo')), findsNothing);
+            final cerrar = find.byKey(const Key('configuracion_dialogo_confirmar'));
+            expect(
+              find.descendant(of: cerrar, matching: find.text('Cerrar sesión')),
+              findsOneWidget,
+            );
+          },
+        );
+
+        testWidgets('«Reintentar» con pendientes pasa al aviso de pendientes', (tester) async {
+          sinConteo();
+          await _montar(tester);
+          await abrirHoja(tester);
+
+          conPendientes(1);
+          await tester.tap(find.byKey(const Key('configuracion_reintentar_conteo')));
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(const Key('configuracion_aviso_pendientes')), findsOneWidget);
+          expect(find.textContaining('Tenés 1 operación sin sincronizar'), findsOneWidget);
+          expect(find.text(TextosCerrarSesion.sinRevisar), findsNothing);
+        });
+
+        testWidgets('si reintentar vuelve a fallar, sigue igual y se puede reintentar de nuevo', (
+          tester,
+        ) async {
+          sinConteo();
+          await _montar(tester);
+          await abrirHoja(tester);
+
+          await tester.tap(find.byKey(const Key('configuracion_reintentar_conteo')));
+          await tester.pumpAndSettle();
+
+          expect(find.text(TextosCerrarSesion.sinRevisar), findsOneWidget);
+          expect(find.text('Todo sincronizado'), findsNothing);
+          expect(
+            tester
+                .widget<FilledButton>(find.byKey(const Key('configuracion_reintentar_conteo')))
+                .onPressed,
+            isNotNull,
+            reason: 'el botón vuelve a habilitarse: nada queda trabado en «Revisando…»',
+          );
+          expect(find.text('Revisando…'), findsNothing);
+
+          _datos.respuestaResumen = const Right(_resumenBase);
+          await tester.tap(find.byKey(const Key('configuracion_reintentar_conteo')));
+          await tester.pumpAndSettle();
+          expect(find.text('Todo sincronizado'), findsOneWidget);
+        });
+
+        testWidgets('doble toque en «Reintentar»: cuenta una sola vez mientras revisa', (
+          tester,
+        ) async {
+          sinConteo();
+          await _montar(tester);
+          await abrirHoja(tester);
+          final antes = _datos.llamadasResumen;
+
+          _datos.demoraResumen = Completer<void>();
+          await tester.tap(find.byKey(const Key('configuracion_reintentar_conteo')));
+          await tester.pump();
+          expect(find.text('Revisando…'), findsOneWidget);
+          await tester.tap(
+            find.byKey(const Key('configuracion_reintentar_conteo')),
+            warnIfMissed: false,
+          );
+          await tester.pump();
+          expect(_datos.llamadasResumen, antes + 1);
+          expect(
+            tester
+                .widget<OutlinedButton>(find.byKey(const Key('configuracion_dialogo_confirmar')))
+                .onPressed,
+            isNull,
+            reason: 'mientras revisa no se cierra la sesión',
+          );
+
+          _datos.demoraResumen!.complete();
+          await tester.pumpAndSettle();
+          expect(_datos.llamadasResumen, antes + 1);
+        });
+
+        testWidgets('«Cerrar sesión igual» cierra la sesión sin haber podido contar', (
+          tester,
+        ) async {
+          sinConteo();
+          final container = await _montar(tester);
+          await abrirHoja(tester);
+
+          await confirmar(tester);
+          await tester.pumpAndSettle();
+
+          expect(container.read(sesionProvider).value, isNull);
+          expect(_login, findsOneWidget);
+        });
+
+        testWidgets(
+          'si cerrar falla después de no poder contar, muestra el error y deja reintentar',
+          (tester) async {
+            sinConteo();
+            local.fallar = true;
+            await _montar(tester, local: local);
+            await abrirHoja(tester);
+
+            await confirmar(tester);
+            await tester.pumpAndSettle();
+
+            expect(find.byKey(const Key('configuracion_error_cierre')), findsOneWidget);
+            expect(find.text(TextosCerrarSesion.sinRevisar), findsNothing);
+            expect(find.byKey(const Key('configuracion_reintentar')), findsOneWidget);
+          },
+        );
+
+        testWidgets('si el conteo lanza una excepción en el reintento, no se traba', (
+          tester,
+        ) async {
+          var llamadas = 0;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: temaClaro(),
+              home: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => mostrarHojaCerrarSesion(
+                    context,
+                    pendientes: null,
+                    cerrar: () async => true,
+                    contar: () async {
+                      llamadas++;
+                      throw StateError('falla inesperada');
+                    },
+                  ),
+                  child: const Text('abrir'),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('abrir'));
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('configuracion_reintentar_conteo')));
+          await tester.pumpAndSettle();
+
+          expect(llamadas, 1);
+          expect(find.text(TextosCerrarSesion.sinRevisar), findsOneWidget);
+          expect(find.text('Revisando…'), findsNothing);
+        });
+
+        testWidgets('volver atrás y reentrar: la hoja vuelve a contar desde cero', (tester) async {
+          sinConteo();
+          await _montar(tester);
+          await abrirHoja(tester);
+          await tester.tap(find.byKey(const Key('configuracion_dialogo_cancelar')));
+          await tester.pumpAndSettle();
+
+          _datos.respuestaResumen = const Right(_resumenBase);
+          await abrirHoja(tester);
+
+          expect(find.text('Todo sincronizado'), findsOneWidget);
+        });
       });
 
       testWidgets(
@@ -848,45 +1213,338 @@ void main() {
       });
     });
 
-    // Los siguientes tres escenarios de HU-AUTH-006 no tienen nada que probar todavía: el código
-    // no tiene motor de sync, backup en background ni push notifications. `testWidgets.skip` es
-    // `bool?` (a diferencia de `test.skip`, que acepta un motivo en texto), así que el motivo va
-    // en el comentario de cada uno, apuntando al issue #56 en vez de omitirse en silencio.
+    // QA #56 — HU-AUTH-006, «Edge -logout en medio de un sync activo»: el motor de sync real, con
+    // un backend en memoria que no contesta hasta que el test lo suelta, y la app armada como en
+    // producción (`app.dart` dispara un ciclo al abrir la pantalla principal). El cierre espera al
+    // ciclo hasta 5 s y, si no termina, cierra la DB igual.
+    Future<({SyncEngine motor, _TransporteQueSeTraba servidor, ProviderContainer container})>
+    montarConSyncEnVuelo(WidgetTester tester) async {
+      final servidor = _TransporteQueSeTraba();
+      final motor = SyncEngine(
+        specs: SpecRegistry([SyncSpec.push('venta')], allEntities: {'venta'}),
+        transport: servidor,
+        jobs: InMemoryJobStore(),
+        store: InMemoryLocalStore(),
+      );
+      addTearDown(() async {
+        if (!servidor.compuerta.isCompleted) servidor.compuerta.complete();
+        await motor.dispose();
+      });
+      // Una venta sin subir: el ciclo que arranca al abrir la pantalla principal la manda al backend.
+      await motor.stage('venta', Op.insert, {'id': 'venta-1'}, clientOpId: 'op-1');
+      final container = await _montar(tester, extras: [motorSyncProvider.overrideWithValue(motor)]);
+      expect(servidor.llamadas, greaterThan(0), reason: 'hay un ciclo de sync en vuelo');
+      return (motor: motor, servidor: servidor, container: container);
+    }
 
-    // skip: QA #56 — HU-AUTH-006 (criterios de aceptación, escenario Edge) pide que cerrarSesion()
-    // espere el sync activo con timeout de 5s, o lo cancele limpiamente. El código no tiene ningún
-    // concepto de "job de sincronización" (feature/sync-engine y feature/sync-queue sin mergear a
-    // develop) — nada que testear hasta que exista.
+    Future<void> cerrarSesionConfirmando(WidgetTester tester) async {
+      await tester.ensureVisible(find.byKey(const Key('configuracion_cerrar_sesion')));
+      await tester.tap(find.byKey(const Key('configuracion_cerrar_sesion')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('configuracion_dialogo_confirmar')));
+      await tester.pump();
+    }
+
     testWidgets(
       'Escenario: Edge -logout en medio de un sync activo (espera con timeout de 5s, o cancela '
-      'limpiamente)',
+      'limpiamente): si el ciclo termina antes del timeout, la DB se cierra recién después',
       (tester) async {
-        fail(
-          'no hay nada que probar: el código no tiene ningún concepto de "job de sincronización" '
-          'que cerrarSesion() pueda esperar o cancelar (feature/sync-engine y feature/sync-queue '
-          'sin mergear a develop)',
+        final (:motor, :servidor, :container) = await montarConSyncEnVuelo(tester);
+
+        await cerrarSesionConfirmando(tester);
+        await tester.pump(const Duration(seconds: 3));
+        expect(
+          container.read(cierresDbLocalProvider).pedidos,
+          0,
+          reason: 'el ciclo en curso todavía usa la DB: no se cierra debajo',
         );
+        expect(container.read(sesionProvider).value, isNotNull);
+
+        servidor.compuerta.complete();
+        await tester.pumpAndSettle();
+
+        expect(container.read(cierresDbLocalProvider).pedidos, 1);
+        expect(container.read(sesionProvider).value, isNull);
+        expect(_login, findsOneWidget);
+        expect(_datos.borrados, isEmpty, reason: 'cerrar sesión nunca borra datos locales');
+        expect(tester.takeException(), isNull);
+        await motor.settled;
       },
-      skip: true,
     );
 
-    // skip: QA #56 — HU-AUTH-006 (casos borde) pide cancelar limpiamente un backup nocturno en
-    // curso al cerrar sesión. No hay job de backup en background en el código todavía — nada que
-    // testear hasta que exista.
-    testWidgets('caso borde: logout en medio de un backup nocturno cancela el backup limpiamente', (
-      tester,
-    ) async {
-      fail('no hay nada que probar: no existe backup nocturno en background en el código');
-    }, skip: true);
+    testWidgets(
+      'Edge -logout en medio de un sync activo: si el ciclo no termina en 5 s, el cierre sigue y '
+      'cierra la DB igual',
+      (tester) async {
+        final (:motor, :servidor, :container) = await montarConSyncEnVuelo(tester);
 
-    // skip: QA #56 — HU-AUTH-006 (casos borde) pide descartar un push notification que entra
-    // justo al cerrar sesión. La app no tiene push notifications implementadas todavía — nada que
-    // testear hasta que exista.
+        await cerrarSesionConfirmando(tester);
+        await tester.pump(const Duration(milliseconds: 4900));
+        expect(
+          container.read(cierresDbLocalProvider).pedidos,
+          0,
+          reason: 'todavía dentro de los 5 s',
+        );
+        expect(container.read(sesionProvider).value, isNotNull);
+
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+
+        expect(container.read(cierresDbLocalProvider).pedidos, 1);
+        expect(container.read(sesionProvider).value, isNull);
+        expect(
+          _login,
+          findsOneWidget,
+          reason: 'la UI llega al login aunque el backend no conteste',
+        );
+        expect(_remote.llamadasCerrarSesion, 1);
+        expect(_datos.borrados, isEmpty);
+
+        // El backend contesta tarde: el ciclo termina sin dejar nada colgado ni lanzar.
+        servidor.compuerta.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await motor.settled;
+      },
+    );
+
+    // Decisión del 29/10 en #542 (P3): el motor no cancela el ciclo; vencidos los 5 s se cierra la
+    // DB igual, lo que no subió queda en la cola y se retoma al volver a entrar, sin duplicarse.
+    testWidgets(
+      'Edge -logout en medio de un sync activo: la operación que iba en vuelo se retoma al volver '
+      'a entrar y sube una sola vez',
+      (tester) async {
+        var ahora = DateTime.utc(2026, 10, 29, 12);
+        final cola = InMemoryJobStore(clock: () => ahora);
+        final servidor = _TransporteQuePierdeLaPrimeraRespuesta();
+        final specs = SpecRegistry([SyncSpec.push('venta')], allEntities: {'venta'});
+        final motor = SyncEngine(
+          specs: specs,
+          transport: servidor,
+          jobs: cola,
+          store: InMemoryLocalStore(),
+        );
+        SyncEngine? motorDeLaNuevaSesion;
+        addTearDown(() async {
+          if (!servidor.respuesta.isCompleted) servidor.respuesta.complete();
+          await motor.dispose();
+          await motorDeLaNuevaSesion?.dispose();
+        });
+        await motor.stage('venta', Op.insert, {'id': 'venta-1'}, clientOpId: 'op-1');
+        final container = await _montar(
+          tester,
+          extras: [motorSyncProvider.overrideWithValue(motor)],
+        );
+        expect(servidor.appliedOpIds, {'op-1'}, reason: 'el servidor guardó la venta');
+        expect(cola.withState(JobState.inFlight), hasLength(1), reason: 'el teléfono no se enteró');
+
+        await cerrarSesionConfirmando(tester);
+        await tester.pump(const Duration(milliseconds: 5100));
+        await tester.pumpAndSettle();
+
+        expect(container.read(cierresDbLocalProvider).pedidos, 1);
+        expect(_login, findsOneWidget);
+        expect(
+          cola.withState(JobState.inFlight),
+          hasLength(1),
+          reason: 'cerrar sesión no pierde la operación: queda en la cola',
+        );
+        expect(cola.withState(JobState.done), isEmpty);
+
+        // Vuelve a entrar: un motor nuevo sobre la misma cola. La operación colgada ya pasó su plazo.
+        ahora = ahora.add(const Duration(minutes: 11));
+        motorDeLaNuevaSesion = SyncEngine(
+          specs: specs,
+          transport: servidor,
+          jobs: cola,
+          store: InMemoryLocalStore(),
+        );
+        final salida = (await tester.runAsync(() => motorDeLaNuevaSesion!.syncNow()))!;
+
+        expect(salida.ok, isTrue);
+        expect(servidor.batches, hasLength(2), reason: 'se volvió a mandar');
+        expect(servidor.appliedOpIds, {'op-1'}, reason: 'el servidor la reconoce: una sola vez');
+        expect(servidor.rowsOf('venta'), hasLength(1));
+        expect(cola.withState(JobState.done), hasLength(1));
+        expect(cola.withState(JobState.inFlight), isEmpty);
+        expect(cola.withState(JobState.pending), isEmpty);
+      },
+    );
+
+    // QA #542: la espera de hasta 5 s no puede dejar a la persona mirando una pantalla que parece no
+    // haber hecho caso, ni permitirle pedir el cierre dos veces o salir de la hoja a la mitad.
+    testWidgets(
+      'mientras el cierre espera al ciclo de sync la hoja dice «Cerrando sesión», no admite '
+      'un segundo pedido ni el atrás, y la DB se cierra una sola vez',
+      (tester) async {
+        final (:motor, :servidor, :container) = await montarConSyncEnVuelo(tester);
+
+        await cerrarSesionConfirmando(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Cerrando sesión'), findsWidgets);
+        expect(container.read(sesionProvider).value, isNotNull);
+
+        // Un segundo toque en el botón de la hoja y el atrás del sistema: no hacen nada.
+        await tester.tap(
+          find.byKey(const Key('configuracion_dialogo_confirmar')),
+          warnIfMissed: false,
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.binding.handlePopRoute();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Cerrando sesión'), findsWidgets, reason: 'la hoja sigue hasta terminar');
+
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(container.read(cierresDbLocalProvider).pedidos, 1);
+        expect(_remote.llamadasCerrarSesion, 1);
+        expect(_login, findsOneWidget);
+        servidor.compuerta.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await motor.settled;
+      },
+    );
+
+    testWidgets('sin ningún sync en curso el cierre no espera nada', (tester) async {
+      final container = await _montar(tester);
+
+      await cerrarSesionConfirmando(tester);
+      await tester.pumpAndSettle();
+
+      expect(container.read(sesionProvider).value, isNull);
+      expect(_login, findsOneWidget);
+    });
+
+    // QA #56 — HU-AUTH-006, caso borde «Logout en medio de un backup»: el respaldo en Drive que la
+    // app hace con el motor real (#185). No se cancela a mitad (como el ciclo de sync, decisión del
+    // 29/10 en #542, P3): el cierre no lo espera ni se traba por él, y lo que el respaldo haga
+    // después, con la sesión ya cerrada, no tira nada ni marca a la cuenta con un error de Drive.
+    testWidgets(
+      'caso borde: logout en medio de un backup cierra la sesión sin esperarlo y el backup, al '
+      'terminar o fallar, no rompe nada ni marca el Drive',
+      (tester) async {
+        final drive = RespaldoDriveArmado();
+        final archivo = _ArchivoQueSeTraba();
+        final motor = SyncEngine(
+          specs: SpecRegistry([SyncSpec.push('venta')], allEntities: {'venta'}),
+          transport: FakeSyncTransport(),
+          jobs: InMemoryJobStore(),
+          store: InMemoryLocalStore(),
+          backup: BackupService(archive: archivo, crypto: FakeCrypto(), snapshot: FakeSnapshot()),
+        );
+        addTearDown(() async {
+          if (!archivo.compuerta.isCompleted) archivo.compuerta.complete();
+          await motor.dispose();
+        });
+        final container = await _montar(
+          tester,
+          extras: [
+            motorSyncProvider.overrideWithValue(motor),
+            respaldoDriveRepositoryProvider.overrideWithValue(drive.repo),
+          ],
+        );
+        final usuarioId = container.read(sesionProvider).value!.usuarioId;
+        await drive.repo.conectar(usuarioId);
+
+        // El respaldo que pidió la persona queda subiendo: Drive todavía no contestó.
+        final respaldo = container
+            .read(servicioRespaldoProvider)
+            .respaldar(OrigenRespaldo.pedidoPorLaPersona);
+        await tester.pump();
+        expect(archivo.subidas, 1, reason: 'hay un respaldo en vuelo');
+
+        await cerrarSesionConfirmando(tester);
+        await tester.pumpAndSettle();
+
+        expect(container.read(sesionProvider).value, isNull);
+        expect(container.read(cierresDbLocalProvider).pedidos, 1);
+        expect(_login, findsOneWidget, reason: 'el respaldo no frena el cierre');
+        expect(_datos.borrados, isEmpty, reason: 'cerrar sesión nunca borra datos locales');
+
+        // Drive contesta tarde, con la sesión ya cerrada.
+        archivo.compuerta.complete();
+        await tester.pumpAndSettle();
+        final resultado = await respaldo;
+
+        expect(resultado, anyOf(isA<RespaldoHecho>(), isA<RespaldoFallido>()));
+        expect(tester.takeException(), isNull);
+        expect(container.read(sesionProvider).value, isNull);
+        expect(_login, findsOneWidget);
+        expect(
+          (await drive.repo.estado(usuarioId)).fold((_) => null, (e) => e),
+          isA<DriveConectada>(),
+          reason: 'cerrar sesión a mitad de un respaldo no deja a la cuenta con un error de Drive',
+        );
+      },
+    );
+
+    // QA #56 — HU-AUTH-006, caso borde «Logout justo cuando entra un push»: la push ya estaba
+    // atendiéndose cuando se cerró la sesión, y otra llega con la sesión cerrada. Ninguna se avisa
+    // sobre la pantalla de ingreso (el aviso sutil de arriba es de la sesión que se cerró), ni
+    // vuelve a aparecer al entrar de nuevo.
     testWidgets('caso borde: logout justo cuando entra un push notification descarta el push', (
       tester,
     ) async {
-      fail('no hay nada que probar: la app no recibe push notifications todavía');
-    }, skip: true);
+      final push = PushRemotasEnMemoria();
+      final centro = CentroArnes();
+      final puerta = Completer<void>();
+      final aviso = find.byKey(const Key('aviso_push_en_app_abrir'));
+      final container = await _montar(
+        tester,
+        extras: [
+          pushRemotasProvider.overrideWithValue(push),
+          ...centro.overrides,
+          auditoriaPushRepositoryProvider.overrideWithValue(AuditoriaPushEnMemoria()),
+          datosLocalesDePushRepositoryProvider.overrideWithValue(DatosLocalesDePushEnMemoria()),
+        ],
+      );
+
+      // Control: con la sesión abierta, una push se avisa arriba de la pantalla.
+      push.llegaConLaAppAbierta(_pedidoAutorizado(_eventoDelPush));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(aviso, findsOneWidget);
+      await tester.tap(find.byKey(const Key('aviso_push_en_app_cerrar')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(aviso, findsNothing);
+
+      // Entra otra y todavía se está guardando cuando la persona confirma el cierre.
+      centro.historial.puertaAlRegistrar = puerta;
+      push.llegaConLaAppAbierta(_pedidoAutorizado(_otroEventoDelPush));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(aviso, findsNothing, reason: 'la push todavía se está guardando');
+
+      await cerrarSesionConfirmando(tester);
+      await tester.pumpAndSettle();
+      expect(container.read(sesionProvider).value, isNull);
+      expect(_login, findsOneWidget);
+
+      // Termina de guardarse con la sesión cerrada: no se avisa sobre el ingreso.
+      puerta.complete();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(aviso, findsNothing);
+      expect(find.text('Tu pedido fue autorizado'), findsNothing);
+
+      // Otra llega con la sesión cerrada: nadie la escucha, no se guarda ni se avisa.
+      push.llegaConLaAppAbierta(_pedidoAutorizado(_eventoDeLaSesionCerrada));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(aviso, findsNothing);
+      expect(
+        centro.historial.filas.map((n) => n.id),
+        isNot(contains('push-$_eventoDeLaSesionCerrada')),
+        reason: 'la push de la sesión cerrada se descarta',
+      );
+
+      // Al volver a entrar no reaparece ningún aviso de la sesión anterior.
+      await tester.enterText(find.byKey(const Key('login_email')), 'ana@example.com');
+      await tester.enterText(find.byKey(const Key('login_password')), 'secreto123');
+      await tester.ensureVisible(_login);
+      await tester.tap(_login);
+      await tester.pumpAndSettle();
+      expect(container.read(sesionProvider).value, isNotNull);
+      expect(aviso, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('HU-AUTH-010 — entrada desde Configuración', () {
@@ -957,6 +1615,54 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       handle.dispose();
+    });
+
+    testWidgets('la hoja «No pudimos revisar» (con «Reintentar») cumple las guías', (tester) async {
+      final handle = tester.ensureSemantics();
+      _pantalla(tester, const Size(390, 844));
+      _datos.respuestaResumen = const Left(FailureInesperado(causa: 'sin db'));
+      await _montar(tester);
+
+      await tester.ensureVisible(find.byKey(const Key('configuracion_cerrar_sesion')));
+      await tester.tap(find.byKey(const Key('configuracion_cerrar_sesion')));
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+      _datos.demoraResumen = Completer<void>();
+      await tester.tap(find.byKey(const Key('configuracion_reintentar_conteo')));
+      await tester.pump();
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      handle.dispose();
+      _datos.demoraResumen!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('con textScaler 2.0 la hoja «No pudimos revisar» no desborda ni en «Revisando…»', (
+      tester,
+    ) async {
+      _pantalla(tester, const Size(360, 740));
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      _datos.respuestaResumen = const Left(FailureInesperado(causa: 'sin db'));
+      await _montar(tester);
+
+      await _tocar(tester, find.byKey(const Key('configuracion_cerrar_sesion')));
+      expect(find.byKey(const Key('configuracion_aviso_sin_revisar')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      _datos.demoraResumen = Completer<void>();
+      await tester.ensureVisible(find.byKey(const Key('configuracion_reintentar_conteo')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('configuracion_reintentar_conteo')));
+      await tester.pump();
+      expect(find.text('Revisando…'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      _datos.demoraResumen!.complete();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('la hoja sin pendientes y la hoja cerrando cumplen las guías', (tester) async {

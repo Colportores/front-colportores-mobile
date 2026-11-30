@@ -8,7 +8,7 @@ import '../services/texto_recordatorio.dart';
 /// que se actualice la alternativa.
 ///
 /// Se arma a partir de [EstadoUbicacionAlternativa] y no guarda ningún dato de la persona: la pantalla
-/// que lo dibuje (la vista 22, que todavía no está en `disenio-vistas/`) pone el nombre.
+/// que lo dibuje (la vista 22) pone el nombre.
 sealed class DestinoDeCobranza extends Equatable {
   const DestinoDeCobranza();
 

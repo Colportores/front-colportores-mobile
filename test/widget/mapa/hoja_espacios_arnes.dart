@@ -7,9 +7,11 @@ import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/espacio.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/ubicacion.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/modificar_ubicacion_page.dart';
+import 'package:colportores_mobile/features/mapa/presentation/pages/personas_del_espacio_page.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/alta_ubicacion_providers.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/espacios_providers.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/personas_providers.dart';
+import 'package:colportores_mobile/features/mapa/presentation/textos_personas.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/hoja_depto.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/hoja_ubicacion.dart';
 import 'package:flutter/material.dart';
@@ -90,13 +92,15 @@ Future<void> asentarHoja(WidgetTester tester, [int veces = 10]) async {
 
 /// Monta la hoja de [ubicacion] (por defecto, el edificio de Mataojo 2044) con [espacios] y la abre.
 ///
-/// [personas] son las personas activas de cada espacio. [escala] es el tamaño de texto del sistema.
+/// [personas] son las personas activas de cada espacio. [escala] es el tamaño de texto del sistema y
+/// [lector] enciende la navegación accesible (TalkBack o VoiceOver).
 Future<MontajeHoja> montarHoja(
   WidgetTester tester, {
   Ubicacion? ubicacion,
   List<Espacio> espacios = const [],
   Map<String, int>? personas,
   double escala = 1,
+  bool lector = false,
   Size tamano = const Size(390, 844),
   double? distancia = 25,
   bool abrir = true,
@@ -130,7 +134,9 @@ Future<MontajeHoja> montarHoja(
       child: MaterialApp(
         theme: temaClaro(),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(escala), accessibleNavigation: lector),
           child: child!,
         ),
         home: _Anfitrion(montaje: montaje, ubicacionId: u.id, distancia: distancia),
@@ -156,6 +162,10 @@ final botonAgregarDepto = find.byKey(ClavesHojaUbicacion.agregarDepto);
 final botonEditarUbicacion = find.byKey(ClavesHojaUbicacion.editar);
 final cerrarHojaUbicacion = find.byKey(ClavesHojaUbicacion.cerrar);
 Finder filaDepto(String id) => find.byKey(ClavesHojaUbicacion.fila(id));
+
+/// La ficha del depto (11·04) y su «Editar».
+final fichaDepto = find.byType(PersonasDelEspacioPage);
+final botonEditarDepto = find.byKey(ClavesPersonasDelEspacio.editar);
 
 final hojaDepto = find.byKey(ClavesHojaDepto.hoja);
 final campoNumero = find.descendant(
@@ -197,9 +207,23 @@ Future<void> abrirAltaDepto(WidgetTester tester) async {
   await asentarHoja(tester);
 }
 
-/// Toca la fila del depto [id] y deja que suba la hoja de su edición.
-Future<void> abrirEdicionDepto(WidgetTester tester, String id) async {
+/// Toca la fila del depto [id]: abre su ficha (vista 11·04, #679).
+Future<void> abrirFichaDepto(WidgetTester tester, String id) async {
   await tester.tap(filaDepto(id));
+  await asentarHoja(tester);
+}
+
+/// Abre la edición del depto [id] como la abre el colportor: la fila abre la ficha (11·04) y su
+/// «Editar» la hoja de la edición (#679).
+Future<void> abrirEdicionDepto(WidgetTester tester, String id) async {
+  await abrirFichaDepto(tester, id);
+  await tester.tap(botonEditarDepto);
+  await asentarHoja(tester);
+}
+
+/// Vuelve de la ficha del depto (11·04) a la hoja del edificio con «‹».
+Future<void> volverDeLaFicha(WidgetTester tester) async {
+  await tester.tap(find.byTooltip(TextosPersonas.volver));
   await asentarHoja(tester);
 }
 

@@ -44,7 +44,9 @@ final class MarcarTodasLeidasUseCase {
   final HistorialNotificacionesRepository _repositorio;
   final DateTime Function() _ahora;
 
-  Future<Either<Failure, Unit>> call() => _repositorio.marcarTodasLeidas(ahora: _ahora());
+  /// Marca como leídas solo las de [ids] (las que se veían con un filtro) o todas si es `null`.
+  Future<Either<Failure, Unit>> call({Set<String>? ids}) =>
+      _repositorio.marcarTodasLeidas(ahora: _ahora(), ids: ids);
 }
 
 final class BorrarTodasLasNotificacionesUseCase {
@@ -52,9 +54,9 @@ final class BorrarTodasLasNotificacionesUseCase {
 
   final HistorialNotificacionesRepository _repositorio;
 
-  /// Borra lo recibido hasta [hasta] (el momento en que se abrió la confirmación) o todo si es
-  /// `null`.
-  Future<Either<Failure, int>> call({DateTime? hasta}) => _repositorio.borrarTodas(hasta: hasta);
+  /// Borra solo los avisos de [ids] (los que estaban en la cuenta que se le mostró a la persona) o
+  /// todo si es `null`.
+  Future<Either<Failure, int>> call({Set<String>? ids}) => _repositorio.borrarTodas(ids: ids);
 }
 
 final class PurgarHistorialNotificacionesUseCase {

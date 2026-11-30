@@ -9,9 +9,9 @@
 // mitades se entienden: lo que el colportor ve es lo que queda en el teléfono y en la cola.
 //
 // Fuera de alcance, con su issue: la justificación de «Crear igual» que se guarda en la auditoría
-// local (#282, escenario con `skip` al final), la vista 39 (#451) y las ciudades de la campaña con
-// fuente real (#274: hoy `CiudadesParaAltaSinFuente`; las propuestas y la lista «Elegí la ciudad» se
-// prueban con `CiudadesFalsas` en `alta_ubicacion_page_test.dart`).
+// local (#282, escenario con `skip` al final) y la vista 39 (#451). Las ciudades de la campaña tienen
+// su fuente real (#274, `ciudades_para_alta_local_test.dart`); acá las propuestas y la lista «Elegí la
+// ciudad» se prueban con `CiudadesFalsas`, como en `alta_ubicacion_page_test.dart`.
 import 'package:colportores_mobile/core/database/app_database.dart';
 import 'package:colportores_mobile/core/domain/entities/auditoria.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
@@ -39,6 +39,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../helpers/alta_ubicacion_falsos.dart';
 import '../../helpers/mapa_base_falso.dart';
+import '../../helpers/ubicacion_colportor_falsos.dart';
 
 final _t0 = DateTime.utc(2026, 10, 27, 12);
 
@@ -225,12 +226,13 @@ Future<void> _crearIgual(WidgetTester tester, String justificacion) async {
 
 void main() {
   group('Escenario: Alta exitosa con GPS preciso', () {
-    testWidgets('dado GPS de ±6 m, cuando elijo «Casa» y «Registrar», la ubicación y su espacio '
-        'quedan en el teléfono con UUID v7 y encolados sin nada de más', (tester) async {
+    testWidgets('dado GPS de ±6 m, cuando dejo «Casa» (ya viene elegida, #665) y toco «Registrar», '
+        'la ubicación y su espacio quedan en el teléfono con UUID v7 y encolados sin nada de más', (
+      tester,
+    ) async {
       final t = await _montar(tester);
-      expect(_habilitado(tester, _registrar), isFalse, reason: 'el tipo es obligatorio');
+      expect(_habilitado(tester, _registrar), isTrue, reason: '«Casa» viene elegida');
 
-      await _tocar(tester, find.text('Casa'));
       await _tocar(tester, _registrar);
 
       final salida = t.salidas.single;
@@ -567,13 +569,14 @@ void main() {
         await _tocar(tester, find.widgetWithText(FilledButton, TextosDuplicado.crearIgual));
 
         final id = (t.salidas.single! as UbicacionCreada).ubicacion.id;
-        final auditoria = await _sql(tester, t, 'SELECT uuid, motivo FROM audit_log');
-        expect(auditoria.where((f) => f['uuid'] == id && f['motivo'] == motivo), hasLength(1));
+        final auditoria = await _sql(tester, t, 'SELECT evento, uuid, motivo FROM audit_log');
+        final filas = auditoria.where((f) => f['uuid'] == id && f['motivo'] == motivo);
+        expect(filas.map((f) => f['evento']), ['ubicacion_crear_igual']);
+        // Solo local: ni la cola de sync ni ninguna columna de la ubicación llevan el texto.
         expect('${t.cola.encolados.map((c) => c.payload)}', isNot(contains(motivo)));
+        expect(t.cola.encolados.map((c) => c.entidad).toSet(), {'ubicacion', 'espacio'});
+        expect('${await _sql(tester, t, 'SELECT * FROM ubicacion')}', isNot(contains(motivo)));
       },
-      // Hoy el texto se valida y se descarta, y la ayuda sigue diciendo «La ve tu coordinador.»:
-      // front-colportores-mobile#282 (decisión de Cristian, 06/10). Se activa con ese issue.
-      skip: true,
     );
   });
 
@@ -671,17 +674,18 @@ void main() {
       tester,
     ) async {
       final t = await _montar(tester);
-      await _tocar(tester, find.text('Casa'));
+      await _tocar(tester, find.text('Edificio'));
       await _tocar(tester, find.byTooltip('Cerrar'));
       expect(t.salidas, [null]);
       expect(await _cuantas(tester, t, 'ubicacion'), 0);
 
       await tester.tap(find.text('abrir'));
       await _asentar(tester);
-      expect(_habilitado(tester, _registrar), isFalse, reason: 'el tipo vuelve sin elegir');
-      await _tocar(tester, find.text('Casa'));
+      expect(find.byIcon(Icons.check), findsOneWidget, reason: 'el tipo vuelve a «Casa»');
+      expect(_habilitado(tester, _registrar), isTrue);
       await _tocar(tester, _registrar);
       final primera = (t.salidas.last! as UbicacionCreada).ubicacion.id;
+      await tester.pumpAndSettle(); // termina de cerrarse la pantalla antes de volver a abrirla
 
       // La segunda, 400 m al norte y en otra calle: no es un duplicado de la primera.
       t.gps.respuesta = Right(
@@ -691,10 +695,12 @@ void main() {
         ),
       );
       t.geocodificador.respuesta = (_) => const DireccionDelPunto(calle: 'Bulevar', numero: '10');
+      // El alta no lee el GPS por su cuenta (#651): el colportor se movió y tocó «Mi ubicación» en
+      // el mapa, que es quien lo vuelve a leer.
+      await refrescarGpsDelColportor(tester);
       await tester.tap(find.text('abrir'));
       await _asentar(tester);
-      expect(_habilitado(tester, _registrar), isFalse, reason: 'el tipo vuelve sin elegir');
-      await _tocar(tester, find.text('Casa'));
+      expect(_habilitado(tester, _registrar), isTrue, reason: 'el tipo vuelve a «Casa»');
       await _tocar(tester, _registrar);
 
       final segunda = (t.salidas.last! as UbicacionCreada).ubicacion.id;

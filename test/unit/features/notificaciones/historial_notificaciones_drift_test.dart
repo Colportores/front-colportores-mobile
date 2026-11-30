@@ -244,6 +244,31 @@ void main() {
 
       expect((await lista()).every((n) => n.leida), isTrue);
     });
+
+    test('marcarTodasLeidas con ids marca solo esos y deja los demás sin leer', () async {
+      await repo.registrar(_aviso('a'), ahora: _ahora);
+      await repo.registrar(_aviso('b'), ahora: _ahora);
+      await repo.registrar(_aviso('c'), ahora: _ahora);
+      await repo.marcarLeida('c', ahora: _ahora);
+
+      final r = await repo.marcarTodasLeidas(ahora: _ahora, ids: {'a', 'c', 'no-existe'});
+
+      expect(r, const Right<Failure, Unit>(unit));
+      final porId = {for (final n in await lista()) n.id: n};
+      expect(porId['a']!.leida, isTrue);
+      expect(porId['b']!.leida, isFalse);
+      expect(porId['c']!.leidaEn, _ahora);
+    });
+
+    test('marcarTodasLeidas con más de 500 ids los marca todos (de a lotes)', () async {
+      for (var i = 0; i < 520; i++) {
+        await repo.registrar(_aviso('n-$i'), ahora: _ahora);
+      }
+
+      await repo.marcarTodasLeidas(ahora: _ahora, ids: {for (var i = 0; i < 520; i++) 'n-$i'});
+
+      expect((await lista()).every((n) => n.leida), isTrue);
+    });
   });
 
   group('borrar', () {
@@ -278,15 +303,33 @@ void main() {
       expect(await filasEnLaTabla(), 0);
     });
 
-    test('con hasta, lo que llegó después sobrevive', () async {
-      await repo.registrar(_aviso('antes', hace: const Duration(minutes: 5)), ahora: _ahora);
-      await repo.registrar(_aviso('justo', hace: Duration.zero), ahora: _ahora);
-      await repo.registrar(_aviso('despues', hace: -const Duration(minutes: 1)), ahora: _ahora);
+    test(
+      'con ids, borra solo esos y lo que llegó después sobrevive, aunque su hora sea anterior',
+      () async {
+        await repo.registrar(_aviso('antes', hace: const Duration(minutes: 5)), ahora: _ahora);
+        await repo.registrar(_aviso('justo', hace: Duration.zero), ahora: _ahora);
+        // Un recordatorio que sonó hace una hora pero se guardó recién: no estaba en la cuenta.
+        await repo.registrar(_aviso('tarde', hace: const Duration(hours: 1)), ahora: _ahora);
 
-      final r = await repo.borrarTodas(hasta: _ahora);
+        final r = await repo.borrarTodas(ids: {'antes', 'justo'});
 
-      expect(r, const Right<Failure, int>(2));
-      expect(await ids(), ['despues']);
+        expect(r, const Right<Failure, int>(2));
+        expect(await ids(), ['tarde']);
+      },
+    );
+
+    test('con más ids que el lote de SQLite (1200), los borra a todos', () async {
+      for (var i = 0; i < 1200; i++) {
+        await repo.registrar(
+          _aviso('a$i', hace: Duration(minutes: i)),
+          ahora: _ahora,
+        );
+      }
+
+      final r = await repo.borrarTodas(ids: {for (var i = 0; i < 1200; i++) 'a$i'});
+
+      expect(r, const Right<Failure, int>(1200));
+      expect(await ids(), isEmpty);
     });
 
     test('purgarVencidas borra solo lo que pasó de los 90 días', () async {

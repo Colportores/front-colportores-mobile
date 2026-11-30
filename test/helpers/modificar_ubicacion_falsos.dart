@@ -30,6 +30,7 @@ Ubicacion ubicacionGuardada({
   TipoUbicacion tipo = TipoUbicacion.casa,
   String? calle = 'Av. Italia',
   String? numero = '1234',
+  String? nombre,
   Coordenadas punto = puntoItalia,
   String ciudadId = 'ciu-mvd',
   String? zonaId,
@@ -42,6 +43,7 @@ Ubicacion ubicacionGuardada({
   tipo: tipo,
   calle: calle,
   numero: numero,
+  nombre: nombre,
   lat: punto.lat,
   lon: punto.lon,
   ciudadId: ciudadId,
@@ -61,6 +63,7 @@ typedef EscrituraEdicion = ({
   CriterioDuplicadoUbicacion? duplicados,
   bool reduceAUnEspacio,
   Espacio? espacioSiNoTiene,
+  String? justificacion,
 });
 
 /// El repositorio de ubicaciones de la edición: guarda la ubicación en memoria y deja que el test
@@ -188,6 +191,7 @@ final class RepoEdicionFalso with UbicacionRepositorySinModificar implements Ubi
     CriterioDuplicadoUbicacion? duplicados,
     bool reduceAUnEspacio = false,
     Espacio? espacioSiNoTiene,
+    String? justificacion,
   }) async {
     escrituras.add((
       nueva: nueva,
@@ -195,6 +199,7 @@ final class RepoEdicionFalso with UbicacionRepositorySinModificar implements Ubi
       duplicados: duplicados,
       reduceAUnEspacio: reduceAUnEspacio,
       espacioSiNoTiene: espacioSiNoTiene,
+      justificacion: justificacion,
     ));
     final espera = bloqueoEscritura;
     if (espera != null) await espera.future;
@@ -243,6 +248,7 @@ final class RepoEdicionFalso with UbicacionRepositorySinModificar implements Ubi
     Espacio? espacio,
     required OrigenCoordenadas origen,
     CriterioDuplicadoUbicacion? duplicados,
+    String? justificacion,
   }) => throw UnimplementedError();
 
   @override
