@@ -12,8 +12,8 @@ name: iOS build
 #      --no-codesign` (lo que va a App Store, sin firmar) y el build de simulador con la identidad de
 #      staging; cada .app se inspecciona (scripts/ios/verificar_build.py). Después, la prueba de humo:
 #      el .app de simulador se abre en un iPhone simulado y la captura tiene que mostrar la pantalla de
-#      inicio de sesión (ni lisa ni otra cosa), sin Firebase, con un Firebase de valores falsos, con el
-#      servidor inalcanzable y al recibir un deep link.
+#      inicio de sesión (ni lisa ni otra cosa), sin Firebase, con un Firebase de valores falsos y con
+#      el servidor inalcanzable; al final se comprueba que iOS ofrece abrir el deep link en la app.
 #
 # Límite conocido: Flutter no compila en modo release para el simulador («Release mode is not
 # supported for simulators»), así que la prueba de humo corre el build de DEBUG; el de release se
@@ -291,9 +291,7 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl list devices | grep "$udid"
 
-      - name: Humo · sin Firebase (y un deep link)
-        env:
-          ABRIR_URL: "io.supabase.colportores://login-callback/?error=access_denied&error_description=prueba"
+      - name: Humo · sin Firebase
         run: bash scripts/ios/humo.sh "$RUNNER_TEMP/variantes/sin-firebase/Runner.app" "$UDID" sin-firebase "$RUNNER_TEMP/capturas"
 
       - name: Humo · Firebase con valores falsos
@@ -327,6 +325,15 @@ jobs:
         env:
           TIEMPO: "45"
         run: bash scripts/ios/humo.sh "$RUNNER_TEMP/variantes/firebase-corrupto/Runner.app" "$UDID" firebase-corrupto "$RUNNER_TEMP/capturas"
+
+      # Va último a propósito: iOS pregunta «Open in "<app>"?» antes de entregar el enlace y simctl no
+      # puede contestar, así que el diálogo queda en pantalla y taparía a la variante siguiente. Prueba
+      # que el esquema del deep link está registrado a nombre de la app; que la app lo procese se
+      # prueba en un iPhone (docs/ios-deploy.md § Prueba en dispositivo).
+      - name: Humo · el esquema del deep link está registrado
+        env:
+          ABRIR_URL: "io.supabase.colportores://login-callback/?error=access_denied&error_description=prueba"
+        run: bash scripts/ios/humo.sh "$RUNNER_TEMP/variantes/sin-firebase/Runner.app" "$UDID" deep-link "$RUNNER_TEMP/capturas"
 
       - name: Resumen de la prueba de humo
         if: always()

@@ -29,8 +29,11 @@ Corre cuando un PR toca `ios/`, `lib/`, `pubspec.*`, `scripts/ios/` o los workfl
 La prueba de humo saca una captura y la analiza (`scripts/ios/analizar_captura.swift`): la pantalla no
 puede ser un color liso (se descuentan la barra de estado y el indicador de inicio, que iOS dibuja
 aunque la app esté en blanco) y el texto que se lee en ella (OCR) tiene que ser el del inicio de sesión.
-Variantes: sin Firebase, con un Firebase de valores falsos, con el servidor inalcanzable y al recibir un
-deep link. Las capturas quedan en el artefacto `capturas-humo` de cada corrida.
+Variantes: sin Firebase, con un Firebase de valores falsos y con el servidor inalcanzable. Al final se le
+pide al sistema que abra el deep link: iOS pregunta «Open in "<app>"?», lo que prueba que el esquema
+quedó registrado a nombre de la app; **no** prueba que la app procese el enlace (el simulador no deja
+contestar ese diálogo desde un script), eso va en la prueba en dispositivo. Las capturas quedan en el
+artefacto `capturas-humo` de cada corrida.
 
 ## 2. Lo que le toca a Cristian
 

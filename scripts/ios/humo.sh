@@ -11,8 +11,13 @@
 #   ESPERADO     expresión regular (grep -E, sin distinguir mayúsculas) que tiene que aparecer en el
 #                texto de la pantalla. Por defecto, la pantalla de inicio de sesión.
 #   TIEMPO       segundos que se espera (90).
-#   ABRIR_URL    si está, después de ver la pantalla se abre esa URL (deep link) y se vuelve a mirar:
-#                la app tiene que seguir viva y con contenido.
+#   ABRIR_URL    si está, después de ver la pantalla se le pide al sistema que abra esa URL (deep
+#                link). iOS pregunta antes («Open in "<app>"?») y simctl no puede contestar, así que
+#                esto NO prueba que la app reciba el enlace: prueba que el esquema quedó registrado a
+#                nombre de la app (el sistema la ofrece) y que la app sigue viva. El diálogo queda en
+#                pantalla: usarlo solo en la ÚLTIMA corrida sobre ese simulador.
+#   ESPERADO_ENLACE  lo que tiene que leerse después de pedir el enlace (por defecto, la pregunta
+#                del sistema).
 #   LIMPIAR      «no» conserva los datos de la app entre corridas (por defecto se desinstala antes).
 # Sale con 0 si se vio la pantalla; 1 si no. Deja <nombre>.png y <nombre>.json, y si falla <nombre>.log.
 set -uo pipefail
@@ -38,7 +43,7 @@ xcrun simctl launch "$udid" "$bundle" >/dev/null \
 registro() {
   # Lo último que la app y el sistema dijeron de ella (el registro unificado del simulador).
   xcrun simctl spawn "$udid" log show --last 3m --style compact \
-    --predicate "process == \"$ejecutable\" OR eventMessage CONTAINS \"$bundle\"" 2>/dev/null | tail -60 > "$log" || true
+    --predicate "process == \"$ejecutable\" AND NOT subsystem BEGINSWITH \"com.apple\"" 2>/dev/null | tail -80 > "$log" || true
   cat "$log"
 }
 
@@ -93,9 +98,12 @@ if [ -n "${ABRIR_URL:-}" ]; then
     registro
     exit 1
   fi
-  # Después del enlace alcanza con que haya contenido (cualquier texto): la pantalla depende del enlace.
-  mirar "." || { echo "::error title=Humo $nombre::después del enlace la pantalla quedó lisa o no se pudo analizar"; exit 1; }
-  echo "   ✓ después del enlace la app sigue abierta y con contenido"
+  # El sistema pregunta si abre el enlace en la app: solo lo hace si la app registró ese esquema.
+  enlace_esperado="${ESPERADO_ENLACE:-Open in|Abrir en}"
+  mirar "$enlace_esperado" || { echo "::error title=Humo $nombre::el sistema no ofreció abrir el enlace en la app: el esquema de «${ABRIR_URL%%:*}» no quedó registrado (CFBundleURLTypes)"; exit 1; }
+  echo "   ✓ el esquema ${ABRIR_URL%%:*} está registrado a nombre de la app (iOS ofrece abrirla) y la app sigue viva"
+  # Sin `terminate`: el diálogo del sistema queda arriba; esta tiene que ser la última corrida.
+  exit 0
 fi
 xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
 exit 0
