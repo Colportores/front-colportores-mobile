@@ -20,16 +20,21 @@ Finder _texto(String t) => find.text(t, findRichText: true);
 final _botonCargarDeNuevo = find.byKey(const Key('ticket_cargar_de_nuevo'));
 
 /// El ticket rechazado de un cobro con tarjeta de $ 1.200 (cobro `cobro-c1`).
-ItemDelHistorial _rechazado({String? cobroId}) => itemDePrueba(
+ItemDelHistorial _rechazado({
+  String? cobroId,
+  bool cobroAnulado = false,
+  String? motivo = 'No se lee el número',
+}) => itemDePrueba(
   'c1',
   pesos: 1200,
   lugar: LugarDelTicket.cobroConTarjeta,
   concepto: null,
   estado: EstadoDelItem.rechazado,
-  motivo: 'No se lee el número',
+  motivo: motivo,
   autorizacion: '004512',
   tarjeta: TipoDeTarjeta.credito,
   cobroId: cobroId,
+  cobroAnulado: cobroAnulado,
 );
 
 class _Escena {
@@ -243,20 +248,42 @@ void main() {
       expect(paginaTicket, findsOneWidget);
     });
 
-    testWidgets('el ticket rechazado cuyo cobro ya tiene otro ticket no ofrece «Cargar de nuevo»', (
-      tester,
-    ) async {
-      await _abrirDetalle(tester, items: [_rechazado(cobroId: '')]);
+    testWidgets(
+      'el ticket rechazado de un cobro anulado dice que se anuló y no ofrece «Cargar de nuevo»',
+      (tester) async {
+        await _abrirDetalle(tester, items: [_rechazado(cobroId: '', cobroAnulado: true)]);
 
-      expect(
-        _texto(
-          'Tu coordinador lo rechazó: «No se lee el número». No se acreditó. '
-          'El cobro de este ticket se anuló, así que no hay nada que volver a cargar.',
-        ),
-        findsOneWidget,
-      );
-      expect(_botonCargarDeNuevo, findsNothing);
-    });
+        expect(
+          _texto(
+            'Tu coordinador lo rechazó: «No se lee el número». No se acreditó. '
+            'El cobro de este ticket se anuló, así que no hay nada que volver a cargar.',
+          ),
+          findsOneWidget,
+        );
+        expect(_botonCargarDeNuevo, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'el ticket rechazado cuyo cobro ya tiene otro ticket NO dice que el cobro se anuló',
+      (tester) async {
+        await _abrirDetalle(tester, items: [_rechazado(cobroId: '')]);
+
+        expect(
+          _texto(
+            'Tu coordinador lo rechazó: «No se lee el número». No se acreditó. '
+            '${TextosTickets.ticketSinCobro}',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('se anuló', findRichText: true),
+          findsNothing,
+          reason: 'el cobro está vivo con el ticket nuevo: decir que se anuló es falso',
+        );
+        expect(_botonCargarDeNuevo, findsNothing);
+      },
+    );
 
     testWidgets('si el cobro se liga a un ticket nuevo con el detalle abierto, el botón se va', (
       tester,
@@ -268,8 +295,18 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_botonCargarDeNuevo, findsNothing);
+      expect(find.textContaining(TextosTickets.ticketSinCobro, findRichText: true), findsOneWidget);
       expect(
         find.textContaining(TextosTickets.cobroAnuladoSinNadaQueCargar, findRichText: true),
+        findsNothing,
+      );
+    });
+
+    testWidgets('sin motivo y sin cobro, el aviso lo dice con el texto neutro', (tester) async {
+      await _abrirDetalle(tester, items: [_rechazado(cobroId: '', motivo: null)]);
+
+      expect(
+        _texto('Tu coordinador lo rechazó. No se acreditó. ${TextosTickets.ticketSinCobro}'),
         findsOneWidget,
       );
     });

@@ -170,6 +170,7 @@ class _DetalleDeTicketPageState extends ConsumerState<DetalleDeTicketPage> {
         TextosTickets.rechazado(
           item.motivoRechazo,
           sinCobro: item.lugar == LugarDelTicket.cobroConTarjeta && item.cobroId == null,
+          cobroAnulado: item.cobroAnulado,
         ),
         TipoDeAviso.error,
       ),
