@@ -15,7 +15,12 @@ import 'coordenadas.dart';
 /// descargado, el `bbox` del catálogo si se ve en línea), nunca de una lista de ciudades: los
 /// paquetes se regeneran y su rectángulo cambia.
 final class LimitesCamara extends Equatable {
-  const LimitesCamara({required this.area, required this.zoomMinimo, this.nombre});
+  const LimitesCamara({
+    required this.area,
+    required this.zoomMinimo,
+    this.nombre,
+    this.soloZoom = false,
+  });
 
   /// Los límites de [bbox]: el mismo rectángulo con [margenFraccion] de cada lado de margen (y no
   /// menos de [margenMinimoGrados]), para que no se sienta una pared en el borde del paquete.
@@ -69,6 +74,15 @@ final class LimitesCamara extends Equatable {
   /// La ciudad del paquete, si el catálogo la nombra.
   final String? nombre;
 
+  /// Solo manda el zoom mínimo: el centro de la cámara no se limita. Es para los mapas con el pin
+  /// fijo en el centro (alta y modificar una ubicación), donde el punto que se guarda es el centro:
+  /// limitarlo lo correría de donde está parada la colportora.
+  final bool soloZoom;
+
+  /// Estos límites, pero solo con el zoom mínimo ([soloZoom]).
+  LimitesCamara conSoloElZoom() =>
+      LimitesCamara(area: area, zoomMinimo: zoomMinimo, nombre: nombre, soloZoom: true);
+
   /// El centro del rectángulo.
   Coordenadas get centro =>
       Coordenadas(lat: (area.sur + area.norte) / 2, lon: (area.oeste + area.este) / 2);
@@ -80,7 +94,21 @@ final class LimitesCamara extends Equatable {
   /// y con el centro dentro del rectángulo (el punto del borde más cercano). Con [alCentro], un
   /// centro que cae afuera pasa al centro del rectángulo: para la cámara con la que abre el mapa,
   /// que no tiene un destino al que acercarse. Una cámara que ya los respeta vuelve igual.
+  ///
+  /// Con [soloZoom] una cámara que ya está al zoom mínimo o más cerca vuelve igual (el centro nunca
+  /// se toca, por lejos que esté); una que está más lejos sube al zoom mínimo y, si su centro queda
+  /// fuera del paquete (la vista de «todo Uruguay» del alta sin GPS), va al centro del paquete: a ese
+  /// zoom, el centro del país es campo sin teselas.
   CamaraMapa ajustar(CamaraMapa camara, {bool alCentro = false}) {
+    if (soloZoom) {
+      if (camara.zoom.isFinite && camara.zoom >= zoomMinimo) return camara;
+      final fuera = !contiene(camara.centro);
+      return CamaraMapa(
+        centro: fuera ? centro : camara.centro,
+        zoom: zoomMinimo,
+        rumbo: camara.rumbo,
+      );
+    }
     final zoom = camara.zoom.isFinite ? math.max(camara.zoom, zoomMinimo) : zoomMinimo;
     final adentro =
         camara.centro.lat.isFinite && camara.centro.lon.isFinite && contiene(camara.centro);
@@ -103,5 +131,5 @@ final class LimitesCamara extends Equatable {
   CamaraMapa get camaraInicial => CamaraMapa(centro: centro, zoom: zoomMinimo);
 
   @override
-  List<Object?> get props => [area, zoomMinimo, nombre];
+  List<Object?> get props => [area, zoomMinimo, nombre, soloZoom];
 }

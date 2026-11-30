@@ -144,4 +144,48 @@ void main() {
     expect(limites.camaraInicial.centro.lat, closeTo(-34.823, 1e-3));
     expect(limites.camaraInicial.zoom, 10);
   });
+  group('solo el zoom (los mapas con el pin fijo en el centro)', () {
+    final limites = LimitesCamara.desdeBbox(_lsm, nombre: 'San Martín').conSoloElZoom();
+    const adentro = Coordenadas(lat: -32.07, lon: -60.46);
+    const lejos = Coordenadas(lat: -34.88, lon: -56.13);
+
+    test('conserva el rectángulo, el nombre y el zoom mínimo, y se marca como solo zoom', () {
+      final completos = LimitesCamara.desdeBbox(_lsm, nombre: 'San Martín');
+
+      expect(limites.soloZoom, isTrue);
+      expect(completos.soloZoom, isFalse);
+      expect(limites.area, completos.area);
+      expect(limites.zoomMinimo, completos.zoomMinimo);
+      expect(limites.nombre, 'San Martín');
+    });
+
+    test('una cámara al zoom mínimo o más cerca vuelve igual, esté donde esté: el centro nunca '
+        'se toca', () {
+      const camara = CamaraMapa(centro: lejos, zoom: 16, rumbo: 20);
+      expect(identical(limites.ajustar(camara), camara), isTrue);
+      expect(identical(limites.ajustar(camara, alCentro: true), camara), isTrue);
+    });
+
+    test('una cámara más lejos sube al zoom mínimo y conserva el centro si está en el paquete', () {
+      final ajustada = limites.ajustar(const CamaraMapa(centro: adentro, zoom: 5));
+
+      expect(ajustada.zoom, limites.zoomMinimo);
+      expect(ajustada.centro, adentro);
+    });
+
+    test(
+      'una cámara más lejos y con el centro afuera (el país entero) va al centro del paquete',
+      () {
+        final ajustada = limites.ajustar(const CamaraMapa(centro: lejos, zoom: 5.5));
+
+        expect(ajustada.centro, limites.centro);
+        expect(ajustada.zoom, limites.zoomMinimo);
+      },
+    );
+
+    test('un zoom que no es número cuenta como lejos', () {
+      final ajustada = limites.ajustar(const CamaraMapa(centro: adentro, zoom: double.nan));
+      expect(ajustada.zoom, limites.zoomMinimo);
+    });
+  });
 }
