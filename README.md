@@ -113,9 +113,9 @@ flutter run --dart-define=SUPABASE_URL=https://xxx.supabase.co --dart-define=SUP
 
 ### Plataformas mínimas y push remotas (Firebase)
 
-- **Android 10+ e iOS 15+.** iOS subió de 13 a 15 por `firebase_core` 5 / `firebase_messaging` 17 (push remotas, HU-NOT-003, ADR-014): decisión de Cristian del 11/11 en #614. El mínimo de iOS está en `IPHONEOS_DEPLOYMENT_TARGET` de `ios/Runner.xcodeproj` (no hay Podfile: los plugins van por Swift Package Manager); no se bajan versiones de Firebase para sostener iOS viejos.
+- **Android 10+ e iOS 15+.** iOS subió de 13 a 15 por `firebase_core` 5 / `firebase_messaging` 17 (push remotas, HU-NOT-003, ADR-014): decisión de Cristian del 11/11 en #614. El mínimo de iOS está en `IPHONEOS_DEPLOYMENT_TARGET` de `ios/Runner.xcodeproj` y en `ios/Podfile` (los plugins de iOS van por CocoaPods: con Swift Package Manager el build no resuelve, ver `docs/ios-deploy.md` § Dependencias nativas); no se bajan versiones de Firebase para sostener iOS viejos.
 - Android: `android/app/google-services.json` (proyecto Firebase `colportores-66b3b`). El plugin de Google Services se aplica solo si el archivo tiene el applicationId del build (`app/build.gradle.kts`); si no, el build avisa y la app arranca sin push. En producción (`exigir-entorno`) `android-build.yml` falla si falta la app.
-- iOS: falta `GoogleService-Info.plist` y la clave de APNs en Firebase; sin el plist, Firebase no arranca y la app sigue sin push.
+- iOS: el `GoogleService-Info.plist` no se versiona; lo arma `ios-release.yml` desde un secreto del environment, por entorno. Sin él (desarrollo, CI) la app compila y abre sin push; uno inválido corta el build. Falta crear la app de iOS y cargar la clave de APNs en Firebase (`docs/ios-deploy.md`).
 - Con la app cerrada o en segundo plano, el sistema muestra el título fijo del servidor en el canal de Android `avisos_campania` («Avisos de tu campaña»); la app arma el texto completo al tocar o al abrir.
 
 ## CI
@@ -136,6 +136,17 @@ Ramas `develop → staging → production`. Los compilados de despliegue no corr
 - Secretos del environment: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (obligatorios en producción; en staging, sin ellos el release se firma con la clave de debug del runner y para actualizarlo hay que desinstalar) y `PLAY_SERVICE_ACCOUNT_JSON` (producción).
 - `android/app/build.gradle.kts` lee del entorno el sufijo (`COLPORTORES_APP_ID_SUFFIX`), el nombre (`COLPORTORES_APP_NAME`) y la keystore (`ANDROID_KEYSTORE_PATH` y compañía). Sin esas variables (local, Docker) el build es el de siempre.
 - El repo es público: ningún paso imprime valores, la keystore se decodifica a un archivo temporal que se borra al final y los `dart-define` van por archivo (`--dart-define-from-file`), no por la línea de comandos.
+
+### iOS
+
+Guía completa en [`docs/ios-deploy.md`](docs/ios-deploy.md): qué falta cargar, cómo publicar, qué declara cada dependencia y la prueba en un iPhone.
+
+| Workflow | Cuándo | Qué hace |
+|---|---|---|
+| `ios-build.yml` | cada PR que toca `ios/`, `lib/`, `pubspec.*` o `scripts/ios/` | en un runner macOS: `pod install`, análisis, `flutter build ios --release --no-codesign`, build de simulador y **prueba de humo** (abre la app en un iPhone simulado y comprueba por captura que se ve el inicio de sesión). No firma ni publica |
+| `ios-release.yml` | solo a mano | firma con la API key de App Store Connect y, si se pide, sube a TestFlight. Sin las variables y secretos del environment corta en el primer paso con la lista de lo que falta |
+
+En Linux no hay Xcode: todo lo de iOS se verifica en `ios-build.yml`. `python3 scripts/ios/verificar_declaraciones.py` sí corre en cualquier lado y contrasta `Info.plist`, entitlements, privacidad e íconos con lo que el código usa.
 
 ## Privacidad
 
