@@ -10,6 +10,7 @@ import '../../../../core/logging/app_logger.dart';
 import '../../domain/services/proyeccion_mercator.dart';
 import '../../domain/value_objects/camara_mapa.dart';
 import '../../domain/value_objects/coordenadas.dart';
+import '../../domain/value_objects/limites_camara.dart';
 import 'estilo_mapa.dart';
 import 'marcador_cercano.dart';
 import 'marcador_estado.dart';
@@ -407,6 +408,8 @@ class _VistaMapLibreState extends ConsumerState<VistaMapLibre> {
         zoom: camara.zoom,
       ),
       minMaxZoomPreference: ml.MinMaxZoomPreference(config.zoomMinimo, config.zoomMaximo),
+      // El centro de la cámara no sale del paquete de mapa: fuera de él no hay teselas.
+      cameraTargetBounds: _limitesNativos(config.limites),
       scrollGesturesEnabled: config.interaccion.desplazar,
       zoomGesturesEnabled: config.interaccion.zoom,
       doubleClickZoomEnabled: config.dobleToqueZoom,
@@ -432,6 +435,18 @@ class _VistaMapLibreState extends ConsumerState<VistaMapLibre> {
       onMapLongClick: (punto, coordenadas) => unawaited(_alTocarLargo(punto, coordenadas)),
     );
   }
+}
+
+/// Los límites de la cámara para MapLibre; sin límites, sin tope.
+ml.CameraTargetBounds _limitesNativos(LimitesCamara? limites) {
+  if (limites == null) return ml.CameraTargetBounds.unbounded;
+  final area = limites.area;
+  return ml.CameraTargetBounds(
+    ml.LatLngBounds(
+      southwest: ml.LatLng(area.sur, area.oeste),
+      northeast: ml.LatLng(area.norte, area.este),
+    ),
+  );
 }
 
 class _PuertoMapLibre implements PuertoVistaMapa {

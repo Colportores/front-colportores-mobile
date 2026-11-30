@@ -280,4 +280,40 @@ void main() {
       expect(leer(con({...paquete(), 'ambito_id': ' abc '})).single.ambitoId, 'abc');
     });
   });
+  group('el bbox del paquete (el mapa limita la cámara a él)', () {
+    test('se lee tal como lo trae el catálogo: oeste, sur, este y norte', () {
+      final paquetes = leer(ejemplo);
+
+      expect(
+        paquetes.first.bbox,
+        const BboxPaquete(oeste: -56.43, sur: -35.0, este: -55.95, norte: -34.7),
+      );
+      expect(paquetes.every((p) => p.bbox != null), isTrue);
+    });
+
+    test('sin bbox el paquete se lee igual y queda sin rectángulo (el mapa no se bloquea)', () {
+      final sin = {...paquete()}..remove('bbox');
+
+      final paquetes = leer(con(sin));
+
+      expect(paquetes, hasLength(1));
+      expect(paquetes.single.bbox, isNull);
+      expect(descartados, isEmpty);
+    });
+
+    for (final (nombre, valor) in <(String, Object?)>[
+      ('con otra forma', {'oeste': -56}),
+      ('invertido', [-55.0, -35.0, -56.0, -34.0]),
+      ('de textos', ['a', 'b', 'c', 'd']),
+      ('incompleto', [-56.0, -35.0]),
+    ]) {
+      test('un bbox $nombre no descarta el paquete: solo queda sin rectángulo', () {
+        final paquetes = leer(con({...paquete(), 'bbox': valor}));
+
+        expect(paquetes, hasLength(1));
+        expect(paquetes.single.bbox, isNull);
+        expect(descartados, isEmpty);
+      });
+    }
+  });
 }
