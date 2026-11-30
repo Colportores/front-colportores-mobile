@@ -1,0 +1,15 @@
+// Identidad de la app por entorno (#780), igual que en Android (android/app/build.gradle.kts).
+//
+// Estos son los valores sin entorno (desarrollo local, el build de verificación de CI). Los workflows
+// los pisan con variables de entorno `FLUTTER_XCODE_<NOMBRE>`, que Flutter le pasa a xcodebuild como
+// build settings (ver .github/workflows/ios-build.yml e ios-release.yml):
+//   COLPORTORES_APP_ID_SUFFIX          sufijo del bundle id (".staging"), para instalar staging al lado
+//                                      de producción. Vacío = com.colportores.colportoresMobile.
+//   COLPORTORES_APP_NAME               nombre visible bajo el ícono.
+//   COLPORTORES_GOOGLE_IOS_CLIENT_ID   ID del cliente OAuth de iOS (respaldo en Drive). Con él,
+//                                      ios/scripts/configurar_entorno.sh suma GIDClientID y el esquema
+//                                      URL invertido al Info.plist del build. Vacío = sin Drive en iOS.
+// Nada de esto es secreto. El Team ID, los certificados y las claves no van acá ni en el repo.
+COLPORTORES_APP_ID_SUFFIX =
+COLPORTORES_APP_NAME = Colportores Mobile
+COLPORTORES_GOOGLE_IOS_CLIENT_ID =

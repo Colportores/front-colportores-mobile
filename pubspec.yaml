@@ -95,6 +95,16 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # iOS resuelve sus dependencias nativas con CocoaPods (ios/Podfile), no con Swift Package Manager,
+  # que es el default de Flutter 3.44 (#780). Con SwiftPM el build de iOS no resuelve:
+  # `google_sign_in_ios` 6.3.8 (GoogleSignIn-iOS 9, gtm-session-fetcher 3.x) y `firebase_core` 5.1.0
+  # (firebase-ios-sdk 13.1.1, gtm-session-fetcher 4 o 5) no tienen una versión en común, y la
+  # `google_sign_in_ios` que lo arregla (6.4.0) pide Flutter 3.47. Al subir Flutter se borra este
+  # bloque, ios/Podfile y ios/Podfile.lock (docs/ios-deploy.md § Dependencias nativas). No afecta a
+  # Android ni al código Dart.
+  config:
+    enable-swift-package-manager: false
+
   # El estilo, los glyphs y los sprites del mapa no se declaran acá: son assets de `colportores_mapa`
   # (lib-mapa), que la app lee como `packages/colportores_mapa/assets/mapa/…` (ver assets/mapa/NOTICE.md).
   # Los glyphs y sprites se copian al almacenamiento interno al abrir el mapa

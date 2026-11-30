@@ -2,18 +2,42 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Cada clave de este archivo sale de lo que el código y los plugins usan de verdad: la tabla
+	     «dependencia → qué declara → dónde» está en docs/ios-deploy.md, y
+	     scripts/ios/verificar_declaraciones.py la contrasta en CI. Antes de sumar o sacar una clave,
+	     actualizar las tres cosas. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+
+	<!-- Permisos. El texto es lo que iOS muestra en el diálogo: dice para qué, sin vueltas.
+	     - Ubicación: solo «mientras se usa la app» (geolocator pide whenInUse; no hay ubicación en
+	       segundo plano ni «siempre», y el Podfile compila el plugin sin ese código).
+	     - Cámara: la foto del ticket (image_picker).
+	     - Fotos: elegir la foto del ticket. Con el selector del sistema (PHPicker) iOS no llega a
+	       mostrar este diálogo, pero image_picker enlaza la API de Fotos y App Store rechaza el
+	       binario si la clave falta (ITMS-90683). -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Usamos tu ubicación para marcar en el mapa el lugar que vas a registrar.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Usamos la cámara para sacar la foto del ticket del depósito.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Usamos tus fotos para elegir la del ticket del depósito.</string>
+
+	<!-- La app está solo en español: sin esto iOS muestra en inglés lo que dibuja él dentro de la app
+	     (el selector de fotos, «Copiar/Pegar») y la ficha de App Store la lista como en inglés. -->
 	<key>CFBundleDevelopmentRegion</key>
-	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<string>es</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>es</string>
+	</array>
+
+	<!-- Identidad por entorno, igual que en Android (COLPORTORES_APP_NAME / COLPORTORES_APP_ID_SUFFIX):
+	     el nombre y el sufijo del bundle id salen de ios/Flutter/Identidad.xcconfig y el workflow los
+	     pisa con las variables del environment. La versión y el número de build salen de pubspec.yaml
+	     (y del número de corrida en CI) vía Flutter. -->
 	<key>CFBundleDisplayName</key>
-	<string>Colportores Mobile</string>
+	<string>$(COLPORTORES_APP_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -21,7 +45,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>colportores_mobile</string>
+	<string>Colportores</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -32,6 +56,40 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+
+	<!-- Deep link de los enlaces del correo (verificación de email, HU-AUTH-002, y recuperación de
+	     contraseña, HU-AUTH-004/005): el mismo esquema que el AndroidManifest y que
+	     ConfigSupabase.redirectBase (io.supabase.colportores://login-callback/). Lo recibe app_links
+	     (viene con supabase_flutter).
+	     El esquema invertido del cliente OAuth de iOS (respaldo en Drive, google_sign_in) NO va acá:
+	     lo suma ios/scripts/configurar_entorno.sh al compilar, junto con GIDClientID, cuando el
+	     environment trae GOOGLE_IOS_CLIENT_ID. No se versiona un ID inventado. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>io.supabase.colportores</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>io.supabase.colportores</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Los enlaces los maneja app_links, no el router de Flutter (la app no tiene rutas con nombre):
+	     sin esto Flutter intenta además navegar a la URL del enlace. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+
+	<!-- Cumplimiento de exportación. La app trae cifrado propio además del de iOS: SQLCipher (AES-256,
+	     la base local), libsodium (Argon2id y XChaCha20-Poly1305, la llave envuelta) y AES-256-GCM (el
+	     respaldo). Son algoritmos estándar, pero no son «solo el cifrado del sistema»: la respuesta
+	     honesta es `true`. Qué contestar en App Store Connect está en docs/ios-deploy.md
+	     § Cumplimiento de exportación (lo confirma Cristian). -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<true/>
+
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -59,6 +117,8 @@
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
+	<!-- Solo vertical (decisión de Cristian del 07/10, #301) y solo iPhone (#385): la misma regla que
+	     el AndroidManifest y que OrientacionApp.fijarVertical. -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
@@ -70,6 +130,10 @@
 	<array>
 		<string>com.colportores.respaldo_nocturno</string>
 	</array>
+	<!-- Modos de fondo: solo el que se usa. `processing` es el de la BGProcessingTask de arriba.
+	     No van `fetch` (la app no registra tareas de refresco) ni `remote-notification` (las push
+	     traen el título fijo del servidor y las dibuja iOS; no hay push silenciosas ni handler de
+	     fondo, decisión «Push fondo» del 04/11). Apple rechaza los modos declarados que no se usan. -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>processing</string>
