@@ -109,13 +109,6 @@ Future<void> _guias(WidgetTester tester, bool reales) async {
   if (!reales) await expectLater(tester, meetsGuideline(textContrastGuideline));
 }
 
-/// El rectángulo de [f] cabe en la pantalla visible (sin desplazar).
-bool _enPantalla(WidgetTester tester, Finder f) {
-  final r = tester.getRect(f);
-  final v = tester.view.physicalSize / tester.view.devicePixelRatio;
-  return r.top >= 0 && r.bottom <= v.height && r.left >= 0 && r.right <= v.width;
-}
-
 void main() {
   late _Base base;
 
@@ -162,27 +155,22 @@ void main() {
         );
 
         testWidgets(
-          '$nombre · texto ${escala}x ${reales ? 'real' : 'Ahem'} · sin fila (primer sync pendiente): el error dice '
-          'qué pasó, está a la vista y «Reintentar» se puede tocar',
+          '$nombre · texto ${escala}x ${reales ? 'real' : 'Ahem'} · sin fila (primer sync pendiente): el cambio '
+          'queda como lo dejó, sin error y sin desbordar',
           (tester) async {
             await _fuentes(tester, reales);
             await _abrir(tester, base, tamano: tamano, escala: escala);
 
             await _tocar(tester, _cuotas);
 
-            expect(_errorGuardar, findsOneWidget);
-            expect(_reintentarGuardar, findsOneWidget);
-            expect(_prendido(tester, _cuotas), isTrue, reason: 'volvió a como estaba');
-            if (reales) {
-              expect(
-                _enPantalla(tester, _errorGuardar),
-                isTrue,
-                reason: 'el aviso de error tiene que verse sin desplazar tras tocar el interruptor',
-              );
-            }
+            expect(_errorGuardar, findsNothing);
+            expect(_reintentarGuardar, findsNothing);
+            expect(_prendido(tester, _cuotas), isFalse, reason: 'queda como lo dejó');
+            expect(find.textContaining('onexión'), findsNothing);
+            expect(base.cola.encolados, isEmpty);
             _sinDesborde(tester, reales);
             await _guias(tester, reales);
-            if (reales) await capturar37(tester, '769_24B_sin_fila_error_${nombre}_$escala');
+            if (reales) await capturar37(tester, '769_24B_sin_fila_guardado_${nombre}_$escala');
           },
         );
 
@@ -229,12 +217,12 @@ void main() {
       expect(guardado!['tickets'], isFalse);
     });
 
-    testWidgets('cambiar la hora de cuotas sin fila: error de la hora y la hora no cambia', (
+    testWidgets('cambiar la hora de cuotas sin fila: la hora queda como la dejó y sin error', (
       tester,
     ) async {
       await _abrir(tester, base);
-      final antes = find.byKey(const Key('aviso_cuotas_hora_valor'));
-      final textoAntes = tester.widget<Text>(antes).data;
+      final hora = find.byKey(const Key('aviso_cuotas_hora_valor'));
+      final textoAntes = tester.widget<Text>(hora).data;
 
       await tester.ensureVisible(_horaCuota);
       await tester.pump();
@@ -249,45 +237,51 @@ void main() {
       await tester.tap(find.text('OK'));
       await _asentar(tester);
 
-      // Sin fila bajada el aviso es el propio de ese caso (decisión del 26/11, mapa §2), también para la hora.
-      expect(
-        find.textContaining('Todavía no recibimos tus preferencias de avisos'),
-        findsOneWidget,
-      );
-      expect(_errorGuardar, findsOneWidget);
-      expect(tester.widget<Text>(antes).data, textoAntes);
+      expect(_errorGuardar, findsNothing);
+      expect(find.textContaining('Todavía no recibimos'), findsNothing);
+      expect(tester.widget<Text>(hora).data, isNot(textoAntes));
       expect(find.textContaining('onexión'), findsNothing);
+      final guardado = await tester.runAsync(() => base.local.leer());
+      expect(guardado, {'hora_cuota': '07:30'});
+      expect(base.cola.encolados, isEmpty);
     });
 
-    testWidgets('salir y volver con la fila sin bajar y reintentar cuando baja', (tester) async {
-      await _abrir(tester, base);
-      await _tocar(tester, _tickets);
-      expect(_errorGuardar, findsOneWidget);
-
-      // Se vuelve a abrir la pantalla (reentrada): arranca sin el error de antes.
-      await _abrir(tester, base);
-      expect(_errorGuardar, findsNothing);
-
-      await _sembrar(tester, base);
-      await _tocar(tester, _tickets);
-      expect(_errorGuardar, findsNothing);
-      expect(_prendido(tester, _tickets), isFalse);
-    });
-
-    testWidgets('tres toques rápidos al mismo aviso sin fila: un solo error y ni un job encolado', (
+    testWidgets('salir y volver con la fila sin bajar: se ve lo que quedó y, al bajar, se aplica', (
       tester,
     ) async {
       await _abrir(tester, base);
-      await tester.ensureVisible(_tickets);
-      await tester.pump();
-      await tester.tap(_tickets);
-      await tester.tap(_tickets);
-      await tester.tap(_tickets);
-      await _asentar(tester);
+      await _tocar(tester, _tickets);
+      expect(_errorGuardar, findsNothing);
 
-      expect(_errorGuardar, findsOneWidget);
-      expect(base.cola.encolados, isEmpty);
-      expect(_prendido(tester, _tickets), isTrue);
+      // Se vuelve a abrir la pantalla (reentrada): lo que dejó sigue ahí.
+      await _abrir(tester, base);
+      expect(_errorGuardar, findsNothing);
+      expect(_prendido(tester, _tickets), isFalse);
+
+      await _sembrar(tester, base);
+      await tester.runAsync(() => base.local.aplicarPendientes());
+      await _abrir(tester, base);
+      expect(_prendido(tester, _tickets), isFalse);
+      expect(base.cola.encolados, hasLength(1));
     });
+
+    testWidgets(
+      'tres toques rápidos al mismo aviso sin fila: ni un error ni un job, gana el último',
+      (tester) async {
+        await _abrir(tester, base);
+        await tester.ensureVisible(_tickets);
+        await tester.pump();
+        await tester.tap(_tickets);
+        await tester.tap(_tickets);
+        await tester.tap(_tickets);
+        await _asentar(tester);
+
+        expect(_errorGuardar, findsNothing);
+        expect(base.cola.encolados, isEmpty);
+        expect(_prendido(tester, _tickets), isFalse);
+        final guardado = await tester.runAsync(() => base.local.leer());
+        expect(guardado, {'tickets': false});
+      },
+    );
   });
 }

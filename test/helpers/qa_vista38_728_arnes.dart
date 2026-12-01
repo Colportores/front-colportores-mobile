@@ -30,6 +30,7 @@ const motivoLargo728 =
 
 ItemDelHistorial rechazado728({
   String? cobroId,
+  bool cobroAnulado = false,
   String? motivo = 'No se lee el número',
   EstadoDelItem estado = EstadoDelItem.rechazado,
   TipoDeTarjeta? tarjeta = TipoDeTarjeta.credito,
@@ -43,6 +44,7 @@ ItemDelHistorial rechazado728({
   autorizacion: '004512',
   tarjeta: tarjeta,
   cobroId: cobroId,
+  cobroAnulado: cobroAnulado,
 );
 
 /// Un historial cuya lectura del cobro queda esperando hasta que el test la suelta.

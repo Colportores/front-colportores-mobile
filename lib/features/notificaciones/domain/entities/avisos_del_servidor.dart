@@ -68,6 +68,22 @@ final class AvisosDelServidor extends Equatable {
     horaAgenda: 'hora_agenda',
   );
 
+  /// Si [valor] es lo que puede valer la clave [clave]: un booleano para un interruptor y una hora `"HH:MM"` para
+  /// una hora. Una clave que esta versión no conoce no es un cambio de la persona (nunca se guarda a la espera).
+  static bool esCambioValido(String clave, Object? valor) {
+    if (clave == claves.horaCuota || clave == claves.horaAgenda) {
+      return HoraDelAviso.interpretar(valor) != null;
+    }
+    final interruptores = {
+      claves.pedidos,
+      claves.tickets,
+      claves.cuotas,
+      claves.asignaciones,
+      claves.agenda,
+    };
+    return interruptores.contains(clave) && valor is bool;
+  }
+
   /// Lee lo que contestó el servidor. `null` o algo que no es un objeto son los valores de siempre;
   /// un interruptor que no es booleano cuenta como prendido, y una hora ilegible como la de siempre.
   factory AvisosDelServidor.desdeJson(Object? json) {

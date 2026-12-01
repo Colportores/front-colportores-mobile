@@ -8,6 +8,7 @@ import '../../datos/drift_snapshot.dart';
 import '../../datos/drift_sync_meta.dart';
 import '../../datos/encolador_sync_motor.dart';
 import '../../features/cobranzas/data/services/casas_de_cobros_bajados.dart';
+import '../../features/notificaciones/data/services/avisos_pendientes_al_bajar.dart';
 import '../../features/respaldo/data/services/crypto_con_dek.dart';
 import '../database/app_database.dart';
 import '../secure_storage/clave_db.dart';
@@ -28,7 +29,9 @@ import 'encolador_sync.dart';
 ///
 /// [recalcularCasasAlBajarCobros] (solo el motor de la app: el respaldo de la noche no baja nada y la
 /// recuperación trae los colores ya calculados): al bajar un cobro anulado por la coordinación
-/// (HU-COB-006, «Anul. al tel»), vuelve a calcular el color de su casa, que depende del saldo.
+/// (HU-COB-006, «Anul. al tel»), vuelve a calcular el color de su casa, que depende del saldo. También
+/// aplica, cuando baja la fila de `preferencia_de_avisos`, los cambios de avisos que la persona hizo antes de
+/// que bajara (decisión «Avisos antes», #783).
 SyncEngine armarMotorDeSync({
   required AppDatabase db,
   required Future<ClaveDb?> Function() leerDek,
@@ -45,6 +48,9 @@ SyncEngine armarMotorDeSync({
   final casasDeCobros = recalcularCasasAlBajarCobros
       ? CasasDeCobrosBajados(db, encolador: _EncoladorDiferido(() => motor))
       : null;
+  final avisosPendientes = recalcularCasasAlBajarCobros
+      ? AvisosPendientesAlBajar(db, encolador: _EncoladorDiferido(() => motor))
+      : null;
   motor = SyncEngine(
     specs: registroDeLaApp(db.allTables.map((t) => t.actualTableName)),
     backup: BackupService(
@@ -58,7 +64,12 @@ SyncEngine armarMotorDeSync({
     store: DriftLocalStore(
       db,
       entidades: entidadesQueEscribeElMotor,
-      despuesDeAplicar: casasDeCobros?.call,
+      despuesDeAplicar: casasDeCobros == null && avisosPendientes == null
+          ? null
+          : (filas) async {
+              await casasDeCobros?.call(filas);
+              await avisosPendientes?.call(filas);
+            },
     ),
     connectivity: conectividad,
     realtime: realtime,
