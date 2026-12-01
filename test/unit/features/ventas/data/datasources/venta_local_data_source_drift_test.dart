@@ -304,11 +304,9 @@ void main() {
       'si falla lo previo (la visita de la entrevista), la venta tampoco se guarda (R44)',
       () async {
         await expectLater(
-          local.registrar(
-            ventaDe('v-1'),
-            [itemDe('i-1', 'v-1')],
-            antesDeGuardar: () async => throw StateError('no se pudo guardar la visita'),
-          ),
+          local.registrar(ventaDe('v-1'), [
+            itemDe('i-1', 'v-1'),
+          ], antesDeGuardar: () async => throw StateError('no se pudo guardar la visita')),
           throwsA(isA<StateError>()),
         );
 
@@ -318,11 +316,9 @@ void main() {
     );
 
     test('lo previo corre dentro de la misma transacción y antes de la venta', () async {
-      await local.registrar(
-        ventaDe('v-1'),
-        [itemDe('i-1', 'v-1')],
-        antesDeGuardar: () => encolador.encolar('visita', OperacionSync.insert, {'id': 'vis'}),
-      );
+      await local.registrar(ventaDe('v-1'), [
+        itemDe('i-1', 'v-1'),
+      ], antesDeGuardar: () => encolador.encolar('visita', OperacionSync.insert, {'id': 'vis'}));
 
       expect(cola().take(2), ['visita:insert', 'venta:insert']);
     });

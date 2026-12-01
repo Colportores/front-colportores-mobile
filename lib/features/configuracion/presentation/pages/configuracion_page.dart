@@ -348,7 +348,7 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage>
   Future<int?> _contarPendientes() async {
     try {
       final resumen = await ref.read(obtenerResumenDatosLocalesUseCaseProvider)(const NoParams());
-      return resumen.fold((_) => null, (r) => r.operacionesSinSincronizar);
+      return resumen.fold<int?>((_) => null, (r) => r.operacionesSinSincronizar);
     } on Object {
       return null;
     }

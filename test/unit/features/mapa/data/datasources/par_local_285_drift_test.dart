@@ -467,11 +467,9 @@ void main() {
       final r = await unir(const UnirDuplicadosParams(conservarId: 'ub-a', duplicadaId: 'ub-b'));
 
       expect(r.isRight(), isTrue);
-      expect(
-        (await invalidas()).map((q) => q.rowPk).toList(),
-        ['ep-a1'],
-        reason: 'solo salió lo de B: lo demás sigue rechazado y visible',
-      );
+      expect((await invalidas()).map((q) => q.rowPk).toList(), [
+        'ep-a1',
+      ], reason: 'solo salió lo de B: lo demás sigue rechazado y visible');
     });
 
     test(

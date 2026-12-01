@@ -125,19 +125,15 @@ void main() {
 
           // skip (los casos que cubre): QA #674 — el aviso de corte tapa el botón de ubicación, que es
           // el que el propio aviso manda a tocar («…tocá el botón para volver a seguirte»).
-          testWidgets(
-            '$caso: el aviso no tapa el botón de ubicación',
-            (tester) async {
-              await _montarYCortar(tester, tamano: tamano, escala: escala, motivo: motivo);
+          testWidgets('$caso: el aviso no tapa el botón de ubicación', (tester) async {
+            await _montarYCortar(tester, tamano: tamano, escala: escala, motivo: motivo);
 
-              expect(
-                tester.getRect(find.byType(SnackBar)).overlaps(tester.getRect(botonMiUbicacion)),
-                isFalse,
-              );
-              expect(botonMiUbicacion.hitTestable(), findsOneWidget);
-            },
-            skip: _tapaElBoton(tamano, escala, motivo) && _sinHallazgos,
-          );
+            expect(
+              tester.getRect(find.byType(SnackBar)).overlaps(tester.getRect(botonMiUbicacion)),
+              isFalse,
+            );
+            expect(botonMiUbicacion.hitTestable(), findsOneWidget);
+          }, skip: _tapaElBoton(tamano, escala, motivo) && _sinHallazgos);
         }
       }
     }

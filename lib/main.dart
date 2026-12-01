@@ -222,7 +222,7 @@ Future<void> main() async {
   // al ciclo en curso del motor) después de sacar el árbol viejo y antes de armar el nuevo; si no, la
   // raíz nueva abriría una segunda conexión al mismo archivo con la clave vieja todavía viva.
   final cierreDeLaRaiz = CierreDeLaRaiz();
-  // ignore: riverpod_lint_plugin/missing_provider_scope
+  // ignore: riverpod_lint/missing_provider_scope
   runApp(
     ReiniciadorDeRaiz(
       alTirar: cierreDeLaRaiz.alTirar,

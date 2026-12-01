@@ -2903,11 +2903,10 @@ void main() {
           final notas = await nuevo.select(nuevo.nota).get();
           final deptos = notas.where((n) => n.targetType == 'ESPACIO').toList()
             ..sort((a, b) => a.targetId.compareTo(b.targetId));
-          expect(
-            deptos.map((n) => (n.targetId, n.texto)),
-            [('e-baja', 'el perro muerde'), ('e-con', 'timbre roto, tocar fuerte')],
-            reason: 'también el depto dado de baja: nunca se descarta un texto escrito',
-          );
+          expect(deptos.map((n) => (n.targetId, n.texto)), [
+            ('e-baja', 'el perro muerde'),
+            ('e-con', 'timbre roto, tocar fuerte'),
+          ], reason: 'también el depto dado de baja: nunca se descarta un texto escrito');
           for (final n in deptos) {
             expect((n.createdAt, n.updatedAt, n.createdBy), (1000, 2000, 'col-1'));
             expect((n.deletedAt, n.categoria, n.syncVersion), (null, null, 0));

@@ -12,9 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Misma versión que dockerfile.dev. Subirlas juntas. Al pasar a Dart >= 3.13 se borra
-  # tool/riverpod_lint_plugin y analysis_options.yaml declara `riverpod_lint: ^3.1.9` (ver #87).
-  FLUTTER_VERSION: "3.44.0"
+  # Misma versión que dockerfile.dev (ARG FLUTTER_VERSION) y android-build.yml. Subirlas juntas.
+  FLUTTER_VERSION: "3.47.9"
 
 # Solo los checks que gatean el merge. Los compilados (APK/AAB) y las publicaciones salen de staging.yml y production.yml.
 jobs:

@@ -542,7 +542,10 @@ class _FormularioState extends ConsumerState<_Formulario> {
   Future<bool> _yaNoSePuedeEditar() async {
     try {
       final lectura = await ref.read(personaRepositoryProvider).leerParaEditar(_persona.id);
-      return lectura.fold((_) => false, (contexto) => contexto == null || contexto.soloLectura);
+      return lectura.fold<bool>(
+        (_) => false,
+        (contexto) => contexto == null || contexto.soloLectura,
+      );
     } on Object {
       return false;
     }
