@@ -887,6 +887,82 @@ final class FailureBorradoBloqueado extends Failure {
   List<Object?> get props => [...super.props, hasta];
 }
 
+/// «Eliminar mi cuenta» (HU-AUTH-013): sin conexión no se da de baja nada ni se borra nada del
+/// teléfono. Lo dice la persona antes de empezar y también si la conexión se corta a mitad.
+final class FailureBajaSinConexion extends Failure {
+  const FailureBajaSinConexion()
+    : super(
+        mensaje: 'Necesitás conexión para eliminar tu cuenta.',
+        codigo: 'AUTH_BAJA_SIN_CONEXION',
+      );
+}
+
+/// El servidor no confirmó la baja (no respondió, contestó con un error o un valor que la app no
+/// conoce). La cuenta sigue activa, el teléfono no se tocó y la sesión sigue abierta (HU-AUTH-013,
+/// «el servidor no confirma la baja»).
+final class FailureBajaNoConfirmada extends Failure {
+  const FailureBajaNoConfirmada()
+    : super(
+        mensaje:
+            'No pudimos confirmar la baja de tu cuenta. No se borró nada y tu sesión sigue '
+            'abierta. Probá de nuevo.',
+        codigo: 'AUTH_BAJA_NO_CONFIRMADA',
+      );
+}
+
+/// La sesión ya no sirve para pedir la baja (se revocó o venció del lado del servidor) y la
+/// reautenticación con la contraseña tampoco la renovó. No se dio de baja nada.
+final class FailureBajaSesionVencida extends Failure {
+  const FailureBajaSesionVencida()
+    : super(
+        mensaje:
+            'Tu sesión venció y no pudimos renovarla. No se borró nada. Cerrá sesión, volvé a '
+            'entrar y probá de nuevo.',
+        codigo: 'AUTH_BAJA_SESION_VENCIDA',
+      );
+}
+
+/// El servidor rechazó la baja (`BA001`): el teléfono avisó operaciones sin subir. Nunca se pierde
+/// una venta: no se dio de baja nada.
+final class FailureBajaConPendientes extends Failure {
+  const FailureBajaConPendientes({this.pendientes})
+    : super(
+        mensaje:
+            'Todavía tenés operaciones sin subir. Sincronizalas antes de eliminar tu cuenta; si '
+            'alguna quedó rechazada, corregila desde el estado de sincronización.',
+        codigo: 'AUTH_BAJA_CON_PENDIENTES',
+      );
+
+  final int? pendientes;
+
+  @override
+  List<Object?> get props => [...super.props, pendientes];
+}
+
+/// El servidor rechazó la baja (`BA002`): la persona coordina una campaña que no terminó (decisión
+/// de Cristian, 30/11, «Baja coord.»). Se la pide a la administración (HU-ADM-004).
+final class FailureBajaCoordinaCampania extends Failure {
+  const FailureBajaCoordinaCampania()
+    : super(
+        mensaje:
+            'Todavía coordinás una campaña que no terminó, así que no podés eliminar tu cuenta '
+            'desde la app. Pedile a la administración que la dé de baja.',
+        codigo: 'AUTH_BAJA_COORDINA_CAMPANIA',
+      );
+}
+
+/// El servidor rechazó la baja (`BA003`): una cuenta de administración la da de baja otro
+/// administrador (HU-ADM-004).
+final class FailureBajaAdministrador extends Failure {
+  const FailureBajaAdministrador()
+    : super(
+        mensaje:
+            'Una cuenta de administración no se elimina sola. Pedile a otro administrador que '
+            'la dé de baja.',
+        codigo: 'AUTH_BAJA_ADMINISTRADOR',
+      );
+}
+
 /// "Sincronizar ahora" no pudo correr porque el motor de sync todavía no está en la app (ADR-007,
 /// #178 / #182). Provisoria: se reemplaza al conectar el motor.
 final class FailureSincronizacionNoDisponible extends Failure {

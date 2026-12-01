@@ -117,6 +117,37 @@ void main() {
     }
   }
 
+  group('fotos de tickets sin subir (HU-AUTH-013)', () {
+    Future<void> foto(String id, String estado) => db!.customStatement(
+      'INSERT INTO ticket_foto_local (ticket_id, tipo_de_imagen, bytes, estado, creada_en) '
+      "VALUES ('$id', 'image/jpeg', 1000, '$estado', 0)",
+    );
+
+    test('cuenta las fotos pendientes, no las subidas ni las rechazadas para siempre', () async {
+      await abrirConPendientes(0);
+      await foto('t1', 'PENDIENTE');
+      await foto('t2', 'PENDIENTE');
+      await foto('t3', 'SUBIDA');
+      await foto('t4', 'RECHAZADA');
+
+      final r = await repo.resumen();
+
+      final resumen = r.getOrElse(() => throw StateError('era Left'));
+      expect(resumen.fotosDeTicketsSinSubir, 2);
+      expect(resumen.operacionesSinSincronizar, 0, reason: 'las fotos no son operaciones');
+    });
+
+    test('sin fotos, cero', () async {
+      await abrirConPendientes(1);
+
+      final r = await repo.resumen();
+
+      final resumen = r.getOrElse(() => throw StateError('era Left'));
+      expect(resumen.fotosDeTicketsSinSubir, 0);
+      expect(resumen.operacionesSinSincronizar, 1);
+    });
+  });
+
   group('resumen', () {
     test('sin archivo de DB, no hay nada que perder', () async {
       final r = await repo.resumen();

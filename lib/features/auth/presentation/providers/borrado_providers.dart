@@ -2,8 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/reloj/reloj_monotono.dart';
 import '../../../../core/secure_storage/secure_storage_providers.dart';
+import '../../../../core/usecases/use_case.dart';
+import '../../../sincronizacion/data/services/sincronizador_manual_del_motor.dart';
+import '../../../sincronizacion/presentation/providers/sincronizacion_providers.dart';
+import '../../../tickets/presentation/providers/tickets_providers.dart';
 import '../../data/repositories/intentos_borrado_repository_impl.dart';
-import '../../data/repositories/sincronizador_manual_provisorio.dart';
 import '../../domain/repositories/intentos_borrado_repository.dart';
 import '../../domain/services/sincronizador_manual.dart';
 import '../../domain/usecases/sincronizar_ahora_use_case.dart';
@@ -21,17 +24,21 @@ final relojBorradoProvider = Provider<DateTime Function()>((ref) => RelojMonoton
 /// «terminar el borrado» en vez de quedar trabada contando una DB que ya no está abierta. Se limpia
 /// cuando lo local termina de borrarse.
 final class BorradoEmpezado {
-  const BorradoEmpezado({required this.incluirBackupDrive});
+  const BorradoEmpezado({required this.incluirBackupDrive, this.bajaConfirmada = false});
 
   final bool incluirBackupDrive;
+
+  /// «Eliminar mi cuenta» (HU-AUTH-013): el servidor ya dio de baja la cuenta y lo que falló fue
+  /// borrar el teléfono. Reintentar no vuelve a pedir la baja.
+  final bool bajaConfirmada;
 }
 
 final class BorradoEmpezadoNotifier extends Notifier<BorradoEmpezado?> {
   @override
   BorradoEmpezado? build() => null;
 
-  void marcar({required bool incluirBackupDrive}) =>
-      state = BorradoEmpezado(incluirBackupDrive: incluirBackupDrive);
+  void marcar({required bool incluirBackupDrive, bool bajaConfirmada = false}) => state =
+      BorradoEmpezado(incluirBackupDrive: incluirBackupDrive, bajaConfirmada: bajaConfirmada);
 
   void limpiar() => state = null;
 }
@@ -55,10 +62,12 @@ final verificarPasswordBorradoUseCaseProvider = Provider<VerificarPasswordBorrad
   ),
 );
 
-/// Provisorio hasta que el motor de sync esté en la app (#178 / #182): ver
-/// [SincronizadorManualProvisorio].
+/// «Sincronizar ahora» de «Borrar datos locales» y «Eliminar mi cuenta» (HU-AUTH-010 y HU-AUTH-013):
+/// el motor de sync real (ya no es el provisorio que decía «no disponible»).
 final sincronizadorManualProvider = Provider<SincronizadorManual>(
-  (ref) => const SincronizadorManualProvisorio(),
+  (ref) => SincronizadorManualDelMotor(() => ref.read(servicioSincronizacionProvider), () async {
+    await ref.read(subirFotosDeTicketsUseCaseProvider)(const NoParams());
+  }),
 );
 
 final sincronizarAhoraUseCaseProvider = Provider<SincronizarAhoraUseCase>(

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/colores_colportaje.dart';
+import '../../../configuracion/presentation/pages/borrar_datos_locales_page.dart';
 import '../../../configuracion/presentation/pages/configuracion_page.dart';
 import '../../../inicio/presentation/widgets/barra_pestanas_inicio.dart';
 import '../../domain/entities/estado_cuenta.dart';
@@ -43,6 +44,10 @@ abstract final class TextosEsperaAsignacion {
   static const tituloSuspendida = 'Cuenta suspendida';
   static const suspendida = 'Tu cuenta está suspendida. Contactá al administrador.';
   static const irAConfiguracion = 'Ir a Configuración';
+
+  /// La cuenta suspendida también puede pedir la baja (HU-AUTH-013; decisión de Cristian, 30/11,
+  /// «Baja susp.»). Propuesta de lugar: debajo de «Ir a Configuración», hasta que llegue el diseño.
+  static const eliminarMiCuenta = 'Eliminar mi cuenta';
 
   static const tituloSinEstado = 'No pudimos revisar tu cuenta';
 
@@ -174,6 +179,9 @@ class _EsperandoAsignacionPageState extends ConsumerState<EsperandoAsignacionPag
 
   void _abrirConfiguracion() => unawaited(Navigator.of(context).push(ConfiguracionPage.ruta()));
 
+  void _abrirEliminarCuenta() =>
+      unawaited(Navigator.of(context).push(BorrarDatosLocalesPage.rutaEliminarCuenta()));
+
   void _tocoModulo(PestanaInicio pestana) {
     if (pestana == PestanaInicio.hoy) return; // «Hoy» es esta pantalla.
     // Sin estado conocido, el aviso es el de esta pantalla para la misma causa y trae «Reintentar»
@@ -235,6 +243,7 @@ class _EsperandoAsignacionPageState extends ConsumerState<EsperandoAsignacionPag
                     ? _Suspendida(
                         alto: constraints.maxHeight,
                         onConfiguracion: _abrirConfiguracion,
+                        onEliminarCuenta: _abrirEliminarCuenta,
                         terminarJornada: TerminarJornadaDeLaCuenta(key: _terminarJornada),
                       )
                     : _Pendiente(
@@ -418,11 +427,15 @@ class _Suspendida extends StatelessWidget {
   const _Suspendida({
     required this.alto,
     required this.onConfiguracion,
+    required this.onEliminarCuenta,
     required this.terminarJornada,
   });
 
   final double alto;
   final VoidCallback onConfiguracion;
+
+  /// «Eliminar mi cuenta» (HU-AUTH-013): la suspendida puede pedir la baja si no tiene nada sin subir.
+  final VoidCallback onEliminarCuenta;
 
   /// «Terminar jornada» (#472), con la clave global de la pantalla.
   final Widget terminarJornada;
@@ -489,6 +502,16 @@ class _Suspendida extends StatelessWidget {
                 : const StadiumBorder(),
           ),
           child: const Text(TextosEsperaAsignacion.irAConfiguracion, textAlign: TextAlign.center),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          key: const Key('espera_eliminar_mi_cuenta'),
+          onPressed: onEliminarCuenta,
+          style: TextButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            foregroundColor: rojo,
+          ),
+          child: const Text(TextosEsperaAsignacion.eliminarMiCuenta, textAlign: TextAlign.center),
         ),
       ],
     );
