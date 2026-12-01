@@ -58,14 +58,15 @@ Nada de esto se puede hacer ni decidir desde el repo. Con todo cargado, `ios-rel
    (sección 10).
 4. **Firebase** (proyecto `colportores-66b3b`): las apps de iOS de producción y staging las crea
    `flutterfire configure` ([`firebase.md`](firebase.md), #799); el `GoogleService-Info.plist` de cada
-   una es el que va en el secreto `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` de su environment.
+   una se commitea en `ios/config/production/` o `ios/config/staging/` (según el entorno); no es un
+   secreto y no hay nada que cargar en GitHub.
 5. **Clave de APNs para FCM**: developer.apple.com → Keys → + → «Apple Push Notifications service
    (APNs)»; subir el `.p8` en Firebase → Configuración del proyecto → Cloud Messaging → app de iOS
    (con su Key ID y el Team ID). Esta clave no va en GitHub: solo en Firebase.
 6. **Cliente OAuth de iOS** para el respaldo en Drive (Google Cloud → `colportores-66b3b` →
    Credenciales → Crear → ID de cliente de OAuth → iOS), uno por bundle id. Ver
    [`google-drive-oauth.md`](google-drive-oauth.md), paso 5.
-7. **Cargar variables y secretos** (tabla de abajo) en el environment `production` (y `staging`).
+7. **Cargar variables y el secreto de la API key** (tabla de abajo) en el environment `production` (y `staging`).
 8. **Ficha de App Store**: política de privacidad con URL pública, «Privacidad de la app» (sección 7),
    cumplimiento de exportación (sección 8), capturas, y las notas para el revisor (sección 11).
 
@@ -81,7 +82,6 @@ corta en el primer paso con la lista completa y **no compila ni firma nada**.
 | `APP_STORE_CONNECT_KEY_ID` | variable | Key ID de la API key | sí | `ABC123DEFG` |
 | `APP_STORE_CONNECT_ISSUER_ID` | variable | Issuer ID de la API key (UUID) | sí | `12345678-1234-1234-1234-123456789abc` |
 | `APP_STORE_CONNECT_API_KEY_P8_BASE64` | secreto | el `AuthKey_<KEY_ID>.p8` en base64 (`base64 -i AuthKey_XXXX.p8 \| tr -d '\n'`) | sí | (secreto) |
-| `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` | secreto | el `GoogleService-Info.plist` de la app de iOS de ese entorno, en base64 | producción: sí. staging: no (sale sin push y avisa) | (secreto) |
 | `GOOGLE_IOS_CLIENT_ID` | variable | cliente OAuth de iOS (respaldo en Drive) | producción: sí. staging: no (sale sin Drive y avisa) | `1234567890-abcdefghij.apps.googleusercontent.com` |
 | `GOOGLE_SERVER_CLIENT_ID` | variable | cliente OAuth web (el mismo de Android) | con el de iOS | `1234567890-web.apps.googleusercontent.com` |
 | `APP_ENV`, `PRODUCTION_SUPABASE_URL`, `PRODUCTION_SUPABASE_ANON_KEY` | variable | las mismas de Android (`ci-variables.md`); producción nunca lee las `SUPABASE_*` del repo | producción: sí (ya cargadas) | |
@@ -89,9 +89,11 @@ corta en el primer paso con la lista completa y **no compila ni firma nada**.
 | `SOPORTE_WHATSAPP`, `SOPORTE_WHATSAPP_VISIBLE`, `LOG_LEVEL` | variable | las mismas de Android | no | |
 
 El `GoogleService-Info.plist` trae una API key de Firebase, que identifica el proyecto y no es un
-secreto en sentido estricto; igual va como secreto para no versionar un archivo por entorno y para que
-nadie compile producción con el de staging. El archivo está en `.gitignore`, junto con `*.p8`, `*.p12`,
-`*.mobileprovision` y `*.cer`.
+secreto: por eso está versionado, uno por entorno, en `ios/config/<entorno>/` (decisión de Cristian,
+#799; ya no hay secreto `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64`, y el que quede cargado en el environment
+se puede borrar). `ios-release.yml` copia el del entorno que compila a `ios/Runner/` (ese sí está en
+`.gitignore`, junto con `*.p8`, `*.p12`, `*.mobileprovision` y `*.cer`) y `configurar_entorno.sh` sigue
+validando que sea del bundle id que se compila, así que producción no sale con el de staging.
 
 ## 4. Identidad por entorno
 
@@ -166,7 +168,7 @@ Auditado contra el código de `lib/` y el fuente de cada plugin en las versiones
 | `url_launcher` | abre los términos (https) en el navegador; no llama `canLaunchUrl` | nada (sin `LSApplicationQueriesSchemes`) | |
 | `app_links` + `supabase_flutter` | deep link `io.supabase.colportores://login-callback/` | `CFBundleURLTypes`; `FlutterDeepLinkingEnabled` en `false` | `Info.plist` |
 | `google_sign_in` | autoriza el respaldo en Drive | `GIDClientID` y el esquema URL invertido, solo si el entorno trae el cliente | los suma `configurar_entorno.sh` al compilar |
-| `firebase_core` + `firebase_messaging` | push con el título fijo del servidor; sin handler de fondo; opciones de Firebase por entorno desde Dart (`lib/firebase/`, #799) | `GoogleService-Info.plist` por entorno; entitlement `aps-environment`; `UIBackgroundModes` = `remote-notification` (decisión del 01/12, #799) | secreto del environment; `Runner.entitlements`; `Info.plist` |
+| `firebase_core` + `firebase_messaging` | push con el título fijo del servidor; sin handler de fondo; opciones de Firebase por entorno desde Dart (`lib/firebase/`, #799) | `GoogleService-Info.plist` por entorno; entitlement `aps-environment`; `UIBackgroundModes` = `remote-notification` (decisión del 01/12, #799) | `ios/config/<entorno>/` (versionado); `Runner.entitlements`; `Info.plist` |
 | `flutter_local_notifications` | recordatorios programados | el delegado del centro de notificaciones | `AppDelegate.swift` |
 | `workmanager` | una `BGProcessingTask` (respaldo de la noche) | `BGTaskSchedulerPermittedIdentifiers` = `com.colportores.respaldo_nocturno`; `UIBackgroundModes` = `processing` (más el `remote-notification` de las push). Sin `fetch` | `Info.plist`; `AppDelegate.swift` |
 | `flutter_secure_storage` | Keychain, `first_unlock_this_device`, sin grupo | nada (sin `keychain-access-groups`) | |
@@ -306,8 +308,8 @@ Un `workflow_dispatch` solo se puede lanzar cuando el archivo ya está en la ram
   hay `.p12` que venza en el repo; si se revoca un certificado, la corrida siguiente crea otro.
 - **Clave de APNs:** revocarla en developer.apple.com → Keys, crear otra y subirla a Firebase. La app
   no cambia.
-- **Firebase y cliente de Google:** bajar el plist nuevo o crear el cliente nuevo y volver a cargar el
-  secreto o la variable.
+- **Firebase y cliente de Google:** regenerar el plist con FlutterFire y commitearlo en
+  `ios/config/<entorno>/`, o crear el cliente nuevo y volver a cargar la variable.
 
 ## 11. Revisión de Apple
 

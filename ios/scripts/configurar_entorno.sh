@@ -10,7 +10,8 @@
 # app abre igual; un archivo legible con valores mal formados no se probó, y es donde los SDK pueden
 # lanzar una excepción nativa. En esos casos el build falla acá, con el motivo.
 #
-# 1. Firebase (push remotas, HU-NOT-003): ios/Runner/GoogleService-Info.plist (no versionado, .gitignore).
+# 1. Firebase (push remotas, HU-NOT-003): ios/Runner/GoogleService-Info.plist (no versionado, .gitignore: es la
+#    copia que el workflow hace de ios/config/<entorno>/GoogleService-Info.plist, que sí está en el repo, #809).
 #    - Si está: se valida (formato, claves que Firebase exige, BUNDLE_ID igual al del build) y se copia
 #      al bundle.
 #    - Si no está: la app sale sin push remotas (PushRemotasFirebase.iniciar devuelve null). Con
@@ -46,7 +47,7 @@ leer() {
 # --- 1. Firebase -------------------------------------------------------------------------------
 if [ -f "$ORIGEN_FIREBASE" ]; then
   plutil -lint "$ORIGEN_FIREBASE" >/dev/null 2>&1 \
-    || falla "GoogleService-Info.plist no es un plist válido. Bajalo de nuevo de Firebase (Configuración del proyecto → tu app de iOS) y volvé a cargar el secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 (docs/ios-deploy.md)."
+    || falla "GoogleService-Info.plist no es un plist válido. Volvé a generar el de ios/config/<entorno>/ con FlutterFire y commitealo (docs/firebase.md)."
   for clave in GOOGLE_APP_ID GCM_SENDER_ID API_KEY PROJECT_ID BUNDLE_ID; do
     [ -n "$(leer "$ORIGEN_FIREBASE" "$clave")" ] \
       || falla "a GoogleService-Info.plist le falta la clave ${clave}: no es el archivo que entrega Firebase para una app de iOS (docs/ios-deploy.md)."
@@ -71,7 +72,7 @@ if [ -f "$ORIGEN_FIREBASE" ]; then
 else
   rm -f "$DESTINO_FIREBASE"
   if [ "$EXIGIR_FIREBASE" = 1 ]; then
-    falla "falta ios/Runner/GoogleService-Info.plist y este build lo exige (COLPORTORES_EXIGIR_FIREBASE=1): sin él la app sale sin push remotas. El workflow lo arma desde el secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 (docs/ios-deploy.md)."
+    falla "falta ios/Runner/GoogleService-Info.plist y este build lo exige (COLPORTORES_EXIGIR_FIREBASE=1): sin él la app sale sin push remotas. El workflow lo copia de ios/config/<entorno>/GoogleService-Info.plist, que está en el repo (docs/ios-deploy.md)."
   fi
   echo "warning: sin ios/Runner/GoogleService-Info.plist: la app se compila sin push remotas (HU-NOT-003)."
 fi

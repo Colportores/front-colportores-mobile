@@ -31,7 +31,9 @@ name: iOS release (TestFlight)
 #              GOOGLE_SERVER_CLIENT_ID; producción además APP_ENV, PRODUCTION_SUPABASE_URL y
 #              PRODUCTION_SUPABASE_ANON_KEY (las mismas de android-build.yml); staging, las opcionales
 #              COLPORTORES_APP_ID_SUFFIX y COLPORTORES_APP_NAME (identidad, como en Android).
-#   Secretos:  APP_STORE_CONNECT_API_KEY_P8_BASE64, IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64.
+#   Secretos:  APP_STORE_CONNECT_API_KEY_P8_BASE64.
+# El Firebase de cada entorno NO es un secreto: el GoogleService-Info.plist está commiteado en
+# ios/config/<entorno>/ (lo genera FlutterFire, docs/firebase.md) y el build lo copia de ahí.
 # Ningún paso imprime un valor: los mensajes dicen qué falta, nunca el contenido.
 
 on:
@@ -149,7 +151,6 @@ jobs:
           APP_STORE_CONNECT_KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
           HAY_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 != '' }}
-          HAY_FIREBASE: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 != '' }}
           GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
           GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
           APP_ENV: ${{ vars.APP_ENV }}
@@ -213,18 +214,19 @@ jobs:
       # Solo el Firebase del entorno, que el build necesita. La API key de firma NO se escribe acá: va
       # justo antes de «Archivar y firmar», para que no esté en el disco mientras corren pub get,
       # build_runner, pod install y el build sin firma.
-      - name: Firebase desde el secreto (archivo temporal, se borra al final)
+      - name: Firebase del entorno (ios/config/<entorno>/GoogleService-Info.plist, versionado)
         id: credenciales
         env:
-          FIREBASE_BASE64: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+          ENTORNO: ${{ inputs.entorno }}
         run: |
           set -euo pipefail
-          if [ -n "$FIREBASE_BASE64" ]; then
-            printf '%s' "$FIREBASE_BASE64" | base64 --decode > ios/Runner/GoogleService-Info.plist
-            plutil -lint ios/Runner/GoogleService-Info.plist >/dev/null || {
-              echo "::error title=iOS::el secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 no es un GoogleService-Info.plist en base64 (base64 -i GoogleService-Info.plist | tr -d '\n')."
+          origen="ios/config/${ENTORNO}/GoogleService-Info.plist"
+          if [ -f "$origen" ]; then
+            plutil -lint "$origen" >/dev/null || {
+              echo "::error title=iOS::${origen} no es un plist válido: volvé a generarlo con FlutterFire (docs/firebase.md)."
               exit 1
             }
+            cp "$origen" ios/Runner/GoogleService-Info.plist
             echo "firebase=si" >> "$GITHUB_OUTPUT"
           else
             echo "firebase=no" >> "$GITHUB_OUTPUT"

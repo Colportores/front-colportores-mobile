@@ -67,9 +67,9 @@ Después, antes de commitear:
 - `git diff`: entran `lib/firebase/firebase_options_*.dart`, `android/app/google-services.json` (con
   las dos apps nuevas), `ios/config/*/GoogleService-Info.plist` y `firebase.json`. Si FlutterFire tocó
   `ios/Runner.xcodeproj/project.pbxproj`, `android/**/*.gradle.kts` o `pubspec.yaml`, se revierten: el
-  plist de iOS lo pone en el bundle `ios/scripts/configurar_entorno.sh` desde el secreto
-  `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` del environment, y Gradle ya aplica el plugin de Google
-  Services cuando el archivo tiene el paquete del build.
+  plist de iOS de cada entorno queda en `ios/config/<entorno>/` (versionado, no es un secreto: #809);
+  `ios-release.yml` lo copia a `ios/Runner/` y `ios/scripts/configurar_entorno.sh` lo pone en el bundle.
+  Gradle ya aplica el plugin de Google Services cuando el archivo tiene el paquete del build.
 - Que `firebase_options_production.dart` tenga el App ID `1:224402660816:android:68c3f56774102cfbfd6dd5`
   y `firebase_options_staging.dart` el `…:475f510388c1d973fd6dd5`.
 - Anotar acá los App ID de iOS que se crearon.

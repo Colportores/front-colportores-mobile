@@ -19,7 +19,9 @@ repo="$base/repo"; bin="$base/bin"
 mkdir -p "$repo" "$bin"
 g() { git -C "$repo" -c user.name=prueba -c user.email=prueba@example.invalid -c commit.gpgsign=false -c tag.gpgsign=false "$@" >/dev/null 2>&1; }
 g init -b production || { g init && g checkout -b production; }
-echo uno > "$repo/a"; g add a; g commit -m "release 1.4.0"; g tag v1.4.0
+# El Firebase de producción está versionado en el repo (ios/config/<entorno>/, #809); el de staging, no (todavía).
+mkdir -p "$repo/ios/config/production"; echo plist > "$repo/ios/config/production/GoogleService-Info.plist"
+echo uno > "$repo/a"; g add a ios; g commit -m "release 1.4.0"; g tag v1.4.0
 g checkout -b suelta
 echo dos > "$repo/a"; g commit -am "nunca pasó por production"; g tag v9.9.9
 g checkout --detach v1.4.0
@@ -45,7 +47,7 @@ COMPLETO=(
   REF_PRODUCCION=production GH_RELEASES=v1.4.0
   APPLE_TEAM_ID=ABCDE12345 APP_STORE_CONNECT_KEY_ID=ABC123DEFG
   APP_STORE_CONNECT_ISSUER_ID=12345678-1234-1234-1234-123456789abc
-  HAY_API_KEY=true HAY_FIREBASE=true
+  HAY_API_KEY=true
   GOOGLE_IOS_CLIENT_ID=1234567890-abcdefghij.apps.googleusercontent.com
   GOOGLE_SERVER_CLIENT_ID=1234567890-web.apps.googleusercontent.com
   APP_ENV=production SUPABASE_URL=https://produccionref.supabase.co SUPABASE_ANON_KEY=sb_publishable_prod
@@ -56,7 +58,7 @@ echo "producción sin nada cargado"
 correr ENTORNO=production RAMA=production
 [ "$codigo" -ne 0 ] && ok "falla" || mal "tendría que fallar"
 for nombre in APPLE_TEAM_ID APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_API_KEY_P8_BASE64 \
-  IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 GOOGLE_IOS_CLIENT_ID PRODUCTION_SUPABASE_URL PRODUCTION_SUPABASE_ANON_KEY APP_ENV; do
+  GOOGLE_IOS_CLIENT_ID PRODUCTION_SUPABASE_URL PRODUCTION_SUPABASE_ANON_KEY APP_ENV; do
   tiene "$nombre" && ok "nombra $nombre" || mal "no nombra $nombre"
 done
 tiene "gh variable set APPLE_TEAM_ID --env production" && ok "dice cómo cargar una variable" || mal "no dice cómo cargar una variable"
@@ -68,6 +70,14 @@ tiene "falta el tag" && ok "pide el tag del release" || mal "no pide el tag"
 echo "producción con todo"
 correr "${COMPLETO[@]}"
 [ "$codigo" -eq 0 ] && ok "pasa" || { mal "tendría que pasar"; echo "$salida"; }
+echo "el Firebase de iOS sale del repo: sin el plist versionado producción no sale, y no pide ningún secreto"
+plist="$repo/ios/config/production/GoogleService-Info.plist"; mv "$plist" "$plist.fuera"
+correr "${COMPLETO[@]}"
+[ "$codigo" -ne 0 ] && tiene "falta ios/config/production/GoogleService-Info.plist" && ok "sin el plist versionado falla y dice cuál" || mal "pasa sin el plist"
+tiene "IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64" && mal "sigue pidiendo el secreto viejo" || ok "no menciona el secreto viejo"
+mv "$plist.fuera" "$plist"
+correr "${COMPLETO[@]}" HAY_FIREBASE=false
+[ "$codigo" -eq 0 ] && ok "el secreto viejo, falso o ausente, ya no importa" || { mal "sigue dependiendo del secreto"; echo "$salida"; }
 for valor in ABCDE12345 ABC123DEFG 12345678-1234 sb_publishable_prod produccionref 1234567890-abcdefghij; do
   tiene "$valor" && mal "imprime un valor ($valor)" || ok "no imprime $valor"
 done
@@ -128,7 +138,7 @@ echo "staging: la firma es obligatoria; Firebase, Drive y Supabase avisan y sigu
 correr ENTORNO=staging RAMA=staging SUFIJO=.staging APPLE_TEAM_ID=ABCDE12345 APP_STORE_CONNECT_KEY_ID=ABC123DEFG \
   APP_STORE_CONNECT_ISSUER_ID=12345678-1234-1234-1234-123456789abc HAY_API_KEY=true
 [ "$codigo" -eq 0 ] && ok "pasa con solo la firma" || { mal "tendría que pasar"; echo "$salida"; }
-tiene "::warning" && tiene "IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64" && tiene "GOOGLE_IOS_CLIENT_ID" && ok "avisa lo que falta" || mal "no avisa lo que falta"
+tiene "::warning" && tiene "ios/config/staging/GoogleService-Info.plist" && tiene "GOOGLE_IOS_CLIENT_ID" && ok "avisa lo que falta" || mal "no avisa lo que falta"
 correr ENTORNO=staging RAMA=staging
 [ "$codigo" -ne 0 ] && tiene "APPLE_TEAM_ID" && ok "sin firma falla" || mal "sin firma tendría que fallar"
 

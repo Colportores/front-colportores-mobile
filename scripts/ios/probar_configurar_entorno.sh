@@ -67,7 +67,7 @@ tiene "sin push remotas" && tiene "respaldo en Drive no se puede conectar" && ok
 
 echo "sin Firebase pero exigido (producción): falla"
 preparar; correr COLPORTORES_EXIGIR_FIREBASE=1
-[ "$codigo" -ne 0 ] && tiene "IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64" && ok "falla y dice qué secreto falta" || mal "no falla"
+[ "$codigo" -ne 0 ] && tiene "ios/config/" && ok "falla y dice de dónde sale el archivo" || mal "no falla"
 
 echo "Firebase válido y cliente de Google"
 preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.mobile

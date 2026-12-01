@@ -8,7 +8,7 @@
 # pregunta por el GitHub Release con `gh` (GH_TOKEN de solo lectura y GH_REPO). Se prueba en Linux
 # con scripts/ios/probar_validar_release.sh, con un repo de mentira y un `gh` de mentira.
 #
-# Entradas (variables de entorno):
+# Entradas (variables de entorno; el Firebase de iOS no es una: se busca ios/config/<entorno>/GoogleService-Info.plist en el repo):
 #   ENTORNO                         staging | production
 #   RAMA                            la rama desde la que se corre (github.ref_name)
 #   SUBIR                           true = además de firmar, sube a App Store Connect (TestFlight)
@@ -21,7 +21,6 @@
 #   APP_STORE_CONNECT_KEY_ID        variable: Key ID de la API key de App Store Connect
 #   APP_STORE_CONNECT_ISSUER_ID     variable: Issuer ID (UUID) de esa API key
 #   HAY_API_KEY                     secreto APP_STORE_CONNECT_API_KEY_P8_BASE64 (el .p8 en base64)
-#   HAY_FIREBASE                    secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64
 #   GOOGLE_IOS_CLIENT_ID            variable: cliente OAuth de iOS (respaldo en Drive)
 #   GOOGLE_SERVER_CLIENT_ID         variable: cliente OAuth web (ya existe para Android)
 #   APP_ENV, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_REF_DEV, SUPABASE_ANON_KEY_DEV
@@ -112,8 +111,10 @@ if [ "${HAY_API_KEY:-false}" != true ]; then
 fi
 
 # --- Firebase (push) ---------------------------------------------------------------------------
-if [ "${HAY_FIREBASE:-false}" != true ]; then
-  mensaje="falta el secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 (el GoogleService-Info.plist de la app de iOS «com.colportores.mobile${SUFIJO:-}» del proyecto de Firebase, en base64): $(sec IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64). Sin él la app sale sin push remotas"
+# El plist de cada entorno está versionado en el repo (ios/config/<entorno>/, #809): no es un secreto.
+plist_firebase="ios/config/${entorno}/GoogleService-Info.plist"
+if [ ! -f "$plist_firebase" ]; then
+  mensaje="falta ${plist_firebase} en el repo (el GoogleService-Info.plist de la app de iOS «com.colportores.mobile${SUFIJO:-}» del proyecto de Firebase; lo genera FlutterFire y se commitea, docs/firebase.md). Sin él la app sale sin push remotas"
   if [ "$entorno" = production ]; then falla "${mensaje}, y producción no puede salir así."; else aviso "${mensaje}."; fi
 fi
 
