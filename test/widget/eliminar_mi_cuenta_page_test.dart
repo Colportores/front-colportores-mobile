@@ -53,6 +53,9 @@ final class _DatosFake implements DatosLocalesRepository {
   );
   Completer<void>? demoraBorrado;
   Completer<void>? demoraResumen;
+
+  /// Con algo, `borrar` lanza (lo que el dominio no debería hacer, pero la pantalla no se cuelga).
+  Object? lanzarEnBorrar;
   int llamadasResumen = 0;
   final List<bool> borrados = [];
   final List<bool> reintentos = [];
@@ -73,6 +76,8 @@ final class _DatosFake implements DatosLocalesRepository {
     borrados.add(incluirBackupDrive);
     reintentos.add(reintento);
     await demoraBorrado?.future;
+    final l = lanzarEnBorrar;
+    if (l != null) throw l;
     return respuestaBorrado;
   }
 }
@@ -85,10 +90,15 @@ final class _SincronizadorFake implements SincronizadorManual {
   /// Qué pasa con lo pendiente después de sincronizar (se cambia el resumen del fake de datos).
   void Function()? alSincronizar;
 
+  /// Con algo, sincronizar lanza.
+  Object? lanzar;
+
   @override
   Future<Either<Failure, Unit>> sincronizarAhora() async {
     llamadas++;
     await demora?.future;
+    final l = lanzar;
+    if (l != null) throw l;
     alSincronizar?.call();
     return respuesta;
   }
@@ -471,6 +481,41 @@ void main() {
       expect(_sync.llamadas, 1);
       _sync.demora!.complete();
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('Nada queda colgado si algo lanza', () {
+    testWidgets('«Sincronizar ahora» que lanza: el botón vuelve a habilitarse y avisa qué hacer', (
+      tester,
+    ) async {
+      _datos.respuestas[0] = Right(_res(pendientes: 3));
+      _sync.lanzar = StateError('motor');
+      await _montar(tester);
+      await _abrir(tester);
+
+      await _tocar(tester, _k('borrar_datos_sincronizar'));
+
+      expect(find.byKey(const Key('borrar_datos_sincronizando')), findsNothing);
+      expect(find.textContaining('No pudimos sincronizar ahora'), findsOneWidget);
+      expect(_habilitado(tester, 'borrar_datos_sincronizar'), isTrue);
+    });
+
+    testWidgets('el borrado del teléfono lanza después de la baja: sale de «Eliminando…», dice la '
+        'verdad y el reintento no pide otra baja', (tester) async {
+      _datos.lanzarEnBorrar = StateError('disco');
+      final container = await _montar(tester);
+
+      await _eliminarTodo(tester);
+
+      expect(find.byKey(const Key('borrar_datos_borrando')), findsNothing);
+      expect(_k('borrar_datos_error'), findsOneWidget);
+      expect(find.text(FlujoBorrado.eliminarCuenta.errorBorrado), findsOneWidget);
+      expect(container.read(borradoEmpezadoProvider)?.bajaConfirmada, isTrue);
+
+      _datos.lanzarEnBorrar = null;
+      await _tocar(tester, _k('borrar_datos_reintentar'));
+      expect(_baja.pedidos, [0]);
+      expect(_login, findsOneWidget);
     });
   });
 

@@ -448,12 +448,21 @@ class SesionNotifier extends _$SesionNotifier {
   /// Lo que queda por hacer cuando el teléfono ya se borró y la sesión se cerró: olvidar lo que la
   /// app recuerda de la cuenta y volver al login.
   Future<void> _despuesDeBorrarTodo() async {
-    _olvidarPassword();
-    await ref.read(ultimoCorreoRepositoryProvider).borrar();
-    // El borrado de datos ya vació la clave del almacén seguro; esto cubre el repositorio.
-    await _olvidarReenvios();
-    await _retirarCierre();
-    state = const AsyncData(null);
+    try {
+      _olvidarPassword();
+      await ref.read(ultimoCorreoRepositoryProvider).borrar();
+      // El borrado de datos ya vació la clave del almacén seguro; esto cubre el repositorio.
+      await _olvidarReenvios();
+      await _retirarCierre();
+    } on Object catch (e) {
+      // El teléfono ya se borró y la sesión se cerró: que esto falle no puede dejar a la persona
+      // adentro de una app sin datos. Se vuelve al login igual.
+      _log.warn(LogModulo.auth, 'DESPUES_BORRADO_FAIL', 'no se pudo olvidar lo recordado', {
+        'tipo': e.runtimeType.toString(),
+      });
+    } finally {
+      state = const AsyncData(null);
+    }
   }
 
   /// «Eliminar mi cuenta» (HU-AUTH-013): da de baja la cuenta en el servidor y, solo con la baja

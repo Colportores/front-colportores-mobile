@@ -134,6 +134,35 @@ void main() {
     });
   });
 
+  group('dado que el servidor no contesta', () {
+    test('cuando pasa el tope de tiempo, es «no se pudo confirmar» (no «sin conexión»)', () async {
+      final fuente = BajaCuentaSupabase(
+        (_) => Completer<Object?>().future,
+        logger: loggerMudo(),
+        tope: const Duration(milliseconds: 20),
+      );
+
+      await expectLater(
+        fuente.darDeBaja(operacionesSinSubir: 0),
+        throwsA(isA<ServidorException>().having((e) => e.status, 'status', isNull)),
+      );
+    });
+
+    test('el tope por defecto es de 20 segundos', () {
+      expect(BajaCuentaSupabase.topeDeLaBaja, const Duration(seconds: 20));
+    });
+
+    test('si contesta a tiempo, el tope no molesta', () async {
+      final fuente = BajaCuentaSupabase(
+        (_) async => {'baja_en': '2026-11-30T15:00:00Z', 'ya_estaba': false},
+        logger: loggerMudo(),
+        tope: const Duration(seconds: 5),
+      );
+
+      expect((await fuente.darDeBaja(operacionesSinSubir: 0)).yaEstaba, isFalse);
+    });
+  });
+
   group('dado que la llamada falla antes de llegar', () {
     final fallasDeRed = <String, Object>{
       'sin red (SocketException)': const SocketException('sin ruta'),

@@ -23,7 +23,16 @@ final class SincronizadorManualDelMotor implements SincronizadorManual {
 
   @override
   Future<Either<Failure, Unit>> sincronizarAhora() async {
-    final resultado = await _servicio().actualizarAhora();
+    final ResultadoActualizacion resultado;
+    try {
+      resultado = await _servicio().actualizarAhora();
+    } on Object catch (e) {
+      // El motor no debería lanzar, pero si lo hace la pantalla no puede quedar «sincronizando».
+      _log.warn(LogModulo.net, 'SYNC_AHORA_FAIL', 'el motor lanzó al sincronizar', {
+        'tipo': e.runtimeType.toString(),
+      });
+      return const Left(_fallaDelServidor);
+    }
     try {
       await _subirFotos();
     } on Object catch (e) {
@@ -42,13 +51,13 @@ final class SincronizadorManualDelMotor implements SincronizadorManual {
               'nuevo.',
         ),
       ),
-      ActualizacionFallida() => const Left(
-        FailureServidor(
-          mensaje:
-              'No pudimos sincronizar ahora. Revisá tu conexión y probá de nuevo: no se perdió '
-              'nada.',
-        ),
-      ),
+      ActualizacionFallida() => const Left(_fallaDelServidor),
     };
   }
+
+  static const _fallaDelServidor = FailureServidor(
+    mensaje:
+        'No pudimos sincronizar ahora. Revisá tu conexión y probá de nuevo: no se perdió '
+        'nada.',
+  );
 }

@@ -15,9 +15,14 @@ final class _ServicioFake implements ServicioSincronizacion {
   final ResultadoActualizacion resultado;
   final List<String> orden;
 
+  /// Con algo, el motor lanza en vez de contestar.
+  Object? lanzar;
+
   @override
   Future<ResultadoActualizacion> actualizarAhora() async {
     orden.add('motor');
+    final l = lanzar;
+    if (l != null) throw l;
     return resultado;
   }
 
@@ -33,8 +38,9 @@ void main() {
   SincronizadorManualDelMotor armar(
     ResultadoActualizacion resultado, {
     Future<void> Function()? fotos,
+    Object? lanzar,
   }) => SincronizadorManualDelMotor(
-    () => _ServicioFake(resultado, orden),
+    () => _ServicioFake(resultado, orden)..lanzar = lanzar,
     fotos ?? () async => orden.add('fotos'),
     logger: loggerMudo(),
   );
@@ -63,6 +69,15 @@ void main() {
     ).sincronizarAhora();
 
     expect(r.swap().toOption().toNullable()!.mensaje, contains('Cerrá sesión, volvé a entrar'));
+  });
+
+  test('dado que el motor lanza, devuelve un aviso en vez de quedar colgado', () async {
+    final r = await armar(
+      const ActualizacionCompleta(),
+      lanzar: StateError('motor cerrado'),
+    ).sincronizarAhora();
+
+    expect(r.swap().toOption().toNullable()!.mensaje, contains('no se perdió nada'));
   });
 
   test('dado que subir las fotos falla, no tumba la sincronización', () async {

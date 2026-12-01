@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:dartz/dartz.dart' show Either;
+import 'package:dartz/dartz.dart' show Either, Left, Unit;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -207,7 +207,14 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
       _recontando = true;
       _falloResumen = null;
     });
-    final r = await ref.read(obtenerResumenDatosLocalesUseCaseProvider)(const NoParams());
+    Either<Failure, ResumenDatosLocales> r;
+    try {
+      r = await ref.read(obtenerResumenDatosLocalesUseCaseProvider)(const NoParams());
+    } on Object catch (e) {
+      // El caso de uso no lanza, pero «Revisando…» no puede quedar para siempre: sin conteo,
+      // bloquea y deja reintentar.
+      r = Left(FailureInesperado(causa: e));
+    }
     if (!mounted || id != _cargaActual) return;
     setState(() {
       _recontando = false;
@@ -225,7 +232,20 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
       _sincronizando = true;
       _avisoSincronizacion = null;
     });
-    final r = await ref.read(sincronizarAhoraUseCaseProvider)(const NoParams());
+    Either<Failure, Unit> r;
+    try {
+      r = await ref.read(sincronizarAhoraUseCaseProvider)(const NoParams());
+    } on Object {
+      // «Sincronizando…» no puede quedar trabado: el botón vuelve a habilitarse con un aviso que
+      // dice qué hacer.
+      r = const Left(
+        FailureServidor(
+          mensaje:
+              'No pudimos sincronizar ahora. Revisá tu conexión y probá de nuevo: no se perdió '
+              'nada.',
+        ),
+      );
+    }
     if (!mounted) return;
     setState(() {
       _sincronizando = false;
@@ -261,18 +281,26 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
     }
 
     final notifier = ref.read(sesionProvider.notifier);
-    final resultado = baja
-        ? await notifier.eliminarMiCuenta(
-            incluirBackupDrive: incluirBackupDrive,
-            password: _password,
-            reintento: reintento,
-            alAvanzar: alAvanzar,
-          )
-        : await notifier.borrarDatosLocales(
-            incluirBackupDrive: incluirBackupDrive,
-            reintento: reintento,
-            alAvanzar: alAvanzar,
-          );
+    Either<Failure, ResultadoBorradoDatosLocales> resultado;
+    try {
+      resultado = baja
+          ? await notifier.eliminarMiCuenta(
+              incluirBackupDrive: incluirBackupDrive,
+              password: _password,
+              reintento: reintento,
+              alAvanzar: alAvanzar,
+            )
+          : await notifier.borrarDatosLocales(
+              incluirBackupDrive: incluirBackupDrive,
+              reintento: reintento,
+              alAvanzar: alAvanzar,
+            );
+    } on Object catch (e) {
+      // Ninguna etapa debería lanzar (el dominio devuelve `Left`), pero la pantalla no puede
+      // quedar en «Eliminando…» o «Borrando…» sin salida: se muestra como cualquier otra falla.
+      // Con la baja ya confirmada, `_paso` lo dice y el reintento no la vuelve a pedir.
+      resultado = Left(FailureInesperado(causa: e));
+    }
     if (!mounted) return;
     _alTerminar(resultado);
   }

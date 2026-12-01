@@ -33,7 +33,14 @@ abstract interface class BajaCuentaRemoteDataSource {
 /// log: solo códigos.
 final class BajaCuentaSupabase implements BajaCuentaRemoteDataSource {
   /// [llamarRpc] es la costura de los tests: devuelve lo que contesta la RPC.
-  BajaCuentaSupabase(this._llamarRpc, {AppLogger? logger}) : _log = logger ?? AppLogger.instance;
+  BajaCuentaSupabase(this._llamarRpc, {AppLogger? logger, this.tope = topeDeLaBaja})
+    : _log = logger ?? AppLogger.instance;
+
+  /// Cuánto se espera la respuesta del servidor. El cliente de Supabase no trae tope propio y el
+  /// pedido no se reintenta: sin esto, un servidor que no contesta dejaría «Dando de baja» sin salida.
+  static const topeDeLaBaja = Duration(seconds: 20);
+
+  final Duration tope;
 
   /// Sobre el cliente de Supabase de la app.
   BajaCuentaSupabase.conCliente(SupabaseClient cliente, {AppLogger? logger})
@@ -52,7 +59,15 @@ final class BajaCuentaSupabase implements BajaCuentaRemoteDataSource {
   Future<BajaConfirmada> darDeBaja({required int operacionesSinSubir}) async {
     final Object? respuesta;
     try {
-      respuesta = await _llamarRpc(operacionesSinSubir);
+      respuesta = await _llamarRpc(operacionesSinSubir).timeout(
+        tope,
+        // No se sabe si el servidor llegó a darla: se dice que no se pudo confirmar. Reintentar es
+        // seguro (la RPC es idempotente) y el teléfono no se toca.
+        onTimeout: () {
+          _log.warn(LogModulo.auth, 'BAJA_CUENTA_FAIL', 'el servidor no contestó a tiempo');
+          throw const ServidorException();
+        },
+      );
     } on PostgrestException catch (e) {
       throw _traducir(e);
     } on AuthException catch (e) {
