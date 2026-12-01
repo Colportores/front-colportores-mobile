@@ -95,6 +95,12 @@ final specsDeLaApp = <SyncSpec>[
   SyncSpec.push('pedido_casa_editora', alsoPull: true),
   SyncSpec.push('pedido_item', alsoPull: true),
 
+  // push con pull de lo propio (backend-supabase 0207, #313, «Avisos s/red» de Cristian, 24/11): las preferencias
+  // de avisos de la persona, una fila por persona (su `id` es el de la persona). Se cambian sin señal: el cambio
+  // queda en el teléfono al instante y sube con la sincronización; si hay dos teléfonos rige el último cambio del
+  // motor. El servidor la mantiene igual a `usuario.notif_preferences`, que es lo que lee para mandar los avisos.
+  SyncSpec.push('preferencia_de_avisos', alsoPull: true),
+
   // pull: el mapa de la campaña, por el canal de catálogo (§2). La app nunca las escribe.
   SyncSpec.pull('campania_ciudad'),
   SyncSpec.pull('zona'),
@@ -145,6 +151,17 @@ final specsDeLaApp = <SyncSpec>[
   // de Cristian, 05/11, «Lista s/red»). El que deja de contar llega en `out_of_area` (0200, contrato §2.1) y
   // se marca sin borrar. Sin `realtime`: baja en el ciclo.
   SyncSpec.pull('campania_coordinador'),
+
+  // pull: los compañeros de campaña (backend-supabase 0208, #313, «Nombres camp.» de Cristian, 24/11): el nombre, el
+  // apellido y la ciudad de las personas inscriptas en las mismas campañas que la colportora, nada más. Réplica de
+  // solo lectura que sigue las campañas de la persona; de acá salen los nombres de «Elegir colportor» (40A·02) y de
+  // la lista de colportores (40B·01). Sin `realtime`: baja en el ciclo.
+  SyncSpec.pull('campania_companiero'),
+
+  // Lo que el coordinador decidió con lo pagado de alquiler por quien se dio de baja (backend-supabase
+  // 0201, #301; HU-CTA-007, #740): solo bajada, cada persona las suyas (`usuario_id`). Sin texto libre;
+  // la baja lógica es una decisión deshecha. La app nunca la escribe. Sin `realtime`: baja en el ciclo.
+  SyncSpec.pull('alquiler_decision'),
 
   // local: jamás sale del teléfono por sync (Ley 18.331). Solo el backup E2E.
   SyncSpec.local('audit_log'),

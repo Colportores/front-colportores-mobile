@@ -13,6 +13,7 @@ import '../../features/catalogo/data/datasources/precios_por_ciudad_table.dart';
 import '../../features/catalogo/data/datasources/producto_colecciones_table.dart';
 import '../../features/catalogo/data/datasources/productos_table.dart';
 import '../../features/cobranzas/data/datasources/cobranzas_table.dart';
+import '../../features/cuenta/data/datasources/alquiler_decisiones_table.dart';
 import '../../features/cuenta/data/datasources/cuenta_colportor_table.dart';
 import '../../features/cuenta/data/datasources/cuenta_deuda_historial_table.dart';
 import '../../features/depositos/data/datasources/depositos_table.dart';
@@ -20,6 +21,7 @@ import '../../features/jornada/data/datasources/campania_coordinadores_table.dar
 import '../../features/jornada/data/datasources/jornada_acompaniantes_table.dart';
 import '../../features/jornada/data/datasources/jornadas_table.dart';
 import '../../features/mapa/data/datasources/audit_log_table.dart';
+import '../../features/mapa/data/datasources/campania_companieros_table.dart';
 import '../../features/mapa/data/datasources/campanias_ciudad_table.dart';
 import '../../features/mapa/data/datasources/campanias_colportor_table.dart';
 import '../../features/mapa/data/datasources/campanias_table.dart';
@@ -38,6 +40,7 @@ import '../../features/mapa/data/datasources/uniones_locales_table.dart';
 import '../../features/mapa/data/datasources/zona_vertices_table.dart';
 import '../../features/mapa/data/datasources/zonas_table.dart';
 import '../../features/notificaciones/data/datasources/notificacion_historial_table.dart';
+import '../../features/notificaciones/data/datasources/preferencia_de_avisos_table.dart';
 import '../../features/stock/data/datasources/pedido_items_table.dart';
 import '../../features/stock/data/datasources/pedidos_casa_editora_table.dart';
 import '../../features/stock/data/datasources/stocks_table.dart';
@@ -52,6 +55,7 @@ import '../../features/ventas/data/datasources/ventas_table.dart';
 import '../logging/app_logger.dart';
 import 'app_database.steps.dart';
 import 'fecha_utc_converter.dart';
+import 'objeto_json_converter.dart';
 
 part 'app_database.g.dart';
 
@@ -119,6 +123,9 @@ part 'app_database.g.dart';
     UnionesLocales,
     SyncFueraDelArea,
     UbicacionesUnidas,
+    PreferenciasDeAvisos,
+    CampaniaCompanieros,
+    AlquilerDecisiones,
     CampaniaCoordinadores,
     JornadaAcompaniantes,
   ],
@@ -225,13 +232,23 @@ class AppDatabase extends _$AppDatabase {
   /// - 44: `transferencia_stock` y `transferencia_item`, las transferencias de materiales entre colportores
   ///   que el teléfono pide y cancela, y que baja a las dos puntas (backend-supabase 0139 y 0148,
   ///   HU-STK-005, #512).
-  /// - 45: `campania_coordinador`, los coordinadores de la campaña que baja el pull (solo lectura), y
+  /// - 45: `espacio` pierde `descripcion` (backend-supabase 0104, «Notas depto», HU-UBI-007, #290): lo que
+  ///   hubiera escrito ahí pasa antes a una nota del depto (`nota`, `target_type = ESPACIO`), así que ningún
+  ///   texto escrito en campo se descarta.
+  /// - 46: los seguimientos del 24/11 (backend-supabase 0206 a 0208, #313; #769): `ubicacion.nombre`, el
+  ///   nombre opcional del lugar («Nombre ubic.»); `preferencia_de_avisos`, las preferencias de avisos de la
+  ///   persona, una fila que sube y baja con el sync para cambiarlas sin señal («Avisos s/red»); y
+  ///   `campania_companiero`, los nombres de los compañeros de campaña, de solo bajada («Nombres camp.»).
+  /// - 47: `alquiler_decision`, la réplica de solo bajada de lo que decidió el coordinador con lo pagado de
+  ///   alquiler por quien se dio de baja: de ahí sale la campaña de la baja en «Mi alquiler»
+  ///   (backend-supabase 0201, HU-CTA-007, #740).
+  /// - 48: `campania_coordinador`, los coordinadores de la campaña que baja el pull (solo lectura), y
   ///   `jornada_acompaniante`, quién acompañó cada jornada, una fila por acompañante, que sube con ella
   ///   (backend-supabase 0176 y 0178, «Dos acomp.» y «Lista acomp.» de Cristian; HU-JOR-003, #146).
   ///
   /// Al subirla: `dart run drift_dev make-migrations` congela la versión nueva en `drift_schemas/`,
   /// regenera `app_database.steps.dart` y los tests de `test/drift/` (convenciones §9).
-  static const int versionEsquema = 45;
+  static const int versionEsquema = 48;
 
   /// Versión del esquema (`PRAGMA user_version`). HU-AUTH-009 la lee para validar que la DB abrió
   /// bien; `DatabaseHelper.abrir` hace esa comprobación.
@@ -636,10 +653,46 @@ class AppDatabase extends _$AppDatabase {
       await m.createTable(esquema.transferenciaItem);
       await m.createIndex(esquema.transferenciaItemTransferenciaIdx);
     },
+    // Saca `descripcion` de `espacio` (backend-supabase 0104, #290). Antes, el texto que tuviera un depto
+    // pasa a una nota suya (`nota` con `target_type = ESPACIO`, local-only), con la fecha y la autora del
+    // depto: nunca se descarta un texto escrito en campo (decisión del 27/10, #498). Los espacios dados de
+    // baja también (el historial se conserva). Un texto en blanco no es una nota. Después se recrea `espacio`
+    // sin la columna, copiando las que siguen (`alterTable` también vuelve a crear `espacio_ubicacion_idx`).
+    // Nada de lo guardado cambia ni se encola al migrar: la nota es local y las filas de `espacio` quedan
+    // como estaban.
+    from44To45: (m, esquema) async {
+      await m.database.customStatement(
+        'INSERT INTO nota (id, target_type, target_id, texto, categoria, created_at, updated_at, '
+        'created_by, deleted_at, sync_version) '
+        "SELECT lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || "
+        "substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || "
+        "substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))), "
+        "'ESPACIO', id, trim(descripcion), NULL, created_at, updated_at, created_by, NULL, 0 "
+        "FROM espacio WHERE descripcion IS NOT NULL AND trim(descripcion) <> ''",
+      );
+      await m.alterTable(TableMigration(esquema.espacio));
+    },
+    // Suma `nombre` a `ubicacion`, vacía (las ubicaciones que ya estaban no tienen nombre) y crea las dos
+    // tablas nuevas, vacías: las llena el pull (los compañeros y las preferencias de la persona). Nada de lo
+    // guardado por la colportora cambia ni se encola al migrar. Las preferencias que la persona ya tenía en
+    // el servidor bajan con el pull: la migración del servidor (0207) le creó su fila.
+    from45To46: (m, esquema) async {
+      await m.addColumn(esquema.ubicacion, esquema.ubicacion.nombre);
+      await m.createTable(esquema.preferenciaDeAvisos);
+      await m.createTable(esquema.campaniaCompaniero);
+      await m.createIndex(esquema.campaniaCompanieroCampaniaIdx);
+    },
+    // Solo crea la réplica de las decisiones del alquiler, vacía (la llena el pull, entera la primera vez:
+    // la entidad no tiene marca): nada de lo guardado cambia ni se encola al migrar. Hasta que baje, la
+    // campaña de una baja se lee «por decidir» solo si hay algo pagado, que es lo que se sabía.
+    from46To47: (m, esquema) async {
+      await m.createTable(esquema.alquilerDecision);
+      await m.createIndex(esquema.alquilerDecisionUsuarioCampaniaIdx);
+    },
     // Solo crea las dos tablas, vacías: la lista de coordinadores la llena el pull y los acompañantes los
     // anota la colportora desde ahora. Lo que ya estaba (`jornada.acompaniante_id`) no se toca ni se
     // encola: el servidor ya pasó esos acompañantes a su tabla (0176).
-    from44To45: (m, esquema) async {
+    from47To48: (m, esquema) async {
       await m.createTable(esquema.campaniaCoordinador);
       await m.createIndex(esquema.campaniaCoordinadorCampaniaIdx);
       await m.createTable(esquema.jornadaAcompaniante);
