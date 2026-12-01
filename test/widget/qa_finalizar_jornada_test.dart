@@ -13,6 +13,7 @@ import 'package:colportores_mobile/features/jornada/data/models/jornada_model.da
 import 'package:colportores_mobile/features/jornada/domain/entities/jornada.dart';
 import 'package:colportores_mobile/features/jornada/domain/services/disparador_backup.dart';
 import 'package:colportores_mobile/features/jornada/presentation/pages/corregir_jornada_page.dart';
+import 'package:colportores_mobile/features/jornada/presentation/pages/finalizar_jornada_page.dart';
 import 'package:colportores_mobile/features/jornada/presentation/pages/resumen_jornada_page.dart';
 import 'package:colportores_mobile/features/jornada/presentation/providers/jornada_providers.dart';
 import 'package:flutter/material.dart';
@@ -126,6 +127,21 @@ Future<void> _tocarSinEsperar(WidgetTester tester, String key) async {
   await tester.pump();
 }
 
+/// «Finalizar jornada» de Hoy abre la pantalla de antes de cerrar (21J); su botón es el que cierra (#146).
+Future<void> _cerrarJornada(WidgetTester tester) async {
+  if (find.byKey(const Key('finalizar_cerrar')).evaluate().isEmpty) {
+    await _tocar(tester, 'jornada_finalizar');
+  }
+  await _tocar(tester, 'finalizar_cerrar');
+}
+
+Future<void> _cerrarJornadaSinEsperar(WidgetTester tester) async {
+  if (find.byKey(const Key('finalizar_cerrar')).evaluate().isEmpty) {
+    await _tocar(tester, 'jornada_finalizar');
+  }
+  await _tocarSinEsperar(tester, 'finalizar_cerrar');
+}
+
 /// Abre la hoja de "¿A qué hora terminaste?" y escribe [hora]:[minuto] en "Otra hora", sin confirmar.
 Future<void> _escribirHoraEnLaHoja(WidgetTester tester, String hora, String minuto) async {
   await _tocar(tester, 'corregir_jornada_elegir_hora');
@@ -149,6 +165,7 @@ void main() {
   const tamanios = {'360x640': Size(360, 640), '412x915': Size(412, 915)};
   const estados = [
     'jornada activa',
+    'finalizar jornada',
     'hoja de fin',
     'otra hora de fin fuera de rango',
     'finalizando',
@@ -166,6 +183,8 @@ void main() {
     await _montar(tester, ds, escala: escala);
     await tester.pumpAndSettle();
     switch (estado) {
+      case 'finalizar jornada':
+        await _tocar(tester, 'jornada_finalizar');
       case 'hoja de fin':
         await _tocar(tester, 'jornada_ajustar_hora_fin');
       case 'otra hora de fin fuera de rango':
@@ -176,20 +195,20 @@ void main() {
         await tester.pumpAndSettle();
       case 'finalizando':
         ds.demoraFinalizar = Completer<void>();
-        await _tocarSinEsperar(tester, 'jornada_finalizar');
-        // Con el acompañamiento en «Hoy» el botón queda más abajo que el pliegue de 360×640: para tocarlo la
-        // pantalla se desplazó; se vuelve arriba para medir lo que se ve al abrirla (#146).
-        Scrollable.of(tester.element(find.byKey(const Key('jornada_estado')))).position.jumpTo(0);
+        await _cerrarJornadaSinEsperar(tester);
+        // Con el acompañamiento el botón queda más abajo que el pliegue de 360×640: para tocarlo la pantalla
+        // se desplazó; se vuelve arriba para medir lo que se ve al abrirla (#146).
+        Scrollable.of(tester.element(find.byKey(const Key('finalizar_titulo')))).position.jumpTo(0);
         await tester.pump();
       case 'error al guardar el fin':
         ds.errorAlFinalizar = StateError('disco lleno');
-        await _tocar(tester, 'jornada_finalizar');
+        await _cerrarJornada(tester);
       case 'resumen':
-        await _tocar(tester, 'jornada_finalizar');
+        await _cerrarJornada(tester);
       case 'sin cerrar':
-        await _tocar(tester, 'jornada_finalizar');
+        await _cerrarJornada(tester);
       case 'sin cerrar con hora fuera de rango':
-        await _tocar(tester, 'jornada_finalizar');
+        await _cerrarJornada(tester);
         await _escribirHoraEnLaHoja(tester, '14', '35');
     }
   }
@@ -234,8 +253,8 @@ void main() {
         ..demoraFinalizar = Completer<void>();
       await _montar(tester, ds);
       await tester.pumpAndSettle();
-      await _tocarSinEsperar(tester, 'jornada_finalizar');
-      await tester.tap(find.byKey(const Key('jornada_finalizar')), warnIfMissed: false);
+      await _cerrarJornadaSinEsperar(tester);
+      await tester.tap(find.byKey(const Key('finalizar_cerrar')), warnIfMissed: false);
       await tester.pump();
       ds.demoraFinalizar!.complete();
       await tester.pumpAndSettle();
@@ -250,7 +269,7 @@ void main() {
       _pantalla(tester, const Size(390, 844));
       await _montar(tester, _DataSource(iniciales: [_abiertaDesde(DateTime(2026, 9, 29, 13, 20))]));
       await tester.pumpAndSettle();
-      await _tocar(tester, 'jornada_finalizar');
+      await _cerrarJornada(tester);
 
       expect(find.text('JORNADA FINALIZADA'), findsOneWidget);
       expect(find.text('De las 13:20 a las 14:35'), findsOneWidget);
@@ -270,12 +289,12 @@ void main() {
         ..errorAlFinalizar = StateError('disco lleno');
       await _montar(tester, ds);
       await tester.pumpAndSettle();
-      await _tocar(tester, 'jornada_finalizar');
+      await _cerrarJornada(tester);
       expect(find.byKey(const Key('jornada_error_fin')), findsOneWidget);
-      expect(find.text('Sigue en curso'), findsOneWidget);
+      expect(find.byType(FinalizarJornadaPage), findsOneWidget);
 
       ds.errorAlFinalizar = null;
-      await _tocar(tester, 'jornada_finalizar');
+      await _cerrarJornada(tester);
       expect(find.byType(ResumenJornadaPage), findsOneWidget);
     });
   });
@@ -289,7 +308,7 @@ void main() {
         _pantalla(tester, tam);
         await _montar(tester, _ayer(), escala: 2);
         await tester.pumpAndSettle();
-        await _tocar(tester, 'jornada_finalizar');
+        await _cerrarJornada(tester);
         await _tocar(tester, 'corregir_jornada_elegir_hora');
         await tester.pumpAndSettle();
 
@@ -301,7 +320,7 @@ void main() {
         _pantalla(tester, tam);
         await _montar(tester, _ayer(), escala: 2);
         await tester.pumpAndSettle();
-        await _tocar(tester, 'jornada_finalizar');
+        await _cerrarJornada(tester);
         await _escribirHoraEnLaHoja(tester, '14', '35');
 
         expect(find.byKey(const Key('hoja_hora_otra')), findsOneWidget);
@@ -317,7 +336,7 @@ void main() {
       _pantalla(tester, const Size(390, 844));
       await _montar(tester, _DataSource(iniciales: [_abiertaDesde(DateTime(2026, 9, 29, 13, 20))]));
       await tester.pumpAndSettle();
-      await _tocar(tester, 'jornada_finalizar');
+      await _cerrarJornada(tester);
 
       expect(find.text('Buen trabajo'), findsOneWidget);
       for (final rotulo in ['Casas visitadas', 'Ventas', 'Cobros']) {
@@ -340,7 +359,7 @@ void main() {
       _pantalla(tester, const Size(390, 844));
       await _montar(tester, _ayer());
       await tester.pumpAndSettle();
-      await _tocar(tester, 'jornada_finalizar');
+      await _cerrarJornada(tester);
 
       expect(find.byType(CorregirJornadaPage), findsOneWidget);
       expect(find.text('Cerrar'), findsOneWidget);
@@ -361,7 +380,7 @@ void main() {
       final ds = _ayer();
       await _montar(tester, ds);
       await tester.pumpAndSettle();
-      await _tocar(tester, 'jornada_finalizar');
+      await _cerrarJornada(tester);
       await _escribirHoraEnLaHoja(tester, '14', '35');
 
       // La hoja la rechaza con el rango y no deja confirmarla: nada se ajusta en silencio.
@@ -380,7 +399,7 @@ void main() {
       final ds = _ayer()..errorAlFinalizar = StateError('disco lleno');
       await _montar(tester, ds);
       await tester.pumpAndSettle();
-      await _tocar(tester, 'jornada_finalizar');
+      await _cerrarJornada(tester);
       await _elegirHoraEnLaHoja(tester, '18', '10');
       await _tocar(tester, 'corregir_jornada_cerrar');
 

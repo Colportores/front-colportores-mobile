@@ -419,7 +419,7 @@ void main() {
 
   group('21J·03 · el cierre con todo', () {
     testWidgets(
-      'con 3 acompañantes de nombre largo a 2.0× en 360×640 «Volver al inicio» siempre se ve y se toca',
+      'con 3 acompañantes de nombre largo a 2.0× en 360×640 «Volver a Hoy» siempre se ve y se toca',
       (tester) async {
         await cargarFuentes146(tester);
         final lista = [

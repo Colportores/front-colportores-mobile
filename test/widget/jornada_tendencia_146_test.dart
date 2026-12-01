@@ -54,7 +54,7 @@ Jornada _jornada({DateTime? fin}) => Jornada(
 );
 
 /// La tarjeta de tendencia sola, con la jornada en curso: 21J·01, 21J·02 y 21J·04 la dibujan en la pantalla
-/// «Finalizar jornada» que todavía no existe (decisión del 26/11, `Cristian §3`); hoy se ve en el cierre.
+/// «Finalizar jornada» (`FinalizarJornadaPage`, probada en `finalizar_jornada_146_test`).
 Future<void> _montarTarjeta(
   WidgetTester tester,
   AcompaniamientoRepositoryEnMemoria repo, {
@@ -359,7 +359,42 @@ void main() {
       );
     });
 
-    testWidgets('con la tendencia y el resumen de siempre: «Volver al inicio» sigue ahí', (
+    testWidgets(
+      'con la tendencia a la vista, la fila de cifras deja solo los cobros (casas y ventas no se '
+      'repiten, decisión del 30/11)',
+      (tester) async {
+        final repo = AcompaniamientoRepositoryEnMemoria(
+          tendencia: const TendenciaDeLaJornada(
+            casasVisitadas: 14,
+            ventas: 2,
+            casasVisitadasAntes: 11,
+            ventasAntes: 3,
+          ),
+        );
+
+        await _montarResumen(tester, repo);
+
+        expect(_texto(tester, 'jornada_tendencia_casas_valor'), '14');
+        expect(_texto(tester, 'jornada_tendencia_ventas_valor'), '2');
+        expect(find.byKey(const Key('jornada_resumen_cifra_0')), findsNothing);
+        expect(find.byKey(const Key('jornada_resumen_cifra_1')), findsNothing);
+        expect(_texto(tester, 'jornada_resumen_cifra_2'), '—');
+        expect(find.text('Cobros'), findsOneWidget);
+        expect(find.text('Casas visitadas'), findsOneWidget, reason: 'solo en la tarjeta');
+        expect(find.text('Ventas'), findsOneWidget, reason: 'solo en la tarjeta');
+      },
+    );
+
+    testWidgets('el botón de abajo dice «Volver a Hoy» (21J·03) y vuelve a la pantalla de abajo', (
+      tester,
+    ) async {
+      await _montarResumen(tester, AcompaniamientoRepositoryEnMemoria());
+
+      expect(find.text('Volver a Hoy'), findsOneWidget);
+      expect(find.text('Volver al inicio'), findsNothing);
+    });
+
+    testWidgets('con la tendencia y el resumen de siempre: «Volver a Hoy» sigue ahí', (
       tester,
     ) async {
       final repo = AcompaniamientoRepositoryEnMemoria(

@@ -12,6 +12,7 @@ import 'package:colportores_mobile/features/auth/domain/entities/campania_inscri
 import 'package:colportores_mobile/features/auth/domain/entities/sesion.dart';
 import 'package:colportores_mobile/features/auth/presentation/providers/campanias_inscriptas_providers.dart';
 import 'package:colportores_mobile/features/jornada/data/datasources/fakes/jornada_local_data_source_en_memoria.dart';
+import 'package:colportores_mobile/features/jornada/data/datasources/jornada_local_data_source.dart';
 import 'package:colportores_mobile/features/jornada/data/models/jornada_model.dart';
 import 'package:colportores_mobile/features/jornada/data/repositories/fakes/acompaniamiento_repository_en_memoria.dart';
 import 'package:colportores_mobile/features/jornada/domain/entities/acompaniante.dart';
@@ -101,17 +102,20 @@ Future<void> montarHoy146(
   bool conCampania = true,
   List<Override> extra = const [],
   Jornada? jornada,
+  JornadaLocalDataSource? local,
+  DateTime Function()? reloj,
 }) async {
   fijarPantalla146(tester, tamano);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         jornadaLocalDataSourceProvider.overrideWithValue(
-          JornadaLocalDataSourceEnMemoria(
-            iniciales: [JornadaModel.fromEntity(jornada ?? jornada146())],
-          ),
+          local ??
+              JornadaLocalDataSourceEnMemoria(
+                iniciales: [JornadaModel.fromEntity(jornada ?? jornada146())],
+              ),
         ),
-        relojJornadaProvider.overrideWithValue(() => ahora146),
+        relojJornadaProvider.overrideWithValue(reloj ?? () => ahora146),
         acompaniamientoRepositoryProvider.overrideWithValue(repo),
         if (conCampania) campania146(),
         ...extra,

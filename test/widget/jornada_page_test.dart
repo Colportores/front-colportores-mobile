@@ -14,6 +14,7 @@ import 'package:colportores_mobile/features/jornada/data/models/jornada_model.da
 import 'package:colportores_mobile/features/jornada/domain/entities/jornada.dart';
 import 'package:colportores_mobile/features/jornada/domain/services/disparador_backup.dart';
 import 'package:colportores_mobile/features/jornada/presentation/pages/corregir_jornada_page.dart';
+import 'package:colportores_mobile/features/jornada/presentation/pages/finalizar_jornada_page.dart';
 import 'package:colportores_mobile/features/jornada/presentation/providers/jornada_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -145,8 +146,9 @@ void _pantalla(WidgetTester tester, Size tamanio) {
 FilledButton _botonIniciar(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byKey(const Key('jornada_iniciar')));
 
+/// El botón que cierra, el de la pantalla «Finalizar jornada» (vista 21J, #146).
 FilledButton _botonFinalizar(WidgetTester tester) =>
-    tester.widget<FilledButton>(find.byKey(const Key('jornada_finalizar')));
+    tester.widget<FilledButton>(find.byKey(const Key('finalizar_cerrar')));
 
 /// El `onPressed` del botón con esa key (o del botón que ella envuelve): `null` = deshabilitado.
 VoidCallback? _boton(WidgetTester tester, String key) {
@@ -175,13 +177,24 @@ Future<void> _tocarVeces(WidgetTester tester, String key, int veces) async {
   }
 }
 
-/// "Volver al inicio" del resumen a pantalla completa.
+/// «Volver a Hoy» del resumen a pantalla completa (21J·03).
 Future<void> _volverAlInicio(WidgetTester tester) async {
-  await tester.tap(find.text('Volver al inicio'));
+  await tester.tap(find.text('Volver a Hoy'));
   await tester.pumpAndSettle();
 }
 
+/// Abre «Finalizar jornada» desde Hoy (si todavía no está abierta) y toca el botón que cierra.
 Future<void> _tocarFinalizar(WidgetTester tester) async {
+  if (find.byKey(const Key('finalizar_cerrar')).evaluate().isEmpty) {
+    await _abrirFinalizar(tester);
+  }
+  await tester.ensureVisible(find.byKey(const Key('finalizar_cerrar')));
+  await tester.tap(find.byKey(const Key('finalizar_cerrar')));
+  await tester.pumpAndSettle();
+}
+
+/// «Finalizar jornada» de Hoy: abre la pantalla de antes de cerrar (21J), sin cerrar nada.
+Future<void> _abrirFinalizar(WidgetTester tester) async {
   await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
   await tester.tap(find.byKey(const Key('jornada_finalizar')));
   await tester.pumpAndSettle();
@@ -831,7 +844,7 @@ void main() {
       expect(_botonIniciar(tester).onPressed, isNotNull);
     });
 
-    testWidgets('un doble toque en "Volver al inicio" no saca también la pantalla principal', (
+    testWidgets('un doble toque en «Volver a Hoy» no saca también la pantalla principal', (
       tester,
     ) async {
       _pantalla(tester, const Size(390, 844));
@@ -842,8 +855,8 @@ void main() {
       await tester.pumpAndSettle();
       await _tocarFinalizar(tester);
 
-      await tester.tap(find.text('Volver al inicio'));
-      await tester.tap(find.text('Volver al inicio'), warnIfMissed: false);
+      await tester.tap(find.text('Volver a Hoy'));
+      await tester.tap(find.text('Volver a Hoy'), warnIfMissed: false);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('inicio_principal')), findsOneWidget);
@@ -1143,8 +1156,8 @@ void main() {
       await _montar(tester, dataSource);
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
-      await tester.tap(find.byKey(const Key('jornada_finalizar')));
+      await _abrirFinalizar(tester);
+      await tester.tap(find.byKey(const Key('finalizar_cerrar')));
       await tester.pump();
       expect(find.text('Finalizando…'), findsOneWidget);
       expect(_botonFinalizar(tester).onPressed, isNull);
@@ -1173,11 +1186,17 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Jornada activa'), findsOneWidget);
-      expect(find.text('Sigue en curso'), findsOneWidget);
-      expect(find.text('LLEVÁS'), findsNothing);
+      // El error se ve en la pantalla «Finalizar jornada» (21J), con el botón otra vez disponible y la flecha ‹
+      // para volver a Hoy, que sigue con la jornada en curso.
+      expect(find.byType(FinalizarJornadaPage), findsOneWidget);
       expect(dataSource.jornadas.single.estaAbierta, isTrue);
       expect(_botonFinalizar(tester).onPressed, isNotNull);
+      await tester.tap(find.byKey(const Key('finalizar_atras')));
+      await tester.pumpAndSettle();
+      expect(find.text('Jornada activa'), findsOneWidget);
+      expect(find.byKey(const Key('jornada_error_fin')), findsNothing);
+      await _tocarFinalizar(tester);
+      expect(find.byKey(const Key('jornada_error_fin')), findsOneWidget);
 
       dataSource.errorAlFinalizar = null;
       await _tocarFinalizar(tester);
@@ -1240,6 +1259,9 @@ void main() {
       );
       await _tocarFinalizar(tester);
       expect(find.text('Sin jornada en curso'), findsOneWidget);
+      expect(find.text('Esa jornada ya estaba cerrada.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       // La próxima jornada arranca sin la hora de fin vieja.
       await tester.ensureVisible(find.byKey(const Key('jornada_iniciar')));
@@ -1295,7 +1317,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('jornada_error_fin')), findsOneWidget);
-      expect(find.text('Jornada activa'), findsOneWidget);
+      expect(find.byType(FinalizarJornadaPage), findsOneWidget);
       expect(dataSource.jornadas.single.estaAbierta, isTrue);
     });
 
@@ -1406,39 +1428,38 @@ void main() {
       expect(dataSource.jornadas.single.estaAbierta, isTrue);
     });
 
-    testWidgets(
-      'desde la corrección, si la jornada ya estaba cerrada, sale y Hoy relee lo guardado '
-      '(no queda trabada, #230)',
-      (tester) async {
-        _pantalla(tester, const Size(390, 844));
-        final dataSource = _DataSource(
-          iniciales: [_jornadaAbiertaDesde(DateTime(2026, 9, 22, 18))],
-        );
-        await _montar(tester, dataSource);
-        await tester.pumpAndSettle();
-        await _tocarFinalizar(tester);
-        expect(find.byType(CorregirJornadaPage), findsOneWidget);
+    testWidgets('desde la corrección, si la jornada ya estaba cerrada, sale y Hoy relee lo guardado '
+        '(no queda trabada, #230)', (tester) async {
+      _pantalla(tester, const Size(390, 844));
+      final dataSource = _DataSource(iniciales: [_jornadaAbiertaDesde(DateTime(2026, 9, 22, 18))]);
+      await _montar(tester, dataSource);
+      await tester.pumpAndSettle();
+      await _tocarFinalizar(tester);
+      expect(find.byType(CorregirJornadaPage), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('corregir_jornada_elegir_hora')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('hoja_hora_valor')));
-        await tester.pumpAndSettle();
-        await tester.enterText(find.byKey(const Key('hoja_hora_campo')), '20:30');
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('hoja_hora_usar_escrita')));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('corregir_jornada_elegir_hora')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hoja_hora_valor')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('hoja_hora_campo')), '20:30');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hoja_hora_usar_escrita')));
+      await tester.pumpAndSettle();
 
-        dataSource.lecturasSinVer = 1;
-        await tester.tap(find.byKey(const Key('corregir_jornada_cerrar')));
-        await tester.pumpAndSettle();
+      dataSource.lecturasSinVer = 1;
+      await tester.tap(find.byKey(const Key('corregir_jornada_cerrar')));
+      await tester.pumpAndSettle();
 
-        expect(find.byType(CorregirJornadaPage), findsNothing);
-        expect(find.text('JORNADA FINALIZADA'), findsNothing);
-        // Hoy volvió a leer lo guardado y se puede seguir usando.
-        expect(find.text('Jornada activa'), findsOneWidget);
-        expect(_botonFinalizar(tester).onPressed, isNotNull);
-      },
-    );
+      expect(find.byType(CorregirJornadaPage), findsNothing);
+      expect(find.text('JORNADA FINALIZADA'), findsNothing);
+      // Hoy volvió a leer lo guardado y se puede seguir usando: la pantalla «Finalizar jornada» sigue
+      // abierta, con el botón disponible, y la flecha ‹ vuelve a Hoy con la jornada en curso.
+      expect(find.byType(FinalizarJornadaPage), findsOneWidget);
+      expect(_botonFinalizar(tester).onPressed, isNotNull);
+      await tester.tap(find.byKey(const Key('finalizar_atras')));
+      await tester.pumpAndSettle();
+      expect(find.text('Jornada activa'), findsOneWidget);
+    });
 
     testWidgets('guarda la hora de fin que mostraba la etiqueta, aunque el minuto cambie antes '
         'del toque (#102)', (tester) async {
@@ -1455,11 +1476,10 @@ void main() {
       await tester.tap(find.text('Usar 14:25'));
       await tester.pumpAndSettle();
       expect(find.text('14:25 · hace 10 min'), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
-      await tester.pumpAndSettle();
+      await _abrirFinalizar(tester);
 
       reloj = DateTime(2026, 9, 23, 14, 36, 5);
-      await tester.tap(find.byKey(const Key('jornada_finalizar')));
+      await tester.tap(find.byKey(const Key('finalizar_cerrar')));
       await tester.pumpAndSettle();
 
       expect(dataSource.jornadas.single.fin, DateTime(2026, 9, 23, 14, 25).toUtc());
@@ -1511,12 +1531,11 @@ void main() {
           await tester.ensureVisible(find.byKey(const Key('jornada_ajustar_hora_fin')));
           await tester.tap(find.byKey(const Key('jornada_ajustar_hora_fin')));
         case 'finalizando' || 'error al guardar el fin':
-          await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
-          await tester.tap(find.byKey(const Key('jornada_finalizar')));
+          await _abrirFinalizar(tester);
+          await tester.tap(find.byKey(const Key('finalizar_cerrar')));
           if (estado == 'finalizando') await tester.pump();
         case 'jornada finalizada':
-          await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
-          await tester.tap(find.byKey(const Key('jornada_finalizar')));
+          await _tocarFinalizar(tester);
       }
       if (estado == 'iniciando' || estado == 'finalizando') return;
       await tester.pumpAndSettle();
