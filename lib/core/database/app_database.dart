@@ -17,6 +17,8 @@ import '../../features/cuenta/data/datasources/alquiler_decisiones_table.dart';
 import '../../features/cuenta/data/datasources/cuenta_colportor_table.dart';
 import '../../features/cuenta/data/datasources/cuenta_deuda_historial_table.dart';
 import '../../features/depositos/data/datasources/depositos_table.dart';
+import '../../features/jornada/data/datasources/campania_coordinadores_table.dart';
+import '../../features/jornada/data/datasources/jornada_acompaniantes_table.dart';
 import '../../features/jornada/data/datasources/jornadas_table.dart';
 import '../../features/mapa/data/datasources/audit_log_table.dart';
 import '../../features/mapa/data/datasources/campania_companieros_table.dart';
@@ -126,6 +128,8 @@ part 'app_database.g.dart';
     PreferenciasDeAvisosPendientes,
     CampaniaCompanieros,
     AlquilerDecisiones,
+    CampaniaCoordinadores,
+    JornadaAcompaniantes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -242,10 +246,13 @@ class AppDatabase extends _$AppDatabase {
   ///   (backend-supabase 0201, HU-CTA-007, #740).
   /// - 48: `preferencia_de_avisos_pendiente`, solo local: los cambios de avisos hechos antes de que bajara la
   ///   fila de `preferencia_de_avisos`, que se aplican encima cuando baja («Avisos antes» de Cristian, 30/11, #783).
+  /// - 49: `campania_coordinador`, los coordinadores de la campaña que baja el pull (solo lectura), y
+  ///   `jornada_acompaniante`, quién acompañó cada jornada, una fila por acompañante, que sube con ella
+  ///   (backend-supabase 0176 y 0178, «Dos acomp.» y «Lista acomp.» de Cristian; HU-JOR-003, #146).
   ///
   /// Al subirla: `dart run drift_dev make-migrations` congela la versión nueva en `drift_schemas/`,
   /// regenera `app_database.steps.dart` y los tests de `test/drift/` (convenciones §9).
-  static const int versionEsquema = 48;
+  static const int versionEsquema = 49;
 
   /// Versión del esquema (`PRAGMA user_version`). HU-AUTH-009 la lee para validar que la DB abrió
   /// bien; `DatabaseHelper.abrir` hace esa comprobación.
@@ -690,6 +697,15 @@ class AppDatabase extends _$AppDatabase {
     // se encola al migrar (antes de esta versión un cambio sin fila no se guardaba).
     from47To48: (m, esquema) async {
       await m.createTable(esquema.preferenciaDeAvisosPendiente);
+    },
+    // Solo crea las dos tablas, vacías: la lista de coordinadores la llena el pull y los acompañantes los
+    // anota la colportora desde ahora. Lo que ya estaba (`jornada.acompaniante_id`) no se toca ni se
+    // encola: el servidor ya pasó esos acompañantes a su tabla (0176).
+    from48To49: (m, esquema) async {
+      await m.createTable(esquema.campaniaCoordinador);
+      await m.createIndex(esquema.campaniaCoordinadorCampaniaIdx);
+      await m.createTable(esquema.jornadaAcompaniante);
+      await m.createIndex(esquema.jornadaAcompanianteJornadaIdx);
     },
   );
 }

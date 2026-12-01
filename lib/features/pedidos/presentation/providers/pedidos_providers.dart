@@ -9,6 +9,7 @@ import '../../../cuenta/presentation/providers/deuda_casa_providers.dart';
 import '../../data/datasources/armado_del_pedido_local_drift.dart';
 import '../../data/datasources/pedido_local_data_source_drift.dart';
 import '../../data/repositories/pedido_repository_impl.dart';
+import '../../data/repositories/recepcion_del_pedido_repository_impl.dart';
 import '../../domain/entities/armado_del_pedido.dart';
 import '../../domain/entities/pedido.dart';
 import '../../domain/repositories/armado_del_pedido_repository.dart';
@@ -39,11 +40,14 @@ final pedidoRepositoryProvider = Provider<PedidoRepository>(
   (ref) => PedidoRepositoryImpl(ref.watch(pedidoLocalProvider)),
 );
 
-/// Confirmar lo recibido de un pedido despachado (37C). **Sin implementación hasta que el contrato de sync
-/// lo defina** (#790, pedido a backend): `null` = el teléfono no sabe confirmar una recepción, y entonces el
-/// detalle y la lista no ofrecen el flujo (un pedido despachado se ve solo de lectura, como hasta ahora). Se
-/// cablea cuando exista el contrato; los tests lo reemplazan con un falso.
-final recepcionDelPedidoRepositoryProvider = Provider<RecepcionDelPedidoRepository?>((ref) => null);
+/// Confirmar lo recibido de un pedido despachado (37C, #790 y #796): guarda en el teléfono y encola el sync
+/// en una sola transacción, así que anda sin señal. `null` solo si no hay base abierta: entonces el detalle y
+/// la lista no ofrecen el flujo (un pedido despachado se ve de solo lectura); los tests lo reemplazan con un
+/// falso.
+final recepcionDelPedidoRepositoryProvider = Provider<RecepcionDelPedidoRepository?>((ref) {
+  if (ref.watch(dbLocalProvider) == null) return null;
+  return RecepcionDelPedidoRepositoryImpl(ref.watch(pedidoLocalProvider));
+});
 
 /// El caso de uso de confirmar lo recibido; `null` mientras [recepcionDelPedidoRepositoryProvider] no tiene
 /// qué usar.

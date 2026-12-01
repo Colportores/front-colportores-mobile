@@ -948,7 +948,7 @@ class ResumenDeLoRecibido extends StatelessWidget {
   ) => [
     for (final l in pedido.lineasConFaltante)
       (
-        cuantas: l.cantidadVigente - l.cantidadRecibida!,
+        cuantas: l.cantidadVigente - (l.cantidadRecibida ?? 0),
         producto: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
       ),
   ];
