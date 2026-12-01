@@ -427,7 +427,7 @@ class FilaVisitaAgendada extends StatelessWidget {
             if (vive != null) TextosCobranzaAlternativa.viveEn(vive),
           ].join(' · ')
         : FormatoAgenda.subtituloDeVisitaDeLaCasa(item);
-    final contenido = Row(
+    final info = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         InsigniaEstadoCasa(
@@ -501,9 +501,17 @@ class FilaVisitaAgendada extends StatelessWidget {
             ],
           ),
         ),
-        if (alCobrar != null) ...[
+        if (alCobrar == null && alTocar != null) ...[
           const SizedBox(width: 8),
-          TextButton(
+          const Text('›', style: TextStyle(color: Color(0xFF90A0B7), fontSize: 18)),
+        ],
+      ],
+    );
+    // Con el texto muy grande «\$ Cobrar» no entra al lado: baja debajo del texto de la fila.
+    final apilado = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final cobrar = alCobrar == null
+        ? null
+        : TextButton(
             key: ClavesVisitasAgendadas.cobrarDeOtraCasa(item.agenda.id),
             onPressed: alCobrar,
             style: TextButton.styleFrom(
@@ -515,14 +523,10 @@ class FilaVisitaAgendada extends StatelessWidget {
               textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
             ),
             child: const Text(TextosAgenda.cobrar),
-          ),
-        ] else if (alTocar != null) ...[
-          const SizedBox(width: 8),
-          const Text('›', style: TextStyle(color: Color(0xFF90A0B7), fontSize: 18)),
-        ],
-      ],
-    );
-    return Semantics(
+          );
+    // El texto de la fila es un solo nodo de semántica (la fila entera abre el detalle); «\$ Cobrar» queda
+    // **fuera** de él para que un lector de pantalla lo alcance como botón propio.
+    final textoDeLaFila = Semantics(
       container: true,
       button: alTocar != null,
       label: [
@@ -534,28 +538,47 @@ class FilaVisitaAgendada extends StatelessWidget {
       ].join('. '),
       onTap: alTocar,
       excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 64),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: vencida ? ColoresAlta.ambarBorde : const Color(0xFFE3E7EE),
-            width: 1.5,
-          ),
+      child: alTocar == null
+          ? Padding(padding: const EdgeInsets.all(12), child: info)
+          : InkWell(
+              onTap: alTocar,
+              child: Padding(padding: const EdgeInsets.all(12), child: info),
+            ),
+    );
+    final contenido = cobrar == null
+        ? textoDeLaFila
+        : (apilado
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    textoDeLaFila,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      child: Align(alignment: Alignment.centerLeft, child: cobrar),
+                    ),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: textoDeLaFila),
+                    Padding(padding: const EdgeInsets.only(right: 12), child: cobrar),
+                  ],
+                ));
+    return Container(
+      constraints: const BoxConstraints(minHeight: 64),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: vencida ? ColoresAlta.ambarBorde : const Color(0xFFE3E7EE),
+          width: 1.5,
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12.5),
-          child: Material(
-            color: Colors.transparent,
-            child: alTocar == null
-                ? Padding(padding: const EdgeInsets.all(12), child: contenido)
-                : InkWell(
-                    onTap: alTocar,
-                    child: Padding(padding: const EdgeInsets.all(12), child: contenido),
-                  ),
-          ),
-        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12.5),
+        child: Material(color: Colors.transparent, child: contenido),
       ),
     );
   }

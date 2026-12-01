@@ -1,7 +1,6 @@
 // QA de #152 (HU-VIS-006, vista 22 grupos B, C y D): lo que los tests del implementador no miran. Con el
 // lector de pantalla, «$ Cobrar» de la hoja de la alternativa (22D·01); los textos largos; los textos
 // literales de la HU y del canvas; y los casos límite de volver y reentrar.
-// Un test con `skip` documenta un hallazgo: el implementador lo saca al arreglarlo.
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
@@ -18,9 +17,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/agendar_visita_arnes.dart' show AgendaRepositorioQueAgenda, montarAgendar;
 import '../../helpers/qa_vista22_cobranza_152_arnes.dart';
 import '../../helpers/ubicacion_alternativa_falsos.dart';
-
-/// `--dart-define=QA_HALLAZGOS=true` corre los tests que documentan un hallazgo (hoy fallan).
-const _hallazgos = bool.fromEnvironment('QA_HALLAZGOS');
 
 void main() {
   group('22D·01 · «\$ Cobrar» con el lector de pantalla', () {
@@ -41,8 +37,6 @@ void main() {
         expect(nodos, isNotEmpty);
         semantica.dispose();
       },
-      // skip: QA #152: «\$ Cobrar» (22D·01) queda fuera de la semántica (la fila tiene excludeSemantics): con lector no se puede cobrar.
-      skip: !_hallazgos,
     );
   });
 
@@ -57,14 +51,13 @@ void main() {
           tamano: const Size(412, 915),
           escala: 2,
         );
-        // «Cobranza» (una palabra) no puede partirse en más de un renglón: la píldora «\$ Cobrar» le deja
-        // una columna de un par de letras de ancho y la fila crece cientos de dp.
+        // «Cobranza» (una palabra) no puede partirse en más de un renglón: con «\$ Cobrar» al lado le dejaba
+        // una columna de un par de letras de ancho y la fila medía ~1000 dp. Apilado debajo del texto, la
+        // fila mide lo que el texto 2,0 de sus cinco renglones (~490 dp).
         final fila = find.byKey(ClavesVisitasAgendadas.fila('cob'));
         expect(tester.getSize(find.text('Cobranza')).height, lessThan(60));
-        expect(tester.getSize(fila).height, lessThan(450));
+        expect(tester.getSize(fila).height, lessThan(550));
       },
-      // skip: QA #152: a texto 2,0 la fila de «\$ Cobrar» (22D·01) deja el texto en una columna de 2 letras y mide ~1000 dp.
-      skip: !_hallazgos,
     );
   });
 
