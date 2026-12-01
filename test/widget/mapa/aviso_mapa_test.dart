@@ -1505,7 +1505,7 @@ void main() {
   });
 
   group('En un iPhone la app no abre Ajustes: el aviso dice dónde está (#789)', () {
-    const ruta = 'Abrí Ajustes › Datos móviles para activarlos.';
+    const ruta = 'Abrí Ajustes › Celular (o Datos móviles) para activarlos.';
 
     testWidgets('«Sin conexión» no ofrece «Activar datos» y dice dónde activar los datos', (
       tester,
@@ -1562,7 +1562,7 @@ void main() {
       await tocarAviso(tester, _descargar);
 
       expect(_enCola, findsOneWidget);
-      expect(find.textContaining('Abrí Ajustes › Datos móviles'), findsOneWidget);
+      expect(find.textContaining('Abrí Ajustes › Celular (o Datos móviles)'), findsOneWidget);
       expect(montaje.arnes.ajustes.aperturasDeRed, 0);
     });
 
@@ -1578,7 +1578,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('Abrí Ajustes › Datos móviles'), findsOneWidget);
+      expect(find.textContaining('Abrí Ajustes › Celular (o Datos móviles)'), findsOneWidget);
     });
 
     testWidgets('volver atrás y reentrar mantiene el aviso de iOS', (tester) async {
@@ -1591,7 +1591,7 @@ void main() {
       await salirYReentrarAviso(tester, montaje);
 
       expect(_activarDatos, findsNothing);
-      expect(find.textContaining('Abrí Ajustes › Datos móviles'), findsOneWidget);
+      expect(find.textContaining('Abrí Ajustes › Celular (o Datos móviles)'), findsOneWidget);
     });
 
     testWidgets('en Android sigue «Activar datos» y el texto del canvas, sin la ruta de iOS', (

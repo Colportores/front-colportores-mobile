@@ -25,6 +25,8 @@ abstract final class RutasDeAjustesEnIos {
   /// Lo que ocupa cada app, para liberar espacio (vista 13, sin espacio).
   static const almacenamiento = 'Abrí Ajustes › General › Almacenamiento del iPhone';
 
-  /// Los datos móviles, para ver las calles del mapa sin descargarlo (vista 06, sin conexión).
-  static const datosMoviles = 'Abrí Ajustes › Datos móviles';
+  /// «Celular (o Datos móviles)»: el menú se llama de una u otra forma según el iPhone (decisión del
+  /// orquestador, 30/11, P1 del pendiente de #789). Sirve para ver las calles del mapa sin descargarlo
+  /// (vista 06, sin conexión).
+  static const datosMoviles = 'Abrí Ajustes › Celular (o Datos móviles)';
 }
