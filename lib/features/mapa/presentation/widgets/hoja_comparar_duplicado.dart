@@ -547,6 +547,8 @@ class _MiniMapa extends ConsumerWidget {
                 ),
                 interaccion: InteraccionMapa.ninguna,
                 fondo: ColoresAlta.fondoMapa,
+                // El chip de la distancia ocupa la esquina de abajo: el aviso de carga queda arriba.
+                margenDelAviso: const EdgeInsets.only(bottom: 40),
                 puntos: [
                   PuntoMapa(
                     id: conservada.id,

@@ -576,6 +576,32 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage>
                               Navigator.of(context).push(BorrarDatosLocalesPage.ruta()),
                             ),
                           ),
+                          ListTile(
+                            key: const Key('configuracion_eliminar_cuenta'),
+                            enabled: !_revisando,
+                            minVerticalPadding: 12,
+                            leading: Icon(
+                              Icons.person_off_outlined,
+                              color: theme.colorScheme.error,
+                            ),
+                            title: Text(
+                              'Eliminar mi cuenta',
+                              style: TextStyle(
+                                color: theme.colorScheme.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: const Text(
+                              'Da de baja tu cuenta, borra todo lo guardado en este teléfono y '
+                              'cierra tu sesión',
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => unawaited(
+                              Navigator.of(
+                                context,
+                              ).push(BorrarDatosLocalesPage.rutaEliminarCuenta()),
+                            ),
+                          ),
                         ],
                       ),
                     ],

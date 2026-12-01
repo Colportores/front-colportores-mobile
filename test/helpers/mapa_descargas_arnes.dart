@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
 import 'package:colportores_mobile/core/dispositivo/abridor_ajustes_sistema.dart';
+import 'package:colportores_mobile/core/dispositivo/ajustes_en_esta_plataforma.dart';
 import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/mapa_ubicaciones_providers.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/aviso_mapa.dart';
@@ -144,6 +145,9 @@ final class ArnesMapa {
   final repositorio = RepositorioTilesEnMemoria();
   final ajustes = AjustesRedFalsos();
 
+  /// `false`: la plataforma es iOS, que no deja abrir los ajustes del sistema desde la app (#789).
+  bool puedeAbrirAjustes = true;
+
   /// La prueba del archivo del mapa en línea (#299): contesta bien salvo que el test la rompa.
   final sonda = SondaFalsa();
   late final DescargadorPaquetesTiles descargador;
@@ -157,6 +161,7 @@ final class ArnesMapa {
     descargadorPaquetesTilesProvider.overrideWithValue(descargador),
     sondaArchivoTilesProvider.overrideWithValue(sonda),
     abridorAjustesSistemaProvider.overrideWithValue(ajustes),
+    puedeAbrirAjustesDelSistemaProvider.overrideWithValue(puedeAbrirAjustes),
   ];
 
   Future<void> cerrar() => descargador.cerrar();
@@ -228,11 +233,15 @@ Future<MontajeAviso> montarAviso(
 
   /// Los dp que la vista le deja al aviso flotante (la página lo calcula); `null`: sin tope.
   double? altoLibre,
+
+  /// `false`: como en un iPhone, donde la app no abre los ajustes del sistema (#789).
+  bool puedeAbrirAjustes = true,
 }) async {
   tester.view.physicalSize = tamano;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final propio = arnes ?? ArnesMapa(conexion: conexion, catalogo: catalogo);
+  propio.puedeAbrirAjustes = puedeAbrirAjustes;
   addTearDown(() => unawaited(propio.cerrar()));
   final montaje = MontajeAviso(propio);
   await tester.pumpWidget(

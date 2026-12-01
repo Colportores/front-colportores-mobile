@@ -15,6 +15,7 @@ import 'package:colportores_mobile/features/mapa/domain/value_objects/coordenada
 import 'package:colportores_mobile/features/mapa/presentation/mapa_base/modelo_mapa_base.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/modificar_ubicacion_page.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/baja_ubicacion_providers.dart';
+import 'package:colportores_mobile/features/mapa/presentation/widgets/aviso_mapa.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/hoja_modificar.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/piezas_alta.dart';
 import 'package:colportores_mobile/features/tiles/domain/services/puertos_descarga.dart'
@@ -3063,5 +3064,36 @@ void main() {
         expect(e.salidas.single, isA<UbicacionBajaRealizada>());
       },
     );
+  });
+
+  group('#789 · «No pudimos mostrar el mapa» no se pisa con el pin ni el fantasma', () {
+    for (final escala in const [1.0, 2.0]) {
+      testWidgets('con el mapa sin dibujar y el texto al ${(escala * 100).toInt()} %: el pin se '
+          'aparta, «Reintentar» responde y el mapa que carga lo trae de vuelta', (tester) async {
+        final e = await _montar(tester, escala: escala, tamano: const Size(360, 640));
+        await _tocar(tester, find.text('Mover el punto'));
+        expect(find.byType(PinAlta), findsOneWidget);
+
+        e.mapa.avisarCarga(CargaVistaMapa.falloAlPreparar);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byKey(ClavesAvisoMapa.noSeDibuja), findsOneWidget);
+        expect(find.byType(PinAlta), findsNothing);
+        expect(tester.takeException(), isNull);
+        final reintentar = find.widgetWithText(FilledButton, 'Reintentar');
+        await tester.ensureVisible(reintentar);
+        await tester.pump();
+        await tester.tap(reintentar);
+        await tester.pump();
+        expect(e.mapa.reintentosDeCarga, 1);
+
+        e.mapa.avisarCarga(CargaVistaMapa.lista);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(ClavesAvisoMapa.noSeDibuja), findsNothing);
+        expect(find.byType(PinAlta), findsOneWidget);
+      });
+    }
   });
 }
