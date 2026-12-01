@@ -68,32 +68,41 @@ class _Recorrido {
       await _capturar('datos-cargados');
 
       await _tocar(const Key('login_enviar'));
-      // Con un teléfono sin respaldo la app ofrece primero «Buscá tu respaldo» (HU-SYNC-006, vista 34):
-      // se muestra y se sigue con «Empezar sin recuperar», que es lo que hace quien usa la app por
-      // primera vez.
+      // Antes de Inicio la app puede pasar, según el teléfono, por «Buscá tu respaldo» (HU-SYNC-006,
+      // vista 34) y por el pedido del permiso de notificaciones (vista 24): se capturan y se sigue como
+      // lo haría quien usa la app por primera vez («Empezar sin recuperar» y «Ahora no»).
       final inicio = _hay(const Key('inicio_principal'));
       final recuperar = _hay(const Key('recuperacion_pagina'));
-      await _esperar(
-        () => inicio() || recuperar(),
-        'Inicio o el asistente de recuperación (después de iniciar sesión y preparar la base cifrada)',
-        tope: const Duration(minutes: 3),
-      );
-      if (!inicio()) {
-        await _pausa(const Duration(seconds: 2));
-        await _capturar('buscar-respaldo');
-        await _tocar(const Key('recuperacion_cta2'));
-        await _esperar(
-          _hay(const Key('recuperacion_hoja_confirmar')),
-          'la hoja «¿Empezar sin recuperar?»',
-        );
-        await _pausa(const Duration(seconds: 1));
-        await _capturar('empezar-sin-recuperar');
-        await _tocar(const Key('recuperacion_hoja_confirmar'));
-        await _esperar(
-          inicio,
-          'Inicio (después de «Empezar sin recuperar»)',
-          tope: const Duration(minutes: 2),
-        );
+      final permiso = _hay(const Key('permiso_notificaciones_pagina'));
+      final limite = DateTime.now().add(const Duration(minutes: 5));
+      var vioRecuperar = false;
+      var vioPermiso = false;
+      while (!inicio()) {
+        if (DateTime.now().isAfter(limite)) {
+          throw TimeoutException(
+            'no apareció Inicio en 5 min (se pasó por: recuperar=$vioRecuperar, permiso=$vioPermiso)',
+          );
+        }
+        if (recuperar() && !vioRecuperar) {
+          vioRecuperar = true;
+          await _pausa(const Duration(seconds: 2));
+          await _capturar('buscar-respaldo');
+          await _tocar(const Key('recuperacion_cta2'));
+          await _esperar(
+            _hay(const Key('recuperacion_hoja_confirmar')),
+            'la hoja «¿Empezar sin recuperar?»',
+          );
+          await _pausa(const Duration(seconds: 1));
+          await _capturar('empezar-sin-recuperar');
+          await _tocar(const Key('recuperacion_hoja_confirmar'));
+        } else if (permiso() && !vioPermiso) {
+          vioPermiso = true;
+          await _pausa(const Duration(seconds: 1));
+          await _capturar('permiso-notificaciones');
+          await _tocar(const Key('permiso_notificaciones_ahora_no'));
+        } else {
+          await _pausa(const Duration(milliseconds: 300));
+        }
       }
       // Inicio termina de armarse (la lista, el aviso, el mapa de fondo).
       await _pausa(const Duration(seconds: 3));
