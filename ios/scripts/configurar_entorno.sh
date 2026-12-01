@@ -3,11 +3,12 @@
 # configuración por entorno» del target Runner), después de procesar Info.plist y antes de firmar.
 #
 # Nada de lo que usa viene del repo: lo ponen los workflows (o quien compila a mano), y si falta la
-# app compila igual y sale sin esa función. Lo que nunca hace es dejar pasar una configuración rota:
-# un GoogleService-Info.plist inválido hace que Firebase cierre la app al arrancar (FirebaseApp.configure()
-# corre al registrar los plugins, antes del primer cuadro), y un cliente de Google sin su esquema
-# URL hace que el SDK de Google la cierre al conectar Drive. En los dos casos el build falla acá, con
-# el motivo.
+# app compila igual y sale sin esa función. Lo que nunca hace es dejar pasar una configuración rota.
+# Es una precaución: FirebaseApp.configure() corre al registrar los plugins, antes del primer cuadro
+# y fuera del `try` de Dart, y el SDK de Google se configura con el cliente y su esquema URL. En el
+# simulador se probó que sin archivo, con valores falsos bien formados y con un archivo ilegible la
+# app abre igual; un archivo legible con valores mal formados no se probó, y es donde los SDK pueden
+# lanzar una excepción nativa. En esos casos el build falla acá, con el motivo.
 #
 # 1. Firebase (push remotas, HU-NOT-003): ios/Runner/GoogleService-Info.plist (no versionado, .gitignore).
 #    - Si está: se valida (formato, claves que Firebase exige, BUNDLE_ID igual al del build) y se copia

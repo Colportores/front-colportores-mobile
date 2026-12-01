@@ -10,6 +10,9 @@
 #   ENTORNO                         staging | production
 #   RAMA                            la rama desde la que se corre (github.ref_name)
 #   SUBIR                           true = además de firmar, sube a App Store Connect (TestFlight)
+#   TAG                             release a compilar (vX.Y.Z). Obligatorio en producción: lo pasa
+#                                   production.yml (docs/releases.md § Contrato con iOS)
+#   VERSION_PUBSPEC                 la versión del pubspec del commit que se compila
 #   APPLE_TEAM_ID                   variable: Team ID de la cuenta de Apple Developer (10 caracteres)
 #   APP_STORE_CONNECT_KEY_ID        variable: Key ID de la API key de App Store Connect
 #   APP_STORE_CONNECT_ISSUER_ID     variable: Issuer ID (UUID) de esa API key
@@ -39,6 +42,19 @@ esac
 # --- Desde dónde -------------------------------------------------------------------------------
 if [ "$entorno" = production ] && [ "${RAMA:-}" != production ]; then
   falla "producción solo se compila desde la rama production (se pidió desde «${RAMA:-?}»)."
+fi
+
+# --- Qué se compila: el tag del release ------------------------------------------------------------
+# `[[ =~ ]]` mira el texto entero: con grep, un tag seguido de un salto de línea y algo más pasaría.
+tag="${TAG:-}"
+if [ -n "$tag" ]; then
+  if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    falla "el tag tiene que ser un release de la forma vX.Y.Z (por ejemplo v1.4.0)."
+  elif [ -n "${VERSION_PUBSPEC:-}" ] && [ "${tag#v}" != "$VERSION_PUBSPEC" ]; then
+    falla "el pubspec del tag ${tag} no dice esa versión: ese tag no es un release armado por release-please."
+  fi
+elif [ "$entorno" = production ]; then
+  falla "producción se compila desde un release: falta el tag (vX.Y.Z). Lo pasa production.yml al publicar; a mano, elegirlo en «Run workflow»."
 fi
 
 # --- Cuenta de Apple y firma -------------------------------------------------------------------

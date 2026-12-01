@@ -1,8 +1,15 @@
 name: iOS release (TestFlight)
 
-# Firma la app de iOS con las credenciales del environment elegido y, si se pide, la sube a App Store
-# Connect (TestFlight). SOLO a mano (Actions → iOS release → Run workflow). No hay disparo por rama ni
-# por tag: cuándo se publica lo decide Cristian (docs/ios-deploy.md § Publicar).
+# Firma la app de iOS con las credenciales del environment elegido y, si no es un ensayo, la sube a App
+# Store Connect (TestFlight). Solo corre por `workflow_dispatch`, de dos maneras:
+#   - Encadenado: al publicar un release, `production.yml` (job «Disparar iOS») lo lanza sobre la rama
+#     `production` con el contrato de docs/releases.md § «Contrato con iOS»:
+#       gh workflow run ios-release.yml --ref production -f tag=vX.Y.Z -f numero-build=N -f dry_run=false
+#     Compila EL TAG (no la rama), con el mismo número de build que Android, en el environment
+#     `production`. No hay `on: release`: un Release creado con el GITHUB_TOKEN no dispara workflows
+#     (decisión de Cristian del 30/11, «Release PR»: permiso de Actions y deploy encadenado).
+#   - A mano (Actions → iOS release → Run workflow): por defecto es un ENSAYO (`dry_run`), que firma y
+#     deja el .ipa como artefacto sin subir nada.
 #
 # ESTADO (#780): preparado y sin credenciales. Nunca corrió con una cuenta de Apple; el primer paso
 # («Validar…») corta con la lista de lo que falta y no compila ni firma nada. La validación sí está
@@ -24,15 +31,23 @@ name: iOS release (TestFlight)
 on:
   workflow_dispatch:
     inputs:
-      entorno:
-        description: "Environment del que salen variables y secretos"
-        type: choice
-        options: [staging, production]
-        default: staging
-      subir:
-        description: "Subir a App Store Connect (TestFlight). Sin tildar: firma y deja el .ipa como artefacto"
+      tag:
+        description: "Release a compilar (vX.Y.Z). Obligatorio en producción; vacío = la rama desde la que se corre (solo staging)"
+        type: string
+        default: ""
+      numero-build:
+        description: "CFBundleVersion: el mismo número que el versionCode de Android. Vacío = el número de esta corrida"
+        type: string
+        default: ""
+      dry_run:
+        description: "Ensayo: compila y firma, deja el .ipa como artefacto y NO sube a TestFlight"
         type: boolean
-        default: false
+        default: true
+      entorno:
+        description: "Environment del que salen variables y secretos (production.yml no lo pasa: producción)"
+        type: choice
+        options: [production, staging]
+        default: production
   # Solo para que GitHub registre el workflow cuando un PR lo toca (ver staging.yml). En un PR no corre ningún job.
   pull_request:
     paths: [".github/workflows/ios-release.yml"]
@@ -52,7 +67,7 @@ env:
 
 jobs:
   release:
-    name: firmar${{ inputs.subir && ' y subir a TestFlight' || '' }} (${{ inputs.entorno }})
+    name: firmar${{ !inputs.dry_run && ' y subir a TestFlight' || ' (ensayo)' }} · ${{ inputs.entorno }}
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 90
@@ -60,9 +75,27 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      # El tag si vino (contrato con production.yml); si no, el commit desde el que se corre.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ inputs.tag || github.sha }}
           persist-credentials: false
+
+      # Antes de validar: la versión sale del pubspec del tag y el número, de la entrada (el de Android)
+      # o de esta corrida. Las entradas pasan por `env`, nunca interpoladas en el script.
+      - name: Versión (pubspec + número de build)
+        id: version
+        env:
+          NUMERO_ENTRADA: ${{ inputs.numero-build }}
+          NUMERO_CORRIDA: ${{ github.run_number }}
+        run: |
+          nombre=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml)
+          numero="${NUMERO_ENTRADA:-$NUMERO_CORRIDA}"
+          if ! [[ "$numero" =~ ^[1-9][0-9]{0,9}$ ]]; then
+            echo "::error title=iOS::numero-build tiene que ser un entero positivo (el CFBundleVersion); vacío usa el número de la corrida."
+            exit 1
+          fi
+          { echo "nombre=${nombre}"; echo "numero=${numero}"; echo "version=${nombre}+${numero}"; } >> "$GITHUB_OUTPUT"
 
       # Staging: sufijo y nombre propios, para instalarla al lado de producción (como el APK).
       # Producción: el bundle id y el nombre de siempre (com.colportores.colportoresMobile).
@@ -92,7 +125,9 @@ jobs:
         env:
           ENTORNO: ${{ inputs.entorno }}
           RAMA: ${{ github.ref_name }}
-          SUBIR: ${{ inputs.subir }}
+          SUBIR: ${{ !inputs.dry_run }}
+          TAG: ${{ inputs.tag }}
+          VERSION_PUBSPEC: ${{ steps.version.outputs.nombre }}
           SUFIJO: ${{ steps.identidad.outputs.sufijo }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
@@ -110,14 +145,14 @@ jobs:
           SUPABASE_REF_DEV: ${{ vars.SUPABASE_REF_DEV }}
         run: bash scripts/ios/validar_release.sh
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
       - name: Caché de Pods
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ios/Pods
@@ -129,13 +164,6 @@ jobs:
 
       - run: flutter pub get
       - run: dart run build_runner build
-
-      - name: Versión (pubspec + número de corrida)
-        id: version
-        run: |
-          nombre=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml)
-          numero="${{ github.run_number }}"
-          { echo "nombre=${nombre}"; echo "numero=${numero}"; echo "version=${nombre}+${numero}"; } >> "$GITHUB_OUTPUT"
 
       - name: Archivo de dart-defines
         env:
@@ -195,6 +223,7 @@ jobs:
           FLUTTER_XCODE_COLPORTORES_APP_NAME: ${{ steps.identidad.outputs.nombre }}
           FLUTTER_XCODE_COLPORTORES_GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
           FLUTTER_XCODE_COLPORTORES_EXIGIR_FIREBASE: ${{ inputs.entorno == 'production' && '1' || '0' }}
+          NUMERO: ${{ steps.version.outputs.numero }}
         run: |
           # Un valor vacío pisaría el de ios/Flutter/Identidad.xcconfig: solo se pasan los que tienen valor.
           [ -n "$FLUTTER_XCODE_COLPORTORES_APP_ID_SUFFIX" ] || unset FLUTTER_XCODE_COLPORTORES_APP_ID_SUFFIX
@@ -202,7 +231,7 @@ jobs:
           [ -n "$FLUTTER_XCODE_COLPORTORES_GOOGLE_IOS_CLIENT_ID" ] || unset FLUTTER_XCODE_COLPORTORES_GOOGLE_IOS_CLIENT_ID
           flutter build ios --release --no-codesign \
             --dart-define-from-file="$RUNNER_TEMP/dart-defines.json" \
-            --build-number=${{ steps.version.outputs.numero }}
+            --build-number="$NUMERO"
 
       - name: Archivar y firmar (firma automática con la API key de App Store Connect)
         env:
@@ -233,21 +262,24 @@ jobs:
           SUFIJO: ${{ steps.identidad.outputs.sufijo }}
           NOMBRE: ${{ steps.identidad.outputs.nombre }}
           GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+          NUMERO: ${{ steps.version.outputs.numero }}
+          FIREBASE: ${{ steps.credenciales.outputs.firebase }}
         run: >-
           python3 scripts/ios/verificar_build.py "$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
           --bundle-id "com.colportores.colportoresMobile${SUFIJO}"
-          --nombre "${NOMBRE:-Colportores Mobile}"
-          --numero ${{ steps.version.outputs.numero }}
-          --firebase ${{ steps.credenciales.outputs.firebase }}
+          --nombre "${NOMBRE:-Colportores}"
+          --numero "$NUMERO"
+          --firebase "$FIREBASE"
           --google "$GOOGLE_IOS_CLIENT_ID"
 
-      - name: Exportar${{ inputs.subir && ' y subir a App Store Connect (TestFlight)' || ' el .ipa (sin subir)' }}
+      - name: Exportar${{ !inputs.dry_run && ' y subir a App Store Connect (TestFlight)' || ' el .ipa (ensayo, sin subir)' }}
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
           CLAVE: ${{ steps.credenciales.outputs.clave }}
-          DESTINO: ${{ inputs.subir && 'upload' || 'export' }}
+          DESTINO: ${{ !inputs.dry_run && 'upload' || 'export' }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           python3 - "$RUNNER_TEMP/ExportOptions.plist" <<'PY'
@@ -271,11 +303,11 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$CLAVE" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
           if [ "$DESTINO" = upload ]; then
-            echo "::notice title=iOS::build ${{ steps.version.outputs.version }} subido a App Store Connect. Apple lo procesa unos minutos y aparece en TestFlight; ahí se contesta el cumplimiento de exportación (docs/ios-deploy.md)."
+            echo "::notice title=iOS::build ${VERSION} subido a App Store Connect. Apple lo procesa unos minutos y aparece en TestFlight; ahí se contesta el cumplimiento de exportación (docs/ios-deploy.md)."
           fi
 
-      - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.subir }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ inputs.dry_run }}
         with:
           name: colportores-${{ inputs.entorno }}-${{ steps.version.outputs.version }}.ipa
           path: ${{ runner.temp }}/ipa/*.ipa

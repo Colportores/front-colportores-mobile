@@ -14,7 +14,7 @@ correr() {
 tiene() { printf '%s' "$salida" | grep -Fq -- "$1"; }
 
 COMPLETO=(
-  ENTORNO=production RAMA=production SUBIR=true
+  ENTORNO=production RAMA=production SUBIR=true TAG=v1.4.0 VERSION_PUBSPEC=1.4.0
   APPLE_TEAM_ID=ABCDE12345 APP_STORE_CONNECT_KEY_ID=ABC123DEFG
   APP_STORE_CONNECT_ISSUER_ID=12345678-1234-1234-1234-123456789abc
   HAY_API_KEY=true HAY_FIREBASE=true
@@ -35,6 +35,7 @@ tiene "gh variable set APPLE_TEAM_ID --env production" && ok "dice cómo cargar 
 tiene "gh secret set APP_STORE_CONNECT_API_KEY_P8_BASE64 --env production" && ok "dice cómo cargar un secreto" || mal "no dice cómo cargar un secreto"
 tiene "No se compiló ni se firmó nada" && ok "aclara que no firmó nada" || mal "no aclara que no firmó"
 tiene "docs/ios-deploy.md" && ok "remite a la guía" || mal "no remite a la guía"
+tiene "falta el tag" && ok "pide el tag del release" || mal "no pide el tag"
 
 echo "producción con todo"
 correr "${COMPLETO[@]}"
@@ -56,6 +57,18 @@ correr "${COMPLETO[@]}" SUFIJO=.staging
 [ "$codigo" -ne 0 ] && tiene "sin sufijo" && ok "rechaza el sufijo en producción" || mal "no rechaza el sufijo"
 correr "${COMPLETO[@]}" APP_ENV=
 [ "$codigo" -ne 0 ] && tiene "APP_ENV" && ok "exige APP_ENV" || mal "no exige APP_ENV"
+
+echo "el tag del release (contrato con production.yml)"
+correr "${COMPLETO[@]}" TAG=
+[ "$codigo" -ne 0 ] && tiene "falta el tag" && ok "producción sin tag no pasa" || mal "producción sin tag pasa"
+for malo in 1.4.0 v1.4 v1.4.0-rc1 production "v1.4.0 extra" "$(printf 'v1.4.0\nmalo=1')"; do
+  correr "${COMPLETO[@]}" TAG="$malo"
+  [ "$codigo" -ne 0 ] && tiene "de la forma vX.Y.Z" && ok "rechaza el tag mal formado" || mal "acepta un tag mal formado: $(printf '%q' "$malo")"
+done
+correr "${COMPLETO[@]}" TAG=v1.5.0
+[ "$codigo" -ne 0 ] && tiene "no dice esa versión" && ok "rechaza un tag que no coincide con el pubspec" || mal "acepta un tag distinto del pubspec"
+correr "${COMPLETO[@]}" SUBIR=false
+[ "$codigo" -eq 0 ] && ok "un ensayo (dry_run) con todo cargado pasa" || { mal "el ensayo tendría que pasar"; echo "$salida"; }
 
 echo "formatos"
 correr "${COMPLETO[@]}" APPLE_TEAM_ID="Mi Equipo"

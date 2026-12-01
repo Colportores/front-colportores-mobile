@@ -68,7 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Info.plist, entitlements, privacidad, proyecto e íconos contra el código
@@ -82,7 +82,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
@@ -95,14 +95,14 @@ jobs:
       - name: La fase de configuración por entorno (Firebase y Google) rechaza lo que rompe la app
         run: bash scripts/ios/probar_configurar_entorno.sh
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
       - name: Caché de Pods
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ios/Pods
@@ -157,7 +157,7 @@ jobs:
         run: >-
           python3 scripts/ios/verificar_build.py build/ios/iphoneos/Runner.app
           --bundle-id com.colportores.colportoresMobile
-          --nombre "Colportores Mobile"
+          --nombre "Colportores"
           --numero ${{ github.run_number }}
           --firebase no
 
@@ -176,7 +176,7 @@ jobs:
             exit 1
           }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: ios-generado
@@ -244,7 +244,7 @@ jobs:
 
       - name: Empaquetar el .app de simulador
         run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app "$RUNNER_TEMP/Runner-simulador.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Runner-simulador.app
           path: ${{ runner.temp }}/Runner-simulador.zip
@@ -318,8 +318,9 @@ jobs:
           fi
           exit "$estado"
 
-      # Informativo: qué pasa si un GoogleService-Info.plist roto llegara al bundle. No puede llegar
-      # (ios/scripts/configurar_entorno.sh corta el build), y este paso deja a la vista por qué.
+      # Informativo: qué pasa si un GoogleService-Info.plist ilegible llegara al bundle. No puede llegar
+      # (ios/scripts/configurar_entorno.sh corta el build). En las corridas vistas la app abre igual
+      # (Firebase lo ignora y queda sin push); si un día deja de abrir, se ve acá sin frenar el PR.
       - name: Humo · Firebase corrupto (informativo, no decide el resultado)
         continue-on-error: true
         env:
@@ -353,7 +354,7 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: capturas-humo
