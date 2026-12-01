@@ -113,20 +113,18 @@ void main() {
 
     // skip: QA #806 — el título «No pudimos eliminar tu cuenta» (se lee solo, es la región viva) dice lo
     // contrario del mensaje: la baja ya salió.
-    testWidgets(
-      'el título del error no contradice al mensaje: la cuenta ya está dada de baja',
-      (tester) async {
-        await llegarA806(tester, Est806.error);
+    testWidgets('el título del error no contradice al mensaje: la cuenta ya está dada de baja', (
+      tester,
+    ) async {
+      await llegarA806(tester, Est806.error);
 
-        expect(
-          find.text('No pudimos eliminar tu cuenta'),
-          findsNothing,
-          reason:
-              'el lector anuncia solo el título y la baja ya salió: dice lo contrario de la verdad',
-        );
-      },
-      skip: !_verHallazgos,
-    );
+      expect(
+        find.text('No pudimos eliminar tu cuenta'),
+        findsNothing,
+        reason:
+            'el lector anuncia solo el título y la baja ya salió: dice lo contrario de la verdad',
+      );
+    }, skip: !_verHallazgos);
   });
 
   group('acciones superpuestas', () {
