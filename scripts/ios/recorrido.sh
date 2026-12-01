@@ -37,7 +37,13 @@ xcrun simctl privacy "$udid" grant location "$bundle" >/dev/null 2>&1 || true
 xcrun simctl launch "$udid" "$bundle" >/dev/null \
   || { echo "::error title=Recorrido::la app no se pudo abrir"; exit 1; }
 
-viva() { xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -q "UIKitApplication:${bundle}"; }
+# Se captura la lista antes de buscar: con `set -o pipefail`, `launchctl list | grep -q` da «no está» cuando grep sale
+# antes de que launchctl termine de escribir (SIGPIPE) y daba por cerrada una app viva (#801).
+viva() {
+  local lista
+  lista=$(xcrun simctl spawn "$udid" launchctl list 2>/dev/null) || true
+  case "$lista" in *"UIKitApplication:${bundle}"*) return 0 ;; *) return 1 ;; esac
+}
 
 carpeta=""
 inicio=$(date +%s); ultimo=0; fallas=0; muertas=0

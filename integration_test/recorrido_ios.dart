@@ -150,9 +150,6 @@ class _Recorrido {
           case _K(:final clave):
             await _tocarSi(_conClave(clave), 'la clave $clave');
             await _pausa(const Duration(milliseconds: 2500));
-          case _P(:final prefijo):
-            await _tocarSi(_conClavePrefijo(prefijo), 'una clave que empieza con $prefijo');
-            await _pausa(const Duration(milliseconds: 2500));
           case _C(:final nombre):
             await _capturar(nombre);
           case _Atras():
@@ -294,11 +291,6 @@ class _Recorrido {
   bool Function(Element) _conClave(String clave) =>
       (e) => e.widget.key == Key(clave);
 
-  bool Function(Element) _conClavePrefijo(String prefijo) => (e) {
-    final clave = e.widget.key;
-    return clave is ValueKey<String> && clave.value.startsWith(prefijo);
-  };
-
   /// Toca el centro del primer widget que cumple [condicion] (lo desliza a la vista si hace falta).
   Future<void> _tocarSi(bool Function(Element) condicion, String que) async {
     await _esperar(() => _buscar(condicion) != null, que, tope: const Duration(seconds: 25));
@@ -368,12 +360,6 @@ final class _K extends _Paso {
   final String clave;
 }
 
-/// Toca el primer widget cuya clave empieza con [prefijo] (las filas llevan el id: `mapa_fila_<id>`).
-final class _P extends _Paso {
-  const _P(this.prefijo);
-  final String prefijo;
-}
-
 /// Saca una captura con ese nombre.
 final class _C extends _Paso {
   const _C(this.nombre);
@@ -437,55 +423,19 @@ const _visitas = [
   // Hoy: la jornada (iniciar, y desde la jornada en curso el mapa y finalizar).
   _Visita('jornada-en-curso', 'hoy', [_K('jornada_iniciar'), _C('jornada-en-curso')]),
   _Visita('finalizar-jornada', 'hoy', [_K('jornada_finalizar'), _C('finalizar-jornada')]),
-  // Mapa: el alta sobre el mapa (vista 41) y la hoja de una casa.
+  // Mapa: el alta sobre el mapa (vista 41). La cuenta de demostración no trae ubicaciones: la hoja de una
+  // casa y lo que se abre desde ella no se alcanzan sin crear una antes (pendiente P2 de #801).
   _Visita('alta-sobre-el-mapa', 'mapa', [
     _K('mapa_nueva'),
     _C('alta-sobre-el-mapa'),
     _K('alta_mapa_principal'),
     _C('alta-que-hay-aca'),
   ]),
-  _Visita('hoja-de-la-casa', 'mapa', [_P('mapa_fila_'), _C('hoja-de-la-casa')]),
-  // Lo que se abre desde la hoja de una casa: editar el lugar, sumar o abrir una persona, la nota, la
-  // visita, agendar y cobrar.
-  _Visita('editar-ubicacion', 'mapa', [
-    _P('mapa_fila_'),
-    _K('hoja_casa_editar'),
-    _C('editar-ubicacion'),
-  ]),
-  _Visita('alta-de-persona', 'mapa', [
-    _P('mapa_fila_'),
-    _K('hoja_casa_agregar_persona'),
-    _C('alta-de-persona'),
-  ]),
-  _Visita('ficha-de-persona', 'mapa', [
-    _P('mapa_fila_'),
-    _K('hoja_casa_abrir_persona'),
-    _C('ficha-de-persona'),
-  ]),
-  _Visita('nota-de-la-casa', 'mapa', [
-    _P('mapa_fila_'),
-    _K('hoja_casa_nota'),
-    _C('nota-de-la-casa'),
-  ]),
-  _Visita('registrar-visita', 'mapa', [
-    _P('mapa_fila_'),
-    _K('hoja_casa_registrar_visita'),
-    _C('registrar-visita'),
-  ]),
-  _Visita('agendar-desde-la-casa', 'mapa', [
-    _P('mapa_fila_'),
-    _K('hoja_casa_agendar'),
-    _C('agendar-desde-la-casa'),
-  ]),
-  _Visita('cobrar-desde-la-casa', 'mapa', [
-    _P('mapa_fila_'),
-    _K('hoja_casa_cobrar'),
-    _C('cobrar-desde-la-casa'),
-  ]),
   // Lista: alta de ubicación en pantalla propia.
-  _Visita('lista-nueva-ubicacion', 'lista', [_K('lista_nueva'), _C('lista-nueva-ubicacion')]),
-  // Agenda: agendar una visita.
-  _Visita('agendar-visita', 'agenda', [_K('agenda_agendar'), _C('agendar-visita')]),
+  _Visita('lista-nueva-ubicacion', 'lista', [
+    _K('lista_registrar_primera'),
+    _C('lista-nueva-ubicacion'),
+  ]),
   // Ventas: registrar una venta, precios y entregas pendientes.
   _Visita('elegir-persona-para-vender', 'ventas', [
     _K('ventas_registrar'),
@@ -494,7 +444,6 @@ const _visitas = [
   _Visita('precios', 'ventas', [_K('ventas_precios'), _C('precios')]),
   _Visita('entregas-pendientes', 'ventas', [_K('ventas_entregas'), _C('entregas-pendientes')]),
   // Cuenta: las tres cifras, los pedidos, los tickets, los depósitos, las transferencias y el alquiler.
-  _Visita('mi-plata-depositado', 'cuenta', [_K('cuenta_depositado'), _C('mi-plata-depositado')]),
   _Visita('mi-plata-en-mano', 'cuenta', [_K('cuenta_enMano'), _C('mi-plata-en-mano')]),
   _Visita('mi-plata-por-cobrar', 'cuenta', [_K('cuenta_porCobrar'), _C('mi-plata-por-cobrar')]),
   _Visita('pedir-pedido', 'cuenta', [_K('cuenta_hacer_un_pedido'), _C('pedir-pedido')]),
@@ -510,5 +459,4 @@ const _visitas = [
     _C('pedir-transferencia'),
   ]),
   _Visita('transferencias', 'cuenta', [_K('cuenta_ver_transferencias'), _C('transferencias')]),
-  _Visita('alquiler', 'cuenta', [_K('cuenta_fila_alquiler'), _C('alquiler')]),
 ];

@@ -43,16 +43,6 @@ void main() {
       expect(faltan, isEmpty, reason: 'claves que el recorrido toca y lib/ no tiene: $faltan');
     });
 
-    test('cada prefijo de clave (`_P`) está en lib/', () {
-      final prefijos = literales('_P').toList();
-      expect(prefijos, isNotEmpty);
-      final faltan = [
-        for (final prefijo in prefijos)
-          if (!lib.contains("Key('$prefijo")) prefijo,
-      ];
-      expect(faltan, isEmpty, reason: 'prefijos que el recorrido toca y lib/ no tiene: $faltan');
-    });
-
     test('las claves del arranque y del inicio de sesión también', () {
       final claves = RegExp(
         "Key\\('((?:login|inicio|permiso|recuperacion)_[a-z_0-9]+)'\\)",
