@@ -72,16 +72,18 @@ jobs:
   # 10/11: con 5 tandas cada una tardaba 21-30 min y varias se cortaban por el límite de 30 min
   # («exceeded the maximum execution time»). Pasa a 6 tandas y 50 min de margen.
   # 01/12 (#792): con Flutter 3.47.9 las 6 tandas tardaban 36-50 min y varias se cortaban a los 50
-  # (sin ningún test rojo). Pasa a 8 tandas, con el mismo límite.
+  # (sin ningún test rojo). Más tandas no lo arreglan: cada tanda carga y compila TODOS los archivos de
+  # test (`--total-shards` reparte los tests de cada archivo), así que con 8 tardaban 33-50 min igual.
+  # Quedan 6 tandas y el límite sube a 70 min.
   # Ningún ruleset exige los checks `test (n/…)`; el que mira la tubería es `cobertura`.
   tests:
-    name: test (${{ matrix.tanda }}/8)
+    name: test (${{ matrix.tanda }}/6)
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        tanda: [1, 2, 3, 4, 5, 6, 7, 8]
+        tanda: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
 
@@ -111,9 +113,9 @@ jobs:
 
       - run: dart run build_runner build
 
-      # --shard-index va de 0 a 7. Si se cambia la cantidad, tocar también `matrix.tanda` y el `name`.
-      - name: flutter test (tanda ${{ matrix.tanda }} de 8)
-        run: flutter test --coverage --total-shards 8 --shard-index $(( ${{ matrix.tanda }} - 1 ))
+      # --shard-index va de 0 a 5. Si se cambia la cantidad, tocar también `matrix.tanda` y el `name`.
+      - name: flutter test (tanda ${{ matrix.tanda }} de 6)
+        run: flutter test --coverage --total-shards 6 --shard-index $(( ${{ matrix.tanda }} - 1 ))
 
       - uses: actions/upload-artifact@v4
         with:
