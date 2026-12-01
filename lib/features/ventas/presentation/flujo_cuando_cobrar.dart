@@ -143,7 +143,7 @@ abstract final class FlujoCuandoCobrar {
           confirmoHoraPasada: confirmoHoraPasada,
         ),
       );
-      return respuesta.fold((_) => null, (r) => r);
+      return respuesta.fold<ResultadoAgendar?>((_) => null, (r) => r);
     } on Object {
       // Nada del error al aviso: puede traer datos de la persona (convenciones §7.5).
       return null;

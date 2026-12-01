@@ -216,7 +216,7 @@ class _RevisionAlVolverState extends ConsumerState<_RevisionAlVolver> {
       onResume: () {
         unawaited(ref.read(sesionProvider.notifier).revisarVigencia());
         // Las notificaciones pudieron activarse o apagarse en los ajustes del teléfono (HU-NOT-001).
-        if (ref.exists(notificacionesProvider)) {
+        if (ref.read(notificacionesProvider.exists)) {
           unawaited(ref.read(notificacionesProvider.notifier).refrescar());
         }
       },

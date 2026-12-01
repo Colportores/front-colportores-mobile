@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../domain/entities/duplicado_ubicacion.dart';
 import '../../domain/entities/resultado_alta_ubicacion.dart';
 import '../../domain/services/ciudades_para_alta.dart';
@@ -16,6 +17,7 @@ import '../providers/alta_ubicacion_notifier.dart';
 import '../providers/alta_ubicacion_providers.dart';
 import '../providers/mapa_principal_provider.dart';
 import '../providers/pantallas_sobre_el_mapa.dart' show RutasCapaDelMapa;
+import 'aviso_punto_sin_mapa.dart';
 import 'campos_ubicacion.dart';
 import 'hoja_alta.dart';
 import 'hoja_duplicado_alta.dart';
@@ -266,6 +268,18 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
         _encuadrarElAviso();
       }
     });
+    // La hoja dice dónde queda su borde de arriba: la pestaña Mapa lo suma al margen del aviso «No
+    // pudimos mostrar el mapa» para que la hoja no lo tape (#801).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _alta.publicarBordeDeLaHoja(_bordeDeLaHoja());
+    });
+    // Mapa sin dibujar: «Registrar» sigue habilitado, pero el punto no se ve. La hoja dice de dónde sale.
+    final deDondeSale =
+        estado.mapaSinDibujar &&
+            estado.punto != null &&
+            (estado.paso == PasoAlta.posicion || estado.paso == PasoAlta.queHayAca)
+        ? AvisoPuntoSinMapa(texto: TextosPuntoSinMapa.delAlta(estado.origen))
+        : null;
     final conVelo = switch (estado.paso) {
       PasoAlta.queHayAca || PasoAlta.ciudad || PasoAlta.crearIgual => true,
       PasoAlta.posicion || PasoAlta.duplicado => false,
@@ -313,18 +327,24 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
             bottom: 0,
             child: _Hoja(
               clave: _claveHoja,
-              child: switch (estado.paso) {
-                PasoAlta.posicion => _construirPosicion(estado),
-                PasoAlta.queHayAca => _construirQueHayAca(estado),
-                PasoAlta.ciudad => _HojaCiudades(
-                  parametros: widget.parametros,
-                  estado: estado,
-                  alElegir: _alta.elegirCiudad,
-                  alVolver: _alta.atras,
-                ),
-                PasoAlta.duplicado => _construirDuplicado(estado),
-                PasoAlta.crearIgual => _construirCrearIgual(estado),
-              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ?deDondeSale,
+                  switch (estado.paso) {
+                    PasoAlta.posicion => _construirPosicion(estado),
+                    PasoAlta.queHayAca => _construirQueHayAca(estado),
+                    PasoAlta.ciudad => _HojaCiudades(
+                      parametros: widget.parametros,
+                      estado: estado,
+                      alElegir: _alta.elegirCiudad,
+                      alVolver: _alta.atras,
+                    ),
+                    PasoAlta.duplicado => _construirDuplicado(estado),
+                    PasoAlta.crearIgual => _construirCrearIgual(estado),
+                  },
+                ],
+              ),
             ),
           ),
         ],
@@ -394,6 +414,12 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
   /// el mapa libre; al tocar el mapa cae el pin y sigue N·01.
   Widget _construirSinPunto(AltaUbicacionState estado) {
     final buscando = estado.gps == EstadoGps.buscando;
+    // iOS con la Localización apagada: sin «Activar GPS» (no tiene a dónde llevar) y el aviso dice dónde
+    // está el ajuste (#801).
+    final conBoton = seOfreceActivarElGps(
+      estado.motivoSinGps,
+      puedeAbrirAjustes: ref.watch(puedeAbrirAjustesDelSistemaProvider),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -410,14 +436,18 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
             color: ColoresAlta.ambarBorde,
             colorInsignia: ColoresAlta.ambar,
             glyph: '!',
-            texto: TextosAlta.sinGpsAviso,
-            acciones: Align(
-              alignment: Alignment.centerLeft,
-              child: EnlaceAlta(
-                texto: TextosAlta.activarGps,
-                alPresionar: () => unawaited(_alta.activarGps()),
-              ),
-            ),
+            texto: conBoton
+                ? TextosAlta.sinGpsAviso
+                : '${TextosAlta.sinGpsAviso} ${RutasDeAjustesEnIos.localizacion}',
+            acciones: conBoton
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: EnlaceAlta(
+                      texto: TextosAlta.activarGps,
+                      alPresionar: () => unawaited(_alta.activarGps()),
+                    ),
+                  )
+                : null,
           ),
           const SizedBox(height: 10),
           const Text(
@@ -1114,7 +1144,7 @@ class _HojaCiudadesState extends ConsumerState<_HojaCiudades> {
       } on Object {
         deZona = null;
       }
-      return lista.fold(
+      return lista.fold<_Ciudades>(
         (_) => const _Ciudades.noSePudieronLeer(),
         (ciudades) => _Ciudades(ciudades, deZona: deZona),
       );

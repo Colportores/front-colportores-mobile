@@ -149,11 +149,9 @@ void main() {
       )..where((n) => n.id.equals('n-borrada'))).getSingle();
       expect(borrada.deletedAt, tBorrada, reason: 'sigue en «Ver borradas» con su fecha');
       expect(borrada.createdAt, t0);
-      expect(
-        encolador.encolados.map((c) => c.entidad),
-        ['ubicacion'],
-        reason: 'las notas son solo del teléfono: ninguna operación nueva en el motor',
-      );
+      expect(encolador.encolados.map((c) => c.entidad), [
+        'ubicacion',
+      ], reason: 'las notas son solo del teléfono: ninguna operación nueva en el motor');
     });
 
     test('dado una casa con notas, cuando pasa a NEGOCIO, también pasan al depto', () async {

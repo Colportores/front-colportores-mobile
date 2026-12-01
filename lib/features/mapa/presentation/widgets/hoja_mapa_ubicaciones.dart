@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
+import '../../../../core/error/failure.dart' show MotivoSinGps;
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/tipo_agenda.dart';
 import '../../../agenda/domain/services/armador_agendados.dart';
@@ -632,7 +634,8 @@ class _Contenido extends StatelessWidget {
             ),
           ),
         ),
-      if (estado.gps == EstadoGpsLista.sinGps) _AvisoGps(alActivar: alActivarGps),
+      if (estado.gps == EstadoGpsLista.sinGps)
+        _AvisoGps(motivo: estado.motivoSinGps, alActivar: alActivarGps),
       if (estado.gps == EstadoGpsLista.buscando && estado.lectura == null) const _BuscandoGps(),
     ];
     return ListView.builder(
@@ -810,34 +813,49 @@ class _VistaVacia extends StatelessWidget {
 }
 
 /// «Sin GPS no podemos ordenarlas por cercanía.» con «Activar GPS».
-class _AvisoGps extends StatelessWidget {
-  const _AvisoGps({required this.alActivar});
+class _AvisoGps extends ConsumerWidget {
+  const _AvisoGps({required this.motivo, required this.alActivar});
 
+  final MotivoSinGps? motivo;
   final VoidCallback alActivar;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // iOS con la Localización apagada: sin «Activar GPS» (no tiene a dónde llevar) y el aviso dice
+    // dónde está el ajuste (#801).
+    final conBoton = seOfreceActivarElGps(
+      motivo,
+      puedeAbrirAjustes: ref.watch(puedeAbrirAjustesDelSistemaProvider),
+    );
+    final estilo = TextStyle(
+      fontFamily: 'Inter',
+      fontSize: 12.5,
+      color: ColoresColportaje.unica.gris,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 2, 12, 0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              TextosMapaUbicaciones.sinGps,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12.5,
-                color: ColoresColportaje.unica.gris,
+      child: conBoton
+          ? Row(
+              children: [
+                Expanded(child: Text(TextosMapaUbicaciones.sinGps, style: estilo)),
+                EnlaceAlta(
+                  key: ClavesMapaUbicaciones.activarGps,
+                  texto: TextosMapaUbicaciones.activarGps,
+                  alPresionar: alActivar,
+                ),
+              ],
+            )
+          : Padding(
+              padding: const EdgeInsets.only(right: 8, bottom: 4),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  '${TextosMapaUbicaciones.sinGps} ${RutasDeAjustesEnIos.localizacion}',
+                  key: ClavesMapaUbicaciones.sinGpsEnIos,
+                  style: estilo,
+                ),
               ),
             ),
-          ),
-          EnlaceAlta(
-            key: ClavesMapaUbicaciones.activarGps,
-            texto: TextosMapaUbicaciones.activarGps,
-            alPresionar: alActivar,
-          ),
-        ],
-      ),
     );
   }
 }

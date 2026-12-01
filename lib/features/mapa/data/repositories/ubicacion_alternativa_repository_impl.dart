@@ -56,11 +56,10 @@ final class UbicacionAlternativaRepositoryImpl implements UbicacionAlternativaRe
     required String personaId,
     required String espacioId,
     required DateTime ahora,
-  }) => _escribir(
-    'UBICACION_ALTERNATIVA_QUITAR',
-    {'persona_id': personaId, 'espacio_id': espacioId},
-    () => _local.quitar(personaId: personaId, espacioId: espacioId, ahora: ahora),
-  );
+  }) => _escribir('UBICACION_ALTERNATIVA_QUITAR', {
+    'persona_id': personaId,
+    'espacio_id': espacioId,
+  }, () => _local.quitar(personaId: personaId, espacioId: espacioId, ahora: ahora));
 
   Future<Either<Failure, EspacioPersona>> _escribir(
     String evento,

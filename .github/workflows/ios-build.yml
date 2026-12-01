@@ -5,10 +5,10 @@ name: iOS build
 # romper el build de iOS, y en develop/staging/production para dejar las cachés listas.
 #
 # El equipo desarrolla en Linux, sin Xcode: este workflow ES la verificación de iOS. Qué prueba:
-#   1. `declaraciones` (Linux, 1 min): Info.plist, entitlements, privacidad, proyecto, Podfile e íconos
+#   1. `declaraciones` (Linux, 1 min): Info.plist, entitlements, privacidad, proyecto, SwiftPM e íconos
 #      contra lo que el código usa (scripts/ios/verificar_declaraciones.py), y que ios-release.yml
 #      rechaza un environment incompleto (scripts/ios/probar_validar_release.sh).
-#   2. `build` (macOS): pod install, análisis, los tests del arranque, `flutter build ios --release
+#   2. `build` (macOS): análisis, los tests del arranque, `flutter build ios --release
 #      --no-codesign` (lo que va a App Store, sin firmar) y el build de simulador con la identidad de
 #      staging; cada .app se inspecciona (scripts/ios/verificar_build.py). Después, la prueba de humo:
 #      el .app de simulador se abre en un iPhone simulado y la captura tiene que mostrar la pantalla de
@@ -54,7 +54,7 @@ concurrency:
 
 env:
   # Misma versión que ci.yml, android-build.yml y dockerfile.dev. Subirlas juntas.
-  FLUTTER_VERSION: "3.44.0"
+  FLUTTER_VERSION: "3.47.9"
   # El Xcode con el que se compila (y por lo tanto el SDK de iOS). Fijo, igual que en ios-release.yml:
   # la imagen del runner trae varios y cambia el que usa por defecto sin avisar. Subirlos juntos.
   XCODE_VERSION: "26.6"
@@ -64,6 +64,13 @@ env:
   # Un cliente de Google de mentira, con la forma de uno real: prueba que el build suma GIDClientID y
   # el esquema invertido. No existe en ningún proyecto.
   CLIENTE_GOOGLE_FALSO: "1234567890-colportoresdeprueba.apps.googleusercontent.com"
+  # geolocator se compila sin el código que pide la ubicación «siempre» (la app solo la pide «mientras se
+  # usa»): App Store no exige entonces NSLocationAlwaysAndWhenInUseUsageDescription. Con Swift Package
+  # Manager el paquete del plugin no hereda los ajustes del proyecto: la definición entra por la línea
+  # de comandos de xcodebuild, que vale para todos los targets (Flutter pasa FLUTTER_XCODE_<X> como
+  # X=valor). El mismo valor en ios-release.yml; scripts/ios/verificar_build.py lo comprueba en el
+  # binario (docs/ios-deploy.md § Dependencias nativas).
+  FLUTTER_XCODE_GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) BYPASS_PERMISSION_LOCATION_ALWAYS=1"
 
 jobs:
   declaraciones:
@@ -89,9 +96,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Xcode fijo y el CocoaPods de ios/Podfile.lock: si la imagen del runner cambia, falla acá con el
-      # motivo, no más abajo en «pod install limpio» ni con otro SDK en el binario.
-      - name: Xcode y CocoaPods fijados
+      # Xcode fijo: si la imagen del runner cambia, falla acá con el motivo, no con otro SDK en el binario.
+      - name: Xcode fijado
         run: |
           sw_vers -productVersion
           bash scripts/ios/fijar_herramientas.sh
@@ -104,17 +110,6 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-
-      - name: Caché de Pods
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            ios/Pods
-            ~/Library/Caches/CocoaPods
-            ~/.cocoapods
-          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'pubspec.lock') }}
-          restore-keys: |
-            pods-${{ runner.os }}-
 
       - run: flutter --version
       - run: flutter pub get
@@ -165,16 +160,24 @@ jobs:
           --numero ${{ github.run_number }}
           --firebase no
 
-      # `pod install` no puede cambiar nada versionado: Podfile.lock y el proyecto integrado están en
+      # El build no puede cambiar nada versionado de ios/: el proyecto, su integración con Swift Package
+      # Manager y los Package.resolved (las versiones nativas fijadas, como antes el Podfile.lock) están en
       # el repo. Si cambian, alguien subió una dependencia sin regenerarlos (bajar el artefacto
-      # `ios-generado` de esta corrida y commitearlo).
-      - name: pod install limpio (nada versionado cambió)
+      # `ios-generado` de esta corrida y commitearlo). Tampoco puede volver a CocoaPods: Flutter genera un
+      # Podfile si algún plugin no trae Package.swift (docs/ios-deploy.md § Dependencias nativas).
+      - name: Build limpio (nada versionado cambió, sin CocoaPods)
         run: |
           git status --short -- ios
-          if ! git ls-files --error-unmatch ios/Podfile.lock >/dev/null 2>&1; then
-            echo "::error title=iOS::ios/Podfile.lock no está versionado: bajar el artefacto «ios-generado» de esta corrida y commitearlo."
+          if [ -e ios/Podfile ] || [ -d ios/Pods ]; then
+            echo "::error title=iOS::el build generó ios/Podfile o ios/Pods: algún plugin no trae Package.swift y Flutter volvió a CocoaPods. Ver docs/ios-deploy.md § Dependencias nativas."
             exit 1
           fi
+          for lock in ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved; do
+            if ! git ls-files --error-unmatch "$lock" >/dev/null 2>&1; then
+              echo "::error title=iOS::${lock} no está versionado: bajar el artefacto «ios-generado» de esta corrida y commitearlo."
+              exit 1
+            fi
+          done
           git diff --exit-code -- ios || {
             echo "::error title=iOS::el build cambió archivos versionados de ios/ (arriba, el diff): bajar el artefacto «ios-generado» de esta corrida y commitearlo."
             exit 1
@@ -185,7 +188,8 @@ jobs:
         with:
           name: ios-generado
           path: |
-            ios/Podfile.lock
+            ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved
+            ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
             ios/Runner.xcodeproj/project.pbxproj
             ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
             ios/Runner.xcworkspace/contents.xcworkspacedata
@@ -367,14 +371,14 @@ jobs:
           if-no-files-found: warn
 
   # El recorrido de punta a punta (#789, seguimiento de #780): la app real con la cuenta de demostración
-  # (sin SUPABASE_URL), arranque → inicio de sesión → Inicio → las seis pestañas, con una captura por
-  # paso y el montaje en iPhone chico, Pro Max, texto grande y modo oscuro. El punto de entrada aparte
+  # (sin SUPABASE_URL), arranque → inicio de sesión → Inicio → las seis pestañas → las pantallas que se
+  # abren desde ellas (#801), con una captura por paso y el montaje en iPhone chico, Pro Max, texto grande y modo oscuro. El punto de entrada aparte
   # (integration_test/recorrido_ios.dart) solo se compila acá: el build de tienda no lo incluye.
   recorrido:
     name: recorrido · capturas (iPhone simulado)
     needs: declaraciones
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -385,17 +389,6 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-
-      - name: Caché de Pods
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            ios/Pods
-            ~/Library/Caches/CocoaPods
-            ~/.cocoapods
-          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'pubspec.lock') }}
-          restore-keys: |
-            pods-${{ runner.os }}-
 
       - run: flutter pub get
       - run: dart run build_runner build

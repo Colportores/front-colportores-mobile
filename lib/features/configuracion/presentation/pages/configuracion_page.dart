@@ -351,7 +351,7 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage>
   Future<ConteoSinSubir> _contarSinSubir() async {
     try {
       final resumen = await ref.read(obtenerResumenDatosLocalesUseCaseProvider)(const NoParams());
-      return resumen.fold(
+      return resumen.fold<ConteoSinSubir>(
         (_) => (operaciones: null, fotos: 0),
         (r) => (operaciones: r.operacionesSinSincronizar, fotos: r.fotosDeTicketsSinSubir),
       );
