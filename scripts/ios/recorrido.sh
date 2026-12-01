@@ -5,20 +5,23 @@
 # encendido, lo abre y saca una captura cada vez que la app lo pide: la app deja el paso en
 # `Documents/recorrido/paso` ("<número>|<nombre>") y espera; acá se saca la captura con
 # `simctl io screenshot` y se escribe el número en `Documents/recorrido/ack`. La app deja `fin` al
-# terminar o `fallo` (con lo que se veía) si algo no anduvo.
+# terminar o `fallo` (con lo que se veía) si algo no anduvo. Una pantalla que no se pudo visitar queda en
+# `omitidas` (una línea por visita, con el paso, el error y los textos que se veían): el recorrido sigue
+# con las demás y acá cada una cuenta como falla (#801: «todas las pantallas»).
 #
 #   scripts/ios/recorrido.sh <Runner.app> <udid> <carpeta de salida>
 # Variables:
 #   ANALIZADOR   binario de scripts/ios/analizar_captura.swift (obligatoria): ninguna captura puede
 #                ser un color liso (negro, blanco o el fondo vacío).
-#   TIEMPO       segundos que se espera el recorrido entero (900).
+#   TIEMPO       segundos que se espera el recorrido entero (1500: las pestañas y, desde #801, todas las
+#                pantallas que se abren desde ellas).
 # Sale con 0 si el recorrido terminó y ninguna captura es lisa; 1 si no. Deja <NN>-<paso>.png,
 # <NN>-<paso>.json (el análisis) y recorrido.log.
 set -uo pipefail
 
 app="$1"; udid="$2"; salida="$3"
 : "${ANALIZADOR:?falta ANALIZADOR (el binario de analizar_captura.swift)}"
-tiempo="${TIEMPO:-900}"
+tiempo="${TIEMPO:-1500}"
 mkdir -p "$salida"
 log="$salida/recorrido.log"; : > "$log"
 
@@ -78,6 +81,14 @@ PY
     fi
   fi
   if [ -n "$carpeta" ] && [ -f "$carpeta/fin" ]; then
+    if [ -s "$carpeta/omitidas" ]; then
+      cp "$carpeta/omitidas" "$salida/omitidas.txt"
+      while IFS= read -r linea_omitida; do
+        echo "::error title=Recorrido::pantalla omitida: ${linea_omitida:0:500}"
+        echo "   omitida: $linea_omitida" >> "$log"
+        fallas=$((fallas + 1))
+      done < "$carpeta/omitidas"
+    fi
     echo "   ✓ recorrido completo en $(( $(date +%s) - inicio )) s: $ultimo pasos"
     [ "$fallas" -eq 0 ] && exit 0 || exit 1
   fi

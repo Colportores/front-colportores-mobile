@@ -336,7 +336,8 @@ Un `workflow_dispatch` solo se puede lanzar cuando el archivo ya está en la ram
 El job `recorrido` de `ios-build.yml` compila la app con otro punto de entrada
 (`flutter build ios --simulator --debug -t integration_test/recorrido_ios.dart`) y la maneja como un
 dedo: arranque → inicio de sesión (cuenta `demo@colportores.app`, sin `SUPABASE_URL`) → preparación de
-la base cifrada → Inicio → las seis pestañas (Hoy, Mapa, Lista, Agenda, Ventas, Cuenta). **El punto de
+la base cifrada → Inicio → las seis pestañas (Hoy, Mapa, Lista, Agenda, Ventas, Cuenta) → las pantallas
+que se abren desde ellas (#801, «todas las pantallas»). **El punto de
 entrada no va en el build de tienda**: este arranca `lib/main.dart`, y el recorrido no usa el paquete
 `integration_test` (como plugin de `dev_dependencies` entraría en el binario de App Store). Lo único
 distinto del `main()` real es el bloqueo de pantalla, que un simulador no tiene (`prepararLaApp` recibe
@@ -349,6 +350,14 @@ textos que se veían y el script lo muestra. Las cuatro configuraciones (`recorr
 (chico), iPhone 17 Pro Max, texto grande (`accessibility-large`, el más cercano al 200 % de Flutter) y
 modo oscuro del sistema. El montaje (`scripts/ios/montaje.swift`) junta todo en una imagen:
 artefacto `recorrido-ios` de la corrida, `montaje.png`.
+
+El inventario de pantallas está en `integration_test/recorrido_ios.dart` (`_visitasSinSesion` y
+`_visitas`): una **visita** es una pestaña, los toques (por clave exacta o por prefijo de clave, como
+`mapa_fila_<id>`), las capturas y el atrás; cada una se hace sola y vuelve a Inicio, así que una que falle
+no corta las demás: queda en `Documents/recorrido/omitidas` (visita, paso, error y los textos que se
+veían), el script la copia a `omitidas.txt` y la cuenta como falla (`::error`). Sumar una pantalla es
+sumar una visita; un test (`test/unit/recorrido_ios_claves_test.dart`) comprueba que cada clave que toca
+existe en `lib/`.
 
 ## 12. Prueba en dispositivo (no se puede hacer en CI)
 

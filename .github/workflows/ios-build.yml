@@ -367,14 +367,14 @@ jobs:
           if-no-files-found: warn
 
   # El recorrido de punta a punta (#789, seguimiento de #780): la app real con la cuenta de demostración
-  # (sin SUPABASE_URL), arranque → inicio de sesión → Inicio → las seis pestañas, con una captura por
-  # paso y el montaje en iPhone chico, Pro Max, texto grande y modo oscuro. El punto de entrada aparte
+  # (sin SUPABASE_URL), arranque → inicio de sesión → Inicio → las seis pestañas → las pantallas que se
+  # abren desde ellas (#801), con una captura por paso y el montaje en iPhone chico, Pro Max, texto grande y modo oscuro. El punto de entrada aparte
   # (integration_test/recorrido_ios.dart) solo se compila acá: el build de tienda no lo incluye.
   recorrido:
     name: recorrido · capturas (iPhone simulado)
     needs: declaraciones
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

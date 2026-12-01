@@ -1,5 +1,6 @@
 // Recorrido de punta a punta de la app real en un iPhone simulado (#789, seguimiento de #780):
-// arranque → inicio de sesión → Inicio → las pestañas, con una captura por paso.
+// arranque → inicio de sesión → Inicio → las pestañas → las pantallas que se abren desde ellas, con una
+// captura por paso (#801: «todas las pantallas»; el inventario está en `_visitas`).
 //
 // NO va en el build de tienda: el build de tienda arranca `lib/main.dart`, y esto solo se compila
 // con `flutter build ios --simulator --debug -t integration_test/recorrido_ios.dart`
@@ -19,6 +20,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:colportores_mobile/app.dart' show navigatorKeyColportores;
 import 'package:colportores_mobile/core/arranque/arranque_de_la_app.dart';
 import 'package:colportores_mobile/core/arranque/guardia_de_errores.dart';
 import 'package:colportores_mobile/core/dispositivo/fakes/seguridad_dispositivo_fija.dart';
@@ -62,6 +64,10 @@ class _Recorrido {
 
       await _esperar(_hay(const Key('login_email')), 'la pantalla de inicio de sesión');
       await _capturar('inicio-de-sesion');
+      // Las pantallas a las que se llega desde el inicio de sesión, sin sesión iniciada.
+      await _visitar(_visitasSinSesion.first);
+      await _visitar(_visitasSinSesion.last);
+      await _esperar(_hay(const Key('login_email')), 'la pantalla de inicio de sesión');
 
       await _escribir(const Key('login_email'), 'demo@colportores.app');
       await _escribir(const Key('login_password'), 'demo1234');
@@ -115,9 +121,81 @@ class _Recorrido {
         await _capturar(pestana);
       }
 
+      // Las pantallas que se abren desde las pestañas: cada visita es independiente, y una que no se
+      // pueda hacer queda anotada en `omitidas` sin cortar el resto (el host la cuenta como falla).
+      for (final visita in _visitas) {
+        await _visitar(visita);
+      }
+
       File('${_carpeta.path}/fin').writeAsStringSync('ok');
     } on Object catch (error, pila) {
       _fallar(error, pila);
+    }
+  }
+
+  // ---- Visitas ---------------------------------------------------------------------------------------
+
+  /// Hace los pasos de [visita] y vuelve a Inicio, pase lo que pase. Si algo falla lo anota en `omitidas`
+  /// (la visita, el paso, el error y los textos que se veían) y sigue con la siguiente.
+  Future<void> _visitar(_Visita visita) async {
+    var indice = 0;
+    try {
+      if (visita.pestana != null) {
+        await _volverAInicio();
+        await _tocar(Key('inicio_pestana_${visita.pestana}'));
+        await _pausa(const Duration(seconds: 2));
+      }
+      for (final paso in visita.pasos) {
+        switch (paso) {
+          case _K(:final clave):
+            await _tocarSi(_conClave(clave), 'la clave $clave');
+            await _pausa(const Duration(milliseconds: 2500));
+          case _P(:final prefijo):
+            await _tocarSi(_conClavePrefijo(prefijo), 'una clave que empieza con $prefijo');
+            await _pausa(const Duration(milliseconds: 2500));
+          case _C(:final nombre):
+            await _capturar(nombre);
+          case _Atras():
+            await navigatorKeyColportores.currentState?.maybePop();
+            await _pausa(const Duration(seconds: 1));
+        }
+        indice++;
+      }
+    } on Object catch (error) {
+      _omitir(visita, indice, error);
+    } finally {
+      try {
+        await _volverAInicio(destino: visita.pestana == null ? const Key('login_email') : null);
+      } on Object catch (error) {
+        _omitir(visita, indice, 'no volvió a Inicio: $error');
+      }
+    }
+  }
+
+  /// Cierra todo lo que esté encima de Inicio (pantallas, hojas, diálogos) y espera a verlo. Sin sesión
+  /// el destino es el inicio de sesión ([destino]).
+  Future<void> _volverAInicio({Key? destino}) async {
+    final navegador = navigatorKeyColportores.currentState;
+    if (navegador != null && navegador.canPop()) {
+      navegador.popUntil((ruta) => ruta.isFirst);
+    }
+    await _pausa(const Duration(milliseconds: 800));
+    await _esperar(
+      _hay(destino ?? const Key('inicio_principal')),
+      'volver a ${destino == null ? 'Inicio' : 'el inicio de sesión'}',
+      tope: const Duration(seconds: 20),
+    );
+  }
+
+  void _omitir(_Visita visita, int paso, Object error) {
+    final textos = _textosVisibles().take(25).join(' | ');
+    try {
+      File('${_carpeta.path}/omitidas').writeAsStringSync(
+        '${visita.nombre} · paso ${paso + 1}: $error · en pantalla: $textos\n',
+        mode: FileMode.append,
+      );
+    } on Object {
+      // Sin carpeta no hay dónde dejarlo: el host ve que la app dejó de responder.
     }
   }
 
@@ -210,9 +288,31 @@ class _Recorrido {
   // ---- Manos ------------------------------------------------------------------------------------------
 
   /// Toca el centro del widget con [clave], con los mismos eventos que un dedo.
-  Future<void> _tocar(Key clave) async {
-    await _esperar(_hay(clave), 'el widget $clave para tocarlo');
-    final elemento = _buscar((e) => e.widget.key == clave)!;
+  Future<void> _tocar(Key clave) =>
+      _tocarSi((e) => e.widget.key == clave, 'el widget $clave para tocarlo');
+
+  bool Function(Element) _conClave(String clave) =>
+      (e) => e.widget.key == Key(clave);
+
+  bool Function(Element) _conClavePrefijo(String prefijo) => (e) {
+    final clave = e.widget.key;
+    return clave is ValueKey<String> && clave.value.startsWith(prefijo);
+  };
+
+  /// Toca el centro del primer widget que cumple [condicion] (lo desliza a la vista si hace falta).
+  Future<void> _tocarSi(bool Function(Element) condicion, String que) async {
+    await _esperar(() => _buscar(condicion) != null, que, tope: const Duration(seconds: 25));
+    final elemento = _buscar(condicion)!;
+    try {
+      await Scrollable.ensureVisible(
+        elemento,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 150),
+      );
+    } on Object {
+      // Sin área que se deslice: ya está a la vista.
+    }
+    await _pausa(const Duration(milliseconds: 300));
     final caja = elemento.renderObject! as RenderBox;
     final centro = caja.localToGlobal(caja.size.center(Offset.zero));
     final vista = ui.PlatformDispatcher.instance.implicitView!.viewId;
@@ -254,3 +354,161 @@ class _Recorrido {
     await _pausa(const Duration(milliseconds: 300));
   }
 }
+
+// ---- El inventario de pantallas ---------------------------------------------------------------------
+
+/// Un paso de una visita.
+sealed class _Paso {
+  const _Paso();
+}
+
+/// Toca el widget con esa clave exacta.
+final class _K extends _Paso {
+  const _K(this.clave);
+  final String clave;
+}
+
+/// Toca el primer widget cuya clave empieza con [prefijo] (las filas llevan el id: `mapa_fila_<id>`).
+final class _P extends _Paso {
+  const _P(this.prefijo);
+  final String prefijo;
+}
+
+/// Saca una captura con ese nombre.
+final class _C extends _Paso {
+  const _C(this.nombre);
+  final String nombre;
+}
+
+/// El atrás del sistema, una pantalla.
+final class _Atras extends _Paso {
+  const _Atras();
+}
+
+/// Una visita: se pasa a [pestana] (de las de `PestanaInicio`; `null` si todavía no hay sesión) y se hacen los
+/// pasos; al terminar se vuelve a Inicio (o al inicio de sesión).
+final class _Visita {
+  const _Visita(this.nombre, this.pestana, this.pasos);
+  final String nombre;
+  final String? pestana;
+  final List<_Paso> pasos;
+}
+
+/// Sin sesión: la primera y la última se hacen desde el inicio de sesión (olvidé la clave y registrarme).
+const _visitasSinSesion = [
+  _Visita('recuperar-clave', null, [_K('login_olvidaste_clave'), _C('recuperar-clave'), _Atras()]),
+  _Visita('registro', null, [_K('login_ir_a_registro'), _C('registro'), _Atras()]),
+];
+
+/// Las pantallas que se abren desde las pestañas de Inicio y desde su barra (#801). Cada visita se
+/// hace sola y vuelve a Inicio; los textos de las pantallas salen con los datos de la cuenta de demostración.
+const _visitas = [
+  // Barra de Inicio: campana y engranaje.
+  _Visita('centro-de-notificaciones', 'hoy', [
+    _K('inicio_notificaciones'),
+    _C('centro-de-notificaciones'),
+  ]),
+  _Visita('configuracion', 'hoy', [_K('inicio_configuracion'), _C('configuracion')]),
+  _Visita('configuracion-notificaciones', 'hoy', [
+    _K('inicio_configuracion'),
+    _K('configuracion_notificaciones'),
+    _C('configuracion-notificaciones'),
+  ]),
+  _Visita('mapas-sin-conexion', 'hoy', [
+    _K('inicio_configuracion'),
+    _K('configuracion_mapas_offline'),
+    _C('mapas-sin-conexion'),
+  ]),
+  _Visita('sincronizacion', 'hoy', [
+    _K('inicio_configuracion'),
+    _K('configuracion_sincronizacion'),
+    _C('sincronizacion'),
+  ]),
+  _Visita('borrar-datos-locales', 'hoy', [
+    _K('inicio_configuracion'),
+    _K('configuracion_borrar_datos'),
+    _C('borrar-datos-locales'),
+  ]),
+  _Visita('eliminar-mi-cuenta', 'hoy', [
+    _K('inicio_configuracion'),
+    _K('configuracion_eliminar_cuenta'),
+    _C('eliminar-mi-cuenta'),
+  ]),
+  // Hoy: la jornada (iniciar, y desde la jornada en curso el mapa y finalizar).
+  _Visita('jornada-en-curso', 'hoy', [_K('jornada_iniciar'), _C('jornada-en-curso')]),
+  _Visita('finalizar-jornada', 'hoy', [_K('jornada_finalizar'), _C('finalizar-jornada')]),
+  // Mapa: el alta sobre el mapa (vista 41) y la hoja de una casa.
+  _Visita('alta-sobre-el-mapa', 'mapa', [
+    _K('mapa_nueva'),
+    _C('alta-sobre-el-mapa'),
+    _K('alta_mapa_principal'),
+    _C('alta-que-hay-aca'),
+  ]),
+  _Visita('hoja-de-la-casa', 'mapa', [_P('mapa_fila_'), _C('hoja-de-la-casa')]),
+  // Lo que se abre desde la hoja de una casa: editar el lugar, sumar o abrir una persona, la nota, la
+  // visita, agendar y cobrar.
+  _Visita('editar-ubicacion', 'mapa', [
+    _P('mapa_fila_'),
+    _K('hoja_casa_editar'),
+    _C('editar-ubicacion'),
+  ]),
+  _Visita('alta-de-persona', 'mapa', [
+    _P('mapa_fila_'),
+    _K('hoja_casa_agregar_persona'),
+    _C('alta-de-persona'),
+  ]),
+  _Visita('ficha-de-persona', 'mapa', [
+    _P('mapa_fila_'),
+    _K('hoja_casa_abrir_persona'),
+    _C('ficha-de-persona'),
+  ]),
+  _Visita('nota-de-la-casa', 'mapa', [
+    _P('mapa_fila_'),
+    _K('hoja_casa_nota'),
+    _C('nota-de-la-casa'),
+  ]),
+  _Visita('registrar-visita', 'mapa', [
+    _P('mapa_fila_'),
+    _K('hoja_casa_registrar_visita'),
+    _C('registrar-visita'),
+  ]),
+  _Visita('agendar-desde-la-casa', 'mapa', [
+    _P('mapa_fila_'),
+    _K('hoja_casa_agendar'),
+    _C('agendar-desde-la-casa'),
+  ]),
+  _Visita('cobrar-desde-la-casa', 'mapa', [
+    _P('mapa_fila_'),
+    _K('hoja_casa_cobrar'),
+    _C('cobrar-desde-la-casa'),
+  ]),
+  // Lista: alta de ubicación en pantalla propia.
+  _Visita('lista-nueva-ubicacion', 'lista', [_K('lista_nueva'), _C('lista-nueva-ubicacion')]),
+  // Agenda: agendar una visita.
+  _Visita('agendar-visita', 'agenda', [_K('agenda_agendar'), _C('agendar-visita')]),
+  // Ventas: registrar una venta, precios y entregas pendientes.
+  _Visita('elegir-persona-para-vender', 'ventas', [
+    _K('ventas_registrar'),
+    _C('elegir-persona-para-vender'),
+  ]),
+  _Visita('precios', 'ventas', [_K('ventas_precios'), _C('precios')]),
+  _Visita('entregas-pendientes', 'ventas', [_K('ventas_entregas'), _C('entregas-pendientes')]),
+  // Cuenta: las tres cifras, los pedidos, los tickets, los depósitos, las transferencias y el alquiler.
+  _Visita('mi-plata-depositado', 'cuenta', [_K('cuenta_depositado'), _C('mi-plata-depositado')]),
+  _Visita('mi-plata-en-mano', 'cuenta', [_K('cuenta_enMano'), _C('mi-plata-en-mano')]),
+  _Visita('mi-plata-por-cobrar', 'cuenta', [_K('cuenta_porCobrar'), _C('mi-plata-por-cobrar')]),
+  _Visita('pedir-pedido', 'cuenta', [_K('cuenta_hacer_un_pedido'), _C('pedir-pedido')]),
+  _Visita('mis-pedidos', 'cuenta', [_K('cuenta_mis_pedidos'), _C('mis-pedidos')]),
+  _Visita('cargar-ticket', 'cuenta', [_K('cuenta_cargar_ticket'), _C('cargar-ticket')]),
+  _Visita('mis-tickets', 'cuenta', [_K('cuenta_mis_tickets'), _C('mis-tickets')]),
+  _Visita('registrar-deposito', 'cuenta', [
+    _K('cuenta_registrar_deposito'),
+    _C('registrar-deposito'),
+  ]),
+  _Visita('pedir-transferencia', 'cuenta', [
+    _K('cuenta_pedir_transferencia'),
+    _C('pedir-transferencia'),
+  ]),
+  _Visita('transferencias', 'cuenta', [_K('cuenta_ver_transferencias'), _C('transferencias')]),
+  _Visita('alquiler', 'cuenta', [_K('cuenta_fila_alquiler'), _C('alquiler')]),
+];
