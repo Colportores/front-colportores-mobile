@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
-import '../../firebase/opciones_firebase.dart';
 import '../logging/app_logger.dart';
 import 'push_remotas.dart';
 
@@ -58,11 +57,11 @@ final class PushRemotasFirebase implements PushRemotas {
 
   /// Inicializa Firebase y devuelve el adaptador, o `null` si este build no tiene Firebase.
   ///
-  /// Firebase se inicializa con las opciones del entorno del build ([entornoFirebaseDelBuild] y
-  /// [opcionesDeFirebase], generadas con FlutterFire, #799), no con los archivos nativos. Si el build
-  /// no tiene entorno de Firebase (`flutter run` en local, Docker) o su configuración no tiene esta
-  /// plataforma, o si `Firebase.initializeApp` falla, la app arranca igual, sin push remotas (queda
-  /// el fake que no recibe nada), y lo deja en el log.
+  /// Sin el archivo de configuración de la plataforma (`google-services.json` con el applicationId
+  /// de este build, o `GoogleService-Info.plist` en iOS) `Firebase.initializeApp()` falla: la app
+  /// arranca igual, sin push remotas (queda el fake que no recibe nada), y lo deja en el log. Es el
+  /// caso de `flutter run` en local y de los builds cuyo applicationId todavía no está registrado
+  /// en el proyecto de Firebase.
   static Future<PushRemotas?> iniciar({
     Future<void> Function()? inicializar,
     PushRemotas Function()? crear,
@@ -83,9 +82,7 @@ final class PushRemotasFirebase implements PushRemotas {
   }
 
   static Future<void> _inicializarFirebase() async {
-    final opciones = opcionesDeFirebase(entornoFirebaseDelBuild());
-    if (opciones == null) throw const FirebaseSinOpciones();
-    await Firebase.initializeApp(options: opciones);
+    await Firebase.initializeApp();
   }
 
   @override
@@ -115,13 +112,4 @@ final class PushRemotasFirebase implements PushRemotas {
   /// Solo el `data`, copiado: lo que venga ahí se sigue leyendo como no confiable más adelante.
   static MensajePush _aMensaje(RemoteMessage mensaje) =>
       MensajePush(Map<String, Object?>.of(mensaje.data));
-}
-
-/// Este build no tiene configuración de Firebase para su entorno y plataforma (ver
-/// [PushRemotasFirebase.iniciar]): no es una falla, la app sigue sin push remotas.
-final class FirebaseSinOpciones implements Exception {
-  const FirebaseSinOpciones();
-
-  @override
-  String toString() => 'FirebaseSinOpciones: este build no tiene configuración de Firebase';
 }

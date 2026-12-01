@@ -76,12 +76,12 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
-// Firebase Cloud Messaging (push remotas, HU-NOT-003, ADR-014). La app inicializa Firebase desde Dart con las
-// opciones del entorno (lib/firebase/, generadas con `flutterfire configure`, #799), así que no depende de este
-// archivo. El plugin de Google Services convierte google-services.json en recursos nativos y falla el build si
-// el archivo no tiene un cliente con el applicationId que se compila: se aplica solo si lo tiene (el archivo
-// lo regenera FlutterFire con las apps com.colportores.mobile y com.colportores.mobile.staging); si no, el
-// build sigue sin el plugin y acá se avisa.
+// Firebase Cloud Messaging (push remotas, HU-NOT-003, ADR-014). El plugin de Google Services convierte
+// google-services.json en los recursos que lee Firebase.initializeApp(), y falla el build si el archivo no
+// tiene un cliente con el applicationId que se compila. El archivo trae las apps com.colportores.mobile y
+// com.colportores.mobile.staging (#799, docs/firebase.md): el cliente que se usa sale del applicationId del
+// build. Si el archivo no tiene la app, el build sigue sin el plugin, la app arranca sin push (main.dart deja
+// el fake) y acá se avisa.
 val idDeLaApp = "com.colportores.mobile$sufijoAppId"
 val archivoFirebase = file("google-services.json")
 val firebaseConoceLaApp: Boolean =

@@ -42,7 +42,7 @@ Un environment pisa a las variables del repo (Settings → Secrets and variables
 | `ANDROID_KEY_ALIAS` | secreto | staging, production | Alias de la clave | con la keystore | (secreto) |
 | `ANDROID_KEY_PASSWORD` | secreto | staging, production | Contraseña de la clave | con la keystore | (secreto) |
 | `PLAY_PACKAGE_NAME` | variable | production | `applicationId` de la app en Google Play; tiene que ser el que se compila | production: sí | `com.colportores.mobile` |
-| `FIREBASE_ANDROID_APP_ID` | variable | staging, production | App ID de Firebase de la app Android del entorno: `android-build.yml` verifica que `lib/firebase/firebase_options_<entorno>.dart` sea de esa app (`docs/firebase.md`) | no (si falta, solo se verifica que haya app Android) | `1:224402660816:android:68c3f56774102cfbfd6dd5` |
+| `FIREBASE_ANDROID_APP_ID` | variable | staging, production | App ID de Firebase de la app Android del entorno: `android-build.yml` verifica que el cliente del `applicationId` en `google-services.json` sea esa app (`docs/firebase.md`) | no (si falta, solo se verifica que el archivo tenga la app) | `1:224402660816:android:…` |
 | `PLAY_TRACK` | variable | production | Pista de Play: `internal`, `alpha`, `beta` o `production` | no (`internal`) | `internal` |
 | `VERSION_CODE_BASE` | variable (de repositorio) | production | Piso del `versionCode`: `VERSION_CODE_BASE + github.run_number` (ver `docs/releases.md`) | no (`100`) | `100` |
 | `PLAY_RELEASE_STATUS` | variable | production | `draft` (queda en borrador en la consola) o `completed` | no (`draft`) | `draft` |

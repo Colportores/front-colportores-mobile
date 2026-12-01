@@ -9,8 +9,8 @@ runner macOS (`.github/workflows/ios-build.yml`); en Docker solo corre lo de Dar
 - Mínimo: **iOS 15**, solo iPhone, solo vertical (decisiones del 11/11, #614; 21/10, #385; 07/10, #301).
 - Bundle id: `com.colportores.mobile` (producción) y `com.colportores.mobile.staging` (decisión de
   Cristian del 01/12, #799; antes `com.colportores.colportoresMobile`).
-- Firebase: dos configuraciones (producción y staging), cada una con su app de iOS y su app Android,
-  generadas con FlutterFire; la app inicializa Firebase desde Dart ([`firebase.md`](firebase.md)).
+- Firebase: dos configuraciones (producción y staging), cada una con su app de iOS y su app Android
+  ([`firebase.md`](firebase.md)). En iOS la configuración sale del secreto del environment.
 - Distribución decidida (30/11, #781): TestFlight → App Store «Unlisted», en **Uruguay y Argentina**.
 - Nombre visible: «Colportores» (decisión del 30/11), el mismo que en Android.
 
@@ -56,9 +56,10 @@ Nada de esto se puede hacer ni decidir desde el repo. Con todo cargado, `ios-rel
    bajo que alcance para subir builds (al crearla, probar con «Developer» y acceso a certificados; si
    la firma automática no anda con ese rol, subirlo), y antes cerrar el environment `staging`
    (sección 10).
-4. **Firebase** (proyecto `colportores-66b3b`): las apps de iOS de producción y staging las crea
-   `flutterfire configure` ([`firebase.md`](firebase.md), #799); el `GoogleService-Info.plist` de cada
-   una es el que va en el secreto `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` de su environment.
+4. **Firebase** (proyecto `colportores-66b3b`): las apps de iOS de producción y staging ya están
+   registradas (01/12, #799). El `GoogleService-Info.plist` de cada una se baja con
+   `firebase apps:sdkconfig IOS …` ([`firebase.md`](firebase.md)) y se carga como secreto
+   `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` en su environment.
 5. **Clave de APNs para FCM**: developer.apple.com → Keys → + → «Apple Push Notifications service
    (APNs)»; subir el `.p8` en Firebase → Configuración del proyecto → Cloud Messaging → app de iOS
    (con su Key ID y el Team ID). Esta clave no va en GitHub: solo en Firebase.
@@ -166,7 +167,7 @@ Auditado contra el código de `lib/` y el fuente de cada plugin en las versiones
 | `url_launcher` | abre los términos (https) en el navegador; no llama `canLaunchUrl` | nada (sin `LSApplicationQueriesSchemes`) | |
 | `app_links` + `supabase_flutter` | deep link `io.supabase.colportores://login-callback/` | `CFBundleURLTypes`; `FlutterDeepLinkingEnabled` en `false` | `Info.plist` |
 | `google_sign_in` | autoriza el respaldo en Drive | `GIDClientID` y el esquema URL invertido, solo si el entorno trae el cliente | los suma `configurar_entorno.sh` al compilar |
-| `firebase_core` + `firebase_messaging` | push con el título fijo del servidor; sin handler de fondo; opciones de Firebase por entorno desde Dart (`lib/firebase/`, #799) | `GoogleService-Info.plist` por entorno; entitlement `aps-environment`; `UIBackgroundModes` = `remote-notification` (decisión del 01/12, #799) | secreto del environment; `Runner.entitlements`; `Info.plist` |
+| `firebase_core` + `firebase_messaging` | push con el título fijo del servidor; sin handler de fondo | `GoogleService-Info.plist` por entorno; entitlement `aps-environment`; `UIBackgroundModes` = `remote-notification` (decisión del 01/12, #799) | secreto del environment; `Runner.entitlements`; `Info.plist` |
 | `flutter_local_notifications` | recordatorios programados | el delegado del centro de notificaciones | `AppDelegate.swift` |
 | `workmanager` | una `BGProcessingTask` (respaldo de la noche) | `BGTaskSchedulerPermittedIdentifiers` = `com.colportores.respaldo_nocturno`; `UIBackgroundModes` = `processing` (más el `remote-notification` de las push). Sin `fetch` | `Info.plist`; `AppDelegate.swift` |
 | `flutter_secure_storage` | Keychain, `first_unlock_this_device`, sin grupo | nada (sin `keychain-access-groups`) | |

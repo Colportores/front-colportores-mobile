@@ -165,15 +165,13 @@ falla al empezar con un mensaje que dice cuál y cómo cargarlo; nunca imprime v
 | `PLAY_TRACK` | variable | production → play | Pista: `internal` → `alpha` (prueba cerrada) → `production` (decisión del 30/11 en #781) | Cristian | sí |
 | `PLAY_RELEASE_STATUS` | variable | production → play | `draft` o `completed` | Cristian | sí |
 | `PLAY_SERVICE_ACCOUNT_JSON` | secreto | production → play | Cuenta de servicio de Play con permiso de publicar | Cristian | sí |
-| `FIREBASE_ANDROID_APP_ID` | variable | production → android (y staging) | App ID de Firebase de la app Android del entorno (producción `1:224402660816:android:68c3f56774102cfbfd6dd5`). `android-build.yml` verifica que `lib/firebase/firebase_options_<entorno>.dart` sea de esa app (#799). Staging pasa a `1:224402660816:android:475f510388c1d973fd6dd5` cuando la migración llegue a la rama `staging` | Cristian | sí |
+| `FIREBASE_ANDROID_APP_ID` | variable | production → android (y staging) | App ID de Firebase de la app Android del entorno. `android-build.yml` verifica que el cliente del `applicationId` en `google-services.json` sea esa app (#799). La de staging se actualiza a la app de `com.colportores.mobile.staging` cuando la migración llegue a la rama `staging` (hasta entonces el build de staging solo avisa) | Cristian | sí |
 | iOS: los define `ios-release.yml` (#780) | variable / secreto | ios-release (TestFlight) | Team ID, API key de App Store Connect, firma, `GoogleService-Info.plist` | Cristian | ver `docs/ios-deploy.md` de #780 |
 
-Además, aunque no son secretos: **la configuración de Firebase de producción tiene que estar en el repo** (#799,
-[`firebase.md`](firebase.md)). La genera `flutterfire configure` en `lib/firebase/firebase_options_production.dart` (con
-la que la app inicializa Firebase) y en `android/app/google-services.json` (con las apps `com.colportores.mobile` y
-`com.colportores.mobile.staging` del proyecto `colportores-66b3b`). Con `exigir-entorno`, el job android falla si el
-archivo de Dart sigue siendo el provisional o es de otra app que `FIREBASE_ANDROID_APP_ID`, y si `google-services.json`
-no trae `com.colportores.mobile`. No tienen claves privadas: los `api_key` y los `client_id` son públicos.
+Además, aunque no es un secreto: **`android/app/google-services.json` tiene que traer la app de producción**
+(`com.colportores.mobile`) junto con la de staging, las dos del proyecto Firebase `colportores-66b3b` (#799,
+[`firebase.md`](firebase.md)). Con `exigir-entorno`, el job android falla si el archivo no tiene la app o si su cliente
+no es la app de `FIREBASE_ANDROID_APP_ID`. No tiene claves privadas: los `api_key` y los `client_id` son públicos.
 
 ### Contrato con iOS (#780)
 

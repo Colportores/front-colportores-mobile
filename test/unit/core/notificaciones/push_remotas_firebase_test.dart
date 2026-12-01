@@ -233,21 +233,6 @@ void main() {
       expect(creadas, 0);
     });
 
-    test('dado un build sin entorno de Firebase (sin APP_ENV ni sufijo, como `flutter test` y el '
-        'desarrollo local), cuando arranca con la inicialización real, entonces no toca Firebase y '
-        'devuelve null (#799)', () async {
-      var creadas = 0;
-      final push = await PushRemotasFirebase.iniciar(
-        crear: () {
-          creadas++;
-          return _Plugin().adaptador();
-        },
-      );
-
-      expect(push, isNull);
-      expect(creadas, 0);
-    });
-
     test('dado que Firebase arranca, cuando arranca, entonces devuelve el adaptador', () async {
       final adaptador = _Plugin().adaptador();
       var inicializado = false;
