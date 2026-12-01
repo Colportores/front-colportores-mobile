@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
@@ -36,6 +38,11 @@ final class RecepcionNoPermitidaException implements Exception {
 /// **Lo que el servidor rechazó** (#748): un pedido cuya alta quedó `INVALID` en `sync_queue` y que nunca
 /// llegó (sin número) se lee como [EstadoDelPedido.noSeEnvio], con la causa del código del rechazo. La cola
 /// no se toca: si se reintenta y el servidor lo acepta, el pedido vuelve a «por autorizar» solo.
+///
+/// **Lo mismo con la confirmación de lo recibido** (#805): un pedido que el teléfono tiene `RECIBIDO` y cuyo
+/// último `update` quedó `INVALID` se lee como [EstadoDelPedido.noSePudoConfirmar], con la causa del código
+/// (`RC001` a `RC004`, `42501`). La cola no se toca y el stock deja de sumar lo que el servidor no aceptó. Si
+/// el pull trae el pedido en su estado de verdad, manda el servidor.
 final class PedidoLocalDataSourceDrift {
   PedidoLocalDataSourceDrift(this._db, {required this._encolador});
 
@@ -140,6 +147,7 @@ final class PedidoLocalDataSourceDrift {
       montoAutorizadoCentavos: actual.montoAutorizadoCentavos,
       motivoRechazo: actual.motivoRechazo,
       numero: actual.numero,
+      despachadoEn: actual.despachadoEn,
       auditoria: auditoria,
     );
   });
@@ -192,6 +200,8 @@ final class PedidoLocalDataSourceDrift {
     await (_db.update(_db.pedidosCasaEditora)..where((p) => p.id.equals(actual.id))).write(
       PedidosCasaEditoraCompanion(
         estado: Value(EstadoDelPedido.recibido.codigo),
+        // La hora de este teléfono: es la que sube y la que dice «Recibido hoy 14:40», suba cuando suba.
+        recibidoEn: Value(ahora),
         updatedAt: Value(ahora),
       ),
     );
@@ -248,6 +258,8 @@ final class PedidoLocalDataSourceDrift {
       montoAutorizadoCentavos: actual.montoAutorizadoCentavos,
       motivoRechazo: actual.motivoRechazo,
       numero: actual.numero,
+      despachadoEn: actual.despachadoEn,
+      recibidoEn: ahora,
       auditoria: auditoria,
     );
   });
@@ -284,8 +296,13 @@ final class PedidoLocalDataSourceDrift {
             ))
             .get();
     final lineas = await _lineasDe([for (final f in filas) f.id]);
-    final rechazos = await _rechazosDe([for (final f in filas) f.id]);
-    final todos = [for (final f in filas) _aPedido(f, lineas[f.id] ?? const [], rechazos[f.id])];
+    final ids = [for (final f in filas) f.id];
+    final rechazos = await _rechazosDe(ids);
+    final noConfirmados = await _confirmacionesRechazadasDe(filas);
+    final todos = [
+      for (final f in filas)
+        _aPedido(f, lineas[f.id] ?? const [], rechazos[f.id], noConfirmados[f.id]),
+    ];
     // El más nuevo primero; el que todavía no subió se ordena por la hora de este teléfono.
     todos.sort((a, b) {
       final porFecha = b.fecha.compareTo(a.fecha);
@@ -297,7 +314,8 @@ final class PedidoLocalDataSourceDrift {
   Future<Pedido> _leer(PedidoCasaEditoraFila fila) async {
     final lineas = await _lineasDe([fila.id]);
     final rechazos = await _rechazosDe([fila.id]);
-    return _aPedido(fila, lineas[fila.id] ?? const [], rechazos[fila.id]);
+    final noConfirmados = await _confirmacionesRechazadasDe([fila]);
+    return _aPedido(fila, lineas[fila.id] ?? const [], rechazos[fila.id], noConfirmados[fila.id]);
   }
 
   /// Los pedidos de [ids] cuyo alta el servidor rechazó (`INVALID` en la cola), con el código del rechazo.
@@ -318,6 +336,52 @@ final class PedidoLocalDataSourceDrift {
               ..orderBy([(q) => OrderingTerm.asc(q.createdAt), (q) => OrderingTerm.asc(q.id)]))
             .get();
     return {for (final q in filas) q.rowPk!: q.code};
+  }
+
+  /// Los pedidos de [ids] cuya última modificación pendiente de subir (el `update` más nuevo de la cola) el
+  /// servidor rechazó (`INVALID`), con el código del rechazo. Solo cuenta el último: si la colportora volvió a
+  /// confirmar y ese job está por subir, ya no hay rechazo que mostrar.
+  ///
+  /// **Un rechazo viejo no vale si el servidor se movió después**: «ya figura recibido» (`RC001`) o «ya
+  /// estaba confirmado» (`42501`) rechazan la confirmación porque el servidor ya tiene el pedido recibido, y
+  /// el pull lo trae `RECIBIDO` (un job `INVALID` no frena el pull). Para distinguirlo se compara la
+  /// `sync_version` que el teléfono tenía al confirmar (va en el payload del job) con la de la fila: si la
+  /// fila trae una mayor, el servidor la cambió después y el rechazo ya no es del pedido que se ve. Un
+  /// payload sin esa versión, o ilegible, se toma como rechazo vigente: ante la duda se avisa.
+  Future<Map<String, String>> _confirmacionesRechazadasDe(
+    List<PedidoCasaEditoraFila> pedidos,
+  ) async {
+    if (pedidos.isEmpty) return const {};
+    final ids = [for (final p in pedidos) p.id];
+    final versiones = {for (final p in pedidos) p.id: p.syncVersion};
+    final filas =
+        await (_db.select(_db.syncQueue)
+              ..where(
+                (q) =>
+                    q.entity.equals('pedido_casa_editora') &
+                    q.op.equals(OperacionSync.update.name) &
+                    q.rowPk.isIn(ids),
+              )
+              ..orderBy([(q) => OrderingTerm.asc(q.createdAt), (q) => OrderingTerm.asc(q.id)]))
+            .get();
+    // El orden es de más viejo a más nuevo: el último de cada pedido pisa a los anteriores.
+    final ultimo = <String, SyncQueueFila>{for (final q in filas) q.rowPk!: q};
+    return {
+      for (final e in ultimo.entries)
+        if (e.value.state == EstadoJob.invalid && !_servidorSeMovio(e.value, versiones[e.key]!))
+          e.key: e.value.code,
+    };
+  }
+
+  /// La fila trae una `sync_version` mayor que la del payload del [job] rechazado.
+  static bool _servidorSeMovio(SyncQueueFila job, int versionDeLaFila) {
+    try {
+      final payload = jsonDecode(job.payload);
+      final version = payload is Map<String, Object?> ? payload['sync_version'] : null;
+      return version is num && versionDeLaFila > version.toInt();
+    } on FormatException {
+      return false;
+    }
   }
 
   Future<Map<String, List<LineaDelPedido>>> _lineasDe(List<String> ids) async {
@@ -343,15 +407,28 @@ final class PedidoLocalDataSourceDrift {
     return porPedido;
   }
 
-  static Pedido _aPedido(PedidoCasaEditoraFila f, List<LineaDelPedido> lineas, String? rechazo) {
+  static Pedido _aPedido(
+    PedidoCasaEditoraFila f,
+    List<LineaDelPedido> lineas,
+    String? rechazo,
+    String? rechazoDeLaConfirmacion,
+  ) {
     final estado = EstadoDelPedido.desdeCodigo(f.estado);
     // Solo un pedido que todavía espera su alta y que nunca llegó (sin número) puede no haberse enviado.
     final noSeEnvio = rechazo != null && estado == EstadoDelPedido.porAutorizar && f.numero == null;
+    // Solo un pedido que el teléfono tiene recibido puede tener la confirmación rechazada: si el pull ya lo
+    // trajo en otro estado, vale el del servidor.
+    final noSePudoConfirmar = rechazoDeLaConfirmacion != null && estado == EstadoDelPedido.recibido;
     return _construir(
       f,
       lineas,
-      noSeEnvio ? EstadoDelPedido.noSeEnvio : estado,
+      noSeEnvio
+          ? EstadoDelPedido.noSeEnvio
+          : noSePudoConfirmar
+          ? EstadoDelPedido.noSePudoConfirmar
+          : estado,
       noSeEnvio ? CausaDelRechazoAlEnviar.desdeCodigo(rechazo) : null,
+      noSePudoConfirmar ? CausaDelRechazoAlConfirmar.desdeCodigo(rechazoDeLaConfirmacion) : null,
     );
   }
 
@@ -360,11 +437,15 @@ final class PedidoLocalDataSourceDrift {
     List<LineaDelPedido> lineas,
     EstadoDelPedido estado,
     CausaDelRechazoAlEnviar? rechazoAlEnviar,
+    CausaDelRechazoAlConfirmar? rechazoAlConfirmar,
   ) => Pedido(
     id: f.id,
     colportorId: f.colportorId,
     estado: estado,
     rechazoAlEnviar: rechazoAlEnviar,
+    rechazoAlConfirmar: rechazoAlConfirmar,
+    despachadoEn: f.despachadoEn,
+    recibidoEn: f.recibidoEn,
     lineas: lineas,
     fecha: f.fechaPedido,
     montoCentavos: f.montoTotal,

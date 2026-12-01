@@ -8,7 +8,7 @@ import '../textos_pedidos.dart';
 
 /// La fila «Mis pedidos · 1 por autorizar ›» de Mi Cuenta (33A·01): abre la lista de pedidos a la casa
 /// editora (37B). Con pedidos por autorizar los cuenta y, si el servidor rechazó alguno al sincronizar, dice
-/// cuántos no se enviaron (#748); sin ninguno, o si todavía no se leyeron, solo el «›»: no inventa un cero.
+/// cuántos no se enviaron (#748) y cuántos recibidos no se pudieron confirmar (#805); sin ninguno, o si todavía no se leyeron, solo el «›»: no inventa un cero.
 class EnlaceAMisPedidos extends ConsumerWidget {
   const EnlaceAMisPedidos({super.key, required this.colportorId, required this.alAbrir});
 
@@ -23,6 +23,9 @@ class EnlaceAMisPedidos extends ConsumerWidget {
         return TextosPedidos.resumenDePedidos(
           porAutorizar: pedidos.where((e) => e.estado == EstadoDelPedido.porAutorizar).length,
           noSeEnviaron: pedidos.where((e) => e.estado == EstadoDelPedido.noSeEnvio).length,
+          noSePudieronConfirmar: pedidos
+              .where((e) => e.estado == EstadoDelPedido.noSePudoConfirmar)
+              .length,
         );
       }),
     );

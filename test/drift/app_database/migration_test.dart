@@ -57,6 +57,7 @@ import 'generated/schema_v47.dart' as v47;
 import 'generated/schema_v48.dart' as v48;
 import 'generated/schema_v49.dart' as v49;
 import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v50.dart' as v50;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
@@ -3210,6 +3211,84 @@ void main() {
           (await nuevo.select(nuevo.jornadaAcompaniante).getSingle()).acompanianteId,
           'u-marta',
         );
+      },
+    );
+  });
+
+  test('dado lo guardado en la versión 49, cuando migra a la 50, se conserva todo, un pedido ya recibido '
+      'queda sin las fechas reales y nada cambia en la cola de sync (#805)', () async {
+    // HU-STK-009 (#805): `pedido_casa_editora` suma `despachado_en` y `recibido_en`, nulables. Los pedidos y
+    // sus líneas, y lo que esperaba subir (la confirmación de lo recibido incluida), no se tocan: los pedidos
+    // de antes quedan sin fecha real y el pull de lo propio la llena (convenciones §9).
+    const pedido = v49.PedidoCasaEditoraData(
+      id: 'ped-1',
+      colportorId: 'col-1',
+      fechaPedido: 1758700000000,
+      estado: 'RECIBIDO',
+      montoTotal: 1184000,
+      origen: 'COLPORTOR',
+      excedeLimite: 0,
+      numero: 231,
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 7,
+    );
+    const linea = v49.PedidoItemData(
+      id: 'lin-1',
+      pedidoId: 'ped-1',
+      productoId: 'p-1',
+      cantidad: 4,
+      cantidadRecibida: 4,
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 3,
+    );
+    const job = v49.SyncQueueData(
+      id: 'q-1',
+      clientOpId: 'op-1',
+      entity: 'pedido_casa_editora',
+      op: 'update',
+      payload: '{"id":"ped-1","estado":"RECIBIDO","recibido_en":"2026-11-18T17:40:12.000Z"}',
+      rowPk: 'ped-1',
+      createdAt: 1758700000000,
+      state: 'PENDING',
+      code: '',
+      message: '',
+    );
+
+    await verificador.testWithDataIntegrity(
+      oldVersion: 49,
+      newVersion: 50,
+      createOld: v49.DatabaseAtV49.new,
+      createNew: v50.DatabaseAtV50.new,
+      openTestedDatabase: _abrir,
+      createItems: (batch, viejo) {
+        batch
+          ..insert(viejo.pedidoCasaEditora, pedido)
+          ..insert(viejo.pedidoItem, linea)
+          ..insert(viejo.syncQueue, job);
+      },
+      validateItems: (nuevo) async {
+        final pedidos = await nuevo.select(nuevo.pedidoCasaEditora).get();
+        expect(pedidos, hasLength(1));
+        expect(pedidos.single.id, 'ped-1');
+        expect(pedidos.single.estado, 'RECIBIDO');
+        expect(pedidos.single.numero, 231);
+        expect(pedidos.single.syncVersion, 7);
+        expect(pedidos.single.despachadoEn, isNull);
+        expect(pedidos.single.recibidoEn, isNull);
+        final lineas = await nuevo.select(nuevo.pedidoItem).get();
+        expect(lineas.map((l) => l.toJson()), [linea.toJson()]);
+        final jobs = await nuevo.select(nuevo.syncQueue).get();
+        expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+
+        await nuevo.customStatement(
+          'UPDATE pedido_casa_editora SET despachado_en = 1758800000000, recibido_en = 1758900000000 '
+          "WHERE id = 'ped-1'",
+        );
+        final con = await nuevo.select(nuevo.pedidoCasaEditora).getSingle();
+        expect(con.despachadoEn, 1758800000000);
+        expect(con.recibidoEn, 1758900000000);
       },
     );
   });

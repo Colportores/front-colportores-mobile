@@ -20,7 +20,12 @@ enum EstadoDelPedido {
   /// llegó y no hay quien lo decida. **No es un estado del servidor**: se deriva de la cola al leer, nunca se
   /// guarda ni viaja, y por eso no tiene código. Si la cola lo reintenta y el servidor lo acepta, vuelve a
   /// «por autorizar» solo. No se borra nada (una operación rechazada nunca se descarta).
-  noSeEnvio('');
+  noSeEnvio(''),
+
+  /// El servidor no aceptó la confirmación de lo recibido (el `update` a `RECIBIDO` quedó `INVALID` en la cola
+  /// de sync, #805): el teléfono lo tiene recibido pero el servidor no. **No es un estado del servidor**: se
+  /// deriva de la cola al leer, nunca se guarda ni viaja. La confirmación no se descarta ni se reintenta sola.
+  noSePudoConfirmar('');
 
   const EstadoDelPedido(this.codigo);
 
@@ -29,8 +34,10 @@ enum EstadoDelPedido {
 
   /// Un código que esta versión no conoce se deja como «por autorizar»: el pedido no desaparece y, como
   /// mucho, la colportora ve que todavía no se decidió.
-  static EstadoDelPedido desdeCodigo(String codigo) =>
-      values.firstWhere((e) => e != noSeEnvio && e.codigo == codigo, orElse: () => porAutorizar);
+  static EstadoDelPedido desdeCodigo(String codigo) => values.firstWhere(
+    (e) => e != noSeEnvio && e != noSePudoConfirmar && e.codigo == codigo,
+    orElse: () => porAutorizar,
+  );
 
   /// Mientras está por autorizar la colportora lo puede cancelar; después lo decide el coordinador.
   bool get sePuedeCancelar => this == porAutorizar;
@@ -55,6 +62,39 @@ enum CausaDelRechazoAlEnviar {
   /// El código con que el servidor rechazó el alta (`sync_queue.code`).
   static CausaDelRechazoAlEnviar desdeCodigo(String codigo) =>
       codigo == '42501' ? fueraDeLaCampania : otra;
+}
+
+/// Por qué el servidor no aceptó la confirmación de lo recibido (el código del rechazo de la cola, en
+/// contrato-sync-engine §2 «Pedido a la casa editora», backend-supabase 0216).
+enum CausaDelRechazoAlConfirmar {
+  /// `RC001`: el pedido ya no está despachado para el servidor (lo cancelaron, ya figura recibido o todavía no
+  /// salió de la casa editora).
+  yaNoEstaDespachado,
+
+  /// `RC002`: faltó contar alguna línea del pedido.
+  faltoContar,
+
+  /// `RC003`: se contó más de lo que despachó la casa editora.
+  masDeLoDespachado,
+
+  /// `RC004`: la hora de la confirmación no es creíble (futura o anterior al despacho).
+  horaNoValida,
+
+  /// `42501`: el servidor no deja confirmar este pedido o esta línea (no es suyo, ya estaba confirmado).
+  noPermitido,
+
+  /// Cualquier otro código: el servidor no lo aceptó y el teléfono no sabe decir por qué.
+  otra;
+
+  /// El código con que el servidor rechazó la confirmación (`sync_queue.code`).
+  static CausaDelRechazoAlConfirmar desdeCodigo(String codigo) => switch (codigo) {
+    'RC001' => yaNoEstaDespachado,
+    'RC002' => faltoContar,
+    'RC003' => masDeLoDespachado,
+    'RC004' => horaNoValida,
+    '42501' => noPermitido,
+    _ => otra,
+  };
 }
 
 /// Una línea de un pedido: qué producto y cuántas unidades.
@@ -113,6 +153,9 @@ final class Pedido extends Equatable {
     this.motivoRechazo,
     this.numero,
     this.rechazoAlEnviar,
+    this.rechazoAlConfirmar,
+    this.despachadoEn,
+    this.recibidoEn,
   }) : lineas = List.unmodifiable(lineas);
 
   final String id;
@@ -140,6 +183,16 @@ final class Pedido extends Equatable {
 
   /// Por qué el servidor no aceptó el alta: solo con [EstadoDelPedido.noSeEnvio].
   final CausaDelRechazoAlEnviar? rechazoAlEnviar;
+
+  /// Por qué el servidor no aceptó la confirmación de lo recibido: solo con [EstadoDelPedido.noSePudoConfirmar].
+  final CausaDelRechazoAlConfirmar? rechazoAlConfirmar;
+
+  /// Cuándo despachó la casa editora (la fecha real que baja del servidor); `null` si no se sabe.
+  final DateTime? despachadoEn;
+
+  /// Cuándo confirmó lo recibido la colportora (la hora de su teléfono, que el servidor guarda tal cual);
+  /// `null` si no se sabe.
+  final DateTime? recibidoEn;
 
   final Auditoria auditoria;
 
@@ -181,6 +234,9 @@ final class Pedido extends Equatable {
     motivoRechazo,
     numero,
     rechazoAlEnviar,
+    rechazoAlConfirmar,
+    despachadoEn,
+    recibidoEn,
     auditoria,
   ];
 }
