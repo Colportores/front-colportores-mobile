@@ -54,6 +54,7 @@ import 'generated/schema_v44.dart' as v44;
 import 'generated/schema_v45.dart' as v45;
 import 'generated/schema_v46.dart' as v46;
 import 'generated/schema_v47.dart' as v47;
+import 'generated/schema_v48.dart' as v48;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
@@ -3098,6 +3099,48 @@ void main() {
               )
               .get();
           expect(indices, hasLength(1));
+        },
+      );
+    },
+  );
+  test(
+    'dado una fila de preferencias de avisos y una cola guardadas en la versión 47, cuando migra a la 48, '
+    'no se pierde nada, nacen los cambios de avisos a la espera vacíos, no se encola nada y la tabla '
+    'acepta un cambio por clave',
+    () async {
+      // #783 («Avisos antes»): `preferencia_de_avisos_pendiente`, solo local.
+      const preferencias = v47.PreferenciaDeAvisosData(
+        id: 'col-1',
+        notifPreferences: '{"tickets":false}',
+        createdAt: 1,
+        updatedAt: 2,
+        syncVersion: 3,
+      );
+
+      await verificador.testWithDataIntegrity(
+        oldVersion: 47,
+        newVersion: 48,
+        createOld: v47.DatabaseAtV47.new,
+        createNew: v48.DatabaseAtV48.new,
+        openTestedDatabase: _abrir,
+        createItems: (batch, viejo) {
+          batch.insert(viejo.preferenciaDeAvisos, preferencias);
+        },
+        validateItems: (nuevo) async {
+          final fila = await nuevo.select(nuevo.preferenciaDeAvisos).getSingle();
+          expect(
+            (fila.id, fila.notifPreferences, fila.syncVersion),
+            ('col-1', '{"tickets":false}', 3),
+          );
+          expect(await nuevo.select(nuevo.preferenciaDeAvisosPendiente).get(), isEmpty);
+          expect(await nuevo.select(nuevo.syncQueue).get(), isEmpty);
+
+          await nuevo.customStatement(
+            'INSERT INTO preferencia_de_avisos_pendiente (clave, valor, updated_at) '
+            "VALUES ('tickets', 'false', 7)",
+          );
+          final pendiente = await nuevo.select(nuevo.preferenciaDeAvisosPendiente).getSingle();
+          expect((pendiente.clave, pendiente.valor, pendiente.updatedAt), ('tickets', 'false', 7));
         },
       );
     },

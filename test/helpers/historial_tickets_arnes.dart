@@ -32,6 +32,7 @@ ItemDelHistorial itemDePrueba(
   EstadoDelItem estado = EstadoDelItem.porValidar,
   String? ticketId,
   String? cobroId,
+  bool cobroAnulado = false,
   String? autorizacion = '004512',
   TipoDeTarjeta? tarjeta = TipoDeTarjeta.debito,
   String? motivo,
@@ -44,10 +45,11 @@ ItemDelHistorial itemDePrueba(
   depositoId: lugar == LugarDelTicket.cobroConTarjeta ? null : id,
   ticketId: lugar == LugarDelTicket.retiro ? null : (ticketId ?? 't-$id'),
   // El ticket de un cobro con tarjeta está ligado a su cobro (`cobro-<id>`); pasá `cobroId: ''` para
-  // un ticket que ya no lo está.
+  // un ticket que ya no lo está; con `cobroAnulado: true` además se sabe que ese cobro se anuló.
   cobroId: lugar == LugarDelTicket.cobroConTarjeta
       ? (cobroId == '' ? null : (cobroId ?? 'cobro-$id'))
       : null,
+  cobroAnulado: lugar == LugarDelTicket.cobroConTarjeta && cobroId == '' && cobroAnulado,
   fecha: fecha ?? hoyDelHistorial,
   montoCentavos: pesos * 100,
   lugar: lugar,

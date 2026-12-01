@@ -450,7 +450,11 @@ void main() {
           ArnesDePedidos(pedidos: PedidosFalsos([pedidoDe(estado: estado, numero: 2)])),
           'ped-1',
         );
-        expect(_t(TextosPedidos.estado(estado)), findsOneWidget, reason: estado.name);
+        expect(
+          find.textContaining(TextosPedidos.estado(estado), findRichText: true),
+          findsOneWidget,
+          reason: estado.name,
+        );
         expect(find.byKey(const Key('pedidos_boton_secundario')), findsNothing);
         expect(find.byKey(const Key('pedidos_boton_principal')), findsNothing);
       }

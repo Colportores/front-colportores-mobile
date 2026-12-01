@@ -158,8 +158,24 @@ abstract final class TextosPedidos {
     return switch (p.estado) {
       EstadoDelPedido.porAutorizar =>
         '${estado(p.estado)} · ${p.llego ? 'enviado' : 'guardado'} $cuando',
+      // 37C·02: el canvas dice «Despachado el 18/10 · 26 productos»; el teléfono no guarda cuándo despachó
+      // la casa editora, así que dice lo que sabe (mapa §2: texto).
+      EstadoDelPedido.despachado => '${estado(p.estado)} · ${productos(p.unidades)}',
+      // 37C·06: «Recibido hoy 14:40» solo cuando hay una recepción confirmada con su cantidad; la hora es la
+      // de la última actualización del pedido (mapa §2: texto).
+      EstadoDelPedido.recibido when p.unidadesRecibidas != null =>
+        '${estado(p.estado)} ${_cuandoRecibido(p.auditoria.updatedAt, ahora)}',
       _ => estado(p.estado),
     };
+  }
+
+  static String _cuandoRecibido(DateTime instante, DateTime ahora) {
+    final f = instante.toLocal();
+    final hoy = DateTime(ahora.year, ahora.month, ahora.day);
+    String dos(int n) => n.toString().padLeft(2, '0');
+    return hoy == DateTime(f.year, f.month, f.day)
+        ? 'hoy ${dos(f.hour)}:${dos(f.minute)}'
+        : 'el ${dos(f.day)}/${dos(f.month)} ${dos(f.hour)}:${dos(f.minute)}';
   }
 
   static const excedioElLimite =
@@ -204,6 +220,77 @@ abstract final class TextosPedidos {
       '× $autorizadas (pediste $pedidas)';
   static String linea(int n) => '× $n';
   static const productoSinNombre = 'Producto';
+
+  // --- 37C: confirmar lo recibido (HU-STK-009, #790) ---
+  /// 37C·01: la fila del pedido despachado dice qué hacer.
+  static const enCaminoEnLaFila = 'EN CAMINO';
+  static const teLlego = '¿Te llegó? Tocá para confirmarlo';
+
+  /// 37C·02.
+  static const avisoDespachado =
+      'Cuando te lleguen, contalos y confirmá lo que recibiste. Recién ahí se suman a tu stock.';
+  static const confirmarLoRecibido = 'Confirmar lo recibido';
+
+  /// 37C·03.
+  static const tituloRecibir = '¿Qué te llegó?';
+  static const subtituloRecibir = 'Contá los libros de la caja. Si llegó menos, bajá la cantidad.';
+  static const seSumanAlStock = 'Se suman a tu stock';
+  static const avisoNoPedido =
+      '¿Llegó algo que no pediste? No lo sumes acá: avisale a tu coordinador.';
+  static String despacharon(int despachado, int recibido) =>
+      'Despacharon $despachado${recibido < despachado ? ' · faltan ${despachado - recibido}' : ''}';
+  static String deTotal(int n, int total) => '$n de $total';
+  static String quitarRecibido(String producto) => 'Quitar uno de $producto recibido';
+  static String sumarRecibido(String producto) => 'Sumar uno de $producto recibido';
+  static String recibidoDe(String producto, int n, int despachado) =>
+      '$producto: llegaron $n de $despachado';
+
+  /// 37C·04: la deuda de lo que no llegó no se descuenta sola (decisión de Cristian, 30/11). [faltantes] son
+  /// «cuántas faltan» y «de qué» (el canvas dibuja una sola; con varias se nombran todas, mapa §2: texto).
+  static String faltante(List<({int cuantas, String producto})> faltantes, int sumadas) {
+    final partes = [for (final f in faltantes) '${f.cuantas} de ${f.producto}'];
+    final quienes = partes.length == 1
+        ? 'Falta ${partes.single}.'
+        : 'Faltan ${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}.';
+    return '$quienes Se suman $sumadas a tu stock. Tu coordinador ve la diferencia y arregla la deuda '
+        'con la casa editora.';
+  }
+
+  /// Si no llegó nada no hay qué confirmar: «después no se cambia» (mapa §2: caso límite).
+  static const nadaLlego = 'Sumá lo que llegó para poder confirmarlo. Si no llegó nada, esperá.';
+
+  /// 37C·05.
+  static const confirmarTitulo = '¿Confirmar lo recibido?';
+
+  /// El canvas manda a «Mi stock» para corregir; esa pantalla no existe todavía (#549), así que la hoja no la
+  /// nombra y dice a quién avisar (decisión del orquestador, mapa §2: coherencia entre pantallas; vuelve con
+  /// #549).
+  static String confirmarTexto(int unidades) =>
+      'Se suman ${productos(unidades)} a tu stock. Después no se cambia: si contaste mal, avisale a tu '
+      'coordinador.';
+  static const confirmar = 'Confirmar';
+  static const guardando = 'Guardando…';
+
+  /// 37C·07.
+  static const sinConexionRecibir =
+      'Sin conexión. Lo que confirmes se suma a tu stock ya y sube solo cuando vuelva.';
+
+  /// 37C·06.
+  static String sumamos(int unidades) => 'Sumamos $unidades a tu stock.';
+  static String sumamosConFalta(int unidades, List<({int cuantas, String producto})> faltantes) {
+    final partes = [for (final f in faltantes) '${f.cuantas} de ${f.producto}'];
+    final quienes = partes.length == 1
+        ? 'Falta ${partes.single}'
+        : 'Faltan ${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
+    return '${sumamos(unidades)} $quienes: tu coordinador ya lo ve.';
+  }
+
+  static const verMiStock = 'Ver mi stock';
+
+  /// El pedido que se abrió para confirmar ya no está despachado (otro teléfono o el servidor ya lo
+  /// recibieron; el canvas no lo dibuja, mapa §2: texto).
+  static const yaNoSePuedeConfirmar =
+      'Este pedido ya no está por recibir: no hace falta confirmarlo. Volvé a Mis pedidos para verlo.';
 
   // --- Mi Cuenta ---
   static const hacerUnPedido = '+ Hacer un pedido';

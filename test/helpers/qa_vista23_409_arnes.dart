@@ -190,6 +190,10 @@ Future<ArnesDetalle> llegarA409(
       await tocar409(tester, modificar409);
       await tocar409(tester, find.text('Cobranza'));
       await subirHora409(tester, 6);
+      // Con la tarjeta «DÓNDE» (vista 22) el formulario ya no entra entero: de vuelta arriba, donde está
+      // el tipo que se acaba de cambiar.
+      await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, 1000));
+      await asentarDetalle(tester);
       return a;
     case Estado409.m02Hoja:
       final a = await montar();

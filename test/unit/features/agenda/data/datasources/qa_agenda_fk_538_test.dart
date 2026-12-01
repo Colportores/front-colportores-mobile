@@ -72,7 +72,8 @@ void main() {
       );
 
       final falla = r.fold((f) => f, (_) => fail('debía rechazarse')) as FailureValidacion;
-      expect(falla.campos.keys, ['ubicacion']);
+      // La alternativa que no está en el teléfono la rechaza HU-VIS-006 (y no la declara «de baja»).
+      expect(falla.campos.keys, ['ubicacionAlternativa']);
       expect(falla.mensaje, isNot(contains('ub-fantasma')));
       expect(falla.toString(), isNot(contains('ub-fantasma')));
       expect(await todo(), antes, reason: 'ni agenda, ni nota, ni color de la casa, ni cola');
@@ -87,6 +88,7 @@ void main() {
     test('la ubicación alternativa dada de baja DESPUÉS de agendar no rompe el reintento con el '
         'mismo id: responde lo mismo que la primera vez y no escribe de nuevo', () async {
       await sembrarUbicacion(db, id: 'ub-alt');
+      await ponerAlternativaDelVinculo(db, 'ub-alt');
       final primera = await repo.agendar(conAlt('age-1', 'ub-alt'));
       expect(primera.isRight(), isTrue);
       await (db.update(
@@ -114,6 +116,7 @@ void main() {
     test('dos «Agendar» a la vez con la ubicación alternativa viva: una sola fila y una sola '
         'operación en la cola', () async {
       await sembrarUbicacion(db, id: 'ub-alt');
+      await ponerAlternativaDelVinculo(db, 'ub-alt');
       final rs = await Future.wait([
         repo.agendar(conAlt('age-1', 'ub-alt')),
         repo.agendar(conAlt('age-1', 'ub-alt')),
@@ -127,6 +130,7 @@ void main() {
       'la ubicación alternativa de OTRA casa viva sí vale: es una ubicación del teléfono',
       () async {
         await sembrarUbicacion(db, id: 'ub-otra', tipo: 'EDIFICIO');
+        await ponerAlternativaDelVinculo(db, 'ub-otra');
         final r = await repo.agendar(conAlt('age-1', 'ub-otra'));
         expect(r.isRight(), isTrue);
       },

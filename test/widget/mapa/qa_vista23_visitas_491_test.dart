@@ -62,7 +62,13 @@ void main() {
     probar491('cada fila es un botón para el lector con cuándo, qué y con quién', (tester) async {
       final semantica = tester.ensureSemantics();
       await montar491(tester, Estado491.vencida, enElMapa: false, tamano: const Size(390, 844));
-      final vencida = tester.getSemantics(find.byKey(ClavesVisitasAgendadas.fila('vencida')));
+      // El nodo es el del texto de la fila: «\$ Cobrar», si lo hay, es un botón aparte (22D·01).
+      final vencida = tester.getSemantics(
+        find.descendant(
+          of: find.byKey(ClavesVisitasAgendadas.fila('vencida')),
+          matching: find.text('Entrevista'),
+        ),
+      );
       expect(vencida, isSemantics(isButton: true, hasTapAction: true));
       expect(vencida.label, contains('Pasó la hora'));
       expect(vencida.label, contains('Entrevista'));

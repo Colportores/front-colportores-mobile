@@ -93,6 +93,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # iOS resuelve sus dependencias nativas con Swift Package Manager, el default de Flutter (#792): no
+  # hay Podfile. No volver a apagarlo (`config: enable-swift-package-manager: false`) sin leer
+  # docs/ios-deploy.md § Dependencias nativas.
+
   # El estilo, los glyphs y los sprites del mapa no se declaran acá: son assets de `colportores_mapa`
   # (lib-mapa), que la app lee como `packages/colportores_mapa/assets/mapa/…` (ver assets/mapa/NOTICE.md).
   # Los glyphs y sprites se copian al almacenamiento interno al abrir el mapa

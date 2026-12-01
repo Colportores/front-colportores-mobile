@@ -32,7 +32,7 @@ final class DriftLocalStore extends DatabaseAccessor<AppDatabase>
 
   /// Lo que la app hace con lo que bajó, **después** de que la transacción del delta se confirmó (por
   /// ejemplo, volver a calcular lo que depende de las filas nuevas). Recibe las filas del delta, tal
-  /// como las entregó el servidor. Corre fuera de la transacción: si falla, el delta ya está aplicado
+  /// como las entregó el servidor (puede ser un delta vacío: se corre en cada pull que termina). Corre fuera de la transacción: si falla, el delta ya está aplicado
   /// y el watermark avanzó, así que quien lo pasa se ocupa de no lanzar (un fallo acá no puede dejar
   /// al pull trabado). `null` en el teléfono que no lo necesita (la recuperación de un respaldo).
   final Future<void> Function(Map<String, List<Map<String, Object?>>> filas)? _despuesDeAplicar;
@@ -64,7 +64,10 @@ final class DriftLocalStore extends DatabaseAccessor<AppDatabase>
       notices: notices,
       unapplied: unapplied,
     );
-    if (rows.values.any((filas) => filas.isNotEmpty)) await _despuesDeAplicar?.call(rows);
+    // También con un delta sin filas: cada pull que termina es la ocasión de aplicar lo que quedó a la espera de
+    // una fila que ya bajó (cambios de avisos de antes de la primera sincronización, #783). Quien lo pasa
+    // tiene que ser idempotente y barato con un delta vacío.
+    await _despuesDeAplicar?.call(rows);
   }
 
   Future<void> _aplicar(
