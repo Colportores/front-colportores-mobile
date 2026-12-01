@@ -215,7 +215,22 @@ abstract final class TextosPedidos {
   /// decisión del 01/12: «No se pudo confirmar» con la causa y qué hacer; la confirmación no se descarta). El
   /// canvas no lo dibuja; un texto por código de backend-supabase 0216, todos dicen qué hacer: avisarle al
   /// coordinador (mapa §2: texto).
-  static String noSePudoConfirmar(CausaDelRechazoAlConfirmar? causa) => switch (causa) {
+  ///
+  /// Con [conBoton] (#812, el detalle ofrece «Volver a confirmar») `RC003` y `RC004` dicen cómo corregirlo y
+  /// tocar el botón, en vez de mandar al coordinador: son errores que la colportora arregla sola. `RC004` lleva
+  /// a los ajustes de fecha y hora: en Android con el botón [abrirAjustesDeFechaYHora] (decisión del 01/12, P2
+  /// del QA de #813) y en iOS, que no deja abrir esa pantalla, con la ruta en el texto ([rutaDeFechaYHora]).
+  static String noSePudoConfirmar(
+    CausaDelRechazoAlConfirmar? causa, {
+    bool conBoton = false,
+    String? rutaDeFechaYHora,
+  }) => switch (causa) {
+    CausaDelRechazoAlConfirmar.masDeLoDespachado when conBoton =>
+      'No se pudo confirmar lo recibido: contaste más de lo que despachó la casa editora. Revisá lo que '
+          'te llegó y tocá «$volverAConfirmar».',
+    CausaDelRechazoAlConfirmar.horaNoValida when conBoton =>
+      'No se pudo confirmar lo recibido: la fecha u hora de tu teléfono no coincide con las del pedido. '
+          '${_corregirLaHora(rutaDeFechaYHora)} y tocá «$volverAConfirmar».',
     CausaDelRechazoAlConfirmar.yaNoEstaDespachado =>
       'No se pudo confirmar lo recibido: para el servidor este pedido ya no está despachado (lo pueden '
           'haber cancelado o ya figura recibido). Avisale a tu coordinador.',
@@ -233,6 +248,10 @@ abstract final class TextosPedidos {
           'ya estaba confirmado). Avisale a tu coordinador.',
     _ => 'No se pudo confirmar lo recibido: el servidor no lo aceptó. Avisale a tu coordinador.',
   };
+
+  static String _corregirLaHora(String? ruta) => ruta == null
+      ? 'Corregí la fecha y la hora en los ajustes del teléfono'
+      : 'Corregí la fecha y la hora ($ruta)';
 
   static const pedidoCancelado = 'Cancelaste este pedido. Ya no le llega a tu coordinador.';
   static const cancelarPedido = 'Cancelar pedido';
@@ -264,6 +283,26 @@ abstract final class TextosPedidos {
   static const avisoDespachado =
       'Cuando te lleguen, contalos y confirmá lo que recibiste. Recién ahí se suman a tu stock.';
   static const confirmarLoRecibido = 'Confirmar lo recibido';
+
+  /// El botón del detalle cuando el servidor rechazó la confirmación por algo que ella corrige (#812,
+  /// `RC003` y `RC004`): reabre el conteo.
+  static const volverAConfirmar = 'Volver a confirmar';
+
+  /// Lleva a los ajustes de fecha y hora cuando el rechazo es por la hora del teléfono (`RC004`, #812); solo
+  /// en Android (mapa §2: texto).
+  static const abrirAjustesDeFechaYHora = 'Abrir ajustes de fecha y hora';
+  static const noPudimosAbrirAjustesDeFechaYHora =
+      'No pudimos abrir los ajustes. Abrilos desde el teléfono y corregí la fecha y la hora.';
+
+  /// El aviso de «¿Qué te llegó?» al volver a confirmar: dice qué corregir antes de tocar (#812).
+  static String avisoVolverAConfirmar(CausaDelRechazoAlConfirmar? causa) => switch (causa) {
+    CausaDelRechazoAlConfirmar.horaNoValida =>
+      'La vez anterior el servidor no aceptó la hora de tu teléfono. Antes de confirmar, revisá que la '
+          'fecha y la hora estén bien. Lo que contaste ya está guardado y no se cambia.',
+    _ =>
+      'La vez anterior contaste más de lo que despachó la casa editora en algún producto. Corregí '
+          'solo ese: lo demás ya está confirmado y no se cambia.',
+  };
 
   /// 37C·03.
   static const tituloRecibir = '¿Qué te llegó?';

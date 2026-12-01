@@ -83,6 +83,9 @@ final class AjustesRedFalsos implements AbridorAjustesSistema {
   Completer<void>? espera;
 
   @override
+  Future<bool> abrirFechaYHora() async => true;
+
+  @override
   Future<bool> abrirRed() async {
     aperturasDeRed++;
     await espera?.future;

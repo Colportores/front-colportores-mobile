@@ -44,6 +44,9 @@ final class _Ajustes implements AbridorAjustesSistema {
   }
 
   @override
+  Future<bool> abrirFechaYHora() async => true;
+
+  @override
   Future<bool> abrirRed() async {
     llamadas.add('red');
     return true;

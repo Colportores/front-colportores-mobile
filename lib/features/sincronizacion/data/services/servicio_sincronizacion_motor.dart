@@ -1,6 +1,7 @@
 import 'package:sync_engine/sync_engine.dart';
 
 import '../../domain/entities/estado_sincronizacion.dart';
+import '../../domain/repositories/confirmaciones_superadas_repository.dart';
 import '../../domain/repositories/uniones_deshechas_repository.dart';
 import '../../domain/services/servicio_sincronizacion.dart';
 
@@ -8,10 +9,15 @@ import '../../domain/services/servicio_sincronizacion.dart';
 /// sus operaciones rechazadas a lo que muestra la vista 25, y no deja que sus tipos lleguen a la
 /// pantalla.
 final class ServicioSincronizacionMotor implements ServicioSincronizacion {
-  const ServicioSincronizacionMotor(this._motor, [this._uniones = const SinUnionesDeshechas()]);
+  const ServicioSincronizacionMotor(
+    this._motor, [
+    this._uniones = const SinUnionesDeshechas(),
+    this._superadas = const SinConfirmacionesSuperadas(),
+  ]);
 
   final SyncEngine _motor;
   final UnionesDeshechasRepository _uniones;
+  final ConfirmacionesSuperadasRepository _superadas;
 
   @override
   Future<EstadoSincronizacion> estado() async => _traducir(await _motor.statusNow());
@@ -84,13 +90,16 @@ final class ServicioSincronizacionMotor implements ServicioSincronizacion {
   }
 
   /// Una unión de duplicados que el teléfono ya deshizo sigue rechazada y a la vista, pero no vuelve a
-  /// la cola: el servidor uniría lo que el teléfono separó (decisión del 10/11, #688 P1). Por eso no se
-  /// usa `requeueAllInvalid`, que reencola todo, y la cuenta que se devuelve es la de las reencoladas.
+  /// la cola: el servidor uniría lo que el teléfono separó (decisión del 10/11, #688 P1). Lo mismo una
+  /// confirmación de lo recibido que el servidor rechazó y que la colportora ya reemplazó con «Volver a
+  /// confirmar» (#812; decisión del 01/12, P1 del QA de #813): mandaría de nuevo la hora y el conteo de
+  /// antes. Por eso no se usa `requeueAllInvalid`, que reencola todo, y la cuenta que se devuelve es la de
+  /// las reencoladas.
   @override
   Future<int> reintentarFallidas({String? id}) async {
-    final deshechas = await _uniones.trabajos();
+    final noSeReintentan = {...await _uniones.trabajos(), ...await _superadas.trabajos()};
     if (id != null) {
-      if (deshechas.contains(id)) return 0;
+      if (noSeReintentan.contains(id)) return 0;
       await _motor.requeue(id);
       return 1;
     }
@@ -98,7 +107,7 @@ final class ServicioSincronizacionMotor implements ServicioSincronizacion {
     if (rechazadas == 0) return 0;
     var reencoladas = 0;
     for (final f in await _motor.failedOperations(limit: rechazadas)) {
-      if (deshechas.contains(f.jobId)) continue;
+      if (noSeReintentan.contains(f.jobId)) continue;
       await _motor.requeue(f.jobId);
       reencoladas++;
     }

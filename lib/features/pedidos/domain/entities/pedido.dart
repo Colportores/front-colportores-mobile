@@ -86,6 +86,12 @@ enum CausaDelRechazoAlConfirmar {
   /// Cualquier otro código: el servidor no lo aceptó y el teléfono no sabe decir por qué.
   otra;
 
+  /// La colportora lo puede corregir sola y confirmar de nuevo (#812): contó de más (`RC003`) o la hora de su
+  /// teléfono no era creíble (`RC004`). `RC003` lo levanta el servidor sobre la **línea** (y el pedido, que sube
+  /// después, vuelve `RC002` porque la línea quedó sin contar): el teléfono lo lee de la línea. Con el resto (el pedido ya no está despachado, faltó contar, el
+  /// servidor no lo deja, un código que no se conoce) la sale por su coordinador: no hay nada que ella corrija.
+  bool get laColportoraLoPuedeCorregir => this == masDeLoDespachado || this == horaNoValida;
+
   /// El código con que el servidor rechazó la confirmación (`sync_queue.code`).
   static CausaDelRechazoAlConfirmar desdeCodigo(String codigo) => switch (codigo) {
     'RC001' => yaNoEstaDespachado,
@@ -106,6 +112,7 @@ final class LineaDelPedido extends Equatable {
     this.cantidadAutorizada,
     this.precioUnitarioCentavos,
     this.cantidadRecibida,
+    this.cantidadFirme = false,
   });
 
   final String id;
@@ -123,6 +130,12 @@ final class LineaDelPedido extends Equatable {
   /// Lo que la colportora confirmó haber recibido (37C); `null` mientras el pedido no se recibió.
   final int? cantidadRecibida;
 
+  /// El servidor ya aceptó lo contado de esta línea y **después no se cambia** (backend-supabase 0216: una
+  /// línea confirmada con otra cantidad vuelve `42501`). Solo se marca en un pedido «No se pudo confirmar»
+  /// (#812): al volver a confirmar, estas líneas quedan como están y solo se cuentan las que el servidor
+  /// rechazó. Se deriva de la cola al leer, nunca se guarda ni viaja.
+  final bool cantidadFirme;
+
   /// Lo que vale la línea para quien la mira: lo autorizado si el coordinador la redujo. Es también lo que la
   /// casa editora despachó: «Despacharon 4» (37C·03).
   int get cantidadVigente => cantidadAutorizada ?? cantidad;
@@ -135,6 +148,7 @@ final class LineaDelPedido extends Equatable {
     cantidadAutorizada,
     precioUnitarioCentavos,
     cantidadRecibida,
+    cantidadFirme,
   ];
 }
 
@@ -204,6 +218,24 @@ final class Pedido extends Equatable {
 
   /// El pedido llegó al servidor (le puso número).
   bool get llego => numero != null;
+
+  /// La colportora puede confirmar lo recibido de este pedido: está despachado, o el servidor rechazó su
+  /// confirmación por algo que ella puede corregir y entonces la repite (#812).
+  bool get sePuedeConfirmar => estado.sePuedeConfirmarLoRecibido || sePuedeVolverAConfirmar;
+
+  /// El servidor rechazó la confirmación por algo que la colportora puede corregir (`RC003` o `RC004`):
+  /// «Volver a confirmar» reabre el conteo y encola una confirmación nueva, sin descartar la rechazada.
+  ///
+  /// El servidor no deja cambiar una línea ya confirmada, así que con `RC004` (la hora) las cantidades quedan
+  /// como estaban y solo se vuelve a mandar la hora; con `RC003` solo se corrigen las líneas que el servidor
+  /// rechazó ([LineaDelPedido.cantidadFirme] `false`), y tiene que haber alguna.
+  bool get sePuedeVolverAConfirmar =>
+      estado == EstadoDelPedido.noSePudoConfirmar &&
+      switch (rechazoAlConfirmar) {
+        CausaDelRechazoAlConfirmar.horaNoValida => true,
+        CausaDelRechazoAlConfirmar.masDeLoDespachado => lineas.any((l) => !l.cantidadFirme),
+        _ => false,
+      };
 
   /// Cuántas unidades se confirmaron como recibidas (37C·06); `null` si ninguna línea trae lo recibido.
   int? get unidadesRecibidas {

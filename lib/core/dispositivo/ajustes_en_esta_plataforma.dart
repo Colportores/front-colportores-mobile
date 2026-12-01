@@ -29,4 +29,8 @@ abstract final class RutasDeAjustesEnIos {
   /// orquestador, 30/11, P1 del pendiente de #789). Sirve para ver las calles del mapa sin descargarlo
   /// (vista 06, sin conexión).
   static const datosMoviles = 'Abrí Ajustes › Celular (o Datos móviles)';
+
+  /// La hora del teléfono, cuando el servidor no acepta la confirmación de lo recibido por una hora que no
+  /// es creíble (`RC004`, #812). Sin ese ajuste en automático, una hora mal vuelve a ser rechazada.
+  static const fechaYHora = 'Abrí Ajustes › General › Fecha y hora';
 }
