@@ -43,15 +43,8 @@ void main() {
   }, GuardiaDeErrores.alErrorDeZona);
 }
 
-/// Las pestañas de Inicio, en el orden de la barra (`PestanaInicio`), con el nombre de su captura.
-const _pestanas = [
-  ('hoy', '04-hoy'),
-  ('mapa', '05-mapa'),
-  ('lista', '06-lista'),
-  ('agenda', '07-agenda'),
-  ('ventas', '08-ventas'),
-  ('cuenta', '09-cuenta'),
-];
+/// Las pestañas de Inicio, en el orden de la barra (`PestanaInicio`); su captura se llama como ellas.
+const _pestanas = ['hoy', 'mapa', 'lista', 'agenda', 'ventas', 'cuenta'];
 
 class _Recorrido {
   late final Directory _carpeta;
@@ -65,30 +58,52 @@ class _Recorrido {
       _carpeta.createSync(recursive: true);
 
       await _esperarPrimerCuadro();
-      await _capturar('01-arranque');
+      await _capturar('arranque');
 
       await _esperar(_hay(const Key('login_email')), 'la pantalla de inicio de sesión');
-      await _capturar('02-inicio-de-sesion');
+      await _capturar('inicio-de-sesion');
 
       await _escribir(const Key('login_email'), 'demo@colportores.app');
       await _escribir(const Key('login_password'), 'demo1234');
-      await _capturar('03-datos-cargados');
+      await _capturar('datos-cargados');
 
       await _tocar(const Key('login_enviar'));
+      // Con un teléfono sin respaldo la app ofrece primero «Buscá tu respaldo» (HU-SYNC-006, vista 34):
+      // se muestra y se sigue con «Empezar sin recuperar», que es lo que hace quien usa la app por
+      // primera vez.
+      final inicio = _hay(const Key('inicio_principal'));
+      final recuperar = _hay(const Key('recuperacion_pagina'));
       await _esperar(
-        _hay(const Key('inicio_principal')),
-        'Inicio (después de iniciar sesión y preparar la base cifrada)',
+        () => inicio() || recuperar(),
+        'Inicio o el asistente de recuperación (después de iniciar sesión y preparar la base cifrada)',
         tope: const Duration(minutes: 3),
       );
+      if (!inicio()) {
+        await _pausa(const Duration(seconds: 2));
+        await _capturar('buscar-respaldo');
+        await _tocar(const Key('recuperacion_cta2'));
+        await _esperar(
+          _hay(const Key('recuperacion_hoja_confirmar')),
+          'la hoja «¿Empezar sin recuperar?»',
+        );
+        await _pausa(const Duration(seconds: 1));
+        await _capturar('empezar-sin-recuperar');
+        await _tocar(const Key('recuperacion_hoja_confirmar'));
+        await _esperar(
+          inicio,
+          'Inicio (después de «Empezar sin recuperar»)',
+          tope: const Duration(minutes: 2),
+        );
+      }
       // Inicio termina de armarse (la lista, el aviso, el mapa de fondo).
       await _pausa(const Duration(seconds: 3));
 
-      for (final (pestana, captura) in _pestanas) {
+      for (final pestana in _pestanas) {
         if (pestana != 'hoy') {
           await _tocar(Key('inicio_pestana_$pestana'));
           await _pausa(const Duration(seconds: 3));
         }
-        await _capturar(captura);
+        await _capturar(pestana);
       }
 
       File('${_carpeta.path}/fin').writeAsStringSync('ok');
@@ -103,7 +118,8 @@ class _Recorrido {
   Future<void> _capturar(String nombre) async {
     _paso++;
     await _pausa(const Duration(milliseconds: 600));
-    File('${_carpeta.path}/paso').writeAsStringSync('$_paso|$nombre');
+    final numerado = '${_paso.toString().padLeft(2, '0')}-$nombre';
+    File('${_carpeta.path}/paso').writeAsStringSync('$_paso|$numerado');
     final ack = File('${_carpeta.path}/ack');
     await _esperar(
       () => ack.existsSync() && ack.readAsStringSync().trim() == '$_paso',
