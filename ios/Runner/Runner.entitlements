@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Push remotas (HU-NOT-003, firebase_messaging por APNs). `development` es el valor del archivo;
+	     al exportar para TestFlight o App Store, Xcode firma con `production` según el perfil.
+	     Es la única capacidad con entitlement: el Keychain (flutter_secure_storage) se usa sin grupo
+	     compartido, así que no hace falta `keychain-access-groups`; los modos de fondo van en
+	     Info.plist (UIBackgroundModes) y no llevan entitlement. Ver docs/ios-deploy.md. -->
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

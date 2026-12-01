@@ -8,8 +8,9 @@ name: Production
 #      (feat → minor, fix/perf → patch, `!`/BREAKING CHANGE → major; chore/docs/ci/test/refactor/build/style no suben versión).
 #   2. Cuando Cristian mergea ese Release PR, el push siguiente crea el tag `vX.Y.Z` y el GitHub Release (notas en español
 #      desde los commits) y, en la misma corrida, despliega ese tag:
-#        android  AAB firmado + APK universal (android-build.yml, environment production, versionCode = número de corrida
-#                 de ESTE workflow: monotónico, Play rechaza uno repetido).
+#        android  AAB firmado + APK universal (android-build.yml, environment production, versionCode = VERSION_CODE_BASE
+#                 (variable del repo, por defecto 100) + número de corrida de ESTE workflow: monotónico y siempre mayor
+#                 que el 1 de la primera versión subida a mano; Play rechaza uno repetido. Ver scripts/version_code.sh).
 #        play     sube el AAB a Google Play, pista PLAY_TRACK (hoy internal) y estado PLAY_RELEASE_STATUS (hoy draft).
 #        release  adjunta el AAB, el APK y SHA256SUMS.txt al GitHub Release.
 #        ios      dispara ios-release.yml (TestFlight, #780) con el mismo tag y número de build, si ese workflow existe.
@@ -23,6 +24,7 @@ name: Production
 #
 # Environment `production` (revisores requeridos: cada job que lo usa espera aprobación; rama permitida: production).
 # Si falta algo, el job falla al principio con un mensaje que dice qué falta y dónde cargarlo. Tabla en docs/releases.md.
+#   Variable de REPOSITORIO (no del environment): VERSION_CODE_BASE (opcional, entero positivo; por defecto 100).
 #   Variables: APP_ENV=production, PRODUCTION_SUPABASE_URL, PRODUCTION_SUPABASE_ANON_KEY, PLAY_PACKAGE_NAME,
 #              PLAY_TRACK (internal | alpha | beta | production; por defecto internal),
 #              PLAY_RELEASE_STATUS (draft | completed; por defecto draft) (+ opcionales de android-build.yml).
@@ -104,6 +106,12 @@ jobs:
       dry_run: ${{ steps.decidir.outputs.dry_run }}
       ios: ${{ steps.decidir.outputs.ios }}
     steps:
+      # El script del número de build se toma del commit del workflow (la rama production), no del tag: un tag viejo
+      # puede no tenerlo. Es solo para calcular el número; el checkout del tag viene después.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
       - name: Decidir
         id: decidir
         env:
@@ -114,7 +122,9 @@ jobs:
           TAG_MANUAL: ${{ inputs.tag }}
           DRY_RUN: ${{ inputs.dry_run }}
           IOS: ${{ inputs.ios }}
-          NUMERO: ${{ github.run_number }}
+          CORRIDA: ${{ github.run_number }}
+          # Variable de REPOSITORIO (este job no tiene environment, así que no lee las del environment production).
+          VERSION_CODE_BASE: ${{ vars.VERSION_CODE_BASE }}
         run: |
           desplegar=false; tag=""; dry=false; ios=true
           if [ "$EVENTO" = push ]; then
@@ -133,6 +143,16 @@ jobs:
               exit 1
             fi
             desplegar=true; tag="$TAG_MANUAL"; dry="$DRY_RUN"; ios="$IOS"
+          fi
+          # Número de build = VERSION_CODE_BASE (por defecto 100) + número de corrida: siempre mayor que el versionCode 1
+          # que se subió a mano a Play, y monotónico. Solo se calcula si se va a desplegar: una variable mal puesta no
+          # tiene que frenar la corrida que solo abre el Release PR.
+          NUMERO=""
+          if [ "$desplegar" = true ]; then
+            if ! NUMERO=$(bash scripts/version_code.sh "$VERSION_CODE_BASE" "$CORRIDA" 2>&1); then
+              echo "::error title=Production::${NUMERO}"
+              exit 1
+            fi
           fi
           {
             echo "desplegar=${desplegar}"

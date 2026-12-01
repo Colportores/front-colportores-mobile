@@ -42,6 +42,13 @@ ios/Runner/GeneratedPluginRegistrant.*
 **/ios/**/xcuserdata/
 **/ios/**/*.moved-aside
 **/ios/**/DerivedData/
+# Firebase de iOS: lo arma el workflow desde un secreto del environment, por entorno (docs/ios-deploy.md).
+ios/Runner/GoogleService-Info.plist
+# Firma: nada de esto se versiona.
+*.p8
+*.p12
+*.mobileprovision
+*.cer
 
 # --- Supabase (README § Desarrollo): .env.json lleva SUPABASE_URL/SUPABASE_ANON_KEY (gitignored por .env.*); el .example sí se versiona ---
 !.env.json.example

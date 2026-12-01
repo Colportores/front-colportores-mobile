@@ -247,10 +247,33 @@ abstract interface class PuertoVistaMapa {
   Future<void> moverCamara(CamaraMapa camara);
 }
 
+/// En qué está la vista nativa con lo que tiene que dibujar (#780). La vista lo avisa por
+/// [EventosVistaMapa.carga]; el plazo y lo que se le dice al colportor los lleva `MapaBase`. Una
+/// vista que nunca avisa nada (la falsa de los tests) se da por lista.
+enum CargaVistaMapa {
+  /// Prepara lo que necesita para dibujar (MapLibre: copia los glyphs y sprites y lee el estilo).
+  preparando,
+
+  /// No pudo prepararlo: no hay nada que dibujar hasta que se reintente.
+  falloAlPreparar,
+
+  /// Le pasó el estilo al mapa nativo y espera a que avise que lo cargó. Si no carga, el mapa
+  /// nativo no avisa nada (`maplibre_gl` no trae ese aviso en iOS): por eso tiene plazo.
+  dibujando,
+
+  /// El estilo cargó: el mapa se ve.
+  lista,
+}
+
 /// Lo que la vista nativa le avisa a `MapaBase`.
 abstract interface class EventosVistaMapa {
   /// La vista existe y se le puede hablar por [puerto].
   void listo(PuertoVistaMapa puerto);
+
+  /// En qué está la carga de la vista. [reintentar] es lo que la vista sabe hacer para probar de
+  /// nuevo (preparar otra vez, o armar otro mapa nativo): `MapaBase` lo llama cuando el colportor
+  /// toca «Reintentar». Se puede avisar en cualquier momento, también mientras la vista se arma.
+  void carga(CargaVistaMapa estado, {required VoidCallback reintentar});
 
   /// La cámara cambió (por un gesto, o porque `MapaBase` la movió).
   void camaraMovida(CamaraMapa camara);
