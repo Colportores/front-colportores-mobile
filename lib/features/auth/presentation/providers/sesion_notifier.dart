@@ -597,7 +597,7 @@ class SesionNotifier extends _$SesionNotifier {
   /// deduplica por `client_op_id`). Si no hay motor armado no hay nada que esperar, y mirarlo no
   /// lo arma. Nunca frena el cierre: cualquier falla del ciclo va al log.
   Future<void> _esperarSyncActivo() async {
-    if (!ref.exists(motorSyncProvider)) return;
+    if (!ref.read(motorSyncProvider.exists)) return;
     try {
       await ref.read(motorSyncProvider)?.settled.timeout(_esperaSyncActivo);
     } on TimeoutException {

@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Fija las herramientas de iOS del runner (#780, revisión de #782): el Xcode con el que se compila y el
-# CocoaPods con el que se generó ios/Podfile.lock. Lo corren ios-build.yml e ios-release.yml antes de
-# compilar, para que el día que GitHub actualice la imagen de macOS no cambien solos ni el SDK del
-# binario que va a App Store ni la línea `COCOAPODS:` del lock (que haría fallar «pod install limpio»
-# en PRs que no tocan iOS).
+# Fija el Xcode del runner (#780, revisión de #782): el Xcode con el que se compila, y por lo tanto el
+# SDK de iOS del binario. Lo corren ios-build.yml e ios-release.yml antes de compilar, para que el día
+# que GitHub actualice la imagen de macOS no cambie solo el SDK del binario que va a App Store.
 #
 #   XCODE_VERSION   la versión de Xcode a usar (por ejemplo 26.6). La imagen trae varias en
-#                   /Applications/Xcode_<versión>.app. Se sube a propósito, en un PR, junto con lo que
-#                   haga falta regenerar.
-# La versión de CocoaPods no se escribe acá: es la de ios/Podfile.lock, que es quien manda.
+#                   /Applications/Xcode_<versión>.app. Se sube a propósito, en un PR.
+#
+# Desde #792 las dependencias nativas van por Swift Package Manager, que viene con Xcode: ya no hay
+# CocoaPods que fijar (docs/ios-deploy.md § Dependencias nativas).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -21,19 +20,4 @@ if [ ! -d "$app" ]; then
 fi
 sudo xcode-select -s "${app}/Contents/Developer"
 xcodebuild -version
-
-quiere=$(sed -n 's/^COCOAPODS: //p' ios/Podfile.lock)
-[ -n "$quiere" ] || { echo "::error title=iOS::ios/Podfile.lock no dice con qué CocoaPods se generó (línea COCOAPODS:)."; exit 1; }
-tiene=$(pod --version 2>/dev/null || echo ninguno)
-if [ "$tiene" != "$quiere" ]; then
-  echo "::warning title=iOS::el runner trae CocoaPods ${tiene} y ios/Podfile.lock se generó con ${quiere}: se instala ${quiere}."
-  gem install cocoapods -v "$quiere" --no-document
-  # `pod` usa la versión más nueva instalada: se saca la que no es.
-  [ "$tiene" = ninguno ] || gem uninstall cocoapods -v "$tiene" --executables --ignore-dependencies || true
-  tiene=$(pod --version 2>/dev/null || echo ninguno)
-fi
-if [ "$tiene" != "$quiere" ]; then
-  echo "::error title=iOS::no se pudo dejar CocoaPods en ${quiere} (quedó ${tiene}). O se regenera ios/Podfile.lock con la versión del runner (artefacto «ios-generado» de ios-build.yml) o se revisa scripts/ios/fijar_herramientas.sh."
-  exit 1
-fi
-echo "Xcode ${XCODE_VERSION} · CocoaPods ${tiene}"
+echo "Xcode ${XCODE_VERSION} · Swift Package Manager $(swift package --version 2>/dev/null | head -1 || echo '?')"

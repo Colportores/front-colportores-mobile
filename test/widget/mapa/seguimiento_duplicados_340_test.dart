@@ -908,11 +908,12 @@ void main() {
       await _asentar(tester);
 
       expect(_avisoRojo, findsNothing);
-      expect(
-        datos.uniones.map((u) => u.conservadaId),
-        ['ub-a', 'ub-c', 'ub-a', 'ub-c'],
-        reason: 'los dos intentos que fallaron y los dos reintentos',
-      );
+      expect(datos.uniones.map((u) => u.conservadaId), [
+        'ub-a',
+        'ub-c',
+        'ub-a',
+        'ub-c',
+      ], reason: 'los dos intentos que fallaron y los dos reintentos');
       expect(tester.takeException(), isNull);
     });
 

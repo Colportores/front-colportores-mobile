@@ -203,142 +203,139 @@ void main() {
     }
   });
 
-  group(
-    'el detalle de una venta (C·04): «Colección de N libros · total» y una fila «Libro» por renglón',
-    () {
-      for (final tamano in const [t360x640, t412x915]) {
-        for (final escala in const [1.0, 2.0]) {
-          testWidgets(
-            'dado una venta de tres renglones (16 libros) a ${tamano.width.toInt()}×${tamano.height.toInt()} '
-            'con letra ×$escala, se lee entera, en orden y sin desbordar',
-            (tester) async {
-              await cargarFuentes205(tester);
-              await montarHoja446(tester, eventos: [_libros16], tamano: tamano, escala: escala);
-              await tocarFila446(tester, 'ven-16');
-              await capturar446(tester, 'detalle16_${sufijo446(tamano, escala)}');
+  group('el detalle de una venta (C·04): «Colección de N libros · total» y una fila «Libro» por renglón', () {
+    for (final tamano in const [t360x640, t412x915]) {
+      for (final escala in const [1.0, 2.0]) {
+        testWidgets(
+          'dado una venta de tres renglones (16 libros) a ${tamano.width.toInt()}×${tamano.height.toInt()} '
+          'con letra ×$escala, se lee entera, en orden y sin desbordar',
+          (tester) async {
+            await cargarFuentes205(tester);
+            await montarHoja446(tester, eventos: [_libros16], tamano: tamano, escala: escala);
+            await tocarFila446(tester, 'ven-16');
+            await capturar446(tester, 'detalle16_${sufijo446(tamano, escala)}');
 
-              expect(tester.takeException(), isNull);
-              expect(find.text('Colección de 16 libros'), findsOneWidget);
-              expect(find.text('Libro'), findsNWidgets(3));
-              expect(find.text('Salud y Hogar × 3'), findsOneWidget);
-              expect(find.text('Nuestros Hijos'), findsOneWidget);
-              expect(
-                find.descendant(
-                  of: find.byKey(ClavesDetalleDeVisita.hoja),
-                  matching: find.text('El Gran Conflicto de los Siglos: edición ilustrada 😀 × 12'),
-                ),
-                findsOneWidget,
-              );
-              expect(find.text('Total'), findsNothing);
-              // El orden de arriba abajo: colección, los tres libros, pagado, saldo.
-              final y = <String, double>{};
-              for (final t in ['Colección de 16 libros', 'Pagado', 'Saldo']) {
-                y[t] = tester.getTopLeft(find.text(t)).dy;
-              }
-              final libros = tester.widgetList<Text>(find.text('Libro')).length;
-              expect(libros, 3);
-              expect(
-                y['Colección de 16 libros']!,
-                lessThan(tester.getTopLeft(find.text('Libro').first).dy),
-              );
-              expect(tester.getTopLeft(find.text('Libro').last).dy, lessThan(y['Pagado']!));
-              expect(y['Pagado']!, lessThan(y['Saldo']!));
-              // El total de la venta va en la fila de la colección: entre ella y el primer «Libro».
-              final total = find.descendant(
+            expect(tester.takeException(), isNull);
+            expect(find.text('Colección de 16 libros'), findsOneWidget);
+            expect(find.text('Libro'), findsNWidgets(3));
+            expect(find.text('Salud y Hogar × 3'), findsOneWidget);
+            expect(find.text('Nuestros Hijos'), findsOneWidget);
+            expect(
+              find.descendant(
                 of: find.byKey(ClavesDetalleDeVisita.hoja),
-                matching: find.text(FormatoBajaPersona.monto(1234500)),
-              );
-              expect(total, findsOneWidget);
-              final yTotal = tester.getTopLeft(total).dy;
-              expect(yTotal, greaterThanOrEqualTo(y['Colección de 16 libros']! - 1));
-              expect(yTotal, lessThan(tester.getTopLeft(find.text('Libro').first).dy));
-              // «Ver la venta» y «Cerrar» siguen al alcance.
-              await tester.ensureVisible(find.byKey(ClavesDetalleDeVisita.cerrar));
-              await tester.ensureVisible(find.byKey(ClavesDetalleDeVisita.verLaVenta));
-              expect(tester.takeException(), isNull);
-            },
-          );
-
-          testWidgets(
-            'dado el detalle de la venta de 16 libros a ${tamano.width.toInt()}×${tamano.height.toInt()} con '
-            'letra ×$escala, cumple las guías de toque, de etiqueta',
-            (tester) async {
-              final semantica = tester.ensureSemantics();
-              await montarHoja446(tester, eventos: [_libros16], tamano: tamano, escala: escala);
-              await tocarFila446(tester, 'ven-16');
-
-              await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-              await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-              await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-              semantica.dispose();
-            },
-          );
-        }
+                matching: find.text('El Gran Conflicto de los Siglos: edición ilustrada 😀 × 12'),
+              ),
+              findsOneWidget,
+            );
+            expect(find.text('Total'), findsNothing);
+            // El orden de arriba abajo: colección, los tres libros, pagado, saldo.
+            final y = <String, double>{};
+            for (final t in ['Colección de 16 libros', 'Pagado', 'Saldo']) {
+              y[t] = tester.getTopLeft(find.text(t)).dy;
+            }
+            final libros = tester.widgetList<Text>(find.text('Libro')).length;
+            expect(libros, 3);
+            expect(
+              y['Colección de 16 libros']!,
+              lessThan(tester.getTopLeft(find.text('Libro').first).dy),
+            );
+            expect(tester.getTopLeft(find.text('Libro').last).dy, lessThan(y['Pagado']!));
+            expect(y['Pagado']!, lessThan(y['Saldo']!));
+            // El total de la venta va en la fila de la colección: entre ella y el primer «Libro».
+            final total = find.descendant(
+              of: find.byKey(ClavesDetalleDeVisita.hoja),
+              matching: find.text(FormatoBajaPersona.monto(1234500)),
+            );
+            expect(total, findsOneWidget);
+            final yTotal = tester.getTopLeft(total).dy;
+            expect(yTotal, greaterThanOrEqualTo(y['Colección de 16 libros']! - 1));
+            expect(yTotal, lessThan(tester.getTopLeft(find.text('Libro').first).dy));
+            // «Ver la venta» y «Cerrar» siguen al alcance.
+            await tester.ensureVisible(find.byKey(ClavesDetalleDeVisita.cerrar));
+            await tester.ensureVisible(find.byKey(ClavesDetalleDeVisita.verLaVenta));
+            expect(tester.takeException(), isNull);
+          },
+        );
 
         testWidgets(
-          'dado el detalle de la venta de 16 libros a ${tamano.width.toInt()}×${tamano.height.toInt()}, '
-          'el texto cumple el contraste',
+          'dado el detalle de la venta de 16 libros a ${tamano.width.toInt()}×${tamano.height.toInt()} con '
+          'letra ×$escala, cumple las guías de toque, de etiqueta',
           (tester) async {
             final semantica = tester.ensureSemantics();
-            await montarHoja446(tester, eventos: [_libros16], tamano: tamano);
+            await montarHoja446(tester, eventos: [_libros16], tamano: tamano, escala: escala);
             await tocarFila446(tester, 'ven-16');
-            await tester.pump(const Duration(milliseconds: 400));
 
-            await expectLater(tester, meetsGuideline(textContrastGuideline));
+            await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
             semantica.dispose();
           },
         );
       }
 
-      testWidgets('dado un solo libro de un ejemplar, dice «libro» en singular y sin « × 1»', (
-        tester,
-      ) async {
-        await montarHoja446(tester);
-        await tocarFila446(tester, 'ven-1');
-
-        expect(find.text('Colección de 1 libro'), findsOneWidget);
-        expect(find.text('Salud y Hogar'), findsWidgets);
-        expect(find.text('Salud y Hogar × 1'), findsNothing);
-        expect(find.text('Colección de 1 libros'), findsNothing);
-      });
-
       testWidgets(
-        'dado el detalle de un cobro, no se muestra «Colección» (el detalle de la venta es de la venta)',
+        'dado el detalle de la venta de 16 libros a ${tamano.width.toInt()}×${tamano.height.toInt()}, '
+        'el texto cumple el contraste',
         (tester) async {
-          // Un cobro sin destino no abre detalle: la fila no responde al toque.
-          await montarHoja446(tester);
-          await tester.ensureVisible(fila('cob-1'));
-          await tester.tap(fila('cob-1'));
-          await asentar446(tester);
+          final semantica = tester.ensureSemantics();
+          await montarHoja446(tester, eventos: [_libros16], tamano: tamano);
+          await tocarFila446(tester, 'ven-16');
+          await tester.pump(const Duration(milliseconds: 400));
 
-          expect(find.byKey(ClavesDetalleDeVisita.hoja), findsNothing);
-          // La fila de la venta dice «Colección de 1 libro · Pedro» (C·03, QA ronda 3); el cobro no
-          // abrió ningún detalle con su propia «Colección».
-          expect(find.textContaining('Colección'), findsOneWidget);
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          semantica.dispose();
         },
       );
+    }
 
-      testWidgets('dado una venta sin renglones, el detalle no dice «Colección de 0 libros»', (
+    testWidgets('dado un solo libro de un ejemplar, dice «libro» en singular y sin « × 1»', (
+      tester,
+    ) async {
+      await montarHoja446(tester);
+      await tocarFila446(tester, 'ven-1');
+
+      expect(find.text('Colección de 1 libro'), findsOneWidget);
+      expect(find.text('Salud y Hogar'), findsWidgets);
+      expect(find.text('Salud y Hogar × 1'), findsNothing);
+      expect(find.text('Colección de 1 libros'), findsNothing);
+    });
+
+    testWidgets(
+      'dado el detalle de un cobro, no se muestra «Colección» (el detalle de la venta es de la venta)',
+      (tester) async {
+        // Un cobro sin destino no abre detalle: la fila no responde al toque.
+        await montarHoja446(tester);
+        await tester.ensureVisible(fila('cob-1'));
+        await tester.tap(fila('cob-1'));
+        await asentar446(tester);
+
+        expect(find.byKey(ClavesDetalleDeVisita.hoja), findsNothing);
+        // La fila de la venta dice «Colección de 1 libro · Pedro» (C·03, QA ronda 3); el cobro no
+        // abrió ningún detalle con su propia «Colección».
+        expect(find.textContaining('Colección'), findsOneWidget);
+      },
+    );
+
+    testWidgets('dado una venta sin renglones, el detalle no dice «Colección de 0 libros»', (
+      tester,
+    ) async {
+      await montarHoja446(
         tester,
-      ) async {
-        await montarHoja446(
-          tester,
-          eventos: [
-            VentaDeLaCasa(
-              id: 'v-raro',
-              fecha: fecha446(10, 20, 10),
-              numeroTalonario: '0001',
-              montoCentavos: 5000,
-              pagadoCentavos: 0,
-              lineas: const [],
-            ),
-          ],
-        );
-        await tocarFila446(tester, 'v-raro');
+        eventos: [
+          VentaDeLaCasa(
+            id: 'v-raro',
+            fecha: fecha446(10, 20, 10),
+            numeroTalonario: '0001',
+            montoCentavos: 5000,
+            pagadoCentavos: 0,
+            lineas: const [],
+          ),
+        ],
+      );
+      await tocarFila446(tester, 'v-raro');
 
-        // La fila de la lista dice «Venta» a secas; el detalle no debería contradecirla con «0 libros».
-        expect(find.textContaining('0 libros'), findsNothing);
-      });
-    },
-  );
+      // La fila de la lista dice «Venta» a secas; el detalle no debería contradecirla con «0 libros».
+      expect(find.textContaining('0 libros'), findsNothing);
+    });
+  });
 }

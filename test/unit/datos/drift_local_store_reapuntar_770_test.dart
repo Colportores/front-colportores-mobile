@@ -110,11 +110,10 @@ void main() {
       await store.reapuntar('espacio_persona', de: 'ep-x', a: 'ep-y');
 
       expect(await vinculosNombrados(), {'vis-1': 'ep-y', 'ag-1': 'ep-y', 'ven-1': 'ep-y'});
-      expect(
-        await idsDeVinculos(),
-        {'ep-x', 'ep-y'},
-        reason: 'el de A ya estaba en el teléfono: no se pisa ni se borra ninguno',
-      );
+      expect(await idsDeVinculos(), {
+        'ep-x',
+        'ep-y',
+      }, reason: 'el de A ya estaba en el teléfono: no se pisa ni se borra ninguno');
       expect(await db.select(db.visitas).get(), hasLength(1));
       expect(await db.select(db.agendas).get(), hasLength(1));
       expect(await db.select(db.ventas).get(), hasLength(1));

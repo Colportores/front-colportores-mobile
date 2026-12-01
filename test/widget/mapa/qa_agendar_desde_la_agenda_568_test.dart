@@ -305,21 +305,19 @@ void main() {
     for (final tam in tamanos) {
       // skip: QA #568 — el título «Elegí la casa de la visita» de la barra se corta con puntos
       // suspensivos a ×2 («Elegí la casa de l…»).
-      probar568(
-        'el título del selector se lee entero a ${tam.width.toInt()} dp con texto ×2',
-        (tester) async {
-          await montar568(tester, tamano: tam, escala: 2);
-          await _tocarAgendar(tester);
+      probar568('el título del selector se lee entero a ${tam.width.toInt()} dp con texto ×2', (
+        tester,
+      ) async {
+        await montar568(tester, tamano: tam, escala: 2);
+        await _tocarAgendar(tester);
 
-          final titulo = find.text(TextosElegirCasaParaAgendar.titulo);
-          expect(titulo, findsOneWidget);
-          final render = tester.renderObject<RenderParagraph>(
-            find.descendant(of: titulo, matching: find.byType(RichText)).first,
-          );
-          expect(render.didExceedMaxLines, isFalse, reason: 'el título quedó cortado con «…»');
-        },
-        skip: !verHallazgos,
-      );
+        final titulo = find.text(TextosElegirCasaParaAgendar.titulo);
+        expect(titulo, findsOneWidget);
+        final render = tester.renderObject<RenderParagraph>(
+          find.descendant(of: titulo, matching: find.byType(RichText)).first,
+        );
+        expect(render.didExceedMaxLines, isFalse, reason: 'el título quedó cortado con «…»');
+      }, skip: !verHallazgos);
     }
   });
 

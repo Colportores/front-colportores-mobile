@@ -37,7 +37,7 @@ void main() {
     WidgetsFlutterBinding.ensureInitialized();
     GuardiaDeErrores.instalar();
     EquatableConfig.stringify = false;
-    // ignore: riverpod_lint_plugin/missing_provider_scope
+    // ignore: riverpod_lint/missing_provider_scope
     runApp(
       ArranqueDeLaApp(
         preparar: () => prepararLaApp(seguridadDispositivo: SeguridadDispositivoFija()),

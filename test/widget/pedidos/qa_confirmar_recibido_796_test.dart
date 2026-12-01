@@ -215,22 +215,21 @@ void main() {
       },
     );
 
-    _prueba(
-      'sin conexión se confirma igual: avisa que sube cuando vuelva y no muestra error',
-      (tester, m) async {
-        expect(
-          _t('Sin conexión. Lo que confirmes se suma a tu stock ya y sube solo cuando vuelva.'),
-          findsOneWidget,
-        );
-        await _abrirLaHoja(tester);
-        await _confirmarEnLaHoja(tester);
+    _prueba('sin conexión se confirma igual: avisa que sube cuando vuelva y no muestra error', (
+      tester,
+      m,
+    ) async {
+      expect(
+        _t('Sin conexión. Lo que confirmes se suma a tu stock ya y sube solo cuando vuelva.'),
+        findsOneWidget,
+      );
+      await _abrirLaHoja(tester);
+      await _confirmarEnLaHoja(tester);
 
-        expect(_t('Sumamos 26 a tu stock.'), findsOneWidget);
-        expect(find.textContaining('No pudimos'), findsNothing);
-        expect(await tester.runAsync(m.estado), 'RECIBIDO');
-      },
-      conexion: TipoConexion.sinConexion,
-    );
+      expect(_t('Sumamos 26 a tu stock.'), findsOneWidget);
+      expect(find.textContaining('No pudimos'), findsNothing);
+      expect(await tester.runAsync(m.estado), 'RECIBIDO');
+    }, conexion: TipoConexion.sinConexion);
 
     _prueba(
       'falla a mitad de encolar: no queda nada a medias, el botón vuelve a «Reintentar» y el conteo sigue',

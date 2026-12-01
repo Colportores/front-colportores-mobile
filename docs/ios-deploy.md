@@ -17,13 +17,13 @@ Corre cuando un PR toca `ios/`, `lib/`, `pubspec.*`, `scripts/ios/` o los workfl
 
 | Paso | Qué prueba | Con qué |
 |---|---|---|
-| Declaraciones (Linux) | `Info.plist`, entitlements, manifiesto de privacidad, proyecto, Podfile e íconos coinciden con lo que el código usa | `scripts/ios/verificar_declaraciones.py` |
+| Declaraciones (Linux) | `Info.plist`, entitlements, manifiesto de privacidad, proyecto, Swift Package Manager (sin CocoaPods) e íconos coinciden con lo que el código usa | `scripts/ios/verificar_declaraciones.py` |
 | Validación de release (Linux) | `ios-release.yml` rechaza un environment incompleto, lista todo lo que falta y no imprime valores | `scripts/ios/probar_validar_release.sh` |
 | Fase por entorno (macOS) | un Firebase o un cliente de Google mal armados cortan el build con el motivo | `scripts/ios/probar_configurar_entorno.sh` |
 | Análisis y tests | `dart analyze --fatal-infos` y los tests del arranque y de los canales nativos (la suite completa corre en `ci.yml`) | |
 | Build de release | `flutter build ios --release --no-codesign`: lo que va a App Store, sin firmar | |
-| Inspección del `.app` | identidad, versión, `UIDeviceFamily`, iOS mínimo, arquitecturas (solo arm64), esquemas, privacidad | `scripts/ios/verificar_build.py` |
-| `pod install` limpio | el build no cambia `Podfile.lock` ni el proyecto versionados | `git diff --exit-code -- ios` |
+| Inspección del `.app` | identidad, versión, `UIDeviceFamily`, iOS mínimo, arquitecturas (solo arm64), esquemas, privacidad, `geolocator` sin el código de «siempre» | `scripts/ios/verificar_build.py` |
+| Build limpio | el build no cambia nada versionado de `ios/` (proyecto y `Package.resolved`) ni genera un `Podfile` (vuelta a CocoaPods) | `git diff --exit-code -- ios` |
 | Build de simulador | con la identidad de staging, un Firebase de valores falsos y un cliente de Google de mentira | |
 | Prueba de humo | el `.app` se abre en un iPhone simulado y la captura tiene que mostrar el inicio de sesión | `scripts/ios/humo.sh` |
 | Recorrido (job aparte) | la app real, con la cuenta de demostración, de punta a punta con una captura por paso, en cuatro configuraciones | `scripts/ios/recorrido_todo.sh` |
@@ -121,34 +121,47 @@ editado a mano **corta el build**. Es una precaución, y conviene saber qué est
   reprodujo en CI: no hay cuenta con la que conectar). Del lado de Dart, `GoogleEnEstaPlataforma` le
   pregunta al build si trae las dos cosas antes de ofrecer «Conectar con Google».
 
-## 5. Dependencias nativas: CocoaPods
+## 5. Dependencias nativas: Swift Package Manager
 
-Flutter 3.44 usa Swift Package Manager por defecto, pero **con SwiftPM esta app no resuelve**:
-`google_sign_in_ios` 6.3.8 pide GoogleSignIn-iOS 9.x (`gtm-session-fetcher` 3.x) y `firebase_core` 5.1.0
-pide `firebase-ios-sdk` 13.1.1 (`gtm-session-fetcher` 4 o 5), y SwiftPM exige una sola versión para todo
-el paquete de Firebase. Así falló la primera corrida de iOS de este repo. Con CocoaPods solo entra
-`Firebase/Messaging`, que no usa esa librería.
+Desde #792 las dependencias nativas de iOS van por **Swift Package Manager** (SwiftPM), el default de
+Flutter: cada plugin trae su `Package.swift` y Flutter arma `FlutterGeneratedPluginSwiftPackage` en
+`ios/Flutter/ephemeral/` (no versionado), que el proyecto de Xcode ya referencia. No hay `Podfile`,
+`Podfile.lock`, `ios/Pods` ni `#include` de Pods en `ios/Flutter/*.xcconfig`.
 
-- `pubspec.yaml`: `flutter.config.enable-swift-package-manager: false` (solo afecta a iOS y macOS).
-- `ios/Podfile`: `platform :ios, '15.0'`, `use_frameworks!`, y un `post_install` que fija iOS 15 en
-  todos los Pods y compila `geolocator` sin el código del permiso «siempre»
-  (`BYPASS_PERMISSION_LOCATION_ALWAYS`).
-- `ios/Podfile.lock` versionado: CI falla si `pod install` lo cambia. Si se sube una dependencia con
-  parte nativa, bajar el artefacto `ios-generado` de la corrida de `ios-build.yml` y commitearlo.
-- **Xcode y CocoaPods fijados** (`scripts/ios/fijar_herramientas.sh`, en los dos workflows): Xcode es
-  el de `XCODE_VERSION` (hoy 26.6) y CocoaPods, el de la línea `COCOAPODS:` del lock (hoy 1.17.0). Si
-  GitHub actualiza la imagen del runner, no cambian solos ni el SDK del binario ni el lock: el paso
-  instala la versión pedida o falla diciendo cuál falta. Se suben a propósito, en un PR.
-- Con CocoaPods, FlutterFire usa Firebase iOS SDK 12.19.3 (la última publicada en CocoaPods).
+Historia: entre #780 y #792 iOS compiló con CocoaPods, porque con Flutter 3.44 SwiftPM no resolvía
+(`google_sign_in_ios` 6.3.8 pedía GoogleSignIn-iOS 9.x, con `gtm-session-fetcher` 3.x, y `firebase_core`
+5.1.0 pide `firebase-ios-sdk` 13.1.1, con `gtm-session-fetcher` 4 o 5). Decisión de Cristian (30/11,
+«iOS Pods»): CocoaPods ahora y volver a SwiftPM al subir Flutter. Con Flutter 3.47.9, `google_sign_in_ios`
+6.4.0 admite GoogleSignIn 10 y el conflicto desaparece. CocoaPods, además, dejó de recibir versiones
+nuevas (su repositorio central pasa a solo lectura en diciembre de 2026).
 
-Decisión de Cristian (30/11, «iOS Pods»): CocoaPods ahora, y subir Flutter para volver a Swift Package
-Manager en el issue #792.
-
-**Salida (#792):** al subir a Flutter 3.47 o más, `google_sign_in_ios` 6.4.0 admite GoogleSignIn 10 y SwiftPM
-vuelve a resolver. Ahí se borran `ios/Podfile`, `ios/Podfile.lock`, los `#include?` de Pods en
-`ios/Flutter/*.xcconfig` y la línea del `pubspec.yaml`. El proyecto de Xcode conserva la integración de
-SwiftPM, así que no hay que rehacerla. CocoaPods dejó de recibir versiones nuevas (su repositorio
-central pasa a solo lectura en diciembre de 2026): no es para quedarse.
+- **No apagar SwiftPM** (`flutter.config.enable-swift-package-manager: false` en el `pubspec.yaml`):
+  `scripts/ios/verificar_declaraciones.py` falla si vuelve, o si reaparecen el `Podfile` o la
+  integración de CocoaPods en el proyecto.
+- **Si un plugin nuevo no trae `Package.swift`**, Flutter genera un `Podfile` solo y vuelve a CocoaPods
+  para ese plugin. CI lo frena en «Build limpio (nada versionado cambió, sin CocoaPods)» de
+  `ios-build.yml`: hay que elegir otro plugin o decidirlo en el issue.
+- **iOS 15 como mínimo**: lo fija `IPHONEOS_DEPLOYMENT_TARGET` del proyecto. Los paquetes declaran el
+  suyo (11, 13…), siempre menor o igual; `verificar_build.py` falla si un framework pide más que 15.0.
+- **`geolocator` sin el código del permiso «siempre»** (`BYPASS_PERMISSION_LOCATION_ALWAYS=1`, README del
+  plugin): con CocoaPods lo ponía el `post_install` del Podfile. Un paquete de SwiftPM no hereda los
+  ajustes del proyecto, así que la definición entra por la línea de comandos de `xcodebuild`, que vale
+  para todos los targets: `FLUTTER_XCODE_GCC_PREPROCESSOR_DEFINITIONS: "$(inherited)
+  BYPASS_PERMISSION_LOCATION_ALWAYS=1"` en el `env` de `ios-build.yml` y de `ios-release.yml` (Flutter la
+  pasa como build setting), y el mismo valor en el `xcodebuild archive` de «Archivar y firmar».
+  `verificar_build.py` comprueba en cada `.app` que el binario no trae `containsLocationAlwaysDescription`
+  (el método que solo existe sin la definición). Un build hecho a mano en Xcode no la lleva: lo que va
+  a App Store sale siempre de `ios-release.yml`.
+- **Xcode fijado** (`scripts/ios/fijar_herramientas.sh`, en los dos workflows): el de `XCODE_VERSION`
+  (hoy 26.6). SwiftPM viene con Xcode. Si GitHub actualiza la imagen del runner, el SDK del binario no
+  cambia solo: el paso falla diciendo qué versiones hay. Se sube a propósito, en un PR.
+- **Versiones nativas fijadas en los `Package.resolved` versionados** (lo que era el `Podfile.lock`;
+  decisión sobre #798): `ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved` y su copia en
+  `ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`. Cada plugin pide un rango en su
+  `Package.swift` (FlutterFire, la versión exacta de `firebase-ios-sdk`, hoy 13.1.1) y el lock elige la
+  versión. CI falla en «Build limpio» si el build los cambia o si no están versionados: si se sube una
+  dependencia con parte nativa, bajar el artefacto `ios-generado` de la corrida de `ios-build.yml` y
+  commitearlos.
 
 ## 6. Qué declara cada dependencia
 
@@ -157,7 +170,7 @@ Auditado contra el código de `lib/` y el fuente de cada plugin en las versiones
 
 | Dependencia | Qué usa la app | Qué declara | Dónde |
 |---|---|---|---|
-| `geolocator` | permiso «mientras se usa», posición y stream en primer plano | `NSLocationWhenInUseUsageDescription`. Sin «siempre», sin ubicación temporal, sin modo `location` | `Info.plist`; `Podfile` (sin el código de «siempre») |
+| `geolocator` | permiso «mientras se usa», posición y stream en primer plano | `NSLocationWhenInUseUsageDescription`. Sin «siempre», sin ubicación temporal, sin modo `location` | `Info.plist`; `BYPASS_PERMISSION_LOCATION_ALWAYS` de los workflows de iOS (sección 5) |
 | `image_picker` | `pickImage` de cámara y galería, `requestFullMetadata: false` | `NSCameraUsageDescription`; `NSPhotoLibraryUsageDescription` (iOS no llega a pedirlo con el selector del sistema, pero el plugin enlaza la API y App Store lo exige). Sin micrófono | `Info.plist` |
 | `flutter_image_compress` | comprime en memoria | nada (no guarda en la galería) | |
 | `url_launcher` | abre los términos (https) en el navegador; no llama `canLaunchUrl` | nada (sin `LSApplicationQueriesSchemes`) | |
@@ -279,7 +292,7 @@ Staging: `entorno` = `staging`, desde `staging` o `develop`, sin `tag`; queda co
   exige `production.yml`. Un tag bien formado empujado sobre otra rama no pasa, tampoco como ensayo.
 - **Staging:** solo las ramas `staging` y `develop`, y sin tag.
 
-El motivo: el build corre código del repo (el `Podfile`, los hooks de build, las fases de script de
+El motivo: el build corre código del repo (los paquetes de Swift, los hooks de build, las fases de script de
 Xcode) con la credencial de firma en el runner. La API key se escribe recién antes de «Archivar y
 firmar», pero el archive vuelve a correr esas fases, así que lo que protege es no compilar una rama
 cualquiera.
@@ -379,9 +392,11 @@ modo release en el simulador. Con el primer build de TestFlight, en un iPhone re
 
 ## 13. Lo que no se pudo verificar desde el repo
 
-- **Instalar otra versión de CocoaPods** en `scripts/ios/fijar_herramientas.sh`: hoy la del runner
-  coincide con la del lock, así que esa rama del script nunca corrió. Si no logra dejarla, falla con
-  el motivo.
+- **SwiftPM en la firma y la subida (#792):** `ios-build.yml` compila con Swift Package Manager (release
+  sin firmar, simulador y humo), pero el `xcodebuild archive` firmado y la subida a TestFlight con
+  SwiftPM no corrieron nunca (sin cuenta de Apple, como el resto de `ios-release.yml`). Tampoco se pudo
+  hacer el «ensayo en seco» de TestFlight (`dry_run`): firma igual, y sin credenciales corta en
+  «Validar…».
 - **La firma y la subida** (`ios-release.yml`): nunca corrió con una cuenta de Apple. Lo probado es
   que sin credenciales, sin tag o con un tag mal formado corta con la lista de lo que falta. Tampoco se
   probó el encadenado real desde `production.yml`: las entradas coinciden con su contrato, pero la
@@ -399,7 +414,8 @@ modo release en el simulador. Con el primer build de TestFlight, en un iPhone re
 
 | Archivo | Qué es |
 |---|---|
-| `ios/Podfile`, `ios/Podfile.lock` | dependencias nativas (sección 5) |
+| `ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved` (y su copia en `Runner.xcodeproj`) | versiones nativas fijadas (sección 5) |
+| `scripts/ios/fijar_herramientas.sh` | Xcode fijado (sección 5) |
 | `ios/Flutter/Identidad.xcconfig` | identidad sin entorno (sección 4) |
 | `ios/scripts/configurar_entorno.sh` | fase de build: Firebase y Google por entorno |
 | `ios/Runner/Info.plist`, `Runner.entitlements`, `PrivacyInfo.xcprivacy` | declaraciones (secciones 6 a 8) |

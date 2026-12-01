@@ -164,7 +164,10 @@ class EstadoRespaldoDriveNotifier extends AsyncNotifier<EstadoRespaldoDrive> {
     _generacion++;
     try {
       final resultado = await _repo.conectar(usuarioId, conPrimerRespaldo: conPrimerRespaldo);
-      return resultado.fold(DriveNoQuedoConectado.new, _alConectar(usuarioId));
+      return resultado.fold<ResultadoConexionDrive>(
+        DriveNoQuedoConectado.new,
+        _alConectar(usuarioId),
+      );
     } on Object {
       return const DriveNoQuedoConectado(FailureDriveNoConectado());
     } finally {
@@ -192,7 +195,10 @@ class EstadoRespaldoDriveNotifier extends AsyncNotifier<EstadoRespaldoDrive> {
     _generacion++;
     try {
       final resultado = await _repo.confirmarCuentaNueva(usuarioId);
-      return resultado.fold(DriveNoQuedoConectado.new, _alConectar(usuarioId));
+      return resultado.fold<ResultadoConexionDrive>(
+        DriveNoQuedoConectado.new,
+        _alConectar(usuarioId),
+      );
     } on Object {
       return const DriveNoQuedoConectado(FailureDriveNoConectado());
     } finally {
@@ -210,7 +216,7 @@ class EstadoRespaldoDriveNotifier extends AsyncNotifier<EstadoRespaldoDrive> {
     _generacion++;
     try {
       final resultado = await _repo.desconectar(usuarioId);
-      return resultado.fold(DriveNoQuedoDesconectado.new, (_) {
+      return resultado.fold<ResultadoDesconexionDrive>(DriveNoQuedoDesconectado.new, (_) {
         if (ref.mounted && _usuarioId == usuarioId) state = const AsyncData(DriveSinConectar());
         return const DriveQuedoDesconectado();
       });

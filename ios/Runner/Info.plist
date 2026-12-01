@@ -11,7 +11,7 @@
 
 	<!-- Permisos. El texto es lo que iOS muestra en el diálogo: dice para qué, sin vueltas.
 	     - Ubicación: solo «mientras se usa la app» (geolocator pide whenInUse; no hay ubicación en
-	       segundo plano ni «siempre», y el Podfile compila el plugin sin ese código). El texto cubre
+	       segundo plano ni «siempre», y los workflows de iOS compilan el plugin sin ese código). El texto cubre
 	       los dos usos: mostrar dónde está el colportor en el mapa y marcar el lugar del alta
 	       (decisión del 30/11 sobre la revisión de #782).
 	     - Cámara: la foto del ticket (image_picker).
