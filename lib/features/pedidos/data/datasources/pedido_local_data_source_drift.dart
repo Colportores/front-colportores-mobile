@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
@@ -296,7 +298,7 @@ final class PedidoLocalDataSourceDrift {
     final lineas = await _lineasDe([for (final f in filas) f.id]);
     final ids = [for (final f in filas) f.id];
     final rechazos = await _rechazosDe(ids);
-    final noConfirmados = await _confirmacionesRechazadasDe(ids);
+    final noConfirmados = await _confirmacionesRechazadasDe(filas);
     final todos = [
       for (final f in filas)
         _aPedido(f, lineas[f.id] ?? const [], rechazos[f.id], noConfirmados[f.id]),
@@ -312,7 +314,7 @@ final class PedidoLocalDataSourceDrift {
   Future<Pedido> _leer(PedidoCasaEditoraFila fila) async {
     final lineas = await _lineasDe([fila.id]);
     final rechazos = await _rechazosDe([fila.id]);
-    final noConfirmados = await _confirmacionesRechazadasDe([fila.id]);
+    final noConfirmados = await _confirmacionesRechazadasDe([fila]);
     return _aPedido(fila, lineas[fila.id] ?? const [], rechazos[fila.id], noConfirmados[fila.id]);
   }
 
@@ -339,8 +341,19 @@ final class PedidoLocalDataSourceDrift {
   /// Los pedidos de [ids] cuya última modificación pendiente de subir (el `update` más nuevo de la cola) el
   /// servidor rechazó (`INVALID`), con el código del rechazo. Solo cuenta el último: si la colportora volvió a
   /// confirmar y ese job está por subir, ya no hay rechazo que mostrar.
-  Future<Map<String, String>> _confirmacionesRechazadasDe(List<String> ids) async {
-    if (ids.isEmpty) return const {};
+  ///
+  /// **Un rechazo viejo no vale si el servidor se movió después**: «ya figura recibido» (`RC001`) o «ya
+  /// estaba confirmado» (`42501`) rechazan la confirmación porque el servidor ya tiene el pedido recibido, y
+  /// el pull lo trae `RECIBIDO` (un job `INVALID` no frena el pull). Para distinguirlo se compara la
+  /// `sync_version` que el teléfono tenía al confirmar (va en el payload del job) con la de la fila: si la
+  /// fila trae una mayor, el servidor la cambió después y el rechazo ya no es del pedido que se ve. Un
+  /// payload sin esa versión, o ilegible, se toma como rechazo vigente: ante la duda se avisa.
+  Future<Map<String, String>> _confirmacionesRechazadasDe(
+    List<PedidoCasaEditoraFila> pedidos,
+  ) async {
+    if (pedidos.isEmpty) return const {};
+    final ids = [for (final p in pedidos) p.id];
+    final versiones = {for (final p in pedidos) p.id: p.syncVersion};
     final filas =
         await (_db.select(_db.syncQueue)
               ..where(
@@ -355,8 +368,20 @@ final class PedidoLocalDataSourceDrift {
     final ultimo = <String, SyncQueueFila>{for (final q in filas) q.rowPk!: q};
     return {
       for (final e in ultimo.entries)
-        if (e.value.state == EstadoJob.invalid) e.key: e.value.code,
+        if (e.value.state == EstadoJob.invalid && !_servidorSeMovio(e.value, versiones[e.key]!))
+          e.key: e.value.code,
     };
+  }
+
+  /// La fila trae una `sync_version` mayor que la del payload del [job] rechazado.
+  static bool _servidorSeMovio(SyncQueueFila job, int versionDeLaFila) {
+    try {
+      final payload = jsonDecode(job.payload);
+      final version = payload is Map<String, Object?> ? payload['sync_version'] : null;
+      return version is num && versionDeLaFila > version.toInt();
+    } on FormatException {
+      return false;
+    }
   }
 
   Future<Map<String, List<LineaDelPedido>>> _lineasDe(List<String> ids) async {

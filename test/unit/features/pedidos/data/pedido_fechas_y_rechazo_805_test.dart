@@ -45,6 +45,7 @@ void main() {
     DateTime? despachadoEn,
     DateTime? recibidoEn,
     int? cantidadRecibida,
+    int syncVersion = 0,
   }) async {
     await db
         .into(db.pedidosCasaEditora)
@@ -59,6 +60,7 @@ void main() {
             recibidoEn: Value(recibidoEn),
             createdAt: _creado,
             updatedAt: _creado,
+            syncVersion: Value(syncVersion),
           ),
         );
     await db
@@ -82,6 +84,7 @@ void main() {
     String codigo = '',
     String entidad = 'pedido_casa_editora',
     String op = 'update',
+    String payload = '{}',
   }) => db
       .into(db.syncQueue)
       .insert(
@@ -90,7 +93,7 @@ void main() {
           clientOpId: 'op-$n',
           entity: entidad,
           op: op,
-          payload: '{}',
+          payload: payload,
           createdAt: DateTime.utc(2026, 11, 28, 17, 41, n),
           state: estado,
           code: Value(codigo),
@@ -253,6 +256,63 @@ void main() {
       await trabajo('ped-1', estado: EstadoJob.invalid, codigo: '42501', op: 'insert');
       expect((await leer('ped-1')).estado, EstadoDelPedido.recibido);
       expect((await leer('ped-2')).estado, EstadoDelPedido.noSePudoConfirmar);
+    });
+
+    group('un rechazo viejo no vale si el servidor se movió después', () {
+      // El payload del job lleva la `sync_version` que el teléfono tenía al confirmar.
+      String conVersion(int v) => '{"id":"ped-1","estado":"RECIBIDO","sync_version":$v}';
+
+      test(
+        'RC001 «ya figura recibido»: el pull trajo el pedido RECIBIDO con una versión mayor, y se ve «Recibido»',
+        () async {
+          await sembrar(estado: 'RECIBIDO', cantidadRecibida: 4, syncVersion: 8);
+          await trabajo(
+            'ped-1',
+            estado: EstadoJob.invalid,
+            codigo: 'RC001',
+            payload: conVersion(7),
+          );
+          final p = await leer('ped-1');
+          expect(p.estado, EstadoDelPedido.recibido);
+          expect(p.rechazoAlConfirmar, isNull);
+          // La cola sigue como estaba.
+          expect((await db.select(db.syncQueue).getSingle()).state, EstadoJob.invalid);
+        },
+      );
+
+      test('42501 «ya estaba confirmado»: lo mismo', () async {
+        await sembrar(estado: 'RECIBIDO', cantidadRecibida: 4, syncVersion: 12);
+        await trabajo('ped-1', estado: EstadoJob.invalid, codigo: '42501', payload: conVersion(7));
+        expect((await leer('ped-1')).estado, EstadoDelPedido.recibido);
+      });
+
+      test(
+        'con la misma versión (el servidor no cambió nada), sigue «No se pudo confirmar»',
+        () async {
+          await sembrar(estado: 'RECIBIDO', cantidadRecibida: 4, syncVersion: 7);
+          await trabajo(
+            'ped-1',
+            estado: EstadoJob.invalid,
+            codigo: 'RC004',
+            payload: conVersion(7),
+          );
+          final p = await leer('ped-1');
+          expect(p.estado, EstadoDelPedido.noSePudoConfirmar);
+          expect(p.rechazoAlConfirmar, CausaDelRechazoAlConfirmar.horaNoValida);
+        },
+      );
+
+      test(
+        'un payload sin versión o ilegible se toma como rechazo vigente: ante la duda se avisa',
+        () async {
+          await sembrar(estado: 'RECIBIDO', cantidadRecibida: 4, syncVersion: 9);
+          await trabajo('ped-1', estado: EstadoJob.invalid, codigo: 'RC004', payload: 'no es json');
+          expect((await leer('ped-1')).estado, EstadoDelPedido.noSePudoConfirmar);
+          await db.delete(db.syncQueue).go();
+          await trabajo('ped-1', estado: EstadoJob.invalid, codigo: 'RC004', payload: '[1,2]');
+          expect((await leer('ped-1')).estado, EstadoDelPedido.noSePudoConfirmar);
+        },
+      );
     });
 
     test(
