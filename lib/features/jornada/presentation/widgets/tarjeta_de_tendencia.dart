@@ -16,6 +16,7 @@ class TarjetaDeTendencia extends ConsumerWidget {
     required this.colportorId,
     required this.jornada,
     this.soloConComparacion = false,
+    this.finElegido,
   });
 
   final String colportorId;
@@ -23,6 +24,9 @@ class TarjetaDeTendencia extends ConsumerWidget {
 
   /// En el cierre (21J·03) la primera jornada no repite las cifras: solo se muestra con algo contra qué comparar.
   final bool soloConComparacion;
+
+  /// La hora de fin que eligió la colportora para una jornada que todavía está en curso: hasta ahí se cuenta.
+  final DateTime? finElegido;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,7 +36,7 @@ class TarjetaDeTendencia extends ConsumerWidget {
             colportorId: colportorId,
             jornadaId: jornada.id,
             inicio: jornada.inicio,
-            fin: jornada.fin,
+            fin: finElegido ?? jornada.fin,
           )),
         )
         .value;

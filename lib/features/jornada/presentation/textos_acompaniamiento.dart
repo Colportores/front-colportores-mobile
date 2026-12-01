@@ -69,6 +69,9 @@ abstract final class TextosAcompaniamiento {
 
   static const teAcompanio = 'Te acompañó';
 
+  /// «Finalizar jornada» (21J) abierta cuando la jornada ya estaba cerrada (otro teléfono, un doble toque).
+  static const yaEstabaCerrada = 'Esa jornada ya estaba cerrada.';
+
   /// 21J·03, el aviso del cierre.
   static const avisoSiTeOlvidaste =
       'Si alguien te acompañó y no lo marcaste, avisale a tu coordinador: lo agrega desde el panel.';

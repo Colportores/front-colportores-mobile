@@ -11,23 +11,28 @@ import '../widgets/aviso_jornada.dart';
 import '../widgets/tarjeta_de_tendencia.dart';
 
 /// El cierre del día a pantalla completa (vista 21, HU-JOR-002 "se muestra resumen"), después de
-/// finalizar la jornada. "Volver al inicio" vuelve a "Hoy", ya sin jornada.
+/// finalizar la jornada. «Volver a Hoy» (21J·03) vuelve a «Hoy», ya sin jornada.
 ///
 /// Casas visitadas y ventas salen de lo que el teléfono tiene guardado (HU-JOR-002, vista 21; #146); los cobros
 /// y la copia de seguridad se dibujan con «—» y «Todavía no disponible» hasta que su módulo traiga el dato
 /// (decisión de Cristian, 29/09): no se muestran cifras que no son de la colportora. Con una jornada anterior en
-/// la misma campaña, 21J·03 suma cómo va contra ella y con quién trabajó.
+/// la misma campaña, 21J·03 suma cómo va contra ella y con quién trabajó, y la fila de cifras deja solo los
+/// cobros (casas y ventas ya están en la tarjeta: decisión del 30/11, «Sin repetir»).
 class ResumenJornadaPage extends ConsumerStatefulWidget {
-  const ResumenJornadaPage({super.key, required this.jornada});
+  const ResumenJornadaPage({super.key, required this.jornada, this.textoVolver = 'Volver a Hoy'});
 
   final Jornada jornada;
+
+  /// El botón de abajo: «Volver a Hoy» (21J·03); la cuenta restringida (#472) no vuelve a «Hoy» y dice
+  /// «Volver al inicio» (21A·06).
+  final String textoVolver;
 
   @override
   ConsumerState<ResumenJornadaPage> createState() => _ResumenJornadaPageState();
 }
 
 class _ResumenJornadaPageState extends ConsumerState<ResumenJornadaPage> {
-  /// Un doble toque en "Volver al inicio" no debe sacar también la pantalla de abajo.
+  /// Un doble toque en «Volver a Hoy» no debe sacar también la pantalla de abajo.
   bool _saliendo = false;
 
   Jornada get jornada => widget.jornada;
@@ -43,7 +48,7 @@ class _ResumenJornadaPageState extends ConsumerState<ResumenJornadaPage> {
 
     return Scaffold(
       body: SafeArea(
-        // «Volver al inicio» queda fijo al pie: con el acompañamiento y la tendencia el cierre es más alto
+        // «Volver a Hoy» queda fijo al pie: con el acompañamiento y la tendencia el cierre es más alto
         // que una pantalla chica, y el botón no puede quedar bajo el pliegue.
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -127,7 +132,7 @@ class _ResumenJornadaPageState extends ConsumerState<ResumenJornadaPage> {
                   _saliendo = true;
                   Navigator.of(context).pop();
                 },
-                child: const Text('Volver al inicio'),
+                child: Text(widget.textoVolver),
               ),
             ),
           ],
@@ -138,7 +143,9 @@ class _ResumenJornadaPageState extends ConsumerState<ResumenJornadaPage> {
 }
 
 /// Casas visitadas, ventas y cobros del día: las dos primeras salen de lo que el teléfono tiene guardado (las
-/// mismas cifras de la tendencia, 21J·03); los cobros siguen en «—» hasta que su módulo traiga el dato.
+/// mismas cifras de la tendencia, 21J·03); los cobros siguen en «—» hasta que su módulo traiga el dato. Con la
+/// tarjeta de tendencia a la vista (hay una jornada anterior con qué comparar) casas y ventas no se repiten acá:
+/// la fila deja solo los cobros; sin ella, queda completa como 21A·06.
 class _CifrasDelDia extends ConsumerWidget {
   const _CifrasDelDia({required this.jornada});
 
@@ -165,6 +172,9 @@ class _CifrasDelDia extends ConsumerWidget {
       tendencia == null ? '—' : '${tendencia.ventas}',
       '—',
     ];
+    // La misma regla que la tarjeta: se ve solo con algo contra qué comparar.
+    final conTarjeta = tendencia != null && !tendencia.esPrimera;
+    final visibles = [for (var i = conTarjeta ? 2 : 0; i < _rotulos.length; i++) i];
 
     return Container(
       key: const Key('jornada_resumen_cifras'),
@@ -177,8 +187,8 @@ class _CifrasDelDia extends ConsumerWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < _rotulos.length; i++) ...[
-              if (i > 0) VerticalDivider(width: 1, thickness: 1, color: colores.borde),
+            for (final i in visibles) ...[
+              if (i > visibles.first) VerticalDivider(width: 1, thickness: 1, color: colores.borde),
               Expanded(
                 child: Semantics(
                   container: true,

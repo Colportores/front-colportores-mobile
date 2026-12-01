@@ -21,6 +21,7 @@ import '../widgets/fila_hora_jornada.dart';
 import '../widgets/fin_de_jornada.dart';
 import '../widgets/hoja_hora_inicio.dart';
 import '../widgets/seccion_acompaniamiento.dart';
+import 'finalizar_jornada_page.dart';
 
 /// Texto literal del criterio de aceptación "Bloqueo - jornada ya activa" (HU-JOR-001).
 const textoBloqueoJornadaActiva = 'Tenés una jornada en curso. Cerrala antes de iniciar otra.';
@@ -32,8 +33,8 @@ const textoBloqueoJornadaActiva = 'Tenés una jornada en curso. Cerrala antes de
 /// Sin jornada muestra la hora de inicio como fila tocable (abre la hoja donde se ajusta de a 5
 /// minutos, hasta 30 hacia atrás) e "Iniciar jornada" al pie; con una en curso, cuánto lleva,
 /// "Abrir el mapa" y "Finalizar jornada" (con la hora de fin ajustable hasta 30 minutos hacia
-/// atrás, sin pasar del inicio). Al finalizar muestra el resumen: por ahora solo las horas; casas
-/// visitadas, ventas y cobros llegan con sus módulos (#74, #75).
+/// atrás, sin pasar del inicio). «Finalizar jornada» abre la pantalla de antes de cerrar (vista 21,
+/// 21J·01, 21J·02 y 21J·04; [FinalizarJornadaPage]), que es la que cierra y muestra el resumen.
 ///
 /// Todo es local (offline-first): iniciar o finalizar la jornada no necesita conexión, así que no
 /// hay aviso de "sin conexión".
@@ -54,6 +55,9 @@ class _JornadaPageState extends ConsumerState<JornadaPage> with FinDeJornada<Jor
   /// Cuántos minutos hacia atrás eligió el colportor (0 = ahora).
   DateTime? _horaInicio;
   bool _iniciando = false;
+
+  /// Se tocó «Finalizar jornada» y la pantalla de antes de cerrar se está abriendo: un doble toque no abre dos.
+  bool _abriendoElFin = false;
 
   /// Los avisos de campaña de «Hoy»: a ellos se lleva la vista si el aviso de abajo no entra.
   final _avisos = GlobalKey();
@@ -192,51 +196,45 @@ class _JornadaPageState extends ConsumerState<JornadaPage> with FinDeJornada<Jor
     final theme = Theme.of(context);
     final colores = theme.extension<ColoresColportaje>()!;
     final esquema = theme.colorScheme;
-    // Mientras finaliza, cuánto llevaba hasta la hora de fin elegida (A04).
-    final fin = finalizando ? (horaElegidaFin(jornada, ahora) ?? ahora) : ahora;
-    final transcurrido = fin.difference(jornada.inicio);
-    final conError = errorFin != null;
+    final transcurrido = ahora.difference(jornada.inicio);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Cabecera(
           ahora: ahora,
-          estado: conError ? 'Sigue en curso' : 'En curso',
+          estado: 'En curso',
           estadoActivo: true,
           titulo: 'Jornada activa',
           detalle: 'Desde las ${horaCorta(jornada.inicio)}',
         ),
-        if (!conError) ...[
-          const SizedBox(height: 22),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: esquema.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: colores.borde),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('LLEVÁS', style: theme.textTheme.labelSmall?.copyWith(color: colores.gris)),
-                const SizedBox(height: 4),
-                Text(
-                  transcurrido.isNegative ? 'menos de 1 min' : duracionCorta(transcurrido),
-                  key: const Key('jornada_transcurrido'),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontSize: 44,
-                    color: esquema.primary,
-                  ),
-                ),
-              ],
-            ),
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: esquema.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: colores.borde),
           ),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('LLEVÁS', style: theme.textTheme.labelSmall?.copyWith(color: colores.gris)),
+              const SizedBox(height: 4),
+              Text(
+                transcurrido.isNegative ? 'menos de 1 min' : duracionCorta(transcurrido),
+                key: const Key('jornada_transcurrido'),
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontSize: 44,
+                  color: esquema.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
         // «¿Te acompañó alguien?» (vistas 20 y 21, HU-JOR-003): el interruptor sigue disponible hasta
-        // cerrar, así que se lo ve también con el aviso de error del fin. La tendencia contra la jornada
-        // anterior no va acá: ningún artboard la pone en «Hoy» y se ve en el cierre (21J·03; decisión del
-        // 26/11 sobre la pantalla «Finalizar jornada» de 21J).
+        // cerrar. La tendencia contra la jornada anterior no va acá: ningún artboard la pone en «Hoy»; se ve
+        // en «Finalizar jornada» (21J·01, 21J·02) y en el cierre (21J·03).
         const SizedBox(height: 14),
         SeccionAcompaniamiento(colportorId: widget.sesion.usuarioId, jornada: jornada),
       ],
@@ -319,8 +317,32 @@ class _JornadaPageState extends ConsumerState<JornadaPage> with FinDeJornada<Jor
     });
   }
 
+  /// Abre «Finalizar jornada» (21J) con la hora de fin que se eligió acá. Nada se cierra todavía: la flecha ‹ de
+  /// esa pantalla vuelve a «Hoy» con la jornada en curso.
+  Future<void> _abrirElFin(Jornada jornada) async {
+    if (_abriendoElFin) return;
+    _abriendoElFin = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => FinalizarJornadaPage(
+            sesion: widget.sesion,
+            jornada: jornada,
+            horaFin: horaFin,
+            // Ya no vale, o la jornada se cerró: «Hoy» no la guarda para la próxima.
+            alSoltarLaHora: () {
+              if (mounted) setState(soltarHoraFin);
+            },
+          ),
+        ),
+      );
+    } finally {
+      _abriendoElFin = false;
+    }
+  }
+
   /// Al pie de "Jornada activa" (vista 21): la hora de fin como fila tocable (abre la hoja de ±5
-  /// minutos), "Abrir el mapa" y "Finalizar jornada".
+  /// minutos), "Abrir el mapa" y "Finalizar jornada" (que abre la pantalla de antes de cerrar).
   Widget _accionesFin(Jornada jornada, DateTime ahora) {
     final maximo = maximoAtrasFinDeJornada(jornada, ahora);
     final elegida = horaElegidaFin(jornada, ahora);
@@ -329,8 +351,6 @@ class _JornadaPageState extends ConsumerState<JornadaPage> with FinDeJornada<Jor
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        if (errorFin case final error?)
-          AvisoJornada(key: const Key('jornada_error_fin'), texto: error, esError: true),
         FilaHoraJornada(
           sufijoKey: '_fin',
           etiqueta: 'HORA DE FIN',
@@ -338,7 +358,7 @@ class _JornadaPageState extends ConsumerState<JornadaPage> with FinDeJornada<Jor
           detalle: elegida == null
               ? horaCorta(ahora)
               : 'hace ${minutosAtrasDe(ahora, elegida)} min',
-          onTap: finalizando || maximo == 0 ? null : () => elegirHoraFin(ahora, maximo),
+          onTap: maximo == 0 ? null : () => elegirHoraFin(ahora, maximo),
         ),
         const SizedBox(height: 4),
         OutlinedButton.icon(
@@ -349,9 +369,8 @@ class _JornadaPageState extends ConsumerState<JornadaPage> with FinDeJornada<Jor
         ),
         FilledButton(
           key: const Key('jornada_finalizar'),
-          onPressed: finalizando ? null : () => finalizarJornada(jornada),
-          style: finalizando ? ConEspera.estiloDelBoton(context) : null,
-          child: finalizando ? const ConEspera('Finalizando…') : const Text('Finalizar jornada'),
+          onPressed: () => unawaited(_abrirElFin(jornada)),
+          child: const Text('Finalizar jornada'),
         ),
         // Vista 20 A08: con una jornada en curso no se puede iniciar otra.
         const AvisoJornada(key: Key('jornada_bloqueo'), texto: textoBloqueoJornadaActiva),
