@@ -5,6 +5,7 @@ import '../../../../core/domain/entities/auditoria.dart';
 import '../../../../core/sync/encolador_sync.dart';
 import '../../../../datos/sync_queue_table.dart';
 import '../../domain/entities/pedido.dart';
+import '../../domain/repositories/recepcion_del_pedido_repository.dart';
 import '../models/pedido_model.dart';
 
 /// La persistencia no dejó cancelar el pedido: no es de quien cancela, ya no está por autorizar o no existe.
@@ -14,6 +15,16 @@ final class PedidoNoCancelableException implements Exception {
 
   @override
   String toString() => 'PedidoNoCancelableException';
+}
+
+/// La persistencia no dejó confirmar lo recibido: el pedido no es de quien confirma, no existe, ya no está
+/// despachado, las líneas no son las suyas, una cantidad es negativa o pasa de lo despachado, o no llegó
+/// nada. El repositorio la traduce a `FailureRecepcionInvalida`.
+final class RecepcionNoPermitidaException implements Exception {
+  const RecepcionNoPermitidaException();
+
+  @override
+  String toString() => 'RecepcionNoPermitidaException';
 }
 
 /// Lee y escribe los pedidos en `pedido_casa_editora` y `pedido_item` de la DB cifrada.
@@ -123,6 +134,114 @@ final class PedidoLocalDataSourceDrift {
       colportorId: actual.colportorId,
       estado: EstadoDelPedido.cancelado,
       lineas: actual.lineas,
+      fecha: actual.fecha,
+      montoCentavos: actual.montoCentavos,
+      excedeLimite: actual.excedeLimite,
+      montoAutorizadoCentavos: actual.montoAutorizadoCentavos,
+      motivoRechazo: actual.motivoRechazo,
+      numero: actual.numero,
+      auditoria: auditoria,
+    );
+  });
+
+  /// Ver [RecepcionDelPedidoRepository.confirmar]. Lanza [RecepcionNoPermitidaException] si no se puede.
+  ///
+  /// Todo en **una transacción**: la cantidad de cada línea, el paso del pedido a `RECIBIDO` y los jobs de sync,
+  /// que se encolan **las líneas primero y el pedido al final** (el servidor, al pasar a `RECIBIDO`, exige todas
+  /// las líneas contadas: backend-supabase 0216, `RC002`). Se valida contra lo que hay en la base en este
+  /// momento, no contra lo que la pantalla leyó al tocar. El stock del teléfono no se escribe: lo recibido se
+  /// ve sumado mientras el job no subió (`RecibidoSinConfirmarDelServidor`) y el stock del servidor baja en el
+  /// pull.
+  Future<Pedido> confirmarRecepcion(
+    RecepcionDelPedido recepcion, {
+    required DateTime ahora,
+  }) => _db.transaction(() async {
+    final fila = await (_db.select(
+      _db.pedidosCasaEditora,
+    )..where((p) => p.id.equals(recepcion.pedidoId) & p.deletedAt.isNull())).getSingleOrNull();
+    if (fila == null || fila.colportorId != recepcion.colportorId) {
+      throw const RecepcionNoPermitidaException();
+    }
+    final actual = await _leer(fila);
+    // Ya recibido: un segundo toque o un reintento responde lo que había, sin escribir ni encolar nada.
+    if (actual.estado == EstadoDelPedido.recibido) return actual;
+    if (!actual.estado.sePuedeConfirmarLoRecibido) throw const RecepcionNoPermitidaException();
+    final cuenta = recepcion.recibidoPorLinea;
+    final lineas = actual.lineas;
+    final valida =
+        lineas.isNotEmpty &&
+        cuenta.length == lineas.length &&
+        lineas.every((l) {
+          final n = cuenta[l.id];
+          return n != null && n >= 0 && n <= l.cantidadVigente;
+        }) &&
+        cuenta.values.any((n) => n > 0);
+    if (!valida) throw const RecepcionNoPermitidaException();
+
+    final filasDeLineas = await (_db.select(
+      _db.pedidoItems,
+    )..where((l) => l.pedidoId.equals(actual.id) & l.deletedAt.isNull())).get();
+    final porId = {for (final f in filasDeLineas) f.id: f};
+    for (final l in lineas) {
+      final f = porId[l.id];
+      if (f == null) throw const RecepcionNoPermitidaException();
+      await (_db.update(_db.pedidoItems)..where((i) => i.id.equals(l.id))).write(
+        PedidoItemsCompanion(cantidadRecibida: Value(cuenta[l.id]), updatedAt: Value(ahora)),
+      );
+    }
+    await (_db.update(_db.pedidosCasaEditora)..where((p) => p.id.equals(actual.id))).write(
+      PedidosCasaEditoraCompanion(
+        estado: Value(EstadoDelPedido.recibido.codigo),
+        updatedAt: Value(ahora),
+      ),
+    );
+
+    // Las líneas ANTES que el pedido: es el orden de la cola y, por lo tanto, el del lote.
+    for (final l in lineas) {
+      final f = porId[l.id]!;
+      await _encolador.encolar(
+        'pedido_item',
+        OperacionSync.update,
+        PedidoModel.recepcionDeLineaAJson(
+          l.id,
+          cuenta[l.id]!,
+          Auditoria(
+            createdAt: f.createdAt,
+            updatedAt: ahora,
+            createdBy: f.createdBy,
+            deletedAt: f.deletedAt,
+            syncVersion: f.syncVersion,
+          ),
+        ),
+      );
+    }
+    final auditoria = Auditoria(
+      createdAt: actual.auditoria.createdAt,
+      updatedAt: ahora,
+      createdBy: actual.auditoria.createdBy,
+      deletedAt: actual.auditoria.deletedAt,
+      syncVersion: actual.auditoria.syncVersion,
+    );
+    await _encolador.encolar(
+      'pedido_casa_editora',
+      OperacionSync.update,
+      PedidoModel.recepcionDelPedidoAJson(actual.id, ahora, auditoria),
+    );
+    return Pedido(
+      id: actual.id,
+      colportorId: actual.colportorId,
+      estado: EstadoDelPedido.recibido,
+      lineas: [
+        for (final l in lineas)
+          LineaDelPedido(
+            id: l.id,
+            productoId: l.productoId,
+            cantidad: l.cantidad,
+            cantidadAutorizada: l.cantidadAutorizada,
+            precioUnitarioCentavos: l.precioUnitarioCentavos,
+            cantidadRecibida: cuenta[l.id],
+          ),
+      ],
       fecha: actual.fecha,
       montoCentavos: actual.montoCentavos,
       excedeLimite: actual.excedeLimite,
