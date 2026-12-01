@@ -17,6 +17,7 @@ class DireccionDeAgenda extends Equatable {
     this.numero,
     this.deBaja = false,
     this.coordenadas,
+    this.nombre,
   });
 
   final String ubicacionId;
@@ -26,8 +27,12 @@ class DireccionDeAgenda extends Equatable {
   final bool deBaja;
   final Coordenadas? coordenadas;
 
+  /// El nombre del lugar («Farmacia Italia»), si lo tiene (vista 22: «En Farmacia Italia · Av. Italia
+  /// 2810»).
+  final String? nombre;
+
   @override
-  List<Object?> get props => [ubicacionId, tipo, calle, numero, deBaja, coordenadas];
+  List<Object?> get props => [ubicacionId, tipo, calle, numero, deBaja, coordenadas, nombre];
 }
 
 /// Una fila de la agenda del colportor (HU-VIS-002): la [agenda] y lo que hace falta para
@@ -48,6 +53,7 @@ class ItemAgenda extends Equatable {
     this.casa,
     this.numeroDepto,
     this.alternativa,
+    this.personaId,
   });
 
   final Agenda agenda;
@@ -56,6 +62,10 @@ class ItemAgenda extends Equatable {
   final DireccionDeAgenda? casa;
   final String? numeroDepto;
   final DireccionDeAgenda? alternativa;
+
+  /// La persona de la cita (`persona.id`, no el vínculo), si no está dada de baja: con ella se abre su
+  /// cobro desde otra casa (vista 22D). Dato personal en la memoria, nunca en un log.
+  final String? personaId;
 
   /// «Ana Martínez», o `null` si la cita no tiene persona (o su nombre quedó vacío).
   String? get nombrePersona {
@@ -90,5 +100,6 @@ class ItemAgenda extends Equatable {
     casa,
     numeroDepto,
     alternativa,
+    personaId,
   ];
 }

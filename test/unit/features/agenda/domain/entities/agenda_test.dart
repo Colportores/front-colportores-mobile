@@ -148,7 +148,7 @@ void main() {
       for (final motivo in MotivoRechazoAgenda.values) {
         expect(
           motivo.campo,
-          anyOf('espacio', 'persona', 'ubicacion', 'jornada', 'agenda', 'visita'),
+          anyOf('espacio', 'persona', 'ubicacionAlternativa', 'jornada', 'agenda', 'visita'),
         );
         expect(motivo.mensaje, endsWith('.'));
       }

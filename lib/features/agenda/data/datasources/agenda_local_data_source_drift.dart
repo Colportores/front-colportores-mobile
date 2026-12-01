@@ -64,7 +64,11 @@ final class AgendaLocalDataSourceDrift implements AgendaLocalDataSource {
     if (existente != null) return (agenda: _aAgenda(existente), yaEstaba: true);
 
     await _exigirEspacioYVinculo(agenda.espacioId, agenda.espacioPersonaId);
-    await _exigirUbicacionAlt(agenda.ubicacionAltId);
+    await _exigirAlternativaDeCobranza(
+      alternativaId: agenda.ubicacionAltId,
+      tipo: agenda.tipo,
+      vinculoId: agenda.espacioPersonaId,
+    );
     await _db.into(_db.agendas).insert(_aFilaAgenda(agenda));
     await _encolador.encolar(
       'agenda',
@@ -146,12 +150,31 @@ final class AgendaLocalDataSourceDrift implements AgendaLocalDataSource {
       throw const AgendaRechazadaException(_Motivo.citaDeEntrega);
     }
 
+    // HU-VIS-006: la alternativa solo aplica a una cobranza. Al dejar de serlo se pierde; al pasar a
+    // cobranza o al cambiar dónde se cobra, tiene que ser la vigente de la persona (la misma
+    // comprobación que al agendar). Reprogramar sin tocarla la conserva sin volver a exigirla: la
+    // cita sigue aunque la alternativa se haya dado de baja.
+    final alternativaAntes = fila.ubicacionAltId;
+    final alternativa = cambios.tipo != TipoAgenda.cobranza
+        ? null
+        : cambios.cambiaLaAlternativa
+        ? cambios.ubicacionAltId
+        : alternativaAntes;
+    if (alternativa != alternativaAntes) {
+      await _exigirAlternativaDeCobranza(
+        alternativaId: alternativa,
+        tipo: cambios.tipo,
+        vinculoId: fila.espacioPersonaId,
+      );
+    }
+
     final instante = instanteMs(ahora);
     final cuando = instanteMs(cambios.fechaProgramada);
     final cambiaLaFila =
         fila.tipo != cambios.tipo.codigo ||
         fila.fechaProgramada != cuando ||
-        fila.slotCodigo != cambios.slotCodigo;
+        fila.slotCodigo != cambios.slotCodigo ||
+        alternativa != alternativaAntes;
     final cambiaLaNota = await _guardarNotaEditada(cambios, instante, fila.colportorId);
     if (!cambiaLaFila && !cambiaLaNota) return (agenda: _aAgenda(fila), escribio: false);
 
@@ -163,6 +186,7 @@ final class AgendaLocalDataSourceDrift implements AgendaLocalDataSource {
           tipo: Value(cambios.tipo.codigo),
           fechaProgramada: Value(cuando),
           slotCodigo: Value(cambios.slotCodigo),
+          ubicacionAltId: Value(alternativa),
           updatedAt: Value(instante),
         ),
       );
@@ -549,16 +573,34 @@ final class AgendaLocalDataSourceDrift implements AgendaLocalDataSource {
     }
   }
 
-  /// La ubicación alternativa de una agenda tiene que estar viva en el teléfono: el servidor exige
-  /// la FK (`agenda.ubicacion_alt_id`) y una rota deja la operación en `INVALID` sin que la agenda
-  /// suba. Sin ubicación alternativa no hay nada que mirar.
-  Future<void> _exigirUbicacionAlt(String? ubicacionId) async {
-    if (ubicacionId == null) return;
-    final fila = await (_db.select(
+  /// HU-VIS-006: cobrar en otra ubicación (`agenda.ubicacion_alt_id`) solo vale para una **cobranza**,
+  /// de una persona que tiene esa ubicación como alternativa (HU-UBI-013) y que sigue activa. Sin
+  /// `ubicacion_alt_id` no se pide nada. El orden es el de lo que la persona puede arreglar: el tipo,
+  /// la persona, la baja de la ubicación y, al final, que siga siendo la de la persona.
+  Future<void> _exigirAlternativaDeCobranza({
+    required String? alternativaId,
+    required TipoAgenda tipo,
+    required String? vinculoId,
+  }) async {
+    if (alternativaId == null) return;
+    if (tipo != TipoAgenda.cobranza) {
+      throw const AgendaRechazadaException(_Motivo.alternativaSoloCobranza);
+    }
+    if (vinculoId == null) {
+      throw const AgendaRechazadaException(_Motivo.alternativaSinPersona);
+    }
+    final ubicacion = await (_db.select(
       _db.ubicaciones,
-    )..where((u) => u.id.equals(ubicacionId))).getSingleOrNull();
-    if (fila == null || fila.deletedAt != null) {
-      throw const AgendaRechazadaException(_Motivo.ubicacionAltInexistente);
+    )..where((u) => u.id.equals(alternativaId))).getSingleOrNull();
+    if (ubicacion == null) throw const AgendaRechazadaException(_Motivo.alternativaFaltante);
+    if (ubicacion.deletedAt != null) {
+      throw const AgendaRechazadaException(_Motivo.alternativaInactiva);
+    }
+    final vinculo = await (_db.select(
+      _db.espacioPersonas,
+    )..where((v) => v.id.equals(vinculoId))).getSingle();
+    if (vinculo.ubicacionCobranzaAltId != alternativaId) {
+      throw const AgendaRechazadaException(_Motivo.alternativaCambio);
     }
   }
 
