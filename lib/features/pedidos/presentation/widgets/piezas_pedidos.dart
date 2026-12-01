@@ -900,13 +900,15 @@ class FilaDeRecibido extends StatelessWidget {
               color: ColoresCuenta.azul,
               disabledColor: ColoresCuenta.borde,
             ),
-            SizedBox(
-              width: 36,
+            // Ancho mínimo, no fijo: con el texto grande «20» o «999» no se parte en renglones.
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 36),
               child: ExcludeSemantics(
                 child: Text(
                   '$recibido',
                   key: Key('recibido_cantidad_$lineaId'),
                   textAlign: TextAlign.center,
+                  softWrap: false,
                   style: const TextStyle(
                     fontFamily: 'JetBrainsMono',
                     fontSize: 16,

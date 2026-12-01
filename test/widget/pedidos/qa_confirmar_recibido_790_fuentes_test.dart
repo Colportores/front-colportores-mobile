@@ -23,21 +23,21 @@ Future<void> _cargarFuentes(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('la cantidad de una línea («20») no se parte en dos renglones con el texto al 200 %', (
-    tester,
-  ) async {
-    await _cargarFuentes(tester);
-    final p = PedidosFalsos([despachadoDe()]);
-    final arnes = ArnesDePedidos(pedidos: p, recepcion: RecepcionFalsa(p));
-    await montarRecibir(tester, arnes, 'desp-1', tamano: const Size(360, 640), escala: 2);
-    await tester.scrollUntilVisible(find.byKey(const Key('recibido_cantidad_desp-1-l3')), 300);
+  testWidgets(
+    'la cantidad de una línea («20») no se parte en dos renglones con el texto al 200 %',
+    (tester) async {
+      await _cargarFuentes(tester);
+      final p = PedidosFalsos([despachadoDe()]);
+      final arnes = ArnesDePedidos(pedidos: p, recepcion: RecepcionFalsa(p));
+      await montarRecibir(tester, arnes, 'desp-1', tamano: const Size(360, 640), escala: 2);
+      await tester.scrollUntilVisible(find.byKey(const Key('recibido_cantidad_desp-1-l3')), 300);
 
-    // Un renglón de 16 dp al 200 % mide ~42 dp; dos, ~84.
-    final alto = tester.getSize(find.byKey(const Key('recibido_cantidad_desp-1-l3'))).height;
+      // Un renglón de 16 dp al 200 % mide ~42 dp; dos, ~84.
+      final alto = tester.getSize(find.byKey(const Key('recibido_cantidad_desp-1-l3'))).height;
 
-    expect(alto, lessThan(60), reason: '«20» se lee «2» y «0» en renglones distintos');
-    // skip: QA #790 — a 360x640 y texto al 200 % la cantidad (SizedBox de 36 dp) parte «20» en dos renglones.
-  }, skip: true);
+      expect(alto, lessThan(60), reason: '«20» se lee «2» y «0» en renglones distintos');
+    },
+  );
 
   testWidgets(
     'en «Mis pedidos», el monto del pedido en camino no se parte entre «\$» y el número a 360 dp',
