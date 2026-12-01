@@ -523,6 +523,7 @@ void main() {
       'una ubicación alternativa dada de baja se rechaza con un aviso que dice qué hacer',
       () async {
         await sembrarUbicacion(db, id: 'ub-alt', borrada: t0);
+        await ponerAlternativaDelVinculo(db, 'ub-alt');
 
         final r = await repo.agendar(
           Agenda(
@@ -538,10 +539,10 @@ void main() {
         );
 
         final falla = r.fold((f) => f, (_) => null)! as FailureValidacion;
-        expect(falla.campos['ubicacion'], contains('Elegila de nuevo'));
+        expect(falla.campos['ubicacionAlternativa'], contains('Elegí otra o actualizá'));
         expect(
           falla.mensaje,
-          falla.campos['ubicacion'],
+          falla.campos['ubicacionAlternativa'],
           reason: 'las pantallas muestran `mensaje`',
         );
         expect(await db.select(db.agendas).get(), isEmpty);
@@ -551,6 +552,7 @@ void main() {
 
     test('una ubicación alternativa que sí está en el teléfono se guarda y se encola', () async {
       await sembrarUbicacion(db, id: 'ub-alt');
+      await ponerAlternativaDelVinculo(db, 'ub-alt');
 
       final r = await repo.agendar(
         Agenda(

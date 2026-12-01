@@ -25,6 +25,8 @@ final class ModificarAgendaParams extends Equatable {
     this.franja,
     this.nota = '',
     this.direccion = '',
+    this.cambiaLaAlternativa = false,
+    this.ubicacionAltId,
     this.confirmoHoraPasada = false,
   });
 
@@ -47,6 +49,14 @@ final class ModificarAgendaParams extends Equatable {
   /// La dirección que lleva el aviso («Av. Italia 1234»); puede ir vacía.
   final String direccion;
 
+  /// HU-VIS-006: la persona tocó dónde se cobra (la tarjeta «DÓNDE» de 23C·02). Sin tocarla la agenda
+  /// conserva la alternativa que tenía; al dejar de ser cobranza la pierde sola.
+  final bool cambiaLaAlternativa;
+
+  /// La alternativa donde se cobra, cuando [cambiaLaAlternativa]; `null` = donde está el espacio. En
+  /// ese caso [direccion] es la de esa ubicación (`DestinoDeCobranza.direccionDelAviso`).
+  final String? ubicacionAltId;
+
   /// La persona ya vio «Esa hora ya pasó» y eligió «Guardar igual».
   final bool confirmoHoraPasada;
 
@@ -63,6 +73,8 @@ final class ModificarAgendaParams extends Equatable {
     franja,
     nota,
     direccion,
+    cambiaLaAlternativa,
+    ubicacionAltId,
     confirmoHoraPasada,
   ];
 }
@@ -125,9 +137,16 @@ final class ModificarAgendaUseCase implements UseCase<ResultadoModificar, Modifi
   Future<Either<Failure, ResultadoModificar>> call(ModificarAgendaParams params) async {
     final agendaId = params.agendaId.trim();
     final idNota = params.idNota.trim();
+    final alternativaTexto = params.ubicacionAltId?.trim();
+    final alternativaId = params.cambiaLaAlternativa && (alternativaTexto?.isNotEmpty ?? false)
+        ? alternativaTexto
+        : null;
     final campos = <String, String>{
       if (agendaId.isEmpty) 'agenda': 'Falta el identificador de la agenda',
       if (idNota.isEmpty) 'ids': 'Falta el identificador de la nota',
+      if (alternativaId != null && params.tipo != TipoAgenda.cobranza)
+        MotivoRechazoAgenda.alternativaSoloCobranza.campo:
+            MotivoRechazoAgenda.alternativaSoloCobranza.mensaje,
     };
     if (campos.isNotEmpty) return Left(FailureValidacion(campos: campos));
 
@@ -172,6 +191,8 @@ final class ModificarAgendaUseCase implements UseCase<ResultadoModificar, Modifi
         slotCodigo: params.franja?.codigo,
         nota: params.nota,
         idNota: idNota,
+        cambiaLaAlternativa: params.cambiaLaAlternativa,
+        ubicacionAltId: alternativaId,
       ),
       ahora: ahora,
     );

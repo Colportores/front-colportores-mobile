@@ -18,11 +18,13 @@ import 'package:colportores_mobile/features/agenda/domain/entities/tipo_agenda.d
 import 'package:colportores_mobile/features/agenda/domain/entities/visita.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/visita_guardada.dart';
 import 'package:colportores_mobile/features/agenda/domain/repositories/agenda_repository.dart';
+import 'package:colportores_mobile/features/agenda/presentation/flujo_detalle_agenda.dart';
 import 'package:colportores_mobile/features/agenda/presentation/pages/detalle_agenda_page.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/agenda_providers.dart';
 import 'package:colportores_mobile/features/mapa/domain/repositories/espacio_repository.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/hoja_casa_providers.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/personas_providers.dart';
+import 'package:colportores_mobile/features/mapa/presentation/providers/ubicacion_alternativa_providers.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +35,7 @@ import '../widget/mapa/hoja_con_quien_arnes.dart' show ObservadorDeRutas;
 import 'agendar_visita_arnes.dart' show casaMataojo, mariaFernandez;
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
+import 'ubicacion_alternativa_falsos.dart';
 
 /// El día del canvas: viernes 23/10/2026, 14:35 (hora local del test).
 DateTime ahoraDelDetalle() => DateTime(2026, 10, 23, 14, 35);
@@ -47,6 +50,7 @@ Agenda agendaDelDetalle({
   String? ventaId,
   String? entregaId,
   int? montoPrevistoCentavos,
+  String? ubicacionAltId,
 }) => Agenda(
   id: id,
   espacioId: 'esp-1',
@@ -54,6 +58,7 @@ Agenda agendaDelDetalle({
   tipo: tipo,
   fechaProgramada: (cuando ?? DateTime(2026, 10, 24, 14, 30)).toUtc(),
   slotCodigo: slot,
+  ubicacionAltId: ubicacionAltId,
   estado: estado,
   colportorId: 'col-1',
   ventaId: ventaId,
@@ -138,6 +143,11 @@ final class AgendaRepositorioDetalle implements AgendaRepository {
       tipo: cambios.tipo,
       fechaProgramada: cambios.fechaProgramada,
       slotCodigo: cambios.slotCodigo,
+      // Como el real (HU-VIS-006): una agenda que deja de ser cobranza pierde la alternativa; sin tocarla
+      // se conserva.
+      ubicacionAltId: cambios.tipo != TipoAgenda.cobranza
+          ? null
+          : (cambios.cambiaLaAlternativa ? cambios.ubicacionAltId : actual.agenda.ubicacionAltId),
       estado: actual.agenda.estado,
       colportorId: actual.agenda.colportorId,
       auditoria: actual.agenda.auditoria,
@@ -223,6 +233,11 @@ class ArnesDetalle {
 
   /// Lo que recibió «Registrar resultado» (si el test lo conecta).
   final registros = <ContextoDeVisita>[];
+
+  /// Lo que devolvió «Cambiar» de la tarjeta de la cobranza (22C·02) cada vez que terminó; los que
+  /// lanzaron, en [erroresAlCambiar].
+  final cambiadas = <bool>[];
+  final erroresAlCambiar = <Object>[];
 }
 
 /// Monta una pantalla con el botón «abrir detalle» y, si [abrir], lo toca.
@@ -241,6 +256,8 @@ Future<ArnesDetalle> montarDetalle(
   Size tamano = const Size(390, 844),
   bool abrir = true,
   List<Override> extras = const [],
+  UbicacionAlternativaRepositorioFalso? alternativas,
+  bool cambiarCobranza = false,
 }) async {
   final arnes = ArnesDetalle(
     repo: repo ?? AgendaRepositorioDetalle(detalle ?? DetalleDeAgenda(agenda: agendaDelDetalle())),
@@ -262,6 +279,10 @@ Future<ArnesDetalle> montarDetalle(
         relojVisitaProvider.overrideWithValue(() => arnes.ahora),
         ...arnes.telefono.overrides,
         personaRepositoryProvider.overrideWithValue(personasRepo),
+        // Dónde se le cobra a la persona (vista 22): sin alternativa salvo que el test la ponga.
+        ubicacionAlternativaRepositoryProvider.overrideWithValue(
+          alternativas ?? UbicacionAlternativaRepositorioFalso(),
+        ),
         espacioRepositoryProvider.overrideWithValue(
           EspacioRepositorioParaPersonas(lugar, falla: fallaDeCasa),
         ),
@@ -284,9 +305,24 @@ Future<ArnesDetalle> montarDetalle(
           builder: (context) => Scaffold(
             body: Center(
               child: TextButton(
-                onPressed: () => unawaited(
-                  DetalleAgendaPage.abrir(context, agendaId: 'ag-1', colportorId: 'col-1'),
-                ),
+                onPressed: cambiarCobranza
+                    ? () async {
+                        try {
+                          arnes.cambiadas.add(
+                            await FlujoDetalleAgenda.cambiarCobranza(
+                              context,
+                              agendas: arnes.repo,
+                              agendaId: 'ag-1',
+                              colportorId: 'col-1',
+                            ),
+                          );
+                        } on Object catch (e) {
+                          arnes.erroresAlCambiar.add(e);
+                        }
+                      }
+                    : () => unawaited(
+                        DetalleAgendaPage.abrir(context, agendaId: 'ag-1', colportorId: 'col-1'),
+                      ),
                 child: const Text('abrir detalle'),
               ),
             ),
