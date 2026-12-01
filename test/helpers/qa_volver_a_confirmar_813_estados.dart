@@ -4,6 +4,8 @@
 // (#748). Los usan las guías de accesibilidad y las capturas.
 import 'dart:async';
 
+import 'package:colportores_mobile/core/dispositivo/abridor_ajustes_sistema.dart';
+import 'package:colportores_mobile/core/dispositivo/ajustes_en_esta_plataforma.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/features/pedidos/domain/entities/pedido.dart';
 import 'package:colportores_mobile/features/tiles/domain/services/puertos_descarga.dart';
@@ -72,9 +74,44 @@ Pedido rechazado813({
   );
 }
 
-ArnesDePedidos arnes813({Pedido? pedido, bool conFlujo = true}) {
+/// El abridor de ajustes del sistema, que el test maneja: cuántas veces abrió fecha y hora, si puede y si espera.
+class AjustesQA813 implements AbridorAjustesSistema {
+  var fechaYHoraAbiertos = 0;
+  var abre = true;
+  Completer<void>? espera;
+
+  @override
+  Future<bool> abrirFechaYHora() async {
+    fechaYHoraAbiertos++;
+    await espera?.future;
+    return abre;
+  }
+
+  @override
+  Future<bool> abrirSeguridad() async => true;
+
+  @override
+  Future<bool> abrirAlmacenamiento() async => true;
+
+  @override
+  Future<bool> abrirRed() async => true;
+}
+
+ArnesDePedidos arnes813({
+  Pedido? pedido,
+  bool conFlujo = true,
+  AjustesQA813? ajustes,
+  bool ios = false,
+}) {
   final p = PedidosFalsos([pedido ?? rechazado813()]);
-  return ArnesDePedidos(pedidos: p, recepcion: conFlujo ? RecepcionFalsa(p) : null);
+  return ArnesDePedidos(
+    pedidos: p,
+    recepcion: conFlujo ? RecepcionFalsa(p) : null,
+    extras: [
+      abridorAjustesSistemaProvider.overrideWithValue(ajustes ?? AjustesQA813()),
+      puedeAbrirAjustesDelSistemaProvider.overrideWithValue(!ios),
+    ],
+  );
 }
 
 /// Abre «¿Qué te llegó?» desde el detalle, con el botón «Volver a confirmar».
@@ -110,6 +147,30 @@ final Map<String, MontarEstado813> estados813 = {
       tamano: s,
       escala: e,
     ),
+  '813 detalle RC004 en iOS (la ruta va en el texto)': (t, s, e) =>
+      montarDetalle(t, arnes813(ios: true), 'ped-1', tamano: s, escala: e),
+  '813 detalle RC004 abriendo los ajustes': (t, s, e) async {
+    final aj = AjustesQA813()..espera = Completer<void>();
+    await montarDetalle(
+      t,
+      arnes813(ajustes: aj),
+      'ped-1',
+      tamano: s,
+      escala: e,
+    );
+    await tocar(t, find.byKey(const Key('pedido_abrir_ajustes_hora')), cuadros: 2);
+  },
+  '813 detalle RC004 no pudo abrir los ajustes': (t, s, e) async {
+    final aj = AjustesQA813()..abre = false;
+    await montarDetalle(
+      t,
+      arnes813(ajustes: aj),
+      'ped-1',
+      tamano: s,
+      escala: e,
+    );
+    await tocar(t, find.byKey(const Key('pedido_abrir_ajustes_hora')), cuadros: 8);
+  },
   '813 detalle sin botón (otro código)': (t, s, e) => montarDetalle(
     t,
     arnes813(pedido: rechazado813(causa: CausaDelRechazoAlConfirmar.yaNoEstaDespachado)),

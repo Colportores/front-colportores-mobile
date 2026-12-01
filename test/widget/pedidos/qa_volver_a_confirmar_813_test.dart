@@ -3,6 +3,7 @@
 // `skip`.
 import 'dart:async';
 
+import 'package:colportores_mobile/core/dispositivo/ajustes_en_esta_plataforma.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/features/pedidos/domain/entities/pedido.dart';
 import 'package:colportores_mobile/features/pedidos/presentation/textos_pedidos.dart';
@@ -241,6 +242,76 @@ void main() {
     );
   });
 
+  group('«Abrir ajustes de fecha y hora» (RC004)', () {
+    const boton = Key('pedido_abrir_ajustes_hora');
+
+    testWidgets(
+      'en Android el botón abre los ajustes una sola vez aunque se toque dos veces seguidas',
+      (tester) async {
+        final aj = AjustesQA813()..espera = Completer<void>();
+        await montarDetalle(tester, arnes813(ajustes: aj), 'ped-1');
+        await tocar(tester, find.byKey(boton), cuadros: 1);
+        await tester.tap(find.byKey(boton), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(aj.fechaYHoraAbiertos, 1);
+
+        aj.espera!.complete();
+        await tester.pumpAndSettle();
+        expect(aj.fechaYHoraAbiertos, 1);
+        expect(tester.widget<FilledButton>(find.byKey(ctaPedidos813)).onPressed, isNotNull);
+        expect(find.byKey(boton), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'si no se pudieron abrir, un aviso dice cómo llegar a mano y el botón sigue a mano',
+      (tester) async {
+        final aj = AjustesQA813()..abre = false;
+        await montarDetalle(tester, arnes813(ajustes: aj), 'ped-1');
+        await tocar(tester, find.byKey(boton), cuadros: 8);
+
+        expect(_t(TextosPedidos.noPudimosAbrirAjustesDeFechaYHora), findsOneWidget);
+        await tocar(tester, find.byKey(boton), cuadros: 8);
+        expect(aj.fechaYHoraAbiertos, 2, reason: 'se puede reintentar');
+      },
+    );
+
+    testWidgets('si abrirlos lanza una excepción no queda trabado', (tester) async {
+      final aj = _AjustesQueLanzan();
+      await montarDetalle(tester, arnes813(ajustes: aj), 'ped-1');
+      await tocar(tester, find.byKey(boton), cuadros: 8);
+      expect(tester.takeException(), isNull);
+      expect(_t(TextosPedidos.noPudimosAbrirAjustesDeFechaYHora), findsOneWidget);
+    });
+
+    testWidgets('salir de la pantalla mientras se abren los ajustes no deja una excepción', (
+      tester,
+    ) async {
+      final aj = AjustesQA813()..espera = Completer<void>();
+      await montarDetalle(tester, arnes813(ajustes: aj), 'ped-1');
+      await tocar(tester, find.byKey(boton), cuadros: 1);
+      await tester.pumpWidget(const SizedBox());
+      aj.espera!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('en iOS no hay botón y el texto trae la ruta de fecha y hora', (tester) async {
+      await montarDetalle(tester, arnes813(ios: true), 'ped-1');
+      expect(find.byKey(boton), findsNothing);
+      expect(find.textContaining(RutasDeAjustesEnIos.fechaYHora), findsOneWidget);
+      expect(_t('Volver a confirmar'), findsOneWidget);
+    });
+
+    testWidgets('sin el flujo de confirmar el aviso no manda a los ajustes ni hay botón', (
+      tester,
+    ) async {
+      await montarDetalle(tester, arnes813(conFlujo: false), 'ped-1');
+      expect(find.byKey(boton), findsNothing);
+      expect(find.textContaining('Abrir ajustes'), findsNothing);
+    });
+  });
+
   group('sin conexión', () {
     testWidgets('volver a confirmar sin señal no se bloquea: guarda y dice «Recibido»', (
       tester,
@@ -306,3 +377,9 @@ Pedido sinConfirmarConCuenta({
     LineaDelPedido(id: 'l3', productoId: 'p-vida', cantidad: 20, cantidadRecibida: cuenta[2]),
   ],
 );
+
+/// Un abridor de ajustes que se cae.
+final class _AjustesQueLanzan extends AjustesQA813 {
+  @override
+  Future<bool> abrirFechaYHora() async => throw StateError('sin canal');
+}
