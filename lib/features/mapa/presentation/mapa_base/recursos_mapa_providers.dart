@@ -34,13 +34,21 @@ final preparadorRecursosMapaProvider = Provider<PreparadorRecursosMapa>(
 /// (sin nombres de calles, pero con los puntos y el radio del GPS, que no los usan) y la copia se
 /// vuelve a intentar la próxima vez que se abre un mapa (el proveedor se libera al cerrarlo; solo se
 /// conserva mientras la copia salió bien).
+///
+/// Si lo que falla es leer el estilo, no hay mapa que armar: el proveedor queda en error y la vista
+/// lo dice con «Reintentar» (#780), que lo invalida. No reintenta solo: mientras Riverpod reintenta
+/// el estado es «cargando», y la vista diría «Cargando el mapa…» medio minuto sin ofrecer nada.
 final recursosMapaProvider = FutureProvider.autoDispose<RecursosMapa>((ref) async {
   final copia = _copiarRecursos(ref.watch(preparadorRecursosMapaProvider));
-  final estiloBase = await rootBundle.loadString(rutaEstiloBaseMapa);
+  // Sin la caché del bundle: guarda también la lectura que falló, y «Reintentar» recibiría la misma
+  // falla sin volver a leer. Lo que salió bien lo conserva este proveedor.
+  final estiloBase = await rootBundle.loadString(rutaEstiloBaseMapa, cache: false);
   final directorio = await copia;
   if (directorio != null && ref.mounted) ref.keepAlive();
   return RecursosMapa(directorio: directorio, estiloBase: estiloBase);
-});
+}, retry: _sinReintentos);
+
+Duration? _sinReintentos(int reintentos, Object error) => null;
 
 /// El directorio de los glyphs y sprites, o `null` si no se pudieron copiar (no lanza).
 Future<String?> _copiarRecursos(PreparadorRecursosMapa preparador) async {
