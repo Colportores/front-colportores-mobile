@@ -23,6 +23,13 @@ import '../widgets/piezas_pedidos.dart';
 /// descuenta sola), la hoja de confirmar (37C·05), recibido (37C·06), sin conexión (37C·07) y error al guardar
 /// (37C·08, «Reintentar»). El de cargando es el esqueleto de «Mis pedidos».
 ///
+/// **Volver a confirmar** (#812): si el servidor rechazó la confirmación por algo que la colportora corrige
+/// (`RC003`, contó de más; `RC004`, la hora de su teléfono), el detalle abre esta misma pantalla. El conteo
+/// arranca de lo que ella había contado (no de lo despachado), con un aviso de qué revisar; confirmar encola
+/// una confirmación nueva y la rechazada no se descarta. Las líneas que el servidor ya aceptó quedan fijas
+/// (no se cambian después de confirmadas): con `RC004` solo se vuelve a mandar la hora, y con `RC003` se
+/// corrigen únicamente las líneas rechazadas.
+///
 /// Un libro que no estaba en el pedido no se suma acá: lo resuelve el coordinador (decisión de Cristian,
 /// 30/11), y la pantalla lo dice. La deuda de lo que no llegó tampoco se descuenta sola (ídem).
 ///
@@ -62,9 +69,18 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
   /// El pedido que devolvió confirmar: con él se dibuja 37C·06 sin esperar a que la lectura se refresque.
   Pedido? _recibido;
 
-  int _de(LineaDelPedido l) => (_contado[l.id] ?? l.cantidadVigente).clamp(0, l.cantidadVigente);
+  /// Lo contado de una línea: lo que tocó; si no, lo despachado, o, al volver a confirmar (#812), lo que había
+  /// contado la vez anterior. Nunca pasa de lo despachado.
+  int _de(Pedido p, LineaDelPedido l) {
+    // Lo que el servidor ya aceptó de una línea no se cambia: queda como estaba (#812).
+    if (l.cantidadFirme) return l.cantidadRecibida ?? l.cantidadVigente;
+    final inicial = p.sePuedeVolverAConfirmar
+        ? (l.cantidadRecibida ?? l.cantidadVigente)
+        : l.cantidadVigente;
+    return (_contado[l.id] ?? inicial).clamp(0, l.cantidadVigente);
+  }
 
-  Map<String, int> _contadoDe(Pedido p) => {for (final l in p.lineas) l.id: _de(l)};
+  Map<String, int> _contadoDe(Pedido p) => {for (final l in p.lineas) l.id: _de(p, l)};
 
   @override
   void dispose() {
@@ -181,7 +197,7 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
         clave: Key('recibido_no_encontrado'),
         texto: TextosPedidos.pedidoNoEncontrado,
       );
-    } else if (!pedido.estado.sePuedeConfirmarLoRecibido) {
+    } else if (!pedido.sePuedeConfirmar) {
       cuerpo = const _Nota(clave: Key('recibido_ya_no'), texto: TextosPedidos.yaNoSePuedeConfirmar);
     } else {
       eyebrow = TextosPedidos.eyebrowDetalle(pedido, ahora);
@@ -209,6 +225,11 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
                 clase: ClaseDeAviso.sinConexion,
                 texto: TextosPedidos.sinConexionRecibir,
               ),
+            if (pedido.sePuedeVolverAConfirmar)
+              AvisoDePedido(
+                clase: ClaseDeAviso.info,
+                texto: TextosPedidos.avisoVolverAConfirmar(pedido.rechazoAlConfirmar),
+              ),
             if (_falla != null)
               KeyedSubtree(
                 key: _claveDelAviso,
@@ -220,7 +241,7 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
                 nombre: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
                 despachado: l.cantidadVigente,
                 recibido: contado[l.id]!,
-                habilitada: !_guardando,
+                habilitada: !_guardando && !l.cantidadFirme,
                 alCambiar: (n) => setState(() => _contado[l.id] = n),
               ),
             CuadroDeDatos(

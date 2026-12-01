@@ -345,9 +345,10 @@ void main() {
     );
 
     test(
-      'con el servidor sin cambios, el rechazo sigue visible tras otro sync y no hay cómo reconfirmar',
+      'con el servidor sin cambios, el rechazo sigue visible tras otro sync y, si no es de los que ella corrige '
+      '(#812), no hay cómo reconfirmar',
       () async {
-        await confirmarYRechazar('RC004');
+        await confirmarYRechazar('RC001');
         // El servidor rechazó y su fila quedó como estaba: no hay nada nuevo que bajar.
         expect((await motor.syncNow()).ok, isTrue);
         final p = await pedido();

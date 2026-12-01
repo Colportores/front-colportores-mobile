@@ -173,7 +173,10 @@ final class PedidoLocalDataSourceDrift {
     final actual = await _leer(fila);
     // Ya recibido: un segundo toque o un reintento responde lo que había, sin escribir ni encolar nada.
     if (actual.estado == EstadoDelPedido.recibido) return actual;
-    if (!actual.estado.sePuedeConfirmarLoRecibido) throw const RecepcionNoPermitidaException();
+    // Despachado, o con la confirmación rechazada por algo que ella corrige (#812): en ese caso la fila ya
+    // está `RECIBIDO` y el job rechazado queda en la cola; se encola otro con la hora de ahora y, de las
+    // líneas, solo las que el servidor no aceptó.
+    if (!actual.sePuedeConfirmar) throw const RecepcionNoPermitidaException();
     final cuenta = recepcion.recibidoPorLinea;
     final lineas = actual.lineas;
     final valida =
@@ -181,7 +184,12 @@ final class PedidoLocalDataSourceDrift {
         cuenta.length == lineas.length &&
         lineas.every((l) {
           final n = cuenta[l.id];
-          return n != null && n >= 0 && n <= l.cantidadVigente;
+          // Una línea que el servidor ya aceptó no se cambia: volver a confirmarla con otra cantidad vuelve
+          // `42501` y el teléfono quedaría con lo nuevo y el servidor con lo viejo (#812).
+          return n != null &&
+              n >= 0 &&
+              n <= l.cantidadVigente &&
+              (!l.cantidadFirme || n == l.cantidadRecibida);
         }) &&
         cuenta.values.any((n) => n > 0);
     if (!valida) throw const RecepcionNoPermitidaException();
@@ -190,7 +198,13 @@ final class PedidoLocalDataSourceDrift {
       _db.pedidoItems,
     )..where((l) => l.pedidoId.equals(actual.id) & l.deletedAt.isNull())).get();
     final porId = {for (final f in filasDeLineas) f.id: f};
-    for (final l in lineas) {
+    // Al volver a confirmar solo se escriben y se encolan las líneas que el servidor no aceptó; las firmes
+    // quedan como están (#812). En un pedido despachado ninguna lo es.
+    final aEscribir = [
+      for (final l in lineas)
+        if (!l.cantidadFirme) l,
+    ];
+    for (final l in aEscribir) {
       final f = porId[l.id];
       if (f == null) throw const RecepcionNoPermitidaException();
       await (_db.update(_db.pedidoItems)..where((i) => i.id.equals(l.id))).write(
@@ -207,7 +221,7 @@ final class PedidoLocalDataSourceDrift {
     );
 
     // Las líneas ANTES que el pedido: es el orden de la cola y, por lo tanto, el del lote.
-    for (final l in lineas) {
+    for (final l in aEscribir) {
       final f = porId[l.id]!;
       await _encolador.encolar(
         'pedido_item',
@@ -299,9 +313,19 @@ final class PedidoLocalDataSourceDrift {
     final ids = [for (final f in filas) f.id];
     final rechazos = await _rechazosDe(ids);
     final noConfirmados = await _confirmacionesRechazadasDe(filas);
+    final lineasRechazadas = await _lineasRechazadasDe([
+      for (final ls in lineas.values)
+        for (final l in ls) l.id,
+    ]);
     final todos = [
       for (final f in filas)
-        _aPedido(f, lineas[f.id] ?? const [], rechazos[f.id], noConfirmados[f.id]),
+        _aPedido(
+          f,
+          lineas[f.id] ?? const [],
+          rechazos[f.id],
+          noConfirmados[f.id],
+          lineasRechazadas,
+        ),
     ];
     // El más nuevo primero; el que todavía no subió se ordena por la hora de este teléfono.
     todos.sort((a, b) {
@@ -315,7 +339,16 @@ final class PedidoLocalDataSourceDrift {
     final lineas = await _lineasDe([fila.id]);
     final rechazos = await _rechazosDe([fila.id]);
     final noConfirmados = await _confirmacionesRechazadasDe([fila]);
-    return _aPedido(fila, lineas[fila.id] ?? const [], rechazos[fila.id], noConfirmados[fila.id]);
+    final lineasRechazadas = await _lineasRechazadasDe([
+      for (final l in lineas[fila.id] ?? const <LineaDelPedido>[]) l.id,
+    ]);
+    return _aPedido(
+      fila,
+      lineas[fila.id] ?? const [],
+      rechazos[fila.id],
+      noConfirmados[fila.id],
+      lineasRechazadas,
+    );
   }
 
   /// Los pedidos de [ids] cuyo alta el servidor rechazó (`INVALID` en la cola), con el código del rechazo.
@@ -373,6 +406,29 @@ final class PedidoLocalDataSourceDrift {
     };
   }
 
+  /// Las líneas de [ids] cuyo último `update` en la cola (lo recibido de la línea) el servidor rechazó
+  /// (`INVALID`), con el código. Es de donde sale `RC003` (#812): el servidor lo levanta sobre la **línea** que
+  /// pasa de lo despachado, y el pedido, que sube después, vuelve `RC002` porque esa línea quedó sin contar.
+  /// Una línea cuyo último job no está `INVALID` ya la aceptó el servidor (o está por subir).
+  Future<Map<String, String>> _lineasRechazadasDe(List<String> ids) async {
+    if (ids.isEmpty) return const {};
+    final filas =
+        await (_db.select(_db.syncQueue)
+              ..where(
+                (q) =>
+                    q.entity.equals('pedido_item') &
+                    q.op.equals(OperacionSync.update.name) &
+                    q.rowPk.isIn(ids),
+              )
+              ..orderBy([(q) => OrderingTerm.asc(q.createdAt), (q) => OrderingTerm.asc(q.id)]))
+            .get();
+    final ultimo = <String, SyncQueueFila>{for (final q in filas) q.rowPk!: q};
+    return {
+      for (final e in ultimo.entries)
+        if (e.value.state == EstadoJob.invalid) e.key: e.value.code,
+    };
+  }
+
   /// La fila trae una `sync_version` mayor que la del payload del [job] rechazado.
   static bool _servidorSeMovio(SyncQueueFila job, int versionDeLaFila) {
     try {
@@ -412,6 +468,7 @@ final class PedidoLocalDataSourceDrift {
     List<LineaDelPedido> lineas,
     String? rechazo,
     String? rechazoDeLaConfirmacion,
+    Map<String, String> lineasRechazadas,
   ) {
     final estado = EstadoDelPedido.desdeCodigo(f.estado);
     // Solo un pedido que todavía espera su alta y que nunca llegó (sin número) puede no haberse enviado.
@@ -419,16 +476,34 @@ final class PedidoLocalDataSourceDrift {
     // Solo un pedido que el teléfono tiene recibido puede tener la confirmación rechazada: si el pull ya lo
     // trajo en otro estado, vale el del servidor.
     final noSePudoConfirmar = rechazoDeLaConfirmacion != null && estado == EstadoDelPedido.recibido;
+    // `RC003` sale de la línea (el pedido vuelve `RC002` por consecuencia): si alguna línea lo trae, es la
+    // causa de verdad. Las líneas que el servidor ya aceptó quedan firmes (#812).
+    final codigoDeLaConfirmacion = noSePudoConfirmar
+        ? (lineas.any((l) => lineasRechazadas[l.id] == 'RC003') ? 'RC003' : rechazoDeLaConfirmacion)
+        : null;
     return _construir(
       f,
-      lineas,
+      noSePudoConfirmar
+          ? [
+              for (final l in lineas)
+                LineaDelPedido(
+                  id: l.id,
+                  productoId: l.productoId,
+                  cantidad: l.cantidad,
+                  cantidadAutorizada: l.cantidadAutorizada,
+                  precioUnitarioCentavos: l.precioUnitarioCentavos,
+                  cantidadRecibida: l.cantidadRecibida,
+                  cantidadFirme: l.cantidadRecibida != null && !lineasRechazadas.containsKey(l.id),
+                ),
+            ]
+          : lineas,
       noSeEnvio
           ? EstadoDelPedido.noSeEnvio
           : noSePudoConfirmar
           ? EstadoDelPedido.noSePudoConfirmar
           : estado,
       noSeEnvio ? CausaDelRechazoAlEnviar.desdeCodigo(rechazo) : null,
-      noSePudoConfirmar ? CausaDelRechazoAlConfirmar.desdeCodigo(rechazoDeLaConfirmacion) : null,
+      noSePudoConfirmar ? CausaDelRechazoAlConfirmar.desdeCodigo(codigoDeLaConfirmacion!) : null,
     );
   }
 

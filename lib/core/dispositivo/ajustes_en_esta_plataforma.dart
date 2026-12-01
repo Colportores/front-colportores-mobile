@@ -37,6 +37,10 @@ abstract final class RutasDeAjustesEnIos {
   /// orquestador del 01/12: nunca un callejón sin salida).
   static const localizacion =
       'Abrí Ajustes › Privacidad y seguridad › Localización y activá Localización.';
+
+  /// La hora del teléfono, cuando el servidor no acepta la confirmación de lo recibido por una hora que no
+  /// es creíble (`RC004`, #812). Sin ese ajuste en automático, una hora mal vuelve a ser rechazada.
+  static const fechaYHora = 'Abrí Ajustes › General › Fecha y hora';
 }
 
 /// Si «Activar GPS» tiene algo para hacer. En iOS, con la Localización del sistema apagada

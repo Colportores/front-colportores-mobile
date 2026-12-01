@@ -59,6 +59,9 @@ final class _AbridorFalso implements AbridorAjustesSistema {
   Future<bool> abrirAlmacenamiento() => _abrir('almacenamiento');
 
   @override
+  Future<bool> abrirFechaYHora() async => true;
+
+  @override
   Future<bool> abrirRed() => _abrir('red');
 }
 
