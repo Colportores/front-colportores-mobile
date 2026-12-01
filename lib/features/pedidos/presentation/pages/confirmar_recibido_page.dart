@@ -93,8 +93,15 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
     _guardando = true;
     setState(() => _falla = null);
     try {
+      // El pedido de ahora, no el de cuando se tocó el botón: si bajó un cambio mientras la hoja estaba
+      // abierta (una línea reducida, un estado nuevo), se valida contra eso.
+      final actual = [
+        for (final p in ref.read(pedidosProvider(widget.colportorId)).value ?? const <Pedido>[])
+          if (p.id == pedido.id) p,
+      ];
+      final vigente = actual.isEmpty ? pedido : actual.first;
       final resultado = await confirmar(
-        ConfirmarRecepcionParams(pedido: pedido, recibidoPorLinea: _contadoDe(pedido)),
+        ConfirmarRecepcionParams(pedido: vigente, recibidoPorLinea: _contadoDe(vigente)),
       );
       if (!mounted) return;
       resultado.fold(

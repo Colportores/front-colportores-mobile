@@ -158,11 +158,15 @@ final class Pedido extends Equatable {
     return lineas.fold<int>(0, (s, l) => s + (l.cantidadRecibida ?? 0));
   }
 
-  /// Las líneas donde llegó menos de lo despachado (37C·04 y 37C·06).
-  List<LineaDelPedido> get lineasConFaltante => [
-    for (final l in lineas)
-      if (l.cantidadRecibida != null && l.cantidadRecibida! < l.cantidadVigente) l,
-  ];
+  /// Las líneas donde llegó menos de lo despachado (37C·04 y 37C·06). Si el pedido trae lo recibido de
+  /// algunas líneas y de otras no (un dato que no sale de este teléfono), la que no trae cuenta como cero:
+  /// la fila la dice «0 de N» y el aviso la nombra. Sin nada recibido, ninguna.
+  List<LineaDelPedido> get lineasConFaltante => unidadesRecibidas == null
+      ? const []
+      : [
+          for (final l in lineas)
+            if ((l.cantidadRecibida ?? 0) < l.cantidadVigente) l,
+        ];
 
   @override
   List<Object?> get props => [
