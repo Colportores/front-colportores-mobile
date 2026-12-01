@@ -217,6 +217,7 @@ final class PedidoLocalDataSourceDrift {
           cantidad: l.cantidad,
           cantidadAutorizada: l.cantidadAutorizada,
           precioUnitarioCentavos: l.precioUnitario,
+          cantidadRecibida: l.cantidadRecibida,
         ),
       );
     }

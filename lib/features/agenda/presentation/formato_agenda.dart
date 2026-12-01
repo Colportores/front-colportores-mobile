@@ -24,6 +24,9 @@ abstract final class TextosAgenda {
   static const visitasAgendadas = 'VISITAS AGENDADAS';
   static const registrar = 'Registrar';
 
+  /// «$ Cobrar» de la cobranza de otra casa en la hoja de su alternativa (vista 22D·01).
+  static const cobrar = r'$ Cobrar';
+
   /// La tarjeta de la cobranza recién agendada al registrar una venta (vista 39, R·08).
   static const agendadaAlRegistrarLaVenta = 'Agendada al registrar la venta';
   static const cambiarLaCita = 'Cambiar';
@@ -135,6 +138,44 @@ abstract final class FormatoAgenda {
         'Depto $depto',
     ];
     return partes.isEmpty ? null : partes.join(' · ');
+  }
+
+  /// La cobranza es de otra casa y se cobra en la ubicación [ubicacionId] (su alternativa, vista 22D):
+  /// la hoja de esa ubicación la etiqueta «De otra casa».
+  static bool esDeOtraCasa(ItemAgenda item, String ubicacionId) =>
+      item.agenda.ubicacionAltId == ubicacionId && item.casa?.ubicacionId != ubicacionId;
+
+  /// «Mataojo 2044 · Depto 3B»: dónde vive la persona de la cita (la casa, con el depto si es un
+  /// edificio). `null` si la casa no llegó al teléfono.
+  static String? dondeVive(ItemAgenda item) {
+    final casa = item.casa;
+    if (casa == null) return null;
+    final base = _direccionDe(casa);
+    final depto = item.numeroDepto?.trim() ?? '';
+    final conDepto = casa.tipo == TipoUbicacion.edificio && depto.isNotEmpty;
+    final texto = base == null
+        ? (conDepto ? 'Depto $depto' : null)
+        : (conDepto ? '$base · Depto $depto' : base);
+    return texto;
+  }
+
+  /// «Farmacia Italia · Av. Italia 2810»: dónde se va a cobrar una cobranza con alternativa (22C·01);
+  /// sin nombre, solo la dirección. `null` si la cita no tiene alternativa.
+  static String? lugarDeCobranzaAlternativa(ItemAgenda item) {
+    final alternativa = item.alternativa;
+    if (alternativa == null) return null;
+    final nombre = alternativa.nombre?.trim() ?? '';
+    final direccion = _direccionDe(alternativa);
+    final partes = [if (nombre.isNotEmpty) nombre, ?direccion];
+    return partes.isEmpty ? null : partes.join(' · ');
+  }
+
+  static String? _direccionDe(DireccionDeAgenda d) {
+    final partes = [
+      for (final p in [d.calle, d.numero])
+        if (p != null && p.trim().isNotEmpty) p.trim(),
+    ];
+    return partes.isEmpty ? null : partes.join(' ');
   }
 
   /// El rótulo con el conteo del día (HU-VIS-002: «Hoy (3)», «Mañana (5)»).

@@ -35,6 +35,10 @@ abstract interface class ConsultaAgendaRepository {
   /// trae la agenda de un depto o una casa dados de baja y deja sin nombre a la persona de baja. Emite
   /// de nuevo cada vez que cambia una agenda, una persona o una ubicación involucrada. Un error al
   /// leer sale por el `Stream`.
+  ///
+  /// También trae las cobranzas de **otra casa** cuya ubicación alternativa es [ubicacionId]
+  /// (`agenda.ubicacion_alt_id`, HU-VIS-006): la hoja de esa ubicación las muestra «De otra casa»
+  /// (vista 22D).
   Stream<List<ItemAgenda>> observarDeLaCasa({
     required String colportorId,
     required String ubicacionId,

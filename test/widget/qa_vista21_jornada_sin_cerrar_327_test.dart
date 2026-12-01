@@ -144,9 +144,19 @@ Future<void> _montarHoy(
   ),
 );
 
-Future<void> _tocarFinalizarHoy(WidgetTester tester) async {
+/// «Finalizar jornada» de Hoy abre la pantalla de antes de cerrar (21J, #146).
+Future<void> _abrirFinalizar(WidgetTester tester) async {
+  if (find.byKey(const Key('finalizar_cerrar')).evaluate().isNotEmpty) return;
   await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
   await tester.tap(find.byKey(const Key('jornada_finalizar')));
+  await tester.pumpAndSettle();
+}
+
+/// Abre «Finalizar jornada» (si hace falta) y toca el botón que cierra.
+Future<void> _tocarFinalizarHoy(WidgetTester tester) async {
+  await _abrirFinalizar(tester);
+  await tester.ensureVisible(find.byKey(const Key('finalizar_cerrar')));
+  await tester.tap(find.byKey(const Key('finalizar_cerrar')));
   await tester.pumpAndSettle();
 }
 
@@ -719,7 +729,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(CorregirJornadaPage), findsNothing);
-        expect(find.byKey(const Key('jornada_finalizar')), findsOneWidget);
+        // La flecha de la corrección vuelve a «Finalizar jornada», desde donde se la abrió.
+        expect(find.byKey(const Key('finalizar_cerrar')), findsOneWidget);
         expect(find.text('JORNADA FINALIZADA'), findsNothing);
       }
       expect(ds.escrituras, 0);
@@ -734,11 +745,12 @@ void main() {
       await _montarHoy(tester, ds);
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
-      await tester.tap(find.byKey(const Key('jornada_finalizar')));
+      await _abrirFinalizar(tester);
+      await tester.ensureVisible(find.byKey(const Key('finalizar_cerrar')));
+      await tester.tap(find.byKey(const Key('finalizar_cerrar')));
       await tester.pump(const Duration(milliseconds: 100));
 
-      final boton = find.byKey(const Key('jornada_finalizar'));
+      final boton = find.byKey(const Key('finalizar_cerrar'));
       expect(find.text('Finalizando…'), findsOneWidget);
       expect(tester.widget<FilledButton>(boton).onPressed, isNull);
       final spinner = find.descendant(of: boton, matching: find.byType(CircularProgressIndicator));
@@ -788,7 +800,7 @@ void main() {
       expect(find.textContaining('No pudimos guardar el fin de tu jornada'), findsOneWidget);
       expect(find.textContaining('Probá de nuevo'), findsOneWidget);
       expect(
-        tester.widget<FilledButton>(find.byKey(const Key('jornada_finalizar'))).onPressed,
+        tester.widget<FilledButton>(find.byKey(const Key('finalizar_cerrar'))).onPressed,
         isNotNull,
         reason: 'el botón vuelve a habilitarse',
       );
@@ -834,8 +846,9 @@ void main() {
         ..demoraFinalizar = Completer<void>();
       await _montarHoy(tester, ds);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
-      await tester.tap(find.byKey(const Key('jornada_finalizar')));
+      await _abrirFinalizar(tester);
+      await tester.ensureVisible(find.byKey(const Key('finalizar_cerrar')));
+      await tester.tap(find.byKey(const Key('finalizar_cerrar')));
       await tester.pump(const Duration(milliseconds: 100));
       // Con la transición del botón ya terminada.
       await tester.pump(const Duration(seconds: 1));
@@ -844,7 +857,7 @@ void main() {
         _contrasteDeLaEtiqueta(
           tester,
           find.descendant(
-            of: find.byKey(const Key('jornada_finalizar')),
+            of: find.byKey(const Key('finalizar_cerrar')),
             matching: find.text('Finalizando…'),
           ),
         ),

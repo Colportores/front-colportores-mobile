@@ -32,6 +32,7 @@ ItemAgenda itemAgenda(
   String? espacioPersonaId,
   String? ubicacionAltId,
   DireccionDeAgenda? alternativa,
+  String? personaId,
 }) {
   final creada = DateTime.utc(2026, 10, 20, 12);
   return ItemAgenda(
@@ -64,6 +65,7 @@ ItemAgenda itemAgenda(
         : null,
     numeroDepto: numeroDepto,
     alternativa: alternativa,
+    personaId: personaId,
   );
 }
 
@@ -126,7 +128,8 @@ final class ConsultaAgendaFalsa implements ConsultaAgendaRepository {
       () => [
         for (final i in items)
           if (i.agenda.estado == EstadoAgenda.programada &&
-              i.casa?.ubicacionId == ubicacionId &&
+              // La de la casa y, desde la vista 22D, la cobranza de otra casa que se cobra acá.
+              (i.casa?.ubicacionId == ubicacionId || i.agenda.ubicacionAltId == ubicacionId) &&
               i.agenda.colportorId == colportorId)
             i,
       ]..sort((a, b) => a.agenda.fechaProgramada.compareTo(b.agenda.fechaProgramada)),

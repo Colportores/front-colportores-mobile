@@ -528,8 +528,12 @@ void main() {
       );
       final jornadas = await montarJornada(tester);
 
+      // «Finalizar jornada» de Hoy abre la pantalla de antes de cerrar (21J, #146); su botón es el que cierra.
       await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
       await tester.tap(find.byKey(const Key('jornada_finalizar')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('finalizar_cerrar')));
+      await tester.tap(find.byKey(const Key('finalizar_cerrar')));
       await tester.pumpAndSettle();
       expect(find.text(TextosEntrevista.pedirSalida), findsOneWidget);
       await elegirSalidaYGuardar(tester);
@@ -553,8 +557,12 @@ void main() {
       );
       final jornadas = await montarJornada(tester, escala: 2, tamano: const Size(360, 640));
 
+      // «Finalizar jornada» de Hoy abre la pantalla de antes de cerrar (21J, #146); su botón es el que cierra.
       await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
       await tester.tap(find.byKey(const Key('jornada_finalizar')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('finalizar_cerrar')));
+      await tester.tap(find.byKey(const Key('finalizar_cerrar')));
       await tester.pumpAndSettle();
       await elegirSalidaYGuardar(tester);
 

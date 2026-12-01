@@ -7,8 +7,10 @@ import '../../cobranzas/presentation/pages/cuotas_de_la_venta_page.dart';
 import '../../notificaciones/domain/entities/destino_notificacion.dart';
 import '../../notificaciones/presentation/providers/historial_notificaciones_providers.dart';
 import '../domain/entities/agenda.dart';
+import '../domain/entities/detalle_de_agenda.dart';
 import '../domain/repositories/agenda_repository.dart';
 import 'pages/detalle_agenda_page.dart';
+import 'pages/modificar_agenda_page.dart';
 import 'providers/agenda_providers.dart';
 import 'providers/consulta_agenda_providers.dart';
 import 'providers/recordatorios_providers.dart';
@@ -27,6 +29,40 @@ abstract final class FlujoDetalleAgenda {
     // Un aviso viejo («Guardado»…) taparía los botones de la pantalla nueva.
     ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     await DetalleAgendaPage.abrir(context, agendaId: agendaId, colportorId: colportor);
+  }
+
+  /// «Cambiar» de la tarjeta de la cobranza agendada en la hoja de la casa (vista 22C·02): abre
+  /// «Agendar cobranza» sobre la **misma** cita (la reprograma; nunca crea otra) y, si se guardó, deja el
+  /// aviso 22C·03 («Cobranza agendada: jue 24/10 · 12:30 en Farmacia Italia.») en el `ScaffoldMessenger`
+  /// de quien la abrió, que sigue a la vista cuando la hoja se cierra. Devuelve `true` si se guardó
+  /// (quien la abrió cierra la hoja y deja el mapa libre) y `false` si se canceló. Lanza si no se pudo
+  /// leer la cita: quien la abrió lo avisa («No pudimos abrir la visita…»).
+  static Future<bool> cambiarCobranza(
+    BuildContext context, {
+    required AgendaRepository agendas,
+    required String agendaId,
+    required String? colportorId,
+  }) async {
+    final colportor = colportorId?.trim() ?? '';
+    if (colportor.isEmpty || agendaId.trim().isEmpty) return false;
+    final mensajero = ScaffoldMessenger.maybeOf(context);
+    final lectura = await agendas.obtenerDetalle(agendaId);
+    final detalle = lectura.fold<DetalleDeAgenda?>((_) => null, (d) => d);
+    if (detalle == null) throw StateError('La cita ya no está en el teléfono');
+    if (!context.mounted) return false;
+    // Un aviso viejo taparía el botón «Agendar» de la pantalla nueva.
+    mensajero?.clearSnackBars();
+    final guardada = await ModificarAgendaPage.abrir(
+      context,
+      detalle: detalle,
+      colportorId: colportor,
+      desdeLaCasa: true,
+    );
+    if (guardada == null) return false;
+    mensajero
+      ?..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(guardada.aviso)));
+    return true;
   }
 
   /// Abre lo que lleva un **aviso** de la agenda (HU-COB-004, #580): si la cita es una cuota del plan
@@ -87,6 +123,10 @@ abstract final class FlujoDetalleAgenda {
       (ref) =>
           (agendaId) => _desdeElNavegador(ref, navegador, agendaId),
     ),
+    cambiarCobranzaDeLaCasaProvider.overrideWith(
+      (ref) =>
+          (agendaId) => _cobranzaDesdeElNavegador(ref, navegador, agendaId),
+    ),
     abridorDestinoNotificacionProvider.overrideWith(
       (ref) => (context, destino) async {
         switch (destino) {
@@ -110,6 +150,21 @@ abstract final class FlujoDetalleAgenda {
     final contexto = navegador.currentContext;
     if (contexto == null) return;
     await abrirAviso(
+      contexto,
+      agendas: ref.read(agendaRepositoryProvider),
+      agendaId: agendaId,
+      colportorId: ref.read(sesionProvider).value?.usuarioId,
+    );
+  }
+
+  static Future<bool> _cobranzaDesdeElNavegador(
+    Ref ref,
+    GlobalKey<NavigatorState> navegador,
+    String agendaId,
+  ) async {
+    final contexto = navegador.currentContext;
+    if (contexto == null) return false;
+    return cambiarCobranza(
       contexto,
       agendas: ref.read(agendaRepositoryProvider),
       agendaId: agendaId,

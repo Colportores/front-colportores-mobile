@@ -5,6 +5,7 @@ import 'package:colportores_mobile/features/pedidos/domain/entities/armado_del_p
 import 'package:colportores_mobile/features/pedidos/domain/entities/pedido.dart';
 import 'package:colportores_mobile/features/pedidos/domain/services/calculador_del_pedido.dart';
 import 'package:colportores_mobile/features/pedidos/domain/usecases/cancelar_pedido_use_case.dart';
+import 'package:colportores_mobile/features/pedidos/domain/usecases/confirmar_recepcion_del_pedido_use_case.dart';
 import 'package:colportores_mobile/features/pedidos/domain/usecases/enviar_pedido_use_case.dart';
 import 'package:test/test.dart';
 
@@ -211,6 +212,121 @@ void main() {
       final r = await caso(const CancelarPedidoParams(pedidoId: '', colportorId: 'col-1'));
       expect(r.fold((f) => f, (_) => null), isA<FailurePedidoNoCancelable>());
       expect(repo.llamadasACancelar, 0);
+    });
+  });
+
+  group('ConfirmarRecepcionDelPedidoUseCase (#790)', () {
+    late PedidosFalsos pedidos;
+    late RecepcionFalsa recepcion;
+    late ConfirmarRecepcionDelPedidoUseCase confirmar;
+    late Pedido despachado;
+
+    setUp(() {
+      despachado = despachadoDe();
+      pedidos = PedidosFalsos([despachado]);
+      recepcion = RecepcionFalsa(pedidos);
+      confirmar = ConfirmarRecepcionDelPedidoUseCase(recepcion, ahora: () => ahoraPedidos);
+    });
+
+    Future<Failure?> intentar(Pedido p, Map<String, int> n) async => (await confirmar(
+      ConfirmarRecepcionParams(pedido: p, recibidoPorLinea: n),
+    )).fold((f) => f, (_) => null);
+
+    test(
+      'dado todo lo despachado, entonces guarda y el pedido pasa a recibido con lo contado',
+      () async {
+        final r = await confirmar(
+          ConfirmarRecepcionParams(
+            pedido: despachado,
+            recibidoPorLinea: const {'desp-1-l1': 4, 'desp-1-l2': 1, 'desp-1-l3': 20},
+          ),
+        );
+        final recibido = r.getOrElse(() => throw StateError('falló'));
+        expect(recibido.estado, EstadoDelPedido.recibido);
+        expect(recibido.unidadesRecibidas, 25);
+        expect(recibido.lineasConFaltante.single.productoId, 'p-hijos');
+        expect(recepcion.confirmadas.single.unidades, 25);
+      },
+    );
+
+    test('dado un pedido que no está despachado, entonces es inválido y no guarda', () async {
+      for (final e in EstadoDelPedido.values.where((e) => e != EstadoDelPedido.despachado)) {
+        final p = pedidoDe(id: 'x', estado: e);
+        final f = await intentar(p, {for (final l in p.lineas) l.id: 1});
+        expect(f, isA<FailureRecepcionInvalida>(), reason: e.name);
+      }
+      expect(recepcion.llamadas, 0);
+    });
+
+    test(
+      'dada una cantidad que pasa de lo despachado o es negativa, entonces es inválida',
+      () async {
+        expect(
+          await intentar(despachado, {'desp-1-l1': 5, 'desp-1-l2': 2, 'desp-1-l3': 20}),
+          isA<FailureRecepcionInvalida>(),
+        );
+        expect(
+          await intentar(despachado, {'desp-1-l1': -1, 'desp-1-l2': 2, 'desp-1-l3': 20}),
+          isA<FailureRecepcionInvalida>(),
+        );
+        expect(recepcion.llamadas, 0);
+      },
+    );
+
+    test('dada una línea que falta o una que no es del pedido, entonces es inválida', () async {
+      expect(
+        await intentar(despachado, {'desp-1-l1': 4, 'desp-1-l2': 2}),
+        isA<FailureRecepcionInvalida>(),
+      );
+      expect(
+        await intentar(despachado, {'desp-1-l1': 4, 'desp-1-l2': 2, 'otra': 20}),
+        isA<FailureRecepcionInvalida>(),
+      );
+      expect(recepcion.llamadas, 0);
+    });
+
+    test('dado que no llegó nada, entonces es inválido: después no se cambia', () async {
+      expect(
+        await intentar(despachado, {'desp-1-l1': 0, 'desp-1-l2': 0, 'desp-1-l3': 0}),
+        isA<FailureRecepcionInvalida>(),
+      );
+    });
+
+    test(
+      'dado el tope de una línea que el coordinador redujo, entonces vale lo autorizado',
+      () async {
+        final reducido = despachadoDe(
+          lineas: const [
+            LineaDelPedido(
+              id: 'desp-1-l1',
+              productoId: 'p-salud',
+              cantidad: 4,
+              cantidadAutorizada: 3,
+            ),
+          ],
+        );
+        expect(await intentar(reducido, {'desp-1-l1': 4}), isA<FailureRecepcionInvalida>());
+        expect(await intentar(reducido, {'desp-1-l1': 3}), isNull);
+      },
+    );
+
+    test('dada una falla del repositorio, entonces se devuelve tal cual', () async {
+      recepcion.fallas.add(const FailureRecepcionNoGuardada());
+      expect(
+        await intentar(despachado, {'desp-1-l1': 4, 'desp-1-l2': 2, 'desp-1-l3': 20}),
+        isA<FailureRecepcionNoGuardada>(),
+      );
+    });
+  });
+
+  group('Pedido: lo recibido (#790)', () {
+    test('un pedido sin cantidades recibidas no tiene unidades recibidas ni faltantes', () {
+      final p = despachadoDe();
+      expect(p.unidadesRecibidas, isNull);
+      expect(p.lineasConFaltante, isEmpty);
+      expect(EstadoDelPedido.despachado.sePuedeConfirmarLoRecibido, isTrue);
+      expect(EstadoDelPedido.recibido.sePuedeConfirmarLoRecibido, isFalse);
+      expect(EstadoDelPedido.autorizado.sePuedeConfirmarLoRecibido, isFalse);
     });
   });
 }

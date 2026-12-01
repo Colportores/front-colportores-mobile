@@ -232,6 +232,46 @@ void main() {
       },
     );
 
+    test(
+      'dado un pedido recibido que bajó con lo recibido por línea, entonces se lee (#790)',
+      () async {
+        await db
+            .into(db.pedidosCasaEditora)
+            .insert(
+              PedidosCasaEditoraCompanion.insert(
+                id: 'rec-1',
+                colportorId: 'col-1',
+                fechaPedido: DateTime.utc(2026, 10, 15),
+                estado: 'RECIBIDO',
+                montoTotal: const Value(1184000),
+                numero: const Value(200),
+                createdAt: DateTime.utc(2026, 10, 15),
+                updatedAt: DateTime.utc(2026, 11, 23, 17, 40),
+              ),
+            );
+        for (final (id, recibido) in [('a', 4), ('b', 1)]) {
+          await db
+              .into(db.pedidoItems)
+              .insert(
+                PedidoItemsCompanion.insert(
+                  id: 'rec-1-$id',
+                  pedidoId: 'rec-1',
+                  productoId: 'p-$id',
+                  cantidad: id == 'a' ? 4 : 2,
+                  cantidadRecibida: Value(recibido),
+                  createdAt: DateTime.utc(2026, 10, 15),
+                  updatedAt: DateTime.utc(2026, 10, 15),
+                ),
+              );
+        }
+        final p = (await repo.observar('col-1').first).single;
+        expect(p.estado, EstadoDelPedido.recibido);
+        expect(p.lineas.map((l) => l.cantidadRecibida), [4, 1]);
+        expect(p.unidadesRecibidas, 5);
+        expect(p.lineasConFaltante.single.productoId, 'p-b');
+      },
+    );
+
     test('dado un borrador del servidor, entonces no se muestra', () async {
       await db
           .into(db.pedidosCasaEditora)
