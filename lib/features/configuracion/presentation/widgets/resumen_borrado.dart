@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/domain/entities/resumen_datos_locales.dart';
+import '../flujo_borrado.dart';
 import '../pages/borrar_datos_locales_page.dart' show TextosBorrado;
 
 /// Primera parte de «Borrar datos locales» (vista 19, artboards 01 a 04): lo que hay en el
@@ -21,7 +22,15 @@ class ResumenBorrado extends StatelessWidget {
     required this.onSincronizar,
     required this.onReintentarConteo,
     required this.onContinuar,
+    this.flujo = FlujoBorrado.datosLocales,
+    this.sinConexion = false,
   });
+
+  /// Qué se está haciendo: borrar los datos del teléfono o, además, eliminar la cuenta (HU-AUTH-013).
+  final FlujoBorrado flujo;
+
+  /// Sin conexión. Solo importa al eliminar la cuenta: la baja la da el servidor, así que no sigue.
+  final bool sinConexion;
 
   /// Lo contado, o `null` si no se pudo contar nada (artboard 03): las filas muestran «—» y, como
   /// con el conteo de pendientes fallido, "Continuar" queda apagado hasta que el conteo funcione.
@@ -49,7 +58,10 @@ class ResumenBorrado extends StatelessWidget {
 
   int get _pendientes => resumen?.operacionesSinSincronizar ?? 0;
 
-  bool get _bloqueado => _sinConteo || _pendientes > 0;
+  /// Fotos de tickets sin subir: solo bloquean al eliminar la cuenta (HU-AUTH-013).
+  int get _fotos => flujo.esBaja ? (resumen?.fotosDeTicketsSinSubir ?? 0) : 0;
+
+  bool get _bloqueado => _sinConteo || _pendientes > 0 || _fotos > 0;
 
   bool get _casillasMarcadas => soloEsteTelefono && irreversible;
 
@@ -59,15 +71,16 @@ class ResumenBorrado extends StatelessWidget {
     final colores = theme.extension<ColoresColportaje>()!;
     final ocupado = sincronizando || recontando;
     final resumen = this.resumen;
-    final puedeContinuar = !_bloqueado && _casillasMarcadas && !ocupado;
+    final sinRed = flujo.esBaja && sinConexion;
+    final puedeContinuar = !_bloqueado && _casillasMarcadas && !ocupado && !sinRed;
 
     return Column(
       key: const Key('borrar_datos_resumen'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(TextosBorrado.explicacion, style: theme.textTheme.bodyMedium),
+        Text(flujo.explicacion, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 20),
-        Text(TextosBorrado.encabezadoResumen, style: theme.textTheme.titleSmall),
+        Text(flujo.encabezadoResumen, style: theme.textTheme.titleSmall),
         const SizedBox(height: 8),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -96,6 +109,15 @@ class ResumenBorrado extends StatelessWidget {
                 valor: _sinConteo ? '— ${TextosBorrado.noSePudieronContar}' : '$_pendientes',
                 valorKey: const Key('borrar_datos_pendientes'),
               ),
+              if (flujo.esBaja) ...[
+                const Divider(),
+                _Fila(
+                  icono: Icons.photo_camera_outlined,
+                  titulo: 'Fotos de tickets sin subir',
+                  valor: resumen == null ? '—' : '$_fotos',
+                  valorKey: const Key('borrar_datos_fotos'),
+                ),
+              ],
               const Divider(),
               _Fila(
                 icono: Icons.cloud_outlined,
@@ -113,24 +135,36 @@ class ResumenBorrado extends StatelessWidget {
         const SizedBox(height: 16),
         if (_sinConteo)
           _BloqueoSinConteo(recontando: recontando, onReintentar: onReintentarConteo)
-        else if (_pendientes > 0)
+        else if (_pendientes > 0 || _fotos > 0)
           _BloqueoPendientes(
-            pendientes: _pendientes,
+            mensajes: [
+              if (_pendientes > 0) flujo.pendientes(_pendientes),
+              if (_fotos > 0) FlujoBorrado.fotosSinSubir(_fotos),
+            ],
             sincronizando: sincronizando,
             recontando: recontando,
             aviso: avisoSincronizacion,
             onSincronizar: onSincronizar,
           ),
-        if (!_sinConteo && _pendientes > 0) ...[
+        if (!_sinConteo && (_pendientes > 0 || _fotos > 0)) ...[
           const SizedBox(height: 12),
           Text(
-            TextosBorrado.leyendaBloqueo,
+            flujo.leyendaBloqueo,
             key: const Key('borrar_datos_leyenda_bloqueo'),
             style: theme.textTheme.bodySmall?.copyWith(color: colores.gris),
           ),
         ],
+        if (sinRed) ...[
+          const SizedBox(height: 12),
+          const _Aviso(
+            key: Key('borrar_datos_resumen_sin_conexion'),
+            icono: Icons.cloud_off_outlined,
+            texto: FlujoBorrado.sinConexionBaja,
+            anuncia: true,
+          ),
+        ],
         const SizedBox(height: 12),
-        const _Aviso(icono: Icons.info_outline, texto: TextosBorrado.datosDelSistema),
+        _Aviso(icono: Icons.info_outline, texto: flujo.datosDelSistema),
         const SizedBox(height: 8),
         const _Aviso(icono: Icons.lock_outline, texto: TextosBorrado.limiteBorrado),
         const SizedBox(height: 12),
@@ -140,7 +174,7 @@ class ResumenBorrado extends StatelessWidget {
           onChanged: ocupado ? null : (v) => onSoloEsteTelefono(v ?? false),
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
-          title: const Text(TextosBorrado.casillaSoloEsteTelefono),
+          title: Text(flujo.casillaPrimera),
         ),
         CheckboxListTile(
           key: const Key('borrar_datos_checkbox_irreversible'),
@@ -148,7 +182,7 @@ class ResumenBorrado extends StatelessWidget {
           onChanged: ocupado ? null : (v) => onIrreversible(v ?? false),
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
-          title: const Text(TextosBorrado.casillaIrreversible),
+          title: Text(flujo.casillaIrreversible),
         ),
         if (!_bloqueado && !_casillasMarcadas) ...[
           const SizedBox(height: 4),
@@ -178,14 +212,15 @@ class ResumenBorrado extends StatelessWidget {
 /// subir (`INVALID`) piden corregirlas.
 class _BloqueoPendientes extends StatelessWidget {
   const _BloqueoPendientes({
-    required this.pendientes,
+    required this.mensajes,
     required this.sincronizando,
     required this.recontando,
     required this.aviso,
     required this.onSincronizar,
   });
 
-  final int pendientes;
+  /// Lo que falta subir, uno por renglón (operaciones y, al eliminar la cuenta, fotos de tickets).
+  final List<String> mensajes;
   final bool sincronizando;
   final bool recontando;
   final String? aviso;
@@ -216,11 +251,18 @@ class _BloqueoPendientes extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    TextosBorrado.pendientes(pendientes),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onErrorContainer,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      for (final mensaje in mensajes)
+                        Text(
+                          mensaje,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -346,15 +388,18 @@ class _Fila extends StatelessWidget {
 }
 
 class _Aviso extends StatelessWidget {
-  const _Aviso({required this.icono, required this.texto});
+  const _Aviso({super.key, required this.icono, required this.texto, this.anuncia = false});
 
   final IconData icono;
   final String texto;
 
+  /// El aviso aparece solo (se cortó la conexión): el lector de pantalla lo anuncia.
+  final bool anuncia;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
+    final fila = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ExcludeSemantics(child: Icon(icono, size: 20)),
@@ -362,5 +407,6 @@ class _Aviso extends StatelessWidget {
         Expanded(child: Text(texto, style: theme.textTheme.bodyMedium)),
       ],
     );
+    return anuncia ? Semantics(liveRegion: true, child: fila) : fila;
   }
 }

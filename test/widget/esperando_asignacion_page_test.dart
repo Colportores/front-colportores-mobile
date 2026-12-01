@@ -18,6 +18,7 @@ import 'package:colportores_mobile/features/auth/presentation/providers/auth_pro
 import 'package:colportores_mobile/features/auth/presentation/providers/db_local_providers.dart';
 import 'package:colportores_mobile/features/auth/presentation/providers/estado_cuenta_providers.dart';
 import 'package:colportores_mobile/features/auth/presentation/providers/sesion_notifier.dart';
+import 'package:colportores_mobile/features/configuracion/presentation/pages/borrar_datos_locales_page.dart';
 import 'package:colportores_mobile/features/inicio/presentation/widgets/barra_pestanas_inicio.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
@@ -767,6 +768,34 @@ void main() {
 
       expect(find.text('Cuenta suspendida'), findsOneWidget);
     });
+
+    testWidgets('A06: «Eliminar mi cuenta» abre la baja (HU-AUTH-013, «Baja susp.») y se puede '
+        'volver', (tester) async {
+      await _montar(tester, estado: EstadoCuenta.suspendida);
+
+      expect(find.byKey(const Key('espera_eliminar_mi_cuenta')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('espera_eliminar_mi_cuenta')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('espera_eliminar_mi_cuenta')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BorrarDatosLocalesPage), findsOneWidget);
+      expect(find.text('Eliminar mi cuenta'), findsOneWidget, reason: 'el título de la baja');
+      expect(find.text('Borrar datos locales'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('borrar_datos_atras')));
+      await tester.pumpAndSettle();
+      expect(find.text('Cuenta suspendida'), findsOneWidget);
+    });
+
+    testWidgets(
+      'la cuenta pendiente de asignación no ofrece «Eliminar mi cuenta» en esta pantalla',
+      (tester) async {
+        await _montar(tester);
+
+        expect(find.byKey(const Key('espera_eliminar_mi_cuenta')), findsNothing);
+      },
+    );
 
     testWidgets('tocar un módulo bloqueado con la cuenta suspendida dice que está suspendida', (
       tester,

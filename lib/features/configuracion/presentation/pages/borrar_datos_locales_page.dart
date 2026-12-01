@@ -4,6 +4,7 @@ import 'package:dartz/dartz.dart' show Either;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../../core/usecases/use_case.dart';
@@ -14,6 +15,8 @@ import '../../../auth/presentation/providers/aviso_sesion_notifier.dart';
 import '../../../auth/presentation/providers/borrado_providers.dart';
 import '../../../auth/presentation/providers/sesion_notifier.dart';
 import '../../../jornada/presentation/providers/jornada_providers.dart';
+import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
+import '../flujo_borrado.dart';
 import '../widgets/confirmacion_final_borrado.dart';
 import '../widgets/progreso_borrado.dart';
 import '../widgets/resumen_borrado.dart';
@@ -26,11 +29,22 @@ import 'configuracion_page.dart' show colorEncabezado;
 /// el borrado y ofrece sincronizar. Después, dos casillas, una confirmación final a pantalla
 /// completa (frase y contraseña) y el borrado con sus pasos. Si algo falla, lo dice con lo que
 /// pasó de verdad: qué se borró y qué no.
+///
+/// **«Eliminar mi cuenta» (HU-AUTH-013) es esta misma pantalla** con [FlujoBorrado.eliminarCuenta]
+/// (pedido E1 con la vista 19 como base): además da de baja la cuenta en el servidor, necesita
+/// conexión y **nunca borra el teléfono si el servidor no confirmó la baja**.
 class BorrarDatosLocalesPage extends ConsumerStatefulWidget {
-  const BorrarDatosLocalesPage({super.key});
+  const BorrarDatosLocalesPage({super.key, this.flujo = FlujoBorrado.datosLocales});
+
+  final FlujoBorrado flujo;
 
   static Route<void> ruta() =>
       MaterialPageRoute<void>(builder: (_) => const BorrarDatosLocalesPage());
+
+  /// «Eliminar mi cuenta»: desde Configuración y desde la pantalla de la cuenta suspendida.
+  static Route<void> rutaEliminarCuenta() => MaterialPageRoute<void>(
+    builder: (_) => const BorrarDatosLocalesPage(flujo: FlujoBorrado.eliminarCuenta),
+  );
 
   @override
   ConsumerState<BorrarDatosLocalesPage> createState() => _BorrarDatosLocalesPageState();
@@ -125,25 +139,65 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
   bool _incluirDrive = false;
   PasoBorrado _paso = PasoBorrado.borrandoDatos;
   ResultadoBorradoDatosLocales? _resultado;
-  String _mensajeError = TextosBorrado.errorBorrado;
+  late String _mensajeError = widget.flujo.errorBorrado;
 
   /// El borrado ya empezó y falló a mitad: el reintento no vuelve a contar pendientes.
   bool _yaEmpezo = false;
 
+  /// «Eliminar mi cuenta»: el servidor ya confirmó la baja (el teléfono aún no terminó de borrarse).
+  bool _bajaConfirmada = false;
+
+  /// «Eliminar mi cuenta»: la falla de ahora no se arregla reintentando (el servidor la rechazó por
+  /// una regla): se ofrece solo «Volver».
+  bool _reintentable = true;
+
+  /// La contraseña que se acaba de confirmar, solo mientras dura el flujo: la baja la usa para
+  /// renovar una sesión que el servidor revocó. Nunca se muestra ni se loguea.
+  String? _password;
+
+  /// Sin conexión (solo se mira al eliminar la cuenta).
+  bool _sinConexion = false;
+  StreamSubscription<TipoConexion>? _escuchaConexion;
+
   @override
   void initState() {
     super.initState();
+    if (widget.flujo.esBaja) unawaited(_escucharConexion());
     // Un borrado que ya empezó y falló a mitad (el usuario tocó «Volver» y reentró): la DB puede
     // estar cerrada y el conteo daría «no se pudo contar» sin salida. Se sigue en «terminar el
-    // borrado», que es idempotente.
+    // borrado», que es idempotente. Al eliminar la cuenta solo cuenta si **la baja ya se
+    // confirmó**: un borrado de datos locales a medias no es una baja, y terminarlo como si lo
+    // fuera cerraría la sesión con la cuenta viva.
     final empezado = ref.read(borradoEmpezadoProvider);
-    if (empezado != null) {
+    if (empezado != null && (!widget.flujo.esBaja || empezado.bajaConfirmada)) {
       _yaEmpezo = true;
+      _bajaConfirmada = empezado.bajaConfirmada;
       _incluirDrive = empezado.incluirBackupDrive;
       _fase = _Fase.error;
       return;
     }
     unawaited(_cargar());
+  }
+
+  @override
+  void dispose() {
+    _password = null;
+    unawaited(_escuchaConexion?.cancel());
+    super.dispose();
+  }
+
+  Future<void> _escucharConexion() async {
+    final monitor = ref.read(monitorConectividadProvider);
+    try {
+      final actual = await monitor.actual();
+      if (!mounted) return;
+      setState(() => _sinConexion = actual == TipoConexion.sinConexion);
+      _escuchaConexion = monitor.cambios.listen((c) {
+        if (mounted) setState(() => _sinConexion = c == TipoConexion.sinConexion);
+      });
+    } on Object {
+      // Sin saber, se asume conexión: si no hay, el pedido de la baja lo dice con su propio aviso.
+    }
   }
 
   /// Cuenta lo que hay en el teléfono. Si llegan dos conteos seguidos, vale el último.
@@ -186,22 +240,39 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
     }
   }
 
-  Future<void> _borrar({required bool incluirBackupDrive, required bool reintento}) async {
+  Future<void> _borrar({
+    required bool incluirBackupDrive,
+    required bool reintento,
+    String? password,
+  }) async {
     if (_fase == _Fase.borrando) return;
+    if (password != null) _password = password;
+    final baja = widget.flujo.esBaja;
     setState(() {
       _fase = _Fase.borrando;
-      _paso = PasoBorrado.borrandoDatos;
+      // Con la baja ya confirmada (reintento) no se vuelve a pedir: sigue el borrado del teléfono.
+      _paso = baja && !reintento ? PasoBorrado.dandoDeBaja : PasoBorrado.borrandoDatos;
       _incluirDrive = incluirBackupDrive;
+      _reintentable = true;
     });
-    final resultado = await ref
-        .read(sesionProvider.notifier)
-        .borrarDatosLocales(
-          incluirBackupDrive: incluirBackupDrive,
-          reintento: reintento,
-          alAvanzar: (paso) {
-            if (mounted) setState(() => _paso = paso);
-          },
-        );
+    void alAvanzar(PasoBorrado paso) {
+      if (!mounted) return;
+      setState(() => _paso = paso);
+    }
+
+    final notifier = ref.read(sesionProvider.notifier);
+    final resultado = baja
+        ? await notifier.eliminarMiCuenta(
+            incluirBackupDrive: incluirBackupDrive,
+            password: _password,
+            reintento: reintento,
+            alAvanzar: alAvanzar,
+          )
+        : await notifier.borrarDatosLocales(
+            incluirBackupDrive: incluirBackupDrive,
+            reintento: reintento,
+            alAvanzar: alAvanzar,
+          );
     if (!mounted) return;
     _alTerminar(resultado);
   }
@@ -209,6 +280,10 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
   void _alTerminar(Either<Failure, ResultadoBorradoDatosLocales> resultado) {
     resultado.fold(
       (falla) {
+        if (widget.flujo.esBaja) {
+          _alFallarLaBaja(falla);
+          return;
+        }
         if (falla is FailureBorradoConPendientes) {
           // Se sumó una operación entre el resumen y la confirmación: no se borró nada. Vuelve al
           // resumen, ya con el conteo nuevo y el bloqueo.
@@ -260,6 +335,56 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
         });
       },
     );
+  }
+
+  /// «Eliminar mi cuenta» (HU-AUTH-013) que no terminó. Lo primero que hay que saber es si el
+  /// servidor ya confirmó la baja: [_paso] llega a `borrandoDatos` solo después de confirmarla.
+  void _alFallarLaBaja(Failure falla) {
+    final confirmada = _paso != PasoBorrado.dandoDeBaja;
+    if (!confirmada &&
+        (falla is FailureBorradoConPendientes || falla is FailureBajaConPendientes)) {
+      // Apareció algo sin subir entre el resumen y la confirmación (o el servidor lo vio): no se
+      // pidió nada. Vuelve al resumen, ya con el conteo nuevo y el bloqueo.
+      _password = null;
+      setState(() {
+        _fase = _Fase.resumen;
+        _avisoSincronizacion = falla.mensaje;
+      });
+      unawaited(_cargar());
+      return;
+    }
+    // Una regla del servidor (coordina una campaña, es administrador) o una sesión que no se
+    // renueva no se arreglan reintentando: solo «Volver».
+    final reintentable =
+        confirmada ||
+        !(falla is FailureBajaCoordinaCampania ||
+            falla is FailureBajaAdministrador ||
+            falla is FailureBajaSesionVencida);
+    // La contraseña solo se guarda mientras todavía puede hacer falta.
+    if (confirmada || !reintentable) _password = null;
+    if (confirmada) {
+      // La cuenta ya está dada de baja: que sobreviva a salir de la pantalla, y que reintentar no
+      // vuelva a pedir la baja ni a contar un teléfono que puede estar a medio borrar.
+      ref
+          .read(borradoEmpezadoProvider.notifier)
+          .marcar(incluirBackupDrive: _incluirDrive, bajaConfirmada: true);
+    }
+    setState(() {
+      _fase = _Fase.error;
+      _bajaConfirmada = confirmada;
+      _yaEmpezo = confirmada;
+      _reintentable = reintentable;
+      _mensajeError = confirmada
+          ? widget.flujo.errorBorrado
+          : switch (falla) {
+              FailureBajaSinConexion() ||
+              FailureBajaNoConfirmada() ||
+              FailureBajaSesionVencida() ||
+              FailureBajaCoordinaCampania() ||
+              FailureBajaAdministrador() => falla.mensaje,
+              _ => widget.flujo.errorNoSeBorroNada,
+            };
+    });
   }
 
   /// La raíz ya muestra el login (la sesión es `null`); solo queda sacar esta pantalla.
@@ -324,7 +449,9 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
                 Semantics(
                   header: true,
                   child: Text(
-                    _fase == _Fase.confirmacion ? 'Confirmá el borrado' : 'Borrar datos locales',
+                    _fase == _Fase.confirmacion
+                        ? widget.flujo.tituloConfirmacion
+                        : widget.flujo.titulo,
                     style: theme.textTheme.headlineMedium?.copyWith(fontSize: 26),
                   ),
                 ),
@@ -357,28 +484,44 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
         onSincronizar: _sincronizar,
         onReintentarConteo: _cargar,
         onContinuar: () => setState(() => _fase = _Fase.confirmacion),
+        flujo: widget.flujo,
+        sinConexion: _sinConexion,
       ),
       _Fase.confirmacion => ConfirmacionFinalBorrado(
         resumen: resumen!,
         // "Cancelar": no se borra nada y se vuelve a Configuración.
         onCancelar: () => Navigator.of(context).pop(),
-        onConfirmado: ({required incluirBackupDrive}) =>
-            unawaited(_borrar(incluirBackupDrive: incluirBackupDrive, reintento: false)),
+        flujo: widget.flujo,
+        onConfirmado: ({required incluirBackupDrive, required password}) => unawaited(
+          _borrar(incluirBackupDrive: incluirBackupDrive, reintento: false, password: password),
+        ),
       ),
-      _Fase.borrando => BorrandoDatos(paso: _paso),
+      _Fase.borrando => BorrandoDatos(paso: _paso, flujo: widget.flujo),
       _Fase.fallaDrive => FallaBackupDrive(
+        titulo: widget.flujo.tituloFallaDrive,
         mensaje: _resultado == ResultadoBorradoDatosLocales.backupDriveNoBorradoSinConexion
             ? TextosBorrado.driveSinConexion
-            : TextosBorrado.driveFallo,
+            : widget.flujo.driveFallo,
         reintentando: false,
         onReintentar: () => unawaited(_borrar(incluirBackupDrive: true, reintento: true)),
         onIrAlLogin: _irAlLogin,
       ),
       _Fase.error => ErrorAlBorrar(
         mensaje: _mensajeError,
-        // Reintentar es seguro: el borrado es idempotente.
-        onReintentar: () =>
-            unawaited(_borrar(incluirBackupDrive: _incluirDrive, reintento: _yaEmpezo)),
+        titulo: widget.flujo.tituloError,
+        textoVolver: widget.flujo.textoVolver,
+        reintentable: _reintentable,
+        // Reintentar es seguro: el borrado es idempotente, y con la baja ya confirmada no se vuelve
+        // a pedir.
+        onReintentar: () => unawaited(
+          _borrar(
+            incluirBackupDrive: _incluirDrive,
+            reintento: _yaEmpezo,
+            // Un reintento sin la baja confirmada la pide de nuevo: hace falta la contraseña de
+            // recién, si la sesión estaba vencida. Sin ella, no hay renovación.
+            password: _bajaConfirmada ? null : _password,
+          ),
+        ),
         onVolver: () => Navigator.of(context).pop(),
       ),
     };

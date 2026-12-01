@@ -64,6 +64,7 @@ final class DatosLocalesRepositoryImpl implements DatosLocalesRepository {
           visitas: 0,
           operacionesSinSincronizar: await _contarSinSincronizar(),
           hayBackupEnDrive: await _hayBackup(),
+          fotosDeTicketsSinSubir: await _contarFotosSinSubir(),
         ),
       );
     } on Object catch (e, st) {
@@ -157,6 +158,21 @@ final class DatosLocalesRepositoryImpl implements DatosLocalesRepository {
         'error': e.runtimeType.toString(),
       });
     }
+  }
+
+  /// Fotos de tickets que todavía no subieron (`ticket_foto_local` en `PENDIENTE`; la cola de fotos
+  /// las sube sola con conexión). Las rechazadas para siempre no cuentan: no hay cómo subirlas.
+  /// Sin la DB abierta no hay nada que contar acá (de eso ya avisa el conteo de operaciones).
+  Future<int> _contarFotosSinSubir() async {
+    final db = _dbAbierta();
+    if (db == null) return 0;
+    final fila = await db
+        .customSelect(
+          'SELECT COUNT(*) AS n FROM ticket_foto_local WHERE estado = ?',
+          variables: [Variable.withString('PENDIENTE')],
+        )
+        .getSingle();
+    return fila.read<int>('n');
   }
 
   /// `null` si no se puede saber: el archivo está pero la DB no está abierta, o contar falló.
