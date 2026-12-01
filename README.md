@@ -146,7 +146,7 @@ Guía completa en [`docs/ios-deploy.md`](docs/ios-deploy.md): qué falta cargar,
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
 | `ios-build.yml` | cada PR que toca `ios/`, `lib/`, `pubspec.*` o `scripts/ios/` | en un runner macOS: `pod install`, análisis, `flutter build ios --release --no-codesign`, build de simulador y **prueba de humo** (abre la app en un iPhone simulado y comprueba por captura que se ve el inicio de sesión). No firma ni publica |
-| `ios-release.yml` | solo a mano | firma con la API key de App Store Connect y, si se pide, sube a TestFlight. Sin las variables y secretos del environment corta en el primer paso con la lista de lo que falta |
+| `ios-release.yml` | lo lanza `production.yml` al publicar un release (`tag`, `numero-build`, `dry_run`), o a mano | compila el tag, firma con la API key de App Store Connect y, si no es un ensayo, sube a TestFlight. Sin las variables y secretos del environment corta en el primer paso con la lista de lo que falta |
 
 En Linux no hay Xcode: todo lo de iOS se verifica en `ios-build.yml`. `python3 scripts/ios/verificar_declaraciones.py` sí corre en cualquier lado y contrasta `Info.plist`, entitlements, privacidad e íconos con lo que el código usa.
 
