@@ -1515,6 +1515,31 @@ void main() {
       expect(_ajustes.llamadas, isEmpty);
     });
 
+    testWidgets('A04 sin bloqueo: el cuerpo habla de «código de bloqueo» y Face ID, no de PIN, '
+        'patrón ni huella (P1 del QA de #800)', (tester) async {
+      _db.bloqueoPantalla = false;
+      await _entrar(tester, puedeAbrirAjustes: false);
+
+      final cuerpo = tester.widget<Text>(find.byKey(const Key('preparacion_db_mensaje')));
+      expect(
+        cuerpo.data,
+        'Para proteger los datos de tus clientes, tu teléfono necesita un código de bloqueo '
+        '(con Face ID o Touch ID si querés). Configuralo en Ajustes y volvé a intentar.',
+      );
+      expect(find.textContaining('patrón'), findsNothing);
+      expect(find.textContaining('huella'), findsNothing);
+    });
+
+    testWidgets('A04 sin bloqueo en Android: el cuerpo es el de siempre (PIN, patrón…)', (
+      tester,
+    ) async {
+      _db.bloqueoPantalla = false;
+      await _entrar(tester);
+
+      final cuerpo = tester.widget<Text>(find.byKey(const Key('preparacion_db_mensaje')));
+      expect(cuerpo.data, const FailureSinBloqueoPantalla().mensaje);
+    });
+
     testWidgets('A04 sin bloqueo: «Ya lo configuré» con el bloqueo puesto sigue la preparación', (
       tester,
     ) async {

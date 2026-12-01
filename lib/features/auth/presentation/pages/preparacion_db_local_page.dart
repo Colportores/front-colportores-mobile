@@ -71,6 +71,12 @@ abstract final class TextosPreparacionDbLocal {
   /// iOS no deja abrir Ajustes desde la app (#789): el aviso dice dónde está y no hay botón. La ruta
   /// es [RutasDeAjustesEnIos.seguridad].
   static const elegiBloqueoEnIos = 'Tocá «Activar código», elegí uno y volvé a la app.';
+
+  /// El cuerpo de 13A·04 en iOS: el de Android habla de «PIN, patrón… huella» (vocabulario que en un
+  /// iPhone no existe). Decisión del orquestador, 01/12 (P1 del QA de #800, mapa §2: texto/aviso).
+  static const sinBloqueoCuerpoEnIos =
+      'Para proteger los datos de tus clientes, tu teléfono necesita un código de bloqueo '
+      '(con Face ID o Touch ID si querés). Configuralo en Ajustes y volvé a intentar.';
   static const yaLoConfigure = 'Ya lo configuré';
   static const abrirAjustes = 'Abrir Ajustes';
   static const abrirAlmacenamiento = 'Abrir almacenamiento';
@@ -527,7 +533,11 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
       eyebrow: TextosPreparacionDbLocal.sinBloqueoEyebrow,
       cuerpo: [
         _titulo(theme, TextosPreparacionDbLocal.sinBloqueoTitulo),
-        _mensaje(theme, falla.mensaje, const Key('preparacion_db_mensaje')),
+        _mensaje(
+          theme,
+          puedeAbrir ? falla.mensaje : TextosPreparacionDbLocal.sinBloqueoCuerpoEnIos,
+          const Key('preparacion_db_mensaje'),
+        ),
         _Tarjeta(
           hijos: [
             Text(

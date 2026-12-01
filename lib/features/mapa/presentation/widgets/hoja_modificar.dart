@@ -12,6 +12,7 @@ import '../providers/alta_ubicacion_notifier.dart' show CampoDireccion, FuenteCa
 import '../providers/alta_ubicacion_providers.dart';
 import '../providers/modificar_ubicacion_notifier.dart';
 import 'aviso_mapa.dart';
+import 'aviso_punto_sin_mapa.dart';
 import 'campos_ubicacion.dart';
 import 'hoja_alta.dart' show TextosAlta;
 import 'medida_hoja.dart';
@@ -133,10 +134,14 @@ class HojaModificarDatos extends ConsumerStatefulWidget {
     required this.alElegirCiudad,
     this.alDarDeBaja,
     this.tecladoAbierto = false,
+    this.avisoDelPunto,
   });
 
   final ParametrosModificar parametros;
   final VoidCallback alGuardar;
+
+  /// De dónde sale el punto que se guarda cuando el mapa no se dibuja (#801); `null`: no hay línea.
+  final String? avisoDelPunto;
 
   /// Abre la lista de ciudades de la campaña («Cambiar»).
   final VoidCallback alElegirCiudad;
@@ -336,6 +341,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
               children: [
                 _Encabezado(original: original, espacios: estado.espacios),
                 const SizedBox(height: 14),
+                if (widget.avisoDelPunto case final aviso?) AvisoPuntoSinMapa(texto: aviso),
                 SelectorTipoUbicacion(tipo: estado.tipo, alElegir: _notificador.elegirTipo),
                 if (bloqueo != null) ...[
                   const SizedBox(height: 10),

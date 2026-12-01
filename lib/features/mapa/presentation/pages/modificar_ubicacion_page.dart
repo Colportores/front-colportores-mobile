@@ -18,6 +18,7 @@ import '../providers/alta_ubicacion_providers.dart';
 import '../providers/baja_ubicacion_providers.dart';
 import '../providers/modificar_ubicacion_notifier.dart';
 import '../providers/pantallas_sobre_el_mapa.dart' show RutasCapaDelMapa;
+import '../widgets/aviso_punto_sin_mapa.dart';
 import '../widgets/dialogos_modificar.dart';
 import '../widgets/hoja_baja.dart';
 import '../widgets/hoja_ciudad.dart';
@@ -128,6 +129,10 @@ class _ModificarUbicacionPageState extends ConsumerState<ModificarUbicacionPage>
   var _eligiendoCiudad = false;
   var _confirmandoSalida = false;
   var _abriendoBaja = false;
+
+  /// El mapa no se dibuja («No pudimos mostrar el mapa»): «Guardar cambios» sigue habilitado y la hoja
+  /// dice de dónde sale el punto que se guarda (#801).
+  var _mapaSinDibujar = false;
 
   ModificarUbicacionNotifier get _notificador =>
       ref.read(modificarUbicacionProvider(widget.parametros).notifier);
@@ -401,11 +406,20 @@ class _ModificarUbicacionPageState extends ConsumerState<ModificarUbicacionPage>
                             alTocar: _notificador.marcarPunto,
                             alMoverElPunto: _notificador.entrarAMoverPunto,
                             alVolverAMiUbicacion: () => unawaited(_volverAMiUbicacion()),
+                            alCambiarAviso: (aviso) {
+                              final sinDibujar = aviso == AvisoDeCargaMapa.noSeDibuja;
+                              if (mounted && sinDibujar != _mapaSinDibujar) {
+                                setState(() => _mapaSinDibujar = sinDibujar);
+                              }
+                            },
                           ),
                         ),
                         _Hoja(
                           parametros: widget.parametros,
                           estado: estado,
+                          avisoDelPunto: _mapaSinDibujar && estado.punto != null
+                              ? TextosPuntoSinMapa.deLaEdicion(cambiado: estado.puntoCambiado)
+                              : null,
                           cuerpo: caja.maxHeight,
                           alGuardar: () => unawaited(_guardar()),
                           alElegirCiudad: () => unawaited(_elegirCiudad()),
@@ -453,10 +467,14 @@ class _Hoja extends StatelessWidget {
     required this.alElegirCiudad,
     required this.alDarDeBaja,
     required this.tecladoAbierto,
+    this.avisoDelPunto,
   });
 
   final ParametrosModificar parametros;
   final ModificarUbicacionState estado;
+
+  /// De dónde sale el punto que se guarda, cuando el mapa no se dibuja (#801).
+  final String? avisoDelPunto;
 
   /// El alto del cuerpo de la pantalla (ya sin el teclado).
   final double cuerpo;
@@ -480,6 +498,7 @@ class _Hoja extends StatelessWidget {
               alElegirCiudad: alElegirCiudad,
               alDarDeBaja: alDarDeBaja,
               tecladoAbierto: tecladoAbierto,
+              avisoDelPunto: avisoDelPunto,
             ),
     );
   }
@@ -496,10 +515,14 @@ class _ZonaMapa extends StatefulWidget {
     required this.alTocar,
     required this.alMoverElPunto,
     required this.alVolverAMiUbicacion,
+    required this.alCambiarAviso,
   });
 
   final ParametrosModificar parametros;
   final ModificarUbicacionState estado;
+
+  /// El mapa cambió de aviso de carga (la pantalla se entera de si no se dibuja).
+  final ValueChanged<AvisoDeCargaMapa> alCambiarAviso;
 
   /// Con el teclado abierto el mapa queda muy chico: el botón «Mover el punto» y el título «EDITAR
   /// UBICACIÓN» se ocultan para no tapar el pin ni quedar a medio tapar bajo la hoja. El colportor
@@ -553,6 +576,7 @@ class _ZonaMapaState extends State<_ZonaMapa> {
                   margenDelAviso: EdgeInsets.only(top: _altoRotulos),
                   alCambiarAviso: (aviso) {
                     if (mounted && aviso != _avisoDelMapa) setState(() => _avisoDelMapa = aviso);
+                    widget.alCambiarAviso(aviso);
                   },
                 ),
               ),
