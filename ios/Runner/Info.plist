@@ -11,13 +11,15 @@
 
 	<!-- Permisos. El texto es lo que iOS muestra en el diálogo: dice para qué, sin vueltas.
 	     - Ubicación: solo «mientras se usa la app» (geolocator pide whenInUse; no hay ubicación en
-	       segundo plano ni «siempre», y el Podfile compila el plugin sin ese código).
+	       segundo plano ni «siempre», y el Podfile compila el plugin sin ese código). El texto cubre
+	       los dos usos: mostrar dónde está el colportor en el mapa y marcar el lugar del alta
+	       (decisión del 30/11 sobre la revisión de #782).
 	     - Cámara: la foto del ticket (image_picker).
 	     - Fotos: elegir la foto del ticket. Con el selector del sistema (PHPicker) iOS no llega a
 	       mostrar este diálogo, pero image_picker enlaza la API de Fotos y App Store rechaza el
 	       binario si la clave falta (ITMS-90683). -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Usamos tu ubicación para marcar en el mapa el lugar que vas a registrar.</string>
+	<string>Usamos tu ubicación para mostrarte en el mapa y marcar el lugar que vas a registrar.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Usamos la cámara para sacar la foto del ticket del depósito.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
