@@ -172,6 +172,10 @@ final specsDeLaApp = <SyncSpec>[
   // Qué movió cada unión de duplicados hecha en el teléfono (HU-UBI-006, #679): para deshacerla si el
   // servidor rechaza su trabajo. Solo `id`; viaja en el backup con la cola de sync.
   SyncSpec.local('ubicacion_union_local'),
+  // Los cambios de avisos hechos antes de que bajara la fila de `preferencia_de_avisos` («Avisos antes» de
+  // Cristian, 30/11, #783): una fila por interruptor, a la espera de aplicarse cuando baje. Nunca sube; viaja en
+  // el backup con la cola de sync.
+  SyncSpec.local('preferencia_de_avisos_pendiente'),
 ];
 
 /// El registro validado contra [tablasLocales] (todas las de la DB, sin [tablasDelMotor]).
