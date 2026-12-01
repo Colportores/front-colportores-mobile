@@ -55,6 +55,9 @@ concurrency:
 env:
   # Misma versión que ci.yml, android-build.yml y dockerfile.dev. Subirlas juntas.
   FLUTTER_VERSION: "3.44.0"
+  # El Xcode con el que se compila (y por lo tanto el SDK de iOS). Fijo, igual que en ios-release.yml:
+  # la imagen del runner trae varios y cambia el que usa por defecto sin avisar. Subirlos juntos.
+  XCODE_VERSION: "26.6"
   # Identidad de staging para el build de simulador: prueba el mismo mecanismo que usa ios-release.yml.
   SUFIJO_STAGING: ".staging"
   NOMBRE_STAGING: "Colportores (staging)"
@@ -86,11 +89,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Xcode y simuladores del runner
+      # Xcode fijo y el CocoaPods de ios/Podfile.lock: si la imagen del runner cambia, falla acá con el
+      # motivo, no más abajo en «pod install limpio» ni con otro SDK en el binario.
+      - name: Xcode y CocoaPods fijados
         run: |
           sw_vers -productVersion
-          xcodebuild -version
-          pod --version || echo "sin CocoaPods en el runner"
+          bash scripts/ios/fijar_herramientas.sh
 
       - name: La fase de configuración por entorno (Firebase y Google) rechaza lo que rompe la app
         run: bash scripts/ios/probar_configurar_entorno.sh
