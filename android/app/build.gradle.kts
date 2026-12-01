@@ -9,11 +9,12 @@ plugins {
 // Variables que pone el workflow de despliegue (.github/workflows/android-build.yml). Sin ellas (desarrollo local, Docker)
 // el build es el de siempre: mismo applicationId, mismo nombre y release firmado con la clave de debug.
 // - COLPORTORES_APP_ID_SUFFIX: sufijo del applicationId (".staging"), para instalar staging al lado de producción.
-// - COLPORTORES_APP_NAME: nombre visible de la app en el lanzador.
+// - COLPORTORES_APP_NAME: nombre visible de la app en el lanzador. Sin la variable, «Colportores» (decisión de Cristian
+//   del 30/11, «Nombre app»: el mismo en iOS, ios/Flutter/Identidad.xcconfig).
 // - ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD: la clave de firma, que el
 //   workflow decodifica desde los secretos del environment a un archivo temporal. Nunca se versiona (.gitignore: *.jks).
 val sufijoAppId: String = System.getenv("COLPORTORES_APP_ID_SUFFIX").orEmpty()
-val nombreApp: String = System.getenv("COLPORTORES_APP_NAME").orEmpty().ifEmpty { "colportores_mobile" }
+val nombreApp: String = System.getenv("COLPORTORES_APP_NAME").orEmpty().ifEmpty { "Colportores" }
 val rutaKeystore: String = System.getenv("ANDROID_KEYSTORE_PATH").orEmpty()
 
 android {

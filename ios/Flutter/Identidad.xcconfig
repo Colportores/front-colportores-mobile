@@ -5,11 +5,12 @@
 // build settings (ver .github/workflows/ios-build.yml e ios-release.yml):
 //   COLPORTORES_APP_ID_SUFFIX          sufijo del bundle id (".staging"), para instalar staging al lado
 //                                      de producción. Vacío = com.colportores.colportoresMobile.
-//   COLPORTORES_APP_NAME               nombre visible bajo el ícono.
+//   COLPORTORES_APP_NAME               nombre visible bajo el ícono. «Colportores» (decisión de Cristian
+//                                      del 30/11, «Nombre app»), el mismo que en Android.
 //   COLPORTORES_GOOGLE_IOS_CLIENT_ID   ID del cliente OAuth de iOS (respaldo en Drive). Con él,
 //                                      ios/scripts/configurar_entorno.sh suma GIDClientID y el esquema
 //                                      URL invertido al Info.plist del build. Vacío = sin Drive en iOS.
 // Nada de esto es secreto. El Team ID, los certificados y las claves no van acá ni en el repo.
 COLPORTORES_APP_ID_SUFFIX =
-COLPORTORES_APP_NAME = Colportores Mobile
+COLPORTORES_APP_NAME = Colportores
 COLPORTORES_GOOGLE_IOS_CLIENT_ID =
