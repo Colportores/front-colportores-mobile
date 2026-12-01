@@ -43,6 +43,7 @@ Un environment pisa a las variables del repo (Settings → Secrets and variables
 | `ANDROID_KEY_PASSWORD` | secreto | staging, production | Contraseña de la clave | con la keystore | (secreto) |
 | `PLAY_PACKAGE_NAME` | variable | production | `applicationId` de la app en Google Play | production: sí | `com.colportores.colportores_mobile` |
 | `PLAY_TRACK` | variable | production | Pista de Play: `internal`, `alpha`, `beta` o `production` | no (`internal`) | `internal` |
+| `VERSION_CODE_BASE` | variable (de repositorio) | production | Piso del `versionCode`: `VERSION_CODE_BASE + github.run_number` (ver `docs/releases.md`) | no (`100`) | `100` |
 | `PLAY_RELEASE_STATUS` | variable | production | `draft` (queda en borrador en la consola) o `completed` | no (`draft`) | `draft` |
 | `PLAY_SERVICE_ACCOUNT_JSON` | secreto | production | JSON de la cuenta de servicio con permiso de publicar en la app | production: sí | (secreto) |
 

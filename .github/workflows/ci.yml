@@ -58,6 +58,10 @@ jobs:
       - run: dart analyze --fatal-infos
 
       # Variables de repo (no secrets: la anon key es pública). Sin ellas el paso se omite.
+      # Cálculo del versionCode de producción (VERSION_CODE_BASE + corrida, siempre > 1): scripts/version_code.sh.
+      - name: Prueba del versionCode de producción
+        run: bash scripts/test_version_code.sh
+
       - name: Proveedores de Supabase Auth (solo email, sin apple)
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
