@@ -17,7 +17,7 @@
 	       mostrar este diálogo, pero image_picker enlaza la API de Fotos y App Store rechaza el
 	       binario si la clave falta (ITMS-90683). -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Usamos tu ubicación para marcar en el mapa el lugar que vas a registrar.</string>
+	<string>Usamos tu ubicación para mostrarte en el mapa y marcar el lugar que vas a registrar.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Usamos la cámara para sacar la foto del ticket del depósito.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
