@@ -15,6 +15,8 @@ import '../../../mapa/domain/repositories/espacio_repository.dart';
 import '../../../mapa/domain/usecases/ubicacion_alternativa_use_cases.dart';
 import '../../../mapa/presentation/formato_ubicaciones.dart';
 import '../../../mapa/presentation/pages/elegir_ubicacion_alternativa_page.dart';
+import '../../../mapa/presentation/providers/espacios_providers.dart'
+    show ubicacionDeLaHojaProvider;
 import '../../../mapa/presentation/providers/personas_providers.dart';
 import '../../../mapa/presentation/providers/ubicacion_alternativa_providers.dart';
 import '../../../mapa/presentation/textos_baja_persona.dart' show mensajeDeFallaDePersona;
@@ -77,7 +79,8 @@ abstract final class ClavesModificarAgenda {
 ///   qué.
 /// - **Pasar a cobranza** (23C·02, HU-VIS-006): una cobranza de una persona muestra la tarjeta «DÓNDE»
 ///   de la vista 22 (la alternativa sugerida con «Cambiar», o su casa). Reprogramar una cobranza ya
-///   agendada la deja donde estaba, mientras la alternativa siga vigente; si no, se vuelve a la casa.
+///   agendada la deja donde estaba aunque la persona haya quitado o cambiado su alternativa después
+///   (#145, P5); solo vuelve a la casa si esa ubicación se dio de baja (con el aviso ámbar).
 /// - **Desde la casa** ([desdeLaCasa], vista 22C·02): «Cambiar» de la tarjeta de la cobranza agendada
 ///   abre este formulario como «Agendar cobranza»: sin tipo, franja ni nota, con «María Fernández ·
 ///   Venta 0038 · saldo \$ 1.200», la tarjeta «DÓNDE · SUGERIDA», el día y la hora, y «Agendar» /
@@ -263,10 +266,46 @@ class _ModificarAgendaPageState extends ConsumerState<ModificarAgendaPage> {
     if (persona == null) return null;
     final clave = (personaId: persona.persona.id, espacioId: agenda.espacioId);
     final alternativaProvider = ubicacionAlternativaProvider(clave);
+    final deLaPersona = escuchar ? ref.watch(alternativaProvider) : ref.read(alternativaProvider);
     return DondeCobrar(
-      estado: escuchar ? ref.watch(alternativaProvider) : ref.read(alternativaProvider),
+      estado: _estadoDeLaCita(deLaPersona, escuchar: escuchar),
       eleccion: eleccion,
     );
+  }
+
+  /// Una cobranza ya agendada en una alternativa sigue donde está (decisión P5 de #145: «las que ya
+  /// agendaste no cambian»): si la alternativa de la persona hoy es otra o la quitó, la tarjeta, sus
+  /// opciones y el recordatorio hablan de **la de la cita** (o de la casa), no de la de hoy. Si la cita no está en el teléfono o se dio de baja, queda lo de la persona (con el aviso
+  /// de baja, que vuelve a la casa).
+  AsyncValue<EstadoUbicacionAlternativa> _estadoDeLaCita(
+    AsyncValue<EstadoUbicacionAlternativa> deLaPersona, {
+    required bool escuchar,
+  }) {
+    final citaId = _citaYaEnAlternativa;
+    if (citaId == null || deLaPersona.hasError) return deLaPersona;
+    final hoy = deLaPersona.value;
+    final otraHoy =
+        hoy is SinUbicacionAlternativa ||
+        (hoy is UbicacionAlternativaVigente && hoy.ubicacion.id != citaId);
+    if (!otraHoy) return deLaPersona;
+    final cita = escuchar
+        ? ref.watch(ubicacionDeLaHojaProvider(citaId))
+        : ref.read(ubicacionDeLaHojaProvider(citaId));
+    if (cita.hasError) return AsyncError(cita.error!, cita.stackTrace ?? StackTrace.empty);
+    if (!cita.hasValue) return const AsyncLoading();
+    final ubicacion = cita.value;
+    if (ubicacion == null || ubicacion.estaBorrada) return deLaPersona;
+    return AsyncData(UbicacionAlternativaVigente(ubicacion));
+  }
+
+  /// El id de la alternativa donde la cita ya estaba agendada, si es una cobranza ya agendada en una
+  /// (no la 22C·02, que reprograma desde la casa y propone la de hoy).
+  String? get _citaYaEnAlternativa {
+    final agenda = widget.detalle.agenda;
+    if (widget.desdeLaCasa || agenda.tipo != TipoAgenda.cobranza || _tipo != TipoAgenda.cobranza) {
+      return null;
+    }
+    return agenda.ubicacionAltId;
   }
 
   /// 22C·04: «+ Cobrar en otro lugar» abre el selector 22A·02 sin salir del formulario; lo elegido queda
@@ -754,6 +793,8 @@ class _ModificarAgendaPageState extends ConsumerState<ModificarAgendaPage> {
     ref.invalidate(
       ubicacionAlternativaProvider((personaId: persona.persona.id, espacioId: agenda.espacioId)),
     );
+    final citaId = _citaYaEnAlternativa;
+    if (citaId != null) ref.invalidate(ubicacionDeLaHojaProvider(citaId));
   }
 
   Widget _tarjeta(

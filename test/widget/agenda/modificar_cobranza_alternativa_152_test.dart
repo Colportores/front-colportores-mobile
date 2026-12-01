@@ -12,9 +12,11 @@ import 'package:colportores_mobile/features/agenda/presentation/pages/modificar_
 import 'package:colportores_mobile/features/agenda/presentation/widgets/piezas_agendar_visita.dart';
 import 'package:colportores_mobile/features/agenda/presentation/widgets/piezas_donde_cobrar.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/estado_ubicacion_alternativa.dart';
+import 'package:colportores_mobile/features/mapa/presentation/providers/alta_ubicacion_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/detalle_agenda_arnes.dart';
+import '../../helpers/modificar_ubicacion_falsos.dart';
 import '../../helpers/ubicacion_alternativa_falsos.dart';
 
 final _guardar = find.byKey(ClavesModificarAgenda.guardar);
@@ -22,6 +24,12 @@ final _tarjeta = find.byKey(ClavesDondeCobrar.tarjeta);
 final _cambiar = find.byKey(ClavesDondeCobrar.cambiar);
 
 final _farmacia = ubicacionParaAlternativa('ub-farmacia', nombre: 'Farmacia Italia');
+final _oficina = ubicacionParaAlternativa(
+  'ub-oficina',
+  nombre: 'Oficina Central',
+  calle: 'Mercedes',
+  numero: '1200',
+);
 
 UbicacionAlternativaRepositorioFalso _conFarmacia() =>
     UbicacionAlternativaRepositorioFalso(inicial: UbicacionAlternativaVigente(_farmacia));
@@ -44,6 +52,7 @@ Future<ArnesDetalle> _montar(
   UbicacionAlternativaRepositorioFalso? alternativas,
   AgendaRepositorioDetalle? repo,
   double escala = 1,
+  RepoEdicionFalso? ubicaciones,
 }) async {
   final arnes = await montarDetalle(
     tester,
@@ -53,6 +62,7 @@ Future<ArnesDetalle> _montar(
     repo: repo,
     alternativas: alternativas ?? _conFarmacia(),
     escala: escala,
+    extras: [if (ubicaciones != null) ubicacionRepositoryProvider.overrideWithValue(ubicaciones)],
   );
   await _modificar(tester);
   return arnes;
@@ -164,6 +174,76 @@ void main() {
         await _tocar(tester, _guardar);
         expect(a.repo.recibidos.single.tipo, TipoAgenda.entrevista);
         expect(a.repo.detalle!.agenda.ubicacionAltId, isNull);
+      },
+    );
+
+    // P5 de #145: lo ya agendado no cambia cuando la persona quita o cambia su alternativa después.
+    for (final (nombre, alternativas) in [
+      ('quitó', null),
+      ('cambió a otra', UbicacionAlternativaVigente(_oficina)),
+    ]) {
+      testWidgets(
+        'dado una cobranza en la farmacia y una persona que $nombre su alternativa, cuando '
+        'se reprograma sin tocar «DÓNDE», entonces la cita sigue en la farmacia',
+        (tester) async {
+          final a = await _montar(
+            tester,
+            tipo: TipoAgenda.cobranza,
+            ubicacionAltId: 'ub-farmacia',
+            alternativas: UbicacionAlternativaRepositorioFalso(
+              inicial: alternativas ?? const SinUbicacionAlternativa(),
+            ),
+            ubicaciones: RepoEdicionFalso(_farmacia),
+          );
+          expect(find.text('DÓNDE'), findsOneWidget);
+          expect(find.text('Farmacia Italia'), findsOneWidget);
+          expect(find.text('Oficina Central'), findsNothing);
+          await _tocar(tester, _guardar);
+          final cambios = a.repo.recibidos.single;
+          expect(cambios.cambiaLaAlternativa, isFalse);
+          expect(a.repo.detalle!.agenda.ubicacionAltId, 'ub-farmacia');
+          // El recordatorio lleva la dirección de la cita, no la de la casa.
+          expect(a.recordatorios.programados.values.single.direccion, 'Av. Italia 2810');
+        },
+      );
+    }
+
+    testWidgets('dado una cobranza en la farmacia y una persona sin alternativa, cuando se elige '
+        '«Su casa», entonces la cita pasa a la casa', (tester) async {
+      final a = await _montar(
+        tester,
+        tipo: TipoAgenda.cobranza,
+        ubicacionAltId: 'ub-farmacia',
+        alternativas: UbicacionAlternativaRepositorioFalso(),
+        ubicaciones: RepoEdicionFalso(_farmacia),
+      );
+      await _tocar(tester, _cambiar);
+      await _tocar(tester, find.byKey(ClavesDondeCobrar.opcionCasa));
+      await _tocar(tester, find.byKey(ClavesDondeCobrar.hojaListo));
+      await _tocar(tester, _guardar);
+      expect(a.repo.recibidos.single.cambiaLaAlternativa, isTrue);
+      expect(a.repo.detalle!.agenda.ubicacionAltId, isNull);
+    });
+
+    testWidgets(
+      'dado una cobranza en la farmacia y una persona sin alternativa, cuando no se puede '
+      'leer la farmacia, entonces «Reintentar» la vuelve a leer y la cita no se mueve',
+      (tester) async {
+        final ubicaciones = RepoEdicionFalso(_farmacia)..lanzaAlLeer = StateError('sin lectura');
+        final a = await _montar(
+          tester,
+          tipo: TipoAgenda.cobranza,
+          ubicacionAltId: 'ub-farmacia',
+          alternativas: UbicacionAlternativaRepositorioFalso(),
+          ubicaciones: ubicaciones,
+        );
+        expect(find.byKey(ClavesDondeCobrar.error), findsOneWidget);
+        ubicaciones.lanzaAlLeer = null;
+        await _tocar(tester, find.byKey(ClavesDondeCobrar.reintentar));
+        expect(find.text('Farmacia Italia'), findsOneWidget);
+        await _tocar(tester, _guardar);
+        expect(a.repo.recibidos.single.cambiaLaAlternativa, isFalse);
+        expect(a.repo.detalle!.agenda.ubicacionAltId, 'ub-farmacia');
       },
     );
 
