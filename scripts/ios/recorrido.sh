@@ -37,7 +37,7 @@ xcrun simctl launch "$udid" "$bundle" >/dev/null \
 viva() { xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -q "UIKitApplication:${bundle}"; }
 
 carpeta=""
-inicio=$(date +%s); ultimo=0; fallas=0
+inicio=$(date +%s); ultimo=0; fallas=0; muertas=0
 while [ $(( $(date +%s) - inicio )) -lt "$tiempo" ]; do
   if [ -z "$carpeta" ]; then
     datos=$(xcrun simctl get_app_container "$udid" "$bundle" data 2>/dev/null) && carpeta="$datos/Documents/recorrido"
@@ -81,11 +81,21 @@ PY
     echo "   ✓ recorrido completo en $(( $(date +%s) - inicio )) s: $ultimo pasos"
     [ "$fallas" -eq 0 ] && exit 0 || exit 1
   fi
-  if ! viva; then
+  # `launchctl list` puede no listar la app unos instantes al arrancar: se da por cerrada con seis
+  # consultas seguidas (3 s) sin verla.
+  if viva; then muertas=0; else muertas=$((muertas + 1)); fi
+  if [ "$muertas" -ge 6 ]; then
     echo "::error title=Recorrido::la app se cerró sola a los $(( $(date +%s) - inicio )) s, en el paso $ultimo"
     xcrun simctl io "$udid" screenshot --type=png "$salida/cerrada.png" >/dev/null 2>&1 || true
+    # El motivo: el informe de cierre que deja el sistema (el más nuevo de «Runner») y lo último que dijo.
+    mkdir -p "$salida/informes"
+    find "$HOME/Library/Logs/DiagnosticReports" -name 'Runner*' -mmin -15 -exec cp {} "$salida/informes/" \; 2>/dev/null || true
+    for informe in "$salida"/informes/*; do
+      [ -f "$informe" ] || continue
+      echo "── $(basename "$informe")"; head -c 3500 "$informe" | tee -a "$log"
+    done
     xcrun simctl spawn "$udid" log show --last 3m --style compact \
-      --predicate 'process == "Runner" AND NOT subsystem BEGINSWITH "com.apple"' 2>/dev/null | tail -60 | tee -a "$log"
+      --predicate 'process == "Runner" AND NOT subsystem BEGINSWITH "com.apple" AND NOT eventMessage CONTAINS "Metal"' 2>/dev/null | tail -40 | tee -a "$log"
     exit 1
   fi
   sleep 0.5
