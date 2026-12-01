@@ -3,8 +3,10 @@
 # Lo corre ios-release.yml ANTES de compilar o firmar nada: si falta algo, lista todo lo que falta
 # (qué es, dónde se carga y con qué comando) y corta. Nunca imprime un valor.
 #
-# No lee secretos: el workflow le pasa «true/false» por cada secreto (HAY_…) y las variables, que no
-# son secretas. Se prueba en Linux con scripts/ios/probar_validar_release.sh.
+# No lee secretos de firma: el workflow le pasa «true/false» por cada secreto (HAY_…) y las
+# variables, que no son secretas. Sí mira el repositorio en el que corre (git) y, para subir,
+# pregunta por el GitHub Release con `gh` (GH_TOKEN de solo lectura y GH_REPO). Se prueba en Linux
+# con scripts/ios/probar_validar_release.sh, con un repo de mentira y un `gh` de mentira.
 #
 # Entradas (variables de entorno):
 #   ENTORNO                         staging | production
@@ -13,6 +15,8 @@
 #   TAG                             release a compilar (vX.Y.Z). Obligatorio en producción: lo pasa
 #                                   production.yml (docs/releases.md § Contrato con iOS)
 #   VERSION_PUBSPEC                 la versión del pubspec del commit que se compila
+#   REF_PRODUCCION                  la rama por la que tiene que haber pasado el tag (por defecto
+#                                   origin/production; el checkout tiene que traer toda la historia)
 #   APPLE_TEAM_ID                   variable: Team ID de la cuenta de Apple Developer (10 caracteres)
 #   APP_STORE_CONNECT_KEY_ID        variable: Key ID de la API key de App Store Connect
 #   APP_STORE_CONNECT_ISSUER_ID     variable: Issuer ID (UUID) de esa API key
@@ -40,8 +44,16 @@ case "$entorno" in
 esac
 
 # --- Desde dónde -------------------------------------------------------------------------------
+# Los dos entornos traen credenciales de firma: lo que se compila con ellas corre código del repo
+# (Podfile, hooks de build, fases de Xcode), así que no puede ser el de una rama cualquiera.
 if [ "$entorno" = production ] && [ "${RAMA:-}" != production ]; then
   falla "producción solo se compila desde la rama production (se pidió desde «${RAMA:-?}»)."
+fi
+if [ "$entorno" = staging ]; then
+  case "${RAMA:-}" in
+    staging|develop) ;;
+    *) falla "staging solo se compila desde las ramas staging o develop (se pidió desde «${RAMA:-?}»): el entorno trae la credencial de firma y el build corre el código de la rama." ;;
+  esac
 fi
 
 # --- Qué se compila: el tag del release ------------------------------------------------------------
@@ -55,6 +67,28 @@ if [ -n "$tag" ]; then
   fi
 elif [ "$entorno" = production ]; then
   falla "producción se compila desde un release: falta el tag (vX.Y.Z). Lo pasa production.yml al publicar; a mano, elegirlo en «Run workflow»."
+fi
+# Staging compila la rama desde la que se corre: con un tag se compilaría otro commit, que no tiene
+# por qué estar en staging ni en develop.
+if [ "$entorno" = staging ] && [ -n "$tag" ]; then
+  falla "staging compila la rama (staging o develop), no un tag: dejar «tag» vacío. Los releases son de producción."
+fi
+
+# --- El tag pasó por production (igual que production.yml) -------------------------------------
+# La forma del tag y el pubspec no alcanzan: cualquiera con permiso de escritura puede empujar un tag
+# vX.Y.Z sobre un commit de otra rama. Solo se firma y se sube lo que está en la rama production y,
+# si se va a subir, lo que tiene su GitHub Release (lo crea release-please al mergear el Release PR).
+if [ "$entorno" = production ] && [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  ref="${REF_PRODUCCION:-origin/production}"
+  if ! git rev-parse --verify --quiet "${ref}^{commit}" >/dev/null 2>&1; then
+    falla "no se pudo leer la rama production (${ref}) en este checkout: tiene que traer toda la historia (fetch-depth: 0). Sin eso no se puede comprobar que ${tag} pasó por production."
+  elif ! git merge-base --is-ancestor HEAD "$ref" 2>/dev/null; then
+    falla "${tag} no está en la rama production: solo se firma y se sube lo que pasó por production."
+  fi
+  if [ "${SUBIR:-false}" = true ]; then
+    gh release view "$tag" --json tagName >/dev/null 2>&1 \
+      || falla "no existe el GitHub Release ${tag}: se crea al mergear el Release PR (o, a mano, gh release create ${tag} --verify-tag --notes-from-tag). Sin el Release no se sube a TestFlight; un ensayo (dry_run) no lo pide."
+  fi
 fi
 
 # --- Cuenta de Apple y firma -------------------------------------------------------------------

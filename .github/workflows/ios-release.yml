@@ -20,6 +20,12 @@ name: iOS release (TestFlight)
 # Firma: automática, con la API key de App Store Connect (Xcode crea y renueva el certificado de
 # distribución y el perfil en la nube de Apple). No hay .p12 ni .mobileprovision que guardar ni rotar.
 #
+# Qué se puede compilar con las credenciales de cada entorno (scripts/ios/validar_release.sh, antes de
+# compilar nada): producción, solo un tag vX.Y.Z que está en la rama `production` y, para subir, que
+# tiene su GitHub Release (lo mismo que exige production.yml); staging, solo las ramas `staging` y
+# `develop`, sin tag. El build corre código del repo (Podfile, hooks, fases de Xcode) con la API key a
+# la vista: por eso no se compila una rama cualquiera.
+#
 # Environment (staging | production). Tabla completa, con cómo conseguir cada dato, en docs/ios-deploy.md.
 #   Variables: APPLE_TEAM_ID, APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, GOOGLE_IOS_CLIENT_ID,
 #              GOOGLE_SERVER_CLIENT_ID; producción además APP_ENV, PRODUCTION_SUPABASE_URL y
@@ -56,18 +62,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-release-${{ inputs.entorno }}
+  # Por entorno Y por release: con un grupo solo por entorno, si v1.2.0 espera detrás de otra corrida
+  # y llega v1.2.1, GitHub cancela la pendiente y v1.2.0 no llega nunca a TestFlight, sin aviso.
+  group: ios-release-${{ inputs.entorno }}-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
   # Misma versión que ci.yml, android-build.yml, ios-build.yml y dockerfile.dev. Subirlas juntas.
   FLUTTER_VERSION: "3.44.0"
+  # El Xcode con el que se compila lo que va a App Store. Fijo, el mismo de ios-build.yml.
+  XCODE_VERSION: "26.6"
   # Proyecto Supabase de desarrollo/demo: producción no puede apuntar acá (igual que android-build.yml).
   SUPABASE_REF_DEV_DEFECTO: ohdsavwpasfpapbyutrv
 
 jobs:
   release:
-    name: firmar${{ !inputs.dry_run && ' y subir a TestFlight' || ' (ensayo)' }} · ${{ inputs.entorno }}
+    name: firmar y subir a TestFlight
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 90
@@ -75,10 +85,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      # El tag si vino (contrato con production.yml); si no, el commit desde el que se corre.
+      # El tag si vino (contrato con production.yml); si no, el commit desde el que se corre. Con toda
+      # la historia: la validación comprueba que el tag está en la rama production, igual que
+      # production.yml («solo se despliega lo que pasó por production»).
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.tag || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
 
       # Antes de validar: la versión sale del pubspec del tag y el número, de la entrada (el de Android)
@@ -125,6 +138,9 @@ jobs:
         env:
           ENTORNO: ${{ inputs.entorno }}
           RAMA: ${{ github.ref_name }}
+          # Solo para preguntar si existe el GitHub Release del tag (lectura).
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           SUBIR: ${{ !inputs.dry_run }}
           TAG: ${{ inputs.tag }}
           VERSION_PUBSPEC: ${{ steps.version.outputs.nombre }}
@@ -144,6 +160,9 @@ jobs:
           SUPABASE_REF_DEFECTO: ${{ env.SUPABASE_REF_DEV_DEFECTO }}
           SUPABASE_REF_DEV: ${{ vars.SUPABASE_REF_DEV }}
         run: bash scripts/ios/validar_release.sh
+
+      - name: Xcode y CocoaPods fijados
+        run: bash scripts/ios/fijar_herramientas.sh
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -186,12 +205,13 @@ jobs:
           print("dart-defines:", ", ".join(sorted(defines)))  # solo los nombres
           PY
 
-      - name: Firebase y API key desde los secretos (archivos temporales, se borran al final)
+      # Solo el Firebase del entorno, que el build necesita. La API key de firma NO se escribe acá: va
+      # justo antes de «Archivar y firmar», para que no esté en el disco mientras corren pub get,
+      # build_runner, pod install y el build sin firma.
+      - name: Firebase desde el secreto (archivo temporal, se borra al final)
         id: credenciales
         env:
           FIREBASE_BASE64: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
-          API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
-          KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
         run: |
           set -euo pipefail
           if [ -n "$FIREBASE_BASE64" ]; then
@@ -204,15 +224,6 @@ jobs:
           else
             echo "firebase=no" >> "$GITHUB_OUTPUT"
           fi
-          mkdir -p "$RUNNER_TEMP/claves"
-          clave="$RUNNER_TEMP/claves/AuthKey_${KEY_ID}.p8"
-          printf '%s' "$API_KEY_BASE64" | base64 --decode > "$clave"
-          grep -q "BEGIN PRIVATE KEY" "$clave" || {
-            echo "::error title=iOS::el secreto APP_STORE_CONNECT_API_KEY_P8_BASE64 no es un archivo .p8 en base64 (base64 -i AuthKey_XXXX.p8 | tr -d '\n')."
-            exit 1
-          }
-          chmod 600 "$clave"
-          echo "clave=$clave" >> "$GITHUB_OUTPUT"
 
       # Compila sin firmar con la identidad y los dart-defines del entorno: corre pod install, deja
       # ios/Flutter/Generated.xcconfig con la versión y los defines, y falla acá (no al firmar) si el
@@ -233,12 +244,32 @@ jobs:
             --dart-define-from-file="$RUNNER_TEMP/dart-defines.json" \
             --build-number="$NUMERO"
 
+      # La credencial de firma aparece recién acá. Acorta la ventana, no la cierra: el archive vuelve a
+      # correr las fases de script del proyecto. Lo que la cierra es que este workflow solo compila lo
+      # que pasó por production (o staging/develop en staging): scripts/ios/validar_release.sh.
+      - name: API key de App Store Connect (archivo temporal, se borra al final)
+        id: clave
+        env:
+          API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+          KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/claves"
+          clave="$RUNNER_TEMP/claves/AuthKey_${KEY_ID}.p8"
+          printf '%s' "$API_KEY_BASE64" | base64 --decode > "$clave"
+          grep -q "BEGIN PRIVATE KEY" "$clave" || {
+            echo "::error title=iOS::el secreto APP_STORE_CONNECT_API_KEY_P8_BASE64 no es un archivo .p8 en base64 (base64 -i AuthKey_XXXX.p8 | tr -d '\n')."
+            exit 1
+          }
+          chmod 600 "$clave"
+          echo "clave=$clave" >> "$GITHUB_OUTPUT"
+
       - name: Archivar y firmar (firma automática con la API key de App Store Connect)
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
-          CLAVE: ${{ steps.credenciales.outputs.clave }}
+          CLAVE: ${{ steps.clave.outputs.clave }}
           SUFIJO: ${{ steps.identidad.outputs.sufijo }}
           NOMBRE: ${{ steps.identidad.outputs.nombre }}
           GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
@@ -277,7 +308,7 @@ jobs:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
-          CLAVE: ${{ steps.credenciales.outputs.clave }}
+          CLAVE: ${{ steps.clave.outputs.clave }}
           DESTINO: ${{ !inputs.dry_run && 'upload' || 'export' }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
