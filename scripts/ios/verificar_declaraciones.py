@@ -68,6 +68,15 @@ exigir("FlutterGeneratedPluginSwiftPackage" in proyecto, "project.pbxproj: falta
 exigir("Pods" not in texto("ios/Runner.xcworkspace/contents.xcworkspacedata"), "Runner.xcworkspace: quedó la referencia a Pods.xcodeproj.")
 for modo in ("Debug", "Release"):
     exigir("Pods" not in texto(f"ios/Flutter/{modo}.xcconfig"), f"{modo}.xcconfig: quedó el #include de Pods.")
+# Las versiones nativas quedan fijadas en los Package.resolved versionados (lo que era el Podfile.lock;
+# decisión sobre #798). ios-build.yml falla si el build los cambia.
+for resuelto in ("ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved", "ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"):
+    ruta_resuelto = RAIZ / resuelto
+    exigir(ruta_resuelto.is_file(), f"{resuelto}: falta (bajarlo del artefacto «ios-generado» de ios-build.yml).")
+    if ruta_resuelto.is_file():
+        fijados = {pin["identity"] for pin in json.loads(ruta_resuelto.read_text(encoding="utf-8")).get("pins", [])}
+        for paquete in ("firebase-ios-sdk", "googlesignin-ios", "maplibre-gl-native-distribution"):
+            exigir(paquete in fijados, f"{resuelto}: no fija {paquete}.")
 ids = re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", proyecto)
 de_la_app = [i for i in ids if "RunnerTests" not in i]
 exigir(

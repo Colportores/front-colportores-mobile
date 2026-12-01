@@ -160,9 +160,11 @@ jobs:
           --numero ${{ github.run_number }}
           --firebase no
 
-      # El build no puede cambiar nada versionado de ios/ (el proyecto y su integración con Swift Package
-      # Manager están en el repo), ni volver a CocoaPods: Flutter genera un Podfile si algún plugin no
-      # trae Package.swift, y eso hay que verlo en el PR (docs/ios-deploy.md § Dependencias nativas).
+      # El build no puede cambiar nada versionado de ios/: el proyecto, su integración con Swift Package
+      # Manager y los Package.resolved (las versiones nativas fijadas, como antes el Podfile.lock) están en
+      # el repo. Si cambian, alguien subió una dependencia sin regenerarlos (bajar el artefacto
+      # `ios-generado` de esta corrida y commitearlo). Tampoco puede volver a CocoaPods: Flutter genera un
+      # Podfile si algún plugin no trae Package.swift (docs/ios-deploy.md § Dependencias nativas).
       - name: Build limpio (nada versionado cambió, sin CocoaPods)
         run: |
           git status --short -- ios
@@ -170,6 +172,12 @@ jobs:
             echo "::error title=iOS::el build generó ios/Podfile o ios/Pods: algún plugin no trae Package.swift y Flutter volvió a CocoaPods. Ver docs/ios-deploy.md § Dependencias nativas."
             exit 1
           fi
+          for lock in ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved; do
+            if ! git ls-files --error-unmatch "$lock" >/dev/null 2>&1; then
+              echo "::error title=iOS::${lock} no está versionado: bajar el artefacto «ios-generado» de esta corrida y commitearlo."
+              exit 1
+            fi
+          done
           git diff --exit-code -- ios || {
             echo "::error title=iOS::el build cambió archivos versionados de ios/ (arriba, el diff): bajar el artefacto «ios-generado» de esta corrida y commitearlo."
             exit 1

@@ -23,7 +23,7 @@ Corre cuando un PR toca `ios/`, `lib/`, `pubspec.*`, `scripts/ios/` o los workfl
 | Análisis y tests | `dart analyze --fatal-infos` y los tests del arranque y de los canales nativos (la suite completa corre en `ci.yml`) | |
 | Build de release | `flutter build ios --release --no-codesign`: lo que va a App Store, sin firmar | |
 | Inspección del `.app` | identidad, versión, `UIDeviceFamily`, iOS mínimo, arquitecturas (solo arm64), esquemas, privacidad, `geolocator` sin el código de «siempre» | `scripts/ios/verificar_build.py` |
-| Build limpio | el build no cambia nada versionado de `ios/` ni genera un `Podfile` (vuelta a CocoaPods) | `git diff --exit-code -- ios` |
+| Build limpio | el build no cambia nada versionado de `ios/` (proyecto y `Package.resolved`) ni genera un `Podfile` (vuelta a CocoaPods) | `git diff --exit-code -- ios` |
 | Build de simulador | con la identidad de staging, un Firebase de valores falsos y un cliente de Google de mentira | |
 | Prueba de humo | el `.app` se abre en un iPhone simulado y la captura tiene que mostrar el inicio de sesión | `scripts/ios/humo.sh` |
 
@@ -154,9 +154,13 @@ nuevas (su repositorio central pasa a solo lectura en diciembre de 2026).
 - **Xcode fijado** (`scripts/ios/fijar_herramientas.sh`, en los dos workflows): el de `XCODE_VERSION`
   (hoy 26.6). SwiftPM viene con Xcode. Si GitHub actualiza la imagen del runner, el SDK del binario no
   cambia solo: el paso falla diciendo qué versiones hay. Se sube a propósito, en un PR.
-- **Versiones nativas**: las fija cada plugin en su `Package.swift` (FlutterFire pide la versión exacta de
-  `firebase-ios-sdk`, hoy 13.1.1). El `Package.resolved` que deja Xcode no se versiona por ahora: queda en
-  el artefacto `ios-generado` de cada corrida de `ios-build.yml`.
+- **Versiones nativas fijadas en los `Package.resolved` versionados** (lo que era el `Podfile.lock`;
+  decisión sobre #798): `ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved` y su copia en
+  `ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`. Cada plugin pide un rango en su
+  `Package.swift` (FlutterFire, la versión exacta de `firebase-ios-sdk`, hoy 13.1.1) y el lock elige la
+  versión. CI falla en «Build limpio» si el build los cambia o si no están versionados: si se sube una
+  dependencia con parte nativa, bajar el artefacto `ios-generado` de la corrida de `ios-build.yml` y
+  commitearlos.
 
 ## 6. Qué declara cada dependencia
 
@@ -381,6 +385,7 @@ modo release en el simulador. Con el primer build de TestFlight, en un iPhone re
 
 | Archivo | Qué es |
 |---|---|
+| `ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved` (y su copia en `Runner.xcodeproj`) | versiones nativas fijadas (sección 5) |
 | `scripts/ios/fijar_herramientas.sh` | Xcode fijado (sección 5) |
 | `ios/Flutter/Identidad.xcconfig` | identidad sin entorno (sección 4) |
 | `ios/scripts/configurar_entorno.sh` | fase de build: Firebase y Google por entorno |
