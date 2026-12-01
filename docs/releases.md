@@ -168,10 +168,12 @@ falla al empezar con un mensaje que dice cuál y cómo cargarlo; nunca imprime v
 | `FIREBASE_ANDROID_APP_ID` | variable | (ninguno todavía) | Cargada en el environment; ningún workflow la lee hoy | Cristian | sí |
 | iOS: los define `ios-release.yml` (#780) | variable / secreto | ios-release (TestFlight) | Team ID, API key de App Store Connect, firma, `GoogleService-Info.plist` | Cristian | ver `docs/ios-deploy.md` de #780 |
 
-Además, aunque no es un secreto: **`android/app/google-services.json` tiene que traer la app de producción**
-(`com.colportores.colportores_mobile`) junto con la de staging (`.staging`), las dos del proyecto Firebase `colportores-66b3b`.
-Si se registran las huellas de nuevo o se suma una app, hay que bajarlo otra vez de Firebase y commitearlo (no tiene claves
-privadas: los `api_key` y los `client_id` son públicos). El job android lo verifica (`exigir-entorno`).
+Además, aunque no es un secreto: **`android/app/google-services.json` tiene que traer la app de producción** junto con
+la de staging, las dos del proyecto Firebase `colportores-66b3b`. Hoy solo trae la de staging y el job android de
+producción falla con ese motivo (#781). **Pendiente: espera el `google-services.json` de los paquetes nuevos** (el
+`applicationId` de producción y de staging va a cambiar; ese archivo se baja de Firebase cuando se confirme la
+migración y se commitea entonces). No tiene claves privadas: los `api_key` y los `client_id` son públicos. El job android
+lo verifica (`exigir-entorno`).
 
 ### Contrato con iOS (#780)
 
