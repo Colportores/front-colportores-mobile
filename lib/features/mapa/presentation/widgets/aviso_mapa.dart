@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/dispositivo/abridor_ajustes_sistema.dart';
+import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../../../core/error/failure.dart';
 import '../../../tiles/domain/entities/paquete_tiles.dart';
 import '../../domain/entities/situacion_mapa.dart';
@@ -69,6 +70,10 @@ abstract final class TextosAvisoMapa {
   /// pantalla de preparación (`TextosPreparacionDbLocal.noPudimosAbrirAjustes`).
   static const noPudimosAbrirAjustes =
       'No pudimos abrir los ajustes. Abrilos a mano desde el menú del teléfono.';
+
+  /// En iOS la app no puede abrir Ajustes (#789): no hay «Activar datos» y el aviso dice dónde está
+  /// el ajuste. Se suma al cuerpo del canvas: [RutasDeAjustesEnIos.datosMoviles] + esto.
+  static const paraActivarlos = 'para activarlos.';
 }
 
 /// Las claves de cada aviso (para los tests y la QA).
@@ -430,7 +435,7 @@ class _TarjetaAvisoMapa extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            if (botones.isNotEmpty) const SizedBox(height: 12),
             for (var i = 0; i < botones.length; i++) ...[
               if (i > 0) const SizedBox(height: 8),
               botones[i],
@@ -533,14 +538,20 @@ class _TarjetaSinConexion extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final solicitud = ref.watch(solicitudMapaProvider(ambito));
+    // iOS no deja abrir los ajustes de red desde la app: sin «Activar datos», y el cuerpo dice dónde
+    // está el ajuste (#789).
+    final puedeAbrirAjustes = ref.watch(puedeAbrirAjustesDelSistemaProvider);
+    final cuerpo = alDescargar == null
+        ? TextosAvisoMapa.sinConexionCuerpoSinCiudad
+        : TextosAvisoMapa.sinConexionCuerpo;
     return _TarjetaAvisoMapa(
       key: ClavesAvisoMapa.sinConexion,
       fondo: ColoresAlta.rojo,
       insignia: const _Insignia(fondo: Colors.white, colorGlyph: ColoresAlta.rojo, glyph: '!'),
       titulo: TextosAvisoMapa.sinConexionTitulo,
-      cuerpo: alDescargar == null
-          ? TextosAvisoMapa.sinConexionCuerpoSinCiudad
-          : TextosAvisoMapa.sinConexionCuerpo,
+      cuerpo: puedeAbrirAjustes
+          ? cuerpo
+          : '$cuerpo ${RutasDeAjustesEnIos.datosMoviles} ${TextosAvisoMapa.paraActivarlos}',
       colorTitulo: Colors.white,
       colorCuerpo: Colors.white,
       pesoTitulo: FontWeight.w700,
@@ -559,16 +570,17 @@ class _TarjetaSinConexion extends ConsumerWidget {
             ),
             child: const Text(TextosAvisoMapa.descargarMapa, textAlign: TextAlign.center),
           ),
-        OutlinedButton(
-          onPressed: abriendoAjustes ? null : alActivarDatos,
-          style: _estiloPildora(
-            fondo: Colors.transparent,
-            texto: Colors.white,
-            peso: FontWeight.w600,
-            borde: const BorderSide(color: Colors.white, width: 1.5),
+        if (puedeAbrirAjustes)
+          OutlinedButton(
+            onPressed: abriendoAjustes ? null : alActivarDatos,
+            style: _estiloPildora(
+              fondo: Colors.transparent,
+              texto: Colors.white,
+              peso: FontWeight.w600,
+              borde: const BorderSide(color: Colors.white, width: 1.5),
+            ),
+            child: const Text(TextosAvisoMapa.activarDatos, textAlign: TextAlign.center),
           ),
-          child: const Text(TextosAvisoMapa.activarDatos, textAlign: TextAlign.center),
-        ),
       ],
     );
   }
@@ -798,46 +810,56 @@ class AvisoMapaSinDibujar extends StatelessWidget {
   /// El ancho máximo de la tarjeta: en una pantalla ancha no se estira de lado a lado.
   static const anchoMaximo = 360.0;
 
+  /// Con menos alto libre que esto (las vistas previas de 150 dp de las hojas de duplicados), la
+  /// tarjeta no entra con su cuerpo: queda el título y «Reintentar», que dicen qué pasó y qué hacer
+  /// (#789). Con más lugar lleva también «Si sigue sin verse, cerrá la app y abrila otra vez».
+  static const altoParaElCuerpo = 200.0;
+
   final VoidCallback alReintentar;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: anchoMaximo),
-          child: SingleChildScrollView(
-            child: _TarjetaAvisoMapa(
-              key: ClavesAvisoMapa.noSeDibuja,
-              fondo: Colors.white,
-              borde: ColoresAlta.grisBorde,
-              insignia: const _Insignia(
-                fondo: ColoresAlta.rojo,
-                colorGlyph: Colors.white,
-                glyph: '!',
-              ),
-              titulo: TextosAvisoMapa.noSeDibujaTitulo,
-              cuerpo: TextosAvisoMapa.noSeDibujaCuerpo,
-              colorTitulo: _tintaAviso,
-              colorCuerpo: ColoresAlta.tinta,
-              pesoTitulo: FontWeight.w600,
-              tamanoTitulo: 15,
-              botones: [
-                FilledButton(
-                  onPressed: alReintentar,
-                  style: _estiloPildora(
-                    fondo: _azulBoton,
-                    texto: Colors.white,
-                    peso: FontWeight.w600,
+    return LayoutBuilder(
+      builder: (context, restricciones) {
+        final conCuerpo = restricciones.maxHeight >= altoParaElCuerpo;
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: anchoMaximo),
+              child: SingleChildScrollView(
+                child: _TarjetaAvisoMapa(
+                  key: ClavesAvisoMapa.noSeDibuja,
+                  fondo: Colors.white,
+                  borde: ColoresAlta.grisBorde,
+                  insignia: const _Insignia(
+                    fondo: ColoresAlta.rojo,
+                    colorGlyph: Colors.white,
+                    glyph: '!',
                   ),
-                  child: const Text(TextosAvisoMapa.reintentar, textAlign: TextAlign.center),
+                  titulo: TextosAvisoMapa.noSeDibujaTitulo,
+                  cuerpo: conCuerpo ? TextosAvisoMapa.noSeDibujaCuerpo : null,
+                  colorTitulo: _tintaAviso,
+                  colorCuerpo: ColoresAlta.tinta,
+                  pesoTitulo: FontWeight.w600,
+                  tamanoTitulo: 15,
+                  botones: [
+                    FilledButton(
+                      onPressed: alReintentar,
+                      style: _estiloPildora(
+                        fondo: _azulBoton,
+                        texto: Colors.white,
+                        peso: FontWeight.w600,
+                      ),
+                      child: const Text(TextosAvisoMapa.reintentar, textAlign: TextAlign.center),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

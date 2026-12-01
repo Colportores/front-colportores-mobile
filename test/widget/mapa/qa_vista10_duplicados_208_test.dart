@@ -17,9 +17,12 @@ import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/estado_casa.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/situacion_mapa.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/ubicacion.dart';
+import 'package:colportores_mobile/features/mapa/presentation/mapa_base/modelo_mapa_base.dart'
+    show CargaVistaMapa;
 import 'package:colportores_mobile/features/mapa/presentation/pages/lista_ubicaciones_page.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/posibles_duplicados_page.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/duplicados_providers.dart';
+import 'package:colportores_mobile/features/mapa/presentation/widgets/aviso_mapa.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/hoja_comparar_duplicado.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/piezas_alta.dart'
     show ColoresAlta;
@@ -32,6 +35,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/alta_ubicacion_qa_arnes.dart' show situacionSinConexion;
 import '../../helpers/duplicados_falsos.dart';
 import '../../helpers/lista_ubicaciones_falsos.dart';
+import '../../helpers/mapa_base_falso.dart' show FabricaMapaFalsa;
 import '../../helpers/qa_vista10_arnes.dart';
 
 const _nbsp = ' ';
@@ -141,6 +145,7 @@ Future<void> _montar(
   Size tamano = telefonoChico208,
   SituacionMapa? situacion,
   bool lector = false,
+  FabricaMapaFalsa? mapa,
 }) async {
   tester.view.physicalSize = tamano;
   tester.view.devicePixelRatio = 1;
@@ -156,7 +161,7 @@ Future<void> _montar(
   }
   await tester.pumpWidget(
     ProviderScope(
-      overrides: overridesDuplicados(datos, conMapa: true, situacion: situacion),
+      overrides: overridesDuplicados(datos, conMapa: true, situacion: situacion, mapa: mapa),
       child: RepaintBoundary(
         key: raizCaptura208,
         child: MaterialApp(
@@ -858,5 +863,43 @@ void main() {
 
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     });
+  });
+
+  group('#789 · «No pudimos mostrar el mapa» en la vista previa de la hoja', () {
+    for (final escala in const [1.0, 2.0]) {
+      _prueba('con el texto al ${(escala * 100).toInt()} %: no tapa el chip de la distancia y '
+          '«Reintentar» responde', (tester) async {
+        final mapa = FabricaMapaFalsa();
+        await _montar(tester, _datosCanvas(), escala: escala, mapa: mapa);
+        await _revisarPar(tester, _parItalia);
+        final distancia = find.byKey(const Key('comparar_distancia'));
+        expect(distancia, findsOneWidget);
+
+        mapa.avisarCarga(CargaVistaMapa.falloAlPreparar);
+        await tester.pump();
+        await tester.pump();
+
+        final aviso = find.byKey(ClavesAvisoMapa.noSeDibuja);
+        expect(aviso, findsOneWidget);
+        expect(tester.takeException(), isNull);
+        // Lo que se ve del aviso no pisa el chip de la distancia (que queda en la esquina de abajo).
+        final ventana = tester.getRect(
+          find.ancestor(of: aviso, matching: find.byType(SingleChildScrollView)).first,
+        );
+        expect(ventana.bottom, lessThanOrEqualTo(tester.getRect(distancia).top + 0.5));
+
+        final reintentar = find.widgetWithText(FilledButton, 'Reintentar');
+        await tester.ensureVisible(reintentar);
+        await tester.pump();
+        await tester.tap(reintentar);
+        await tester.pump();
+        expect(mapa.reintentosDeCarga, 1);
+
+        mapa.avisarCarga(CargaVistaMapa.lista);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(ClavesAvisoMapa.noSeDibuja), findsNothing);
+      });
+    }
   });
 }

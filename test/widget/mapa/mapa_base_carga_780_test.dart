@@ -121,12 +121,16 @@ Widget _app(
   InteraccionMapa interaccion = const InteraccionMapa(),
   double reservaInferior = 0,
   Duration plazo = _plazo,
+  EdgeInsets margenDelAviso = EdgeInsets.zero,
+  ValueChanged<AvisoDeCargaMapa>? alCambiarAviso,
 }) {
   final mapa = MapaBase(
     fuente: const FuenteMapa.sinTiles(),
     camaraInicial: _camara,
     interaccion: interaccion,
     reservaInferior: reservaInferior,
+    margenDelAviso: margenDelAviso,
+    alCambiarAviso: alCambiarAviso,
     plazoDeCarga: plazo,
   );
   return ProviderScope(
@@ -159,6 +163,8 @@ Future<void> _montar(
   InteraccionMapa interaccion = const InteraccionMapa(),
   double reservaInferior = 0,
   Duration plazo = _plazo,
+  EdgeInsets margenDelAviso = EdgeInsets.zero,
+  ValueChanged<AvisoDeCargaMapa>? alCambiarAviso,
 }) async {
   await tester.pumpWidget(
     _app(
@@ -169,6 +175,8 @@ Future<void> _montar(
       interaccion: interaccion,
       reservaInferior: reservaInferior,
       plazo: plazo,
+      margenDelAviso: margenDelAviso,
+      alCambiarAviso: alCambiarAviso,
     ),
   );
   await tester.pump();
@@ -640,6 +648,153 @@ void main() {
         final vista = _VistaGuionada()..alArmarse = CargaVistaMapa.falloAlPreparar;
         await _montar(tester, vista, reservaInferior: 900);
 
+        expect(tester.takeException(), isNull);
+      });
+    });
+
+    group('el aviso no se pisa con lo que la pantalla pone encima (#789)', () {
+      testWidgets('cuenta cada cambio del aviso una sola vez, en el orden en que se ve', (
+        tester,
+      ) async {
+        final vista = _VistaGuionada();
+        final avisos = <AvisoDeCargaMapa>[];
+        await _montar(tester, vista, alCambiarAviso: avisos.add);
+        expect(avisos, isEmpty);
+
+        await _avisar(tester, vista, CargaVistaMapa.preparando);
+        expect(avisos, [AvisoDeCargaMapa.cargando]);
+
+        // Otro cuadro con el mismo aviso no lo cuenta de nuevo.
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(avisos, [AvisoDeCargaMapa.cargando]);
+
+        await _avisar(tester, vista, CargaVistaMapa.falloAlPreparar);
+        expect(avisos, [AvisoDeCargaMapa.cargando, AvisoDeCargaMapa.noSeDibuja]);
+
+        // «Reintentar»: vuelve a «Cargando el mapa…» y, cuando carga, no queda aviso.
+        await tester.tap(_reintentar);
+        await tester.pump();
+        expect(avisos.last, AvisoDeCargaMapa.cargando);
+        await _avisar(tester, vista, CargaVistaMapa.lista);
+        expect(avisos.last, AvisoDeCargaMapa.ninguno);
+        expect(avisos.where((a) => a == AvisoDeCargaMapa.noSeDibuja), hasLength(1));
+      });
+
+      testWidgets('un mapa que dibuja enseguida no cuenta ningún aviso', (tester) async {
+        final vista = _VistaGuionada();
+        final avisos = <AvisoDeCargaMapa>[];
+        await _montar(tester, vista, alCambiarAviso: avisos.add);
+
+        await _avisar(tester, vista, CargaVistaMapa.dibujando);
+        await _avisar(tester, vista, CargaVistaMapa.lista);
+        await tester.pump(_plazo);
+
+        expect(avisos, isEmpty);
+      });
+
+      testWidgets('el aviso tardío que se va solo (el estilo carga después del plazo) también se '
+          'cuenta', (tester) async {
+        final vista = _VistaGuionada();
+        final avisos = <AvisoDeCargaMapa>[];
+        await _montar(tester, vista, alCambiarAviso: avisos.add);
+
+        await _avisar(tester, vista, CargaVistaMapa.dibujando);
+        await tester.pump(_plazo + _unMomento);
+        expect(avisos.last, AvisoDeCargaMapa.noSeDibuja);
+        await _avisar(tester, vista, CargaVistaMapa.lista);
+
+        expect(avisos.last, AvisoDeCargaMapa.ninguno);
+      });
+
+      testWidgets(
+        'el margen de la pantalla (arriba un aviso fijo, abajo botones) deja al aviso en lo '
+        'que queda libre, a 200 % y todo',
+        (tester) async {
+          _pantalla(tester, const Size(360, 640));
+          final vista = _VistaGuionada()..alArmarse = CargaVistaMapa.falloAlPreparar;
+          await _montar(
+            tester,
+            vista,
+            ancho: null,
+            alto: null,
+            textScale: 2,
+            reservaInferior: 200,
+            margenDelAviso: const EdgeInsets.only(top: 120, bottom: 90),
+          );
+
+          expect(tester.takeException(), isNull);
+          const libre = Rect.fromLTRB(0, 120, 360, 640 - 200 - 90);
+          _esperarDentro(tester.getRect(_ventanaDelAviso), libre, que: 'el aviso');
+          await tester.ensureVisible(_reintentar);
+          await tester.pump();
+          _esperarDentro(tester.getRect(_reintentar), libre, que: '«Reintentar»');
+          expect(tester.getRect(_reintentar).height, greaterThanOrEqualTo(48));
+
+          await _avisar(tester, vista, CargaVistaMapa.preparando);
+          _esperarDentro(tester.getRect(_cargando), libre, que: '«Cargando el mapa…»');
+        },
+      );
+
+      testWidgets(
+        'si el margen y la hoja no dejan ni un renglón, el aviso se ve igual: se ignora el '
+        'margen y no rompe',
+        (tester) async {
+          _pantalla(tester, const Size(360, 640));
+          final vista = _VistaGuionada()..alArmarse = CargaVistaMapa.falloAlPreparar;
+          await _montar(
+            tester,
+            vista,
+            ancho: null,
+            alto: null,
+            reservaInferior: 300,
+            margenDelAviso: const EdgeInsets.only(top: 200, bottom: 200),
+          );
+
+          expect(tester.takeException(), isNull);
+          const libre = Rect.fromLTRB(0, 0, 360, 640 - 300);
+          _esperarDentro(tester.getRect(_ventanaDelAviso), libre, que: 'el aviso');
+          expect(_reintentar, findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'en un mapa de 150 de alto, la tarjeta es el título y «Reintentar», sin el cuerpo; '
+        'con más lugar vuelve el cuerpo',
+        (tester) async {
+          final vista = _VistaGuionada()..alArmarse = CargaVistaMapa.falloAlPreparar;
+          await _montar(tester, vista, alto: 150, interaccion: InteraccionMapa.ninguna);
+
+          expect(_titulo, findsOneWidget);
+          expect(_reintentar, findsOneWidget);
+          expect(_cuerpo, findsNothing);
+          final mapa = tester.getRect(find.byType(MapaBase));
+          _esperarDentro(tester.getRect(_ventanaDelAviso), mapa, que: 'lo que se ve del aviso');
+
+          await tester.pumpWidget(const SizedBox());
+          final otra = _VistaGuionada()..alArmarse = CargaVistaMapa.falloAlPreparar;
+          await _montar(tester, otra, alto: 400);
+          expect(_cuerpo, findsOneWidget);
+        },
+      );
+
+      testWidgets('la tarjeta compacta de 150 de alto, con el texto al 200 %, no desborda y '
+          '«Reintentar» se alcanza', (tester) async {
+        final vista = _VistaGuionada()..alArmarse = CargaVistaMapa.falloAlPreparar;
+        await _montar(
+          tester,
+          vista,
+          alto: 150,
+          textScale: 2,
+          interaccion: InteraccionMapa.ninguna,
+          margenDelAviso: const EdgeInsets.only(bottom: 40),
+        );
+
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(_reintentar);
+        await tester.pump();
+        await tester.tap(_reintentar);
+        await tester.pump();
+        expect(vista.reintentos, 1);
         expect(tester.takeException(), isNull);
       });
     });

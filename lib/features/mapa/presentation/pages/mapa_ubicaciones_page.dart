@@ -48,6 +48,7 @@ import '../widgets/alta_sobre_el_mapa.dart';
 import '../widgets/aviso_mapa.dart';
 import '../widgets/hoja_mapa_ubicaciones.dart';
 import '../widgets/mapa_alta.dart';
+import '../widgets/medir_alto.dart';
 import '../widgets/piezas_alta.dart' show PinAlta;
 import '../widgets/piezas_fuera_del_area.dart';
 import '../widgets/piezas_mapa_ubicaciones.dart';
@@ -120,6 +121,17 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
 
   /// La cámara de ahora, también durante un gesto: el pin del alta y las etiquetas la siguen.
   final _camaraViva = ValueNotifier<CamaraMapa?>(null);
+
+  /// El aviso que el mapa tiene encima, «Cargando el mapa…» o «No pudimos mostrar el mapa» (#789).
+  /// Sin mapa dibujado no hay a qué señalar ni qué mover: mientras dice «No pudimos mostrar el
+  /// mapa», el chip «Referencias», la brújula, el aviso de las casas ocultas, el cono, el pin del
+  /// alta y el aviso de conexión («tus ubicaciones se siguen viendo» no sería verdad) no se
+  /// dibujan. Queda lo que no depende del mapa: el aviso de la entrevista, los botones y la hoja.
+  var _avisoDelMapa = AvisoDeCargaMapa.ninguno;
+
+  /// Lo que mide de alto el aviso fijo de la entrevista (arriba de todo, #450): el aviso del mapa
+  /// se acomoda debajo.
+  final _altoDeLaEntrevista = ValueNotifier<double>(0);
 
   /// Cuántas altas se abrieron: cada una arranca de cero ([ParametrosAlta.apertura]).
   var _aperturasAlta = 0;
@@ -256,6 +268,7 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     final mapa = _mapa;
     if (mapa != null) _mapaPrincipal.soltar(mapa);
     _camaraViva.dispose();
+    _altoDeLaEntrevista.dispose();
     _atrasDeLaHoja.dispose();
     _relojRotulo?.cancel();
     // El mapa deja de estar a la vista: el seguimiento no sigue gastando batería sin pantalla. Fuera
@@ -1152,6 +1165,8 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     final enAlta = parametrosAlta != null && alta != null;
     // 06C·03: con «Agendados» el mapa atenúa lo que no está agendado. Mientras se lee, o si no se pudo
     // leer, no atenúa nada (no se sabe qué está agendado).
+    // «No pudimos mostrar el mapa»: las capas que dependen del mapa dibujado se apartan (#789).
+    final mapaSinDibujar = _avisoDelMapa == AvisoDeCargaMapa.noSeDibuja;
     final agendadas = hojaDelMapa.enAgendados && !enAlta && !agendados.hasError
         ? agendados.value?.ubicaciones
         : null;
@@ -1177,61 +1192,72 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                   ?FormatoFueraDelArea.paraElLector(fuera.cantidad, ver: fuera.ver),
                 ].join('. '),
                 container: true,
-                child: MapaBase(
-                  fuente: ref.watch(fuenteMapaProvider(ambito)),
-                  camaraInicial: CamaraMapa(
-                    centro: MapaAlta.centroPorDefecto,
-                    zoom: MapaAlta.zoomPais,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _altoDeLaEntrevista,
+                  builder: (context, altoEntrevista, _) => MapaBase(
+                    fuente: ref.watch(fuenteMapaProvider(ambito)),
+                    camaraInicial: CamaraMapa(
+                      centro: MapaAlta.centroPorDefecto,
+                      zoom: MapaAlta.zoomPais,
+                    ),
+                    zoomMinimo: MapaAlta.zoomMinimo,
+                    zoomMaximo: MapaAlta.zoomMaximo,
+                    limites: _limites,
+                    agruparPuntos: true,
+                    puntos: _puntos(
+                      estado,
+                      cuadrados: cuadrados,
+                      fuera: fuera,
+                      alta: alta,
+                      agendadas: agendadas,
+                    ),
+                    zonas: zonas.dibujo,
+                    precision: lectura != null
+                        ? CirculoPrecision(
+                            centro: lectura.coordenadas,
+                            radioMetros: lectura.precisionMetros.isFinite
+                                ? lectura.precisionMetros
+                                : 0,
+                          )
+                        : null,
+                    cercania: lectura != null
+                        ? CirculoCercania(
+                            centro: lectura.coordenadas,
+                            radioMetros: MapaUbicacionesState.radioCercaMetros,
+                          )
+                        : null,
+                    reservaInferior: hoja,
+                    // Lo que no se mueve: el aviso de la entrevista arriba y los botones sobre la hoja.
+                    margenDelAviso: EdgeInsets.only(
+                      top: altoEntrevista,
+                      bottom: enAlta ? 0 : _altoBotones(),
+                    ),
+                    alCambiarAviso: (aviso) {
+                      if (mounted && aviso != _avisoDelMapa) setState(() => _avisoDelMapa = aviso);
+                    },
+                    // Siguiendo, un pellizco acerca o aleja sin soltar a la colportora (como en Maps).
+                    zoomSobreCentro: modo.sigue,
+                    alCrearse: _alCrearseElMapa,
+                    alMoverCamara: (camara) {
+                      _camaraViva.value = camara;
+                      _alMoverElMapa();
+                    },
+                    alQuedarQuieto: _alQuedarQuieto,
+                    alTocar: _alTocarElMapa,
+                    alTocarLargo: _alTocarLargo,
+                    // Con el alta abierta, tocar una casa no abre su hoja: el pin es lo que se mueve.
+                    alTocarPunto: (id) {
+                      if (_altaEnCurso == null) _alTocarPunto(id);
+                    },
                   ),
-                  zoomMinimo: MapaAlta.zoomMinimo,
-                  zoomMaximo: MapaAlta.zoomMaximo,
-                  limites: _limites,
-                  agruparPuntos: true,
-                  puntos: _puntos(
-                    estado,
-                    cuadrados: cuadrados,
-                    fuera: fuera,
-                    alta: alta,
-                    agendadas: agendadas,
-                  ),
-                  zonas: zonas.dibujo,
-                  precision: lectura != null
-                      ? CirculoPrecision(
-                          centro: lectura.coordenadas,
-                          radioMetros: lectura.precisionMetros.isFinite
-                              ? lectura.precisionMetros
-                              : 0,
-                        )
-                      : null,
-                  cercania: lectura != null
-                      ? CirculoCercania(
-                          centro: lectura.coordenadas,
-                          radioMetros: MapaUbicacionesState.radioCercaMetros,
-                        )
-                      : null,
-                  reservaInferior: hoja,
-                  // Siguiendo, un pellizco acerca o aleja sin soltar a la colportora (como en Maps).
-                  zoomSobreCentro: modo.sigue,
-                  alCrearse: _alCrearseElMapa,
-                  alMoverCamara: (camara) {
-                    _camaraViva.value = camara;
-                    _alMoverElMapa();
-                  },
-                  alQuedarQuieto: _alQuedarQuieto,
-                  alTocar: _alTocarElMapa,
-                  alTocarLargo: _alTocarLargo,
-                  // Con el alta abierta, tocar una casa no abre su hoja: el pin es lo que se mueve.
-                  alTocarPunto: (id) {
-                    if (_altaEnCurso == null) _alTocarPunto(id);
-                  },
                 ),
               ),
             ),
-            if (modo.gira && _conRumbo && lectura != null && !enAlta)
+            if (modo.gira && _conRumbo && lectura != null && !enAlta && !mapaSinDibujar)
               Positioned.fill(
                 child: _ConoSobreElMapa(camara: _camaraViva, punto: lectura.coordenadas),
               ),
-            if (enAlta)
+            if (enAlta && !_avisoDelMapa.hay)
               Positioned.fill(
                 child: _PinDelAlta(
                   camara: _camaraViva,
@@ -1253,7 +1279,11 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _AvisoDeLaEntrevista(colportorId: widget.colportorId, alturaMaxima: libre),
+                    _AvisoDeLaEntrevista(
+                      colportorId: widget.colportorId,
+                      alturaMaxima: libre,
+                      alMedirAlto: (alto) => _altoDeLaEntrevista.value = alto,
+                    ),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, restricciones) => Stack(
@@ -1268,7 +1298,7 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                             // «Ver»: con el texto grande se parte en renglones, hasta el borde
                             // izquierdo (solo él tiene tope de ancho: el chip y la brújula miden
                             // lo suyo, como siempre).
-                            if (!avisoVisible)
+                            if (!avisoVisible && !mapaSinDibujar)
                               Positioned(
                                 top: 8,
                                 right: 14,
@@ -1309,13 +1339,14 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                                   ],
                                 ),
                               ),
-                            Positioned.fill(
-                              child: AvisoMapaConectado(
-                                ambito: ambito,
-                                modo: AvisoMapaModo.flotante,
-                                altoLibre: restricciones.maxHeight,
+                            if (!mapaSinDibujar)
+                              Positioned.fill(
+                                child: AvisoMapaConectado(
+                                  ambito: ambito,
+                                  modo: AvisoMapaModo.flotante,
+                                  altoLibre: restricciones.maxHeight,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -1447,9 +1478,16 @@ class _ConoSobreElMapa extends StatelessWidget {
 /// El aviso fijo de la entrevista en curso arriba del mapa, con un margen. Sin entrevista no ocupa
 /// nada.
 class _AvisoDeLaEntrevista extends ConsumerWidget {
-  const _AvisoDeLaEntrevista({required this.colportorId, required this.alturaMaxima});
+  const _AvisoDeLaEntrevista({
+    required this.colportorId,
+    required this.alturaMaxima,
+    required this.alMedirAlto,
+  });
 
   final String colportorId;
+
+  /// Cuánto mide de alto lo que se dibuja (`0` sin entrevista): el aviso del mapa se acomoda debajo.
+  final ValueChanged<double> alMedirAlto;
 
   /// Lo que queda libre arriba: el aviso no pasa de ahí menos el lugar de «Referencias» (con el
   /// texto grande se desplaza).
@@ -1458,18 +1496,21 @@ class _AvisoDeLaEntrevista extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hay = ref.watch(entrevistaEnCursoProvider(colportorId).select((e) => e.hayEntrevista));
-    if (!hay) return const SizedBox.shrink();
+    if (!hay) return MedirAlto(alMedir: alMedirAlto, child: const SizedBox.shrink());
     // Le deja a «Referencias» su lugar debajo (8 + 48 dp) más el margen: el aviso se desplaza dentro
     // de lo que sobra y, si no sobra casi nada, conserva una fila (QA de #450).
     const lugarDeReferencias = 64.0;
     final tope = math.max(alturaMaxima - lugarDeReferencias, math.min(alturaMaxima, 56.0));
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: tope),
-      child: SingleChildScrollView(
-        primary: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-          child: AvisoEntrevistaEnCurso(colportorId: colportorId),
+    return MedirAlto(
+      alMedir: alMedirAlto,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: tope),
+        child: SingleChildScrollView(
+          primary: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+            child: AvisoEntrevistaEnCurso(colportorId: colportorId),
+          ),
         ),
       ),
     );

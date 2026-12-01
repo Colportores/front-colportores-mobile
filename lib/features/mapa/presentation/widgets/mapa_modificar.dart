@@ -57,6 +57,10 @@ class _MapaModificarState extends ConsumerState<MapaModificar> {
   ControladorMapaBase? _mapa;
   AreaMapa? _area;
 
+  /// El aviso que el mapa tiene encima (#789): mientras hay uno, el pin del centro y el fantasma
+  /// «Antes» no se dibujan (sin mapa no marcan nada y taparían el aviso y su «Reintentar»).
+  var _avisoDelMapa = AvisoDeCargaMapa.ninguno;
+
   /// Hacia dónde mira el mapa ahora: con eso se ubica el fantasma sobre el mapa sin reconstruirlo.
   final _camara = ValueNotifier<CamaraMapa?>(null);
 
@@ -147,27 +151,31 @@ class _MapaModificarState extends ConsumerState<MapaModificar> {
                     radioMetros: lectura.precisionMetros.isFinite ? lectura.precisionMetros : 0,
                   )
                 : null,
+            alCambiarAviso: (aviso) {
+              if (mounted && aviso != _avisoDelMapa) setState(() => _avisoDelMapa = aviso);
+            },
             alCrearse: _alCrearse,
             alMoverCamara: _alMoverCamara,
             alQuedarQuieto: _alQuedarQuieto,
             alTocar: mover ? widget.alTocar : null,
           ),
         ),
-        if (movidos >= MapaModificar.metrosParaFantasma)
+        if (movidos >= MapaModificar.metrosParaFantasma && !_avisoDelMapa.hay)
           ValueListenableBuilder<CamaraMapa?>(
             valueListenable: _camara,
             builder: (context, camara, _) =>
                 _Fantasma(camara: camara, original: original.coordenadas),
           ),
         // El pin fijo en el centro: la punta queda justo en el centro del mapa.
-        IgnorePointer(
-          child: Center(
-            child: Transform.translate(
-              offset: const Offset(0, -22),
-              child: const PinAlta(etiqueta: 'Punto de la ubicación'),
+        if (!_avisoDelMapa.hay)
+          IgnorePointer(
+            child: Center(
+              child: Transform.translate(
+                offset: const Offset(0, -22),
+                child: const PinAlta(etiqueta: 'Punto de la ubicación'),
+              ),
             ),
           ),
-        ),
       ],
     );
   }
