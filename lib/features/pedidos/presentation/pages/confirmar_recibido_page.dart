@@ -55,12 +55,35 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
   var _hojaAbierta = false;
   Failure? _falla;
 
+  /// El scroll de la pantalla: al fallar el guardado se lleva hasta el aviso (37C·08).
+  final _controlador = ScrollController();
+  final _claveDelAviso = GlobalKey();
+
   /// El pedido que devolvió confirmar: con él se dibuja 37C·06 sin esperar a que la lectura se refresque.
   Pedido? _recibido;
 
   int _de(LineaDelPedido l) => (_contado[l.id] ?? l.cantidadVigente).clamp(0, l.cantidadVigente);
 
   Map<String, int> _contadoDe(Pedido p) => {for (final l in p.lineas) l.id: _de(l)};
+
+  @override
+  void dispose() {
+    _controlador.dispose();
+    super.dispose();
+  }
+
+  /// Muestra el aviso de que no se pudo guardar: aparece arriba de la lista y la pantalla estaba abajo (con el
+  /// botón), así que se lleva la vista hasta él. Sin esto la colportora toca «Confirmar», la hoja se cierra y
+  /// no ve ni el error ni cómo reintentar (QA #796).
+  void _mostrarLaFalla(Failure falla) {
+    setState(() => _falla = falla);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final aviso = _claveDelAviso.currentContext;
+      if (!mounted || aviso == null) return;
+      // Sin animación: es una falla, no un adorno, y el lector de pantalla ya la anuncia.
+      unawaited(Scrollable.ensureVisible(aviso, alignment: 0.1));
+    });
+  }
 
   Future<void> _preguntar(Pedido pedido) async {
     // La guarda es un campo: un segundo toque no abre otra hoja encima aunque llegue antes de redibujar.
@@ -87,7 +110,7 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
     if (_guardando) return;
     final confirmar = ref.read(confirmarRecepcionDelPedidoUseCaseProvider);
     if (confirmar == null) {
-      setState(() => _falla = const FailureRecepcionNoGuardada());
+      _mostrarLaFalla(const FailureRecepcionNoGuardada());
       return;
     }
     _guardando = true;
@@ -104,12 +127,9 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
         ConfirmarRecepcionParams(pedido: vigente, recibidoPorLinea: _contadoDe(vigente)),
       );
       if (!mounted) return;
-      resultado.fold(
-        (falla) => setState(() => _falla = falla),
-        (p) => setState(() => _recibido = p),
-      );
+      resultado.fold(_mostrarLaFalla, (p) => setState(() => _recibido = p));
     } on Object {
-      if (mounted) setState(() => _falla = const FailureRecepcionNoGuardada());
+      if (mounted) _mostrarLaFalla(const FailureRecepcionNoGuardada());
     } finally {
       _guardando = false;
       if (mounted) setState(() {});
@@ -189,7 +209,11 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
                 clase: ClaseDeAviso.sinConexion,
                 texto: TextosPedidos.sinConexionRecibir,
               ),
-            if (_falla != null) AvisoDePedido(clase: ClaseDeAviso.error, texto: _falla!.mensaje),
+            if (_falla != null)
+              KeyedSubtree(
+                key: _claveDelAviso,
+                child: AvisoDePedido(clase: ClaseDeAviso.error, texto: _falla!.mensaje),
+              ),
             for (final l in pedido.lineas)
               FilaDeRecibido(
                 lineaId: l.id,
@@ -257,6 +281,7 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
       ),
       cuerpo: cuerpo,
       pie: pie,
+      controlador: _controlador,
     );
   }
 }

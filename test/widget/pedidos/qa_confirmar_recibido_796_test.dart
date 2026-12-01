@@ -32,9 +32,6 @@ const _l3 = 'ped-1-l3'; // Vida Feliz: 20
 
 const _chico = Size(360, 640);
 
-/// `--dart-define=QA_HALLAZGOS=true` corre los tests de los hallazgos (los que llevan `skip`).
-const _verHallazgos = bool.fromEnvironment('QA_HALLAZGOS');
-
 final _creado = DateTime.utc(2026, 10, 15, 12);
 
 /// Una DB abierta de verdad para los providers.
@@ -329,7 +326,7 @@ void main() {
   });
 
   group('Hallazgos', () {
-    // skip: QA #796 — tras una falla de guardado el aviso se inserta ARRIBA de la lista y la pantalla queda
+    // QA #796 (arreglado) — tras una falla de guardado el aviso se inserta ARRIBA de la lista y la pantalla queda
     // donde estaba (abajo): la colportora toca «Confirmar», la hoja se cierra y no ve ni el aviso ni el botón.
     Future<void> falla(WidgetTester tester, {bool llegoMenos = true}) async {
       if (llegoMenos) await _menos(tester, _l2);
@@ -360,7 +357,6 @@ void main() {
         avisoALaVista(tester);
       },
       encolador: EncoladorSyncEnMemoria(fallarCon: StateError('disco lleno')),
-      skip: !_verHallazgos,
     );
 
     _prueba(
@@ -371,7 +367,6 @@ void main() {
       },
       escala: 2,
       encolador: EncoladorSyncEnMemoria(fallarCon: StateError('disco lleno')),
-      skip: !_verHallazgos,
     );
   });
 }
