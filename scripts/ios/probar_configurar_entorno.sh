@@ -51,8 +51,12 @@ correr() {
     UNLOCALIZED_RESOURCES_FOLDER_PATH=Runner.app INFOPLIST_PATH=Runner.app/Info.plist \
     PRODUCT_BUNDLE_IDENTIFIER=com.colportores.colportoresMobile "$@" /bin/sh "$guion" 2>&1); codigo=$?
 }
-tiene() { printf '%s' "$salida" | grep -Fq -- "$1"; }
+# Sin tubería: con `printf … | grep -q` y pipefail, grep corta al primer acierto y el pipeline puede
+# dar error aunque el texto esté.
+tiene() { case "$salida" in *"$1"*) return 0 ;; *) return 1 ;; esac; }
 esquemas() { "$PB" -c "Print :CFBundleURLTypes" "$dir/build/Runner.app/Info.plist" 2>/dev/null; }
+# ¿El Info.plist del build trae ese esquema? (sin tubería, por lo mismo que `tiene`).
+con_esquema() { case "$(esquemas)" in *"$1"*) return 0 ;; *) return 1 ;; esac; }
 
 echo "sin Firebase ni Google: compila, avisa y no deja nada en el bundle"
 preparar; correr
@@ -71,8 +75,8 @@ correr COLPORTORES_GOOGLE_IOS_CLIENT_ID="$CLIENTE"
 [ "$codigo" -eq 0 ] && ok "no falla" || { mal "falló"; echo "$salida"; }
 cmp -s "$dir/src/Runner/GoogleService-Info.plist" "$dir/build/Runner.app/GoogleService-Info.plist" && ok "copia el plist" || mal "no copió el plist"
 [ "$("$PB" -c "Print :GIDClientID" "$dir/build/Runner.app/Info.plist" 2>/dev/null)" = "$CLIENTE" ] && ok "GIDClientID" || mal "GIDClientID"
-esquemas | grep -Fq "$INVERTIDO" && ok "esquema invertido" || mal "falta el esquema invertido"
-esquemas | grep -Fq "io.supabase.colportores" && ok "conserva el esquema del deep link" || mal "perdió el esquema del deep link"
+con_esquema "$INVERTIDO" && ok "esquema invertido" || mal "falta el esquema invertido"
+con_esquema "io.supabase.colportores" && ok "conserva el esquema del deep link" || mal "perdió el esquema del deep link"
 correr COLPORTORES_GOOGLE_IOS_CLIENT_ID="$CLIENTE"
 [ "$(esquemas | grep -Fc "$INVERTIDO")" = 1 ] && ok "correrlo dos veces no repite el esquema" || mal "repitió el esquema"
 plutil -lint "$dir/build/Runner.app/Info.plist" >/dev/null && ok "el Info.plist sigue siendo válido" || mal "rompió el Info.plist"
@@ -81,7 +85,7 @@ echo "Firebase con el cliente de Google adentro (CLIENT_ID) y sin variable"
 preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.colportoresMobile
 "$PB" -c "Add :CLIENT_ID string $CLIENTE" "$dir/src/Runner/GoogleService-Info.plist"
 correr
-[ "$codigo" -eq 0 ] && esquemas | grep -Fq "$INVERTIDO" && ok "toma el cliente del plist de Firebase" || mal "no tomó el cliente del plist"
+[ "$codigo" -eq 0 ] && con_esquema "$INVERTIDO" && ok "toma el cliente del plist de Firebase" || mal "no tomó el cliente del plist"
 
 echo "configuraciones rotas: el build falla con el motivo (no sale una app que se cierra al abrir)"
 preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.colportoresMobile.staging; correr

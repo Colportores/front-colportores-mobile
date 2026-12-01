@@ -47,7 +47,20 @@ registro() {
   cat "$log"
 }
 
-viva() { xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -q "UIKitApplication:${bundle}"; }
+# ¿La app sigue abierta? Primero se guarda la lista y después se busca: con `launchctl … | grep -q`
+# y `pipefail`, grep corta al primer acierto, el otro lado muere por SIGPIPE y el pipeline da error
+# aunque la app esté (así falló una corrida con la app viva y dibujando).
+presente() {
+  local lista
+  lista=$(xcrun simctl spawn "$udid" launchctl list 2>/dev/null || true)
+  case "$lista" in *"UIKitApplication:${bundle}"*) return 0 ;; *) return 1 ;; esac
+}
+# Solo se da por cerrada si no aparece en dos lecturas seguidas: una app que se cerró sigue cerrada.
+viva() {
+  presente && return 0
+  sleep 2
+  presente
+}
 
 mirar() {
   # Saca una captura y la analiza. Devuelve 0 si tiene contenido y el texto esperado.

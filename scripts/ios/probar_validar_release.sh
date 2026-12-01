@@ -36,7 +36,9 @@ correr() {
   salida=$(cd "$repo" && env -i PATH="$bin:$PATH" HOME="$base" "$@" bash "$guion" 2>&1); codigo=$?
 }
 en() { g checkout --detach "$1"; }  # deja el repo de mentira en ese tag, como el checkout del workflow
-tiene() { printf '%s' "$salida" | grep -Fq -- "$1"; }
+# Sin tubería: con `printf … | grep -q` y pipefail, grep corta al primer acierto y el pipeline puede
+# dar error aunque el texto esté.
+tiene() { case "$salida" in *"$1"*) return 0 ;; *) return 1 ;; esac; }
 
 COMPLETO=(
   ENTORNO=production RAMA=production SUBIR=true TAG=v1.4.0 VERSION_PUBSPEC=1.4.0

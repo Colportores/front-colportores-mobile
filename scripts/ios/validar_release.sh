@@ -94,17 +94,17 @@ fi
 # --- Cuenta de Apple y firma -------------------------------------------------------------------
 if [ -z "${APPLE_TEAM_ID:-}" ]; then
   falla "falta la variable APPLE_TEAM_ID (Team ID de la cuenta de Apple Developer: developer.apple.com → Membership): $(var APPLE_TEAM_ID)"
-elif ! printf '%s' "$APPLE_TEAM_ID" | grep -Eq '^[A-Z0-9]{10}$'; then
+elif ! [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
   falla "APPLE_TEAM_ID tiene que ser el Team ID de 10 letras mayúsculas y números (no el nombre del equipo ni el Apple ID)."
 fi
 if [ -z "${APP_STORE_CONNECT_KEY_ID:-}" ]; then
   falla "falta la variable APP_STORE_CONNECT_KEY_ID (Key ID de la API key: App Store Connect → Usuarios y acceso → Integraciones → App Store Connect API): $(var APP_STORE_CONNECT_KEY_ID)"
-elif ! printf '%s' "$APP_STORE_CONNECT_KEY_ID" | grep -Eq '^[A-Z0-9]{8,12}$'; then
+elif ! [[ "$APP_STORE_CONNECT_KEY_ID" =~ ^[A-Z0-9]{8,12}$ ]]; then
   falla "APP_STORE_CONNECT_KEY_ID no tiene la forma de un Key ID (unas 10 letras mayúsculas y números)."
 fi
 if [ -z "${APP_STORE_CONNECT_ISSUER_ID:-}" ]; then
   falla "falta la variable APP_STORE_CONNECT_ISSUER_ID (Issuer ID, arriba de la lista de claves en la misma pantalla): $(var APP_STORE_CONNECT_ISSUER_ID)"
-elif ! printf '%s' "$APP_STORE_CONNECT_ISSUER_ID" | grep -Eiq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'; then
+elif ! [[ "$APP_STORE_CONNECT_ISSUER_ID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
   falla "APP_STORE_CONNECT_ISSUER_ID tiene que ser el UUID del emisor (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)."
 fi
 if [ "${HAY_API_KEY:-false}" != true ]; then
@@ -121,7 +121,7 @@ fi
 if [ -z "${GOOGLE_IOS_CLIENT_ID:-}" ]; then
   mensaje="falta la variable GOOGLE_IOS_CLIENT_ID (cliente OAuth de tipo iOS del proyecto de Google Cloud, para el bundle id «com.colportores.colportoresMobile${SUFIJO:-}»; docs/google-drive-oauth.md paso 5): $(var GOOGLE_IOS_CLIENT_ID). Sin ella el respaldo en Drive no se puede conectar en iOS"
   if [ "$entorno" = production ]; then falla "${mensaje}, y producción no puede salir así."; else aviso "${mensaje}."; fi
-elif ! printf '%s' "$GOOGLE_IOS_CLIENT_ID" | grep -Eq '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'; then
+elif ! [[ "$GOOGLE_IOS_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]]; then
   falla "GOOGLE_IOS_CLIENT_ID tiene que ser un ID de cliente de Google (<número>-<letras>.apps.googleusercontent.com)."
 fi
 if [ -n "${GOOGLE_IOS_CLIENT_ID:-}" ] && [ -z "${GOOGLE_SERVER_CLIENT_ID:-}" ]; then
