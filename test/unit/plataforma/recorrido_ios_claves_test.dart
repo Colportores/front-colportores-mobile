@@ -27,7 +27,7 @@ void main() {
   final lib = _fuentes();
 
   Iterable<String> literales(String constructor) =>
-      RegExp("$constructor\\('([a-z_A-Z0-9]+)'\\)").allMatches(recorrido).map((m) => m.group(1)!);
+      RegExp("$constructor\\('([a-z_A-Z0-9]+)'[,)]").allMatches(recorrido).map((m) => m.group(1)!);
 
   group('recorrido de iOS: lo que toca existe', () {
     test('cada clave exacta (`_K`) está en lib/', () {

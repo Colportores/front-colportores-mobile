@@ -355,7 +355,7 @@ El inventario de pantallas está en `integration_test/recorrido_ios.dart` (`_vis
 `_visitas`): una **visita** es una pestaña, los toques (por la clave de cada widget), las capturas y el atrás; cada una se hace sola y vuelve a Inicio, así que una que falle
 no corta las demás: queda en `Documents/recorrido/omitidas` (visita, paso, error y los textos que se
 veían), el script la copia a `omitidas.txt` y la cuenta como falla (`::error`). Sumar una pantalla es
-sumar una visita; un test (`test/unit/recorrido_ios_claves_test.dart`) comprueba que cada clave que toca
+sumar una visita. Cada toque que tiene que abrir una pantalla espera a que se apile (el contador del observador de navegación de la app): un botón apagado no navega y la visita queda en `omitidas`, en vez de sacar la captura de la pantalla de antes. Un test (`test/unit/plataforma/recorrido_ios_claves_test.dart`) comprueba que cada clave que toca
 existe en `lib/`.
 
 ## 12. Prueba en dispositivo (no se puede hacer en CI)

@@ -24,10 +24,12 @@ import 'package:colportores_mobile/app.dart' show navigatorKeyColportores;
 import 'package:colportores_mobile/core/arranque/arranque_de_la_app.dart';
 import 'package:colportores_mobile/core/arranque/guardia_de_errores.dart';
 import 'package:colportores_mobile/core/dispositivo/fakes/seguridad_dispositivo_fija.dart';
+import 'package:colportores_mobile/features/mapa/presentation/providers/pantallas_sobre_el_mapa.dart';
 import 'package:colportores_mobile/main.dart' show prepararLaApp;
 import 'package:equatable/equatable.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 void main() {
@@ -147,8 +149,21 @@ class _Recorrido {
       }
       for (final paso in visita.pasos) {
         switch (paso) {
-          case _K(:final clave):
+          case _K(:final clave, :final navega):
+            // Un toque a un botón apagado (la cuenta de demostración tiene $ 0 en mano, sin tickets ni
+            // depósitos que cargar) no hace nada y la captura saldría de la pantalla de antes: si el
+            // toque tiene que abrir una pantalla, se espera a que se apile; si no, la visita cae en
+            // `omitidas` y cuenta como falla (#801, revisión del PR #814).
+            final pantallas = _pantallas();
+            final antes = pantallas.cambios.value;
             await _tocarSi(_conClave(clave), 'la clave $clave');
+            if (navega) {
+              await _esperar(
+                () => pantallas.cambios.value != antes,
+                'que $clave abra una pantalla (¿el botón está apagado?)',
+                tope: const Duration(seconds: 10),
+              );
+            }
             await _pausa(const Duration(milliseconds: 2500));
           case _C(:final nombre):
             await _capturar(nombre);
@@ -168,6 +183,11 @@ class _Recorrido {
       }
     }
   }
+
+  /// El observador de navegación de la app: su contador sube cada vez que se apila o desapila una pantalla.
+  PantallasSobreElMapa _pantallas() => ProviderScope.containerOf(
+    navigatorKeyColportores.currentContext!,
+  ).read(pantallasSobreElMapaProvider);
 
   /// Cierra todo lo que esté encima de Inicio (pantallas, hojas, diálogos) y espera a verlo. Sin sesión
   /// el destino es el inicio de sesión ([destino]).
@@ -354,10 +374,12 @@ sealed class _Paso {
   const _Paso();
 }
 
-/// Toca el widget con esa clave exacta.
+/// Toca el widget con esa clave exacta. [navega]: el toque tiene que abrir una pantalla (por defecto sí;
+/// `false` para los que cambian algo en la misma pantalla).
 final class _K extends _Paso {
-  const _K(this.clave);
+  const _K(this.clave, {this.navega = true});
   final String clave;
+  final bool navega;
 }
 
 /// Saca una captura con ese nombre.
@@ -421,14 +443,17 @@ const _visitas = [
     _C('eliminar-mi-cuenta'),
   ]),
   // Hoy: la jornada (iniciar, y desde la jornada en curso el mapa y finalizar).
-  _Visita('jornada-en-curso', 'hoy', [_K('jornada_iniciar'), _C('jornada-en-curso')]),
+  _Visita('jornada-en-curso', 'hoy', [
+    _K('jornada_iniciar', navega: false),
+    _C('jornada-en-curso'),
+  ]),
   _Visita('finalizar-jornada', 'hoy', [_K('jornada_finalizar'), _C('finalizar-jornada')]),
   // Mapa: el alta sobre el mapa (vista 41). La cuenta de demostración no trae ubicaciones: la hoja de una
   // casa y lo que se abre desde ella no se alcanzan sin crear una antes (pendiente P2 de #801).
   _Visita('alta-sobre-el-mapa', 'mapa', [
     _K('mapa_nueva'),
     _C('alta-sobre-el-mapa'),
-    _K('alta_mapa_principal'),
+    _K('alta_mapa_principal', navega: false),
     _C('alta-que-hay-aca'),
   ]),
   // Lista: alta de ubicación en pantalla propia.
@@ -443,17 +468,13 @@ const _visitas = [
   ]),
   _Visita('precios', 'ventas', [_K('ventas_precios'), _C('precios')]),
   _Visita('entregas-pendientes', 'ventas', [_K('ventas_entregas'), _C('entregas-pendientes')]),
-  // Cuenta: las tres cifras, los pedidos, los tickets, los depósitos, las transferencias y el alquiler.
+  // Cuenta: las cifras, los pedidos, los tickets y las transferencias. «Cargar ticket» y «Registrar depósito»
+  // están apagados con $ 0 en mano (la cuenta de demostración): van a #815.
   _Visita('mi-plata-en-mano', 'cuenta', [_K('cuenta_enMano'), _C('mi-plata-en-mano')]),
   _Visita('mi-plata-por-cobrar', 'cuenta', [_K('cuenta_porCobrar'), _C('mi-plata-por-cobrar')]),
   _Visita('pedir-pedido', 'cuenta', [_K('cuenta_hacer_un_pedido'), _C('pedir-pedido')]),
   _Visita('mis-pedidos', 'cuenta', [_K('cuenta_mis_pedidos'), _C('mis-pedidos')]),
-  _Visita('cargar-ticket', 'cuenta', [_K('cuenta_cargar_ticket'), _C('cargar-ticket')]),
   _Visita('mis-tickets', 'cuenta', [_K('cuenta_mis_tickets'), _C('mis-tickets')]),
-  _Visita('registrar-deposito', 'cuenta', [
-    _K('cuenta_registrar_deposito'),
-    _C('registrar-deposito'),
-  ]),
   _Visita('pedir-transferencia', 'cuenta', [
     _K('cuenta_pedir_transferencia'),
     _C('pedir-transferencia'),
