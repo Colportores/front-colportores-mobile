@@ -7,12 +7,33 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:224402660816:android:43472ddf3f21c1ecfd6dd5",
+        "mobilesdk_app_id": "1:224402660816:android:6f2fb22f648e5778fd6dd5",
         "android_client_info": {
-          "package_name": "com.colportores.colportores_mobile.staging"
+          "package_name": "com.colportores.colportores_mobile"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "224402660816-kvupp1fe3sfq1gnvpn8k31c249rufevb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.colportores.colportores_mobile",
+            "certificate_hash": "222564622ad83d509ab0837da84b74f6fec1aeee"
+          }
+        },
+        {
+          "client_id": "224402660816-n2jm9elscpb97jvb70sp466icsvel3h0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.colportores.colportores_mobile",
+            "certificate_hash": "fc355918cbec26811cc9a25b7db32d816d02e4a0"
+          }
+        },
+        {
+          "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCSl2zX38zXOPZR98_tTE-h5pDG61Z1SPM"
@@ -20,7 +41,41 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:224402660816:android:43472ddf3f21c1ecfd6dd5",
+        "android_client_info": {
+          "package_name": "com.colportores.colportores_mobile.staging"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCSl2zX38zXOPZR98_tTE-h5pDG61Z1SPM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
