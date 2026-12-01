@@ -96,6 +96,23 @@ final class DatosLocalesRepositoryImpl implements DatosLocalesRepository {
           ? const Left(FailureDatosLocalesIlegibles())
           : Left(FailureBorradoConPendientes(pendientes: pendientes));
     }
+    // Las fotos de tickets sin subir también frenan el borrado (decisión de Cristian «Foto sin sub»,
+    // 03/11; seguimiento #806): sin la foto la coordinadora rechaza el ticket. Mismo criterio que las
+    // operaciones: sin poder contarlas no se sabe si se pierde algo.
+    if (!saltaConteo) {
+      final fotos = await _contarFotos();
+      if (fotos != 0) {
+        _log.warn(
+          LogModulo.db,
+          'WIPE_RECHAZADO',
+          'hay fotos de tickets sin subir: no se borró nada',
+          {'fotos': fotos},
+        );
+        return fotos == null
+            ? const Left(FailureDatosLocalesIlegibles())
+            : Left(FailureBorradoConPendientes(pendientes: fotos));
+      }
+    }
 
     // 1. Lo local. Cada paso tolera que lo suyo ya no esté, así que reintentar tras una falla a
     // mitad termina el trabajo: sin DB abierta `cerrar` no hace nada, sin archivo `borrar` tampoco,
@@ -173,6 +190,23 @@ final class DatosLocalesRepositoryImpl implements DatosLocalesRepository {
         )
         .getSingle();
     return fila.read<int>('n');
+  }
+
+  /// Como [_contarFotosSinSubir], pero `null` si contar falló (no se sabe si se pierde algo).
+  Future<int?> _contarFotos() async {
+    try {
+      return await _contarFotosSinSubir();
+    } on Object catch (e, st) {
+      _log.error(
+        LogModulo.db,
+        'CONTEO_FOTOS_FAIL',
+        'no se pudo contar las fotos sin subir',
+        const {},
+        e,
+        st,
+      );
+      return null;
+    }
   }
 
   /// `null` si no se puede saber: el archivo está pero la DB no está abierta, o contar falló.

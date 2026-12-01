@@ -45,8 +45,8 @@ final class BorrarDatosLocalesParams extends Equatable {
 /// en HU-AUTH-006; sin red queda pendiente: best-effort).
 ///
 /// **No descarta pendientes** (vista 19, #228): antes de tocar nada vuelve a contar, y si hay
-/// operaciones sin sincronizar —o no se pudieron contar— devuelve `Left(FailureBorradoConPendientes)`
-/// sin borrar. La pantalla ya bloquea "Continuar", pero entre el resumen y la confirmación puede
+/// operaciones sin sincronizar o fotos de tickets sin subir —o no se pudieron contar— devuelve
+/// `Left(FailureBorradoConPendientes)` sin borrar. La pantalla ya bloquea "Continuar", pero entre el resumen y la confirmación puede
 /// haberse sumado una operación.
 ///
 /// El orden es a propósito: primero lo local, que no necesita red ("el borrado local procede
@@ -72,6 +72,10 @@ final class BorrarDatosLocalesUseCase
           return Left(falla);
         case Right(value: final r) when r.operacionesSinSincronizar != 0:
           return Left(FailureBorradoConPendientes(pendientes: r.operacionesSinSincronizar));
+        // Las fotos de tickets sin subir también frenan el borrado (decisión de Cristian «Foto sin
+        // sub», 03/11; seguimiento #806): sin la foto la coordinadora rechaza el ticket.
+        case Right(value: final r) when r.fotosDeTicketsSinSubir > 0:
+          return Left(FailureBorradoConPendientes(pendientes: r.fotosDeTicketsSinSubir));
         case Right():
           break;
       }

@@ -194,7 +194,9 @@ class ErrorAlBorrar extends StatelessWidget {
 
   final String mensaje;
   final VoidCallback onReintentar;
-  final VoidCallback onVolver;
+
+  /// `null` si no hay adónde volver («Terminar el borrado» abre la app: no hay otra pantalla).
+  final VoidCallback? onVolver;
   final String titulo;
   final String textoVolver;
 
@@ -238,12 +240,13 @@ class ErrorAlBorrar extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        TextButton(
-          key: const Key('borrar_datos_volver_configuracion'),
-          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          onPressed: onVolver,
-          child: Text(textoVolver),
-        ),
+        if (onVolver != null)
+          TextButton(
+            key: const Key('borrar_datos_volver_configuracion'),
+            style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: onVolver,
+            child: Text(textoVolver),
+          ),
       ],
     );
   }

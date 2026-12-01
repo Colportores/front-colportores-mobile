@@ -21,12 +21,14 @@ import 'features/auth/presentation/pages/revisando_cuenta_page.dart';
 import 'features/auth/presentation/pages/verificacion_email_page.dart';
 import 'features/auth/presentation/providers/auth_providers.dart';
 import 'features/auth/presentation/providers/aviso_sesion_notifier.dart';
+import 'features/auth/presentation/providers/baja_cuenta_providers.dart';
 import 'features/auth/presentation/providers/enlace_verificacion_usado_providers.dart';
 import 'features/auth/presentation/providers/estado_cuenta_providers.dart';
 import 'features/auth/presentation/providers/preparacion_db_local_notifier.dart';
 import 'features/auth/presentation/providers/recuperacion_password_providers.dart';
 import 'features/auth/presentation/providers/sesion_notifier.dart';
 import 'features/auth/presentation/widgets/aviso_modulo_bloqueado.dart';
+import 'features/configuracion/presentation/pages/terminar_el_borrado_page.dart';
 import 'features/configuracion/presentation/providers/nombre_cuenta_provider.dart';
 import 'features/inicio/presentation/pages/inicio_page.dart';
 import 'features/jornada/presentation/pages/jornadas_por_cerrar_page.dart';
@@ -64,6 +66,10 @@ class ColportoresApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sesion = ref.watch(sesionProvider);
+    // HU-AUTH-013 (seguimiento #806): la baja de la cuenta ya salió y la app se cerró antes de terminar
+    // de borrar el teléfono. Se lee una vez, al abrir, de lo que `main.dart` leyó antes de la primera
+    // pantalla.
+    final borradoPorTerminar = ref.watch(borradoPorTerminarAlAbrirProvider);
 
     // HU-AUTH-007 (17-A02): la conexión se lee desde el arranque, en paralelo a la sesión. Si la
     // leyera recién el login, ya dibujado, el primer cuadro sería 17-A01 con el teléfono sin señal.
@@ -131,12 +137,18 @@ class ColportoresApp extends ConsumerWidget {
         // eso cambiara la pantalla, el login se desmontaba con la respuesta en camino y el aviso del
         // intento (contraseña incorrecta, sin conexión, 17-A02) se perdía; el botón ya muestra el
         // «Entrando…».
-        home: sesion.when(
-          skipLoadingOnReload: true,
-          loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-          error: (_, _) => const LoginPage(),
-          data: (s) => s == null ? const LoginPage() : _Principal(sesion: s),
-        ),
+        //
+        // Con la baja de la cuenta confirmada y el teléfono sin terminar de borrar (la sesión ya no
+        // sirve y no se necesita), antes que cualquier otra pantalla: «Terminar el borrado», que no
+        // pide conexión ni sesión (HU-AUTH-013).
+        home: borradoPorTerminar != null
+            ? TerminarElBorradoPage(borrado: borradoPorTerminar)
+            : sesion.when(
+                skipLoadingOnReload: true,
+                loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+                error: (_, _) => const LoginPage(),
+                data: (s) => s == null ? const LoginPage() : _Principal(sesion: s),
+              ),
       ),
     );
   }
