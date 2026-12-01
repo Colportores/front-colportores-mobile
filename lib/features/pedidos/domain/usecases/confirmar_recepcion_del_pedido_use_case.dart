@@ -26,6 +26,9 @@ final class ConfirmarRecepcionParams extends Equatable {
 /// (decisión de Cristian, 30/11: lo resuelve el coordinador). La deuda de lo que no llegó no se descuenta sola
 /// (decisión de Cristian, 30/11): este caso de uso no la toca.
 ///
+/// También se confirma de nuevo un pedido cuya confirmación rechazó el servidor por algo que la colportora
+/// corrige (`RC003`, `RC004`; #812): vale lo mismo que la primera vez.
+///
 /// Se rechaza (con [FailureRecepcionInvalida]) un pedido que no está despachado, una línea que falta o
 /// sobra, una cantidad negativa o mayor que la despachada, y no haber recibido nada: «después no se cambia»,
 /// y un pedido sin una sola unidad no tiene nada que sumar (mapa §2: caso límite).
@@ -45,7 +48,7 @@ final class ConfirmarRecepcionDelPedidoUseCase
     final valido =
         pedido.id.trim().isNotEmpty &&
         pedido.colportorId.trim().isNotEmpty &&
-        pedido.estado.sePuedeConfirmarLoRecibido &&
+        pedido.sePuedeConfirmar &&
         ids.isNotEmpty &&
         recibido.length == ids.length &&
         recibido.entries.every((e) {

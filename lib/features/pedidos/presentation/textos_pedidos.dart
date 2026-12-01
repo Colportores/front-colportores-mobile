@@ -215,7 +215,19 @@ abstract final class TextosPedidos {
   /// decisión del 01/12: «No se pudo confirmar» con la causa y qué hacer; la confirmación no se descarta). El
   /// canvas no lo dibuja; un texto por código de backend-supabase 0216, todos dicen qué hacer: avisarle al
   /// coordinador (mapa §2: texto).
-  static String noSePudoConfirmar(CausaDelRechazoAlConfirmar? causa) => switch (causa) {
+  ///
+  /// Con [conBoton] (#812, el detalle ofrece «Volver a confirmar») `RC003` y `RC004` dicen cómo corregirlo y
+  /// tocar el botón, en vez de mandar al coordinador: son errores que la colportora arregla sola.
+  static String noSePudoConfirmar(
+    CausaDelRechazoAlConfirmar? causa, {
+    bool conBoton = false,
+  }) => switch (causa) {
+    CausaDelRechazoAlConfirmar.masDeLoDespachado when conBoton =>
+      'No se pudo confirmar lo recibido: contaste más de lo que despachó la casa editora. Revisá lo que '
+          'te llegó y tocá «$volverAConfirmar».',
+    CausaDelRechazoAlConfirmar.horaNoValida when conBoton =>
+      'No se pudo confirmar lo recibido: la fecha u hora de tu teléfono no coincide con las del pedido. '
+          'Corregí la fecha y la hora en los ajustes del teléfono y tocá «$volverAConfirmar».',
     CausaDelRechazoAlConfirmar.yaNoEstaDespachado =>
       'No se pudo confirmar lo recibido: para el servidor este pedido ya no está despachado (lo pueden '
           'haber cancelado o ya figura recibido). Avisale a tu coordinador.',
@@ -264,6 +276,20 @@ abstract final class TextosPedidos {
   static const avisoDespachado =
       'Cuando te lleguen, contalos y confirmá lo que recibiste. Recién ahí se suman a tu stock.';
   static const confirmarLoRecibido = 'Confirmar lo recibido';
+
+  /// El botón del detalle cuando el servidor rechazó la confirmación por algo que ella corrige (#812,
+  /// `RC003` y `RC004`): reabre el conteo.
+  static const volverAConfirmar = 'Volver a confirmar';
+
+  /// El aviso de «¿Qué te llegó?» al volver a confirmar: dice qué corregir antes de tocar (#812).
+  static String avisoVolverAConfirmar(CausaDelRechazoAlConfirmar? causa) => switch (causa) {
+    CausaDelRechazoAlConfirmar.horaNoValida =>
+      'La vez anterior el servidor no aceptó la hora de tu teléfono. Antes de confirmar, revisá que la '
+          'fecha y la hora estén bien.',
+    _ =>
+      'La vez anterior contaste más de lo que despachó la casa editora. Revisá lo que te llegó y '
+          'corregí la cantidad.',
+  };
 
   /// 37C·03.
   static const tituloRecibir = '¿Qué te llegó?';

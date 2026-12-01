@@ -23,7 +23,9 @@ import 'pedir_pedido_page.dart';
 /// - **No se envió** (#748): el servidor rechazó el pedido al sincronizar; la causa, qué hacer y «Armar uno
 ///   nuevo». No se cancela (no llegó) ni se borra.
 /// - **No se pudo confirmar** (#805): el servidor rechazó la confirmación de lo recibido; la causa, qué hacer
-///   (avisarle al coordinador) y lo que se contó. Sin botón: la confirmación no se descarta ni se repite.
+///   y lo que se contó. Si es algo que la colportora corrige (`RC003`, contó de más, o `RC004`, la hora de su
+///   teléfono; #812) ofrece «Volver a confirmar»: reabre el conteo y encola una confirmación nueva, y la
+///   rechazada no se descarta. Con el resto de los códigos, «Avisale a tu coordinador» y sin botón.
 /// - **Despachado** (37C·02, #790): con el flujo de recibir disponible, el aviso de qué hacer y «Confirmar lo
 ///   recibido»; sin él, solo lectura.
 /// - **Recibido** con lo confirmado (37C·06): lo que se sumó al stock y, por línea, recibido de despachado.
@@ -159,6 +161,9 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
       final sePuedeRecibir =
           pedido.estado.sePuedeConfirmarLoRecibido &&
           ref.watch(recepcionDelPedidoRepositoryProvider) != null;
+      // «Volver a confirmar» (#812): el rechazo es de los que ella corrige y el teléfono sabe confirmar.
+      final sePuedeVolverAConfirmar =
+          pedido.sePuedeVolverAConfirmar && ref.watch(recepcionDelPedidoRepositoryProvider) != null;
       final recibido =
           pedido.estado == EstadoDelPedido.recibido && pedido.unidadesRecibidas != null;
       final verStock = ref.watch(verMiStockDesdeLosPedidosProvider);
@@ -179,10 +184,15 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
               nombres: nombres,
               falla: _falla,
               avisoDeRecibir: sePuedeRecibir,
+              conBotonDeReconfirmar: sePuedeVolverAConfirmar,
             );
       pie = switch (pedido.estado) {
         EstadoDelPedido.despachado when sePuedeRecibir => BotonDePedido(
           texto: TextosPedidos.confirmarLoRecibido,
+          alTocar: () => unawaited(_confirmarLoRecibido()),
+        ),
+        EstadoDelPedido.noSePudoConfirmar when sePuedeVolverAConfirmar => BotonDePedido(
+          texto: TextosPedidos.volverAConfirmar,
           alTocar: () => unawaited(_confirmarLoRecibido()),
         ),
         EstadoDelPedido.recibido when recibido && verStock != null => BotonDePedido(
@@ -225,6 +235,7 @@ class _Cuerpo extends StatelessWidget {
     required this.nombres,
     required this.falla,
     this.avisoDeRecibir = false,
+    this.conBotonDeReconfirmar = false,
   });
 
   final Pedido pedido;
@@ -233,6 +244,9 @@ class _Cuerpo extends StatelessWidget {
 
   /// Despachado y con el flujo de recibir disponible: el aviso que dice qué hacer (37C·02).
   final bool avisoDeRecibir;
+
+  /// «No se pudo confirmar» con «Volver a confirmar» en el pie (#812): el aviso manda a tocarlo.
+  final bool conBotonDeReconfirmar;
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +271,10 @@ class _Cuerpo extends StatelessWidget {
           if (pedido.estado == EstadoDelPedido.noSePudoConfirmar)
             AvisoDePedido(
               clase: ClaseDeAviso.error,
-              texto: TextosPedidos.noSePudoConfirmar(pedido.rechazoAlConfirmar),
+              texto: TextosPedidos.noSePudoConfirmar(
+                pedido.rechazoAlConfirmar,
+                conBoton: conBotonDeReconfirmar,
+              ),
             ),
           if (pedido.estado == EstadoDelPedido.cancelado)
             const AvisoDePedido(

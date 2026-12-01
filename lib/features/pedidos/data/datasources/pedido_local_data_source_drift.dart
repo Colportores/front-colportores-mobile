@@ -173,7 +173,9 @@ final class PedidoLocalDataSourceDrift {
     final actual = await _leer(fila);
     // Ya recibido: un segundo toque o un reintento responde lo que había, sin escribir ni encolar nada.
     if (actual.estado == EstadoDelPedido.recibido) return actual;
-    if (!actual.estado.sePuedeConfirmarLoRecibido) throw const RecepcionNoPermitidaException();
+    // Despachado, o con la confirmación rechazada por algo que ella corrige (#812): en ese caso la fila ya
+    // está `RECIBIDO` y el job rechazado queda en la cola; se escribe el conteo nuevo y se encola otro.
+    if (!actual.sePuedeConfirmar) throw const RecepcionNoPermitidaException();
     final cuenta = recepcion.recibidoPorLinea;
     final lineas = actual.lineas;
     final valida =

@@ -86,6 +86,11 @@ enum CausaDelRechazoAlConfirmar {
   /// Cualquier otro código: el servidor no lo aceptó y el teléfono no sabe decir por qué.
   otra;
 
+  /// La colportora lo puede corregir sola y confirmar de nuevo (#812): contó de más (`RC003`) o la hora de su
+  /// teléfono no era creíble (`RC004`). Con el resto (el pedido ya no está despachado, faltó contar, el
+  /// servidor no lo deja, un código que no se conoce) la sale por su coordinador: no hay nada que ella corrija.
+  bool get laColportoraLoPuedeCorregir => this == masDeLoDespachado || this == horaNoValida;
+
   /// El código con que el servidor rechazó la confirmación (`sync_queue.code`).
   static CausaDelRechazoAlConfirmar desdeCodigo(String codigo) => switch (codigo) {
     'RC001' => yaNoEstaDespachado,
@@ -204,6 +209,16 @@ final class Pedido extends Equatable {
 
   /// El pedido llegó al servidor (le puso número).
   bool get llego => numero != null;
+
+  /// La colportora puede confirmar lo recibido de este pedido: está despachado, o el servidor rechazó su
+  /// confirmación por algo que ella puede corregir y entonces la repite (#812).
+  bool get sePuedeConfirmar => estado.sePuedeConfirmarLoRecibido || sePuedeVolverAConfirmar;
+
+  /// El servidor rechazó la confirmación por algo que la colportora puede corregir (`RC003` o `RC004`):
+  /// «Volver a confirmar» reabre el conteo y encola una confirmación nueva, sin descartar la rechazada.
+  bool get sePuedeVolverAConfirmar =>
+      estado == EstadoDelPedido.noSePudoConfirmar &&
+      (rechazoAlConfirmar?.laColportoraLoPuedeCorregir ?? false);
 
   /// Cuántas unidades se confirmaron como recibidas (37C·06); `null` si ninguna línea trae lo recibido.
   int? get unidadesRecibidas {
