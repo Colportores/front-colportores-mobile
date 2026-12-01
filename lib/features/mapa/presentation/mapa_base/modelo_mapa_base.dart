@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../../domain/services/fuente_mapa.dart';
 import '../../domain/value_objects/camara_mapa.dart';
 import '../../domain/value_objects/coordenadas.dart';
+import '../../domain/value_objects/limites_camara.dart';
 import 'marcador_estado.dart' show VarianteMarcador;
 import 'zonas_mapa.dart';
 
@@ -182,6 +183,7 @@ final class ConfigVistaMapa extends Equatable {
     required this.cercania,
     required this.puntosTocables,
     this.zonas = const [],
+    this.limites,
   });
 
   final FuenteMapa fuente;
@@ -211,6 +213,10 @@ final class ConfigVistaMapa extends Equatable {
   /// Las zonas que se dibujan por debajo de los puntos (#511). No responden al toque.
   final List<ZonaMapa> zonas;
 
+  /// El rectángulo al que se limita el centro de la cámara; `null` si no hay límites.
+  /// [zoomMinimo] ya incluye el zoom más lejano de los límites.
+  final LimitesCamara? limites;
+
   /// Hay casas dibujadas como cuadrados de 40 dp (vista 39, M·02): el toque elige la más cercana
   /// dentro de 44 dp, en vez del área de 48 dp de los puntos.
   bool get hayCuadrados => puntos.any((p) => p.estilo.esCuadrado);
@@ -231,6 +237,7 @@ final class ConfigVistaMapa extends Equatable {
     cercania,
     puntosTocables,
     zonas,
+    limites,
   ];
 }
 

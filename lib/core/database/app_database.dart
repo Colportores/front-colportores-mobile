@@ -38,6 +38,7 @@ import '../../features/mapa/data/datasources/uniones_locales_table.dart';
 import '../../features/mapa/data/datasources/zona_vertices_table.dart';
 import '../../features/mapa/data/datasources/zonas_table.dart';
 import '../../features/notificaciones/data/datasources/notificacion_historial_table.dart';
+import '../../features/notificaciones/data/datasources/preferencia_de_avisos_pendiente_table.dart';
 import '../../features/notificaciones/data/datasources/preferencia_de_avisos_table.dart';
 import '../../features/stock/data/datasources/pedido_items_table.dart';
 import '../../features/stock/data/datasources/pedidos_casa_editora_table.dart';
@@ -122,6 +123,7 @@ part 'app_database.g.dart';
     SyncFueraDelArea,
     UbicacionesUnidas,
     PreferenciasDeAvisos,
+    PreferenciasDeAvisosPendientes,
     CampaniaCompanieros,
     AlquilerDecisiones,
   ],
@@ -238,10 +240,12 @@ class AppDatabase extends _$AppDatabase {
   /// - 47: `alquiler_decision`, la réplica de solo bajada de lo que decidió el coordinador con lo pagado de
   ///   alquiler por quien se dio de baja: de ahí sale la campaña de la baja en «Mi alquiler»
   ///   (backend-supabase 0201, HU-CTA-007, #740).
+  /// - 48: `preferencia_de_avisos_pendiente`, solo local: los cambios de avisos hechos antes de que bajara la
+  ///   fila de `preferencia_de_avisos`, que se aplican encima cuando baja («Avisos antes» de Cristian, 30/11, #783).
   ///
   /// Al subirla: `dart run drift_dev make-migrations` congela la versión nueva en `drift_schemas/`,
   /// regenera `app_database.steps.dart` y los tests de `test/drift/` (convenciones §9).
-  static const int versionEsquema = 47;
+  static const int versionEsquema = 48;
 
   /// Versión del esquema (`PRAGMA user_version`). HU-AUTH-009 la lee para validar que la DB abrió
   /// bien; `DatabaseHelper.abrir` hace esa comprobación.
@@ -681,6 +685,11 @@ class AppDatabase extends _$AppDatabase {
     from46To47: (m, esquema) async {
       await m.createTable(esquema.alquilerDecision);
       await m.createIndex(esquema.alquilerDecisionUsuarioCampaniaIdx);
+    },
+    // Solo crea los cambios de avisos a la espera de la fila del servidor, vacía: nada de lo guardado cambia ni
+    // se encola al migrar (antes de esta versión un cambio sin fila no se guardaba).
+    from47To48: (m, esquema) async {
+      await m.createTable(esquema.preferenciaDeAvisosPendiente);
     },
   );
 }

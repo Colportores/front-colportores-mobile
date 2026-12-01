@@ -66,6 +66,23 @@ final class HistorialDeTicketsDrift implements HistorialDeTicketsRepository {
           ),
         ]).get();
 
+    // Los cobros que tienen ligado un ticket suelto pero ya no están vivos (anulados o de baja): ahí sí
+    // «el cobro se anuló». Sin fila acá (y sin cobro vivo) el ticket quedó sin cobro porque el cobro ya se
+    // ligó a un ticket nuevo o porque nunca estuvo ligado: no se le dice a la persona que se anuló.
+    final idsSueltos = [for (final fila in sueltos) fila.readTable(tickets).id];
+    final conCobroAnulado = idsSueltos.isEmpty
+        ? const <String>{}
+        : {
+            for (final c
+                in await (_db.select(cobros)..where(
+                      (c) =>
+                          c.ticketId.isIn(idsSueltos) &
+                          (c.deletedAt.isNotNull() | c.anuladoAt.isNotNull()),
+                    ))
+                    .get())
+              if (c.ticketId != null) c.ticketId!,
+          };
+
     final items = <ItemDelHistorial>[
       for (final fila in deDepositos)
         ItemDelHistorial.deDeposito(
@@ -78,6 +95,9 @@ final class HistorialDeTicketsDrift implements HistorialDeTicketsRepository {
           TicketLocalDataSourceDrift.aTicket(fila.readTable(tickets)),
           foto: _foto(fila.readTableOrNull(fotos)),
           cobroId: fila.readTableOrNull(cobros)?.id,
+          cobroAnulado:
+              fila.readTableOrNull(cobros) == null &&
+              conCobroAnulado.contains(fila.readTable(tickets).id),
         ),
     ];
     // La más nueva primero; con la misma fecha, el id más alto (los ids son UUID v7: crecen con el tiempo).
