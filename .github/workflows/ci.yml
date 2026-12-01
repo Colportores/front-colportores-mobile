@@ -86,7 +86,24 @@ jobs:
           channel: stable
           cache: true
 
+      # Binario de SQLCipher que baja el hook de `package:sqlite3` (releases de GitHub, verificado por sha256).
+      # Con caché no se baja de nuevo; si falta, lo baja el paso de abajo con reintento.
+      - name: Caché del binario de sqlite3 (native assets)
+        uses: actions/cache@v4
+        with:
+          path: .dart_tool/hooks_runner/shared/sqlite3/build/download-*
+          key: native-assets-sqlite3-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: native-assets-sqlite3-${{ runner.os }}-
+
       - run: flutter pub get
+
+      # Causa raíz de los «Building assets for package:sqlite3 failed» al azar: el hook de
+      # sqlite3 3.x no mira el código HTTP de la descarga y, con GitHub saturado, falla por hash. Este
+      # paso baja el binario con hasta 2 reintentos y SOLO reintenta ese fallo (ver el script); la suite
+      # de abajo ya lo encuentra descargado. Un test rojo de verdad nunca se reintenta.
+      - name: Preparar native assets (sqlite3)
+        run: bash scripts/ci_preparar_native_assets.sh
+
       - run: dart run build_runner build
 
       # --shard-index va de 0 a 5. Si se cambia la cantidad, tocar también `matrix.tanda` y el `name`.
