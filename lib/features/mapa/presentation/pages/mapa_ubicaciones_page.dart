@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../../agenda/domain/entities/tipo_agenda.dart';
 import '../../../agenda/domain/services/armador_agenda.dart' show VentanaAgenda;
 import '../../../agenda/domain/services/armador_agendados.dart';
@@ -627,12 +628,22 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
   void _avisarCorteDelSeguimiento(UbicacionColportorState gps) {
     final mensajero = ScaffoldMessenger.maybeOf(context);
     if (mensajero == null) return;
-    final sinGps = gps.gps == EstadoGpsLista.sinGps;
+    // iOS con la Localización apagada: sin «Activar GPS» (no tiene a dónde llevar) y el aviso dice dónde
+    // está el ajuste (#801).
+    final conBoton = seOfreceActivarElGps(
+      gps.motivoSinGps,
+      puedeAbrirAjustes: ref.read(puedeAbrirAjustesDelSistemaProvider),
+    );
+    final sinGps = gps.gps == EstadoGpsLista.sinGps && conBoton;
     mensajero
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: const Text(TextosMapaUbicaciones.seguimientoCortado),
+          content: Text(
+            gps.gps == EstadoGpsLista.sinGps && !conBoton
+                ? '${TextosMapaUbicaciones.seguimientoCortado} ${RutasDeAjustesEnIos.localizacion}'
+                : TextosMapaUbicaciones.seguimientoCortado,
+          ),
           action: sinGps
               ? SnackBarAction(
                   label: TextosMapaUbicaciones.activarGps,
@@ -1145,6 +1156,16 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     );
   }
 
+  /// Cuánto tapa la hoja del alta (vista 41) del mapa, de abajo hacia arriba. `0` mientras la hoja no
+  /// publicó su borde o el mapa todavía no se dibujó.
+  double _solapeDeLaHojaDelAlta(AltaUbicacionState? alta) {
+    final borde = alta?.bordeDeLaHoja;
+    final caja = _claveMapa.currentContext?.findRenderObject();
+    if (borde == null || caja is! RenderBox || !caja.attached || !caja.hasSize) return 0;
+    final fondoDelMapa = caja.localToGlobal(Offset(0, caja.size.height)).dy;
+    return math.max(0.0, fondoDelMapa - borde);
+  }
+
   Widget _contenido(
     BuildContext context,
     MapaUbicacionesState estado,
@@ -1167,6 +1188,14 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     // leer, no atenúa nada (no se sabe qué está agendado).
     // «No pudimos mostrar el mapa»: las capas que dependen del mapa dibujado se apartan (#789).
     final mapaSinDibujar = _avisoDelMapa == AvisoDeCargaMapa.noSeDibuja;
+    // La hoja del alta (otra ruta) es la que dice de dónde sale el punto cuando el mapa no se dibuja:
+    // se entera por el estado del alta (#801).
+    if (parametrosAlta != null && alta != null && alta.mapaSinDibujar != mapaSinDibujar) {
+      final notificadorAlta = ref.read(altaUbicacionProvider(parametrosAlta).notifier);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) notificadorAlta.publicarMapaSinDibujar(sinDibujar: mapaSinDibujar);
+      });
+    }
     final agendadas = hojaDelMapa.enAgendados && !enAlta && !agendados.hasError
         ? agendados.value?.ubicaciones
         : null;
@@ -1228,9 +1257,12 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                         : null,
                     reservaInferior: hoja,
                     // Lo que no se mueve: el aviso de la entrevista arriba y los botones sobre la hoja.
+                    // Con el alta abierta no hay aviso de entrevista (se quita con el resto de la
+                    // columna: su último alto medido ya no cuenta) y la hoja del alta, que es otra
+                    // ruta encima, tapa la parte de abajo del mapa: se le suma su alto (#801).
                     margenDelAviso: EdgeInsets.only(
-                      top: altoEntrevista,
-                      bottom: enAlta ? 0 : _altoBotones(),
+                      top: enAlta ? 0 : altoEntrevista,
+                      bottom: enAlta ? _solapeDeLaHojaDelAlta(alta) : _altoBotones(),
                     ),
                     alCambiarAviso: (aviso) {
                       if (mounted && aviso != _avisoDelMapa) setState(() => _avisoDelMapa = aviso);

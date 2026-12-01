@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
+import '../../../../core/error/failure.dart' show MotivoSinGps;
 import '../../domain/entities/duplicado_ubicacion.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../../domain/value_objects/coordenadas.dart';
@@ -12,6 +14,7 @@ import '../providers/alta_ubicacion_notifier.dart';
 import '../providers/alta_ubicacion_providers.dart';
 import '../providers/pantallas_sobre_el_mapa.dart' show RutasCapaDelMapa;
 import '../widgets/aviso_mapa.dart';
+import '../widgets/aviso_punto_sin_mapa.dart';
 import '../widgets/hoja_alta.dart';
 import '../widgets/hoja_ciudad.dart';
 import '../widgets/hoja_duplicado_alta.dart';
@@ -78,6 +81,10 @@ class _AltaUbicacionPageState extends ConsumerState<AltaUbicacionPage> with Widg
   /// Un solo aviso de duplicado a la vez (un segundo toque no abre otra hoja encima).
   var _mostrandoDuplicados = false;
   var _eligiendoCiudad = false;
+
+  /// El mapa no se dibuja («No pudimos mostrar el mapa»): «Registrar» sigue habilitado y la hoja dice de
+  /// dónde sale el punto que se guarda (#801).
+  var _mapaSinDibujar = false;
 
   AltaUbicacionNotifier get _notificador =>
       ref.read(altaUbicacionProvider(widget.parametros).notifier);
@@ -200,6 +207,12 @@ class _AltaUbicacionPageState extends ConsumerState<AltaUbicacionPage> with Widg
                     alMover: _notificador.moverPunto,
                     alTocar: _notificador.marcarPunto,
                     alVolverAMiUbicacion: _notificador.volverAMiUbicacion,
+                    alCambiarAviso: (aviso) {
+                      final sinDibujar = aviso == AvisoDeCargaMapa.noSeDibuja;
+                      if (mounted && sinDibujar != _mapaSinDibujar) {
+                        setState(() => _mapaSinDibujar = sinDibujar);
+                      }
+                    },
                   ),
                 ),
                 // Los avisos y los campos se desplazan; «Registrar» queda fijo al pie (#305). La hoja ocupa
@@ -212,7 +225,13 @@ class _AltaUbicacionPageState extends ConsumerState<AltaUbicacionPage> with Widg
                     alRegistrar: _registrar,
                     alElegirCiudad: _elegirCiudad,
                     avisos: [
-                      if (sinGps) _AvisoSinGps(alActivarGps: _notificador.activarGps),
+                      if (_mapaSinDibujar && estado.punto != null)
+                        AvisoPuntoSinMapa(texto: TextosPuntoSinMapa.delAlta(estado.origen)),
+                      if (sinGps)
+                        _AvisoSinGps(
+                          motivo: estado.motivoSinGps,
+                          alActivarGps: _notificador.activarGps,
+                        ),
                       AvisoMapaConectado(ambito: estado.ambitoMapa),
                     ],
                   ),
@@ -238,10 +257,14 @@ class _ZonaMapa extends StatefulWidget {
     required this.alMover,
     required this.alTocar,
     required this.alVolverAMiUbicacion,
+    required this.alCambiarAviso,
   });
 
   final ParametrosAlta parametros;
   final AltaUbicacionState estado;
+
+  /// El mapa cambió de aviso de carga (la pantalla se entera de si no se dibuja).
+  final ValueChanged<AvisoDeCargaMapa> alCambiarAviso;
 
   /// Con el teclado abierto el mapa queda de ~129 dp a 360×640 y la pista (dos renglones con la letra
   /// grande) taparía la atribución o se cortaría; el chip del GPS, con la barra de estado, caería sobre
@@ -318,6 +341,7 @@ class _ZonaMapaState extends State<_ZonaMapa> {
                         if (mounted && aviso != _avisoDelMapa) {
                           setState(() => _avisoDelMapa = aviso);
                         }
+                        widget.alCambiarAviso(aviso);
                       },
                     ),
                   ),
@@ -486,23 +510,34 @@ class _PosicionPista extends SingleChildLayoutDelegate {
 /// y la pista, y a 360×640 con el texto al 200 % (más alto que el mapa entero) la hoja dejaba
 /// «Activar GPS» inalcanzable. Arriba de la hoja, que se desplaza, el recuadro conserva su forma y su
 /// texto, el botón queda siempre a la vista y el pin y la pista quedan libres.
-class _AvisoSinGps extends StatelessWidget {
-  const _AvisoSinGps({required this.alActivarGps});
+class _AvisoSinGps extends ConsumerWidget {
+  const _AvisoSinGps({required this.motivo, required this.alActivarGps});
 
+  final MotivoSinGps? motivo;
   final VoidCallback alActivarGps;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // iOS con la Localización apagada: sin «Activar GPS» (no tiene a dónde llevar) y el aviso dice
+    // dónde está el ajuste (#801).
+    final conBoton = seOfreceActivarElGps(
+      motivo,
+      puedeAbrirAjustes: ref.watch(puedeAbrirAjustesDelSistemaProvider),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AvisoAlta(
         color: ColoresAlta.gris,
         glyph: '!',
-        texto: TextosAlta.sinGpsAviso,
-        acciones: Align(
-          alignment: Alignment.centerRight,
-          child: EnlaceAlta(texto: TextosAlta.activarGps, alPresionar: alActivarGps),
-        ),
+        texto: conBoton
+            ? TextosAlta.sinGpsAviso
+            : '${TextosAlta.sinGpsAviso} ${RutasDeAjustesEnIos.localizacion}',
+        acciones: conBoton
+            ? Align(
+                alignment: Alignment.centerRight,
+                child: EnlaceAlta(texto: TextosAlta.activarGps, alPresionar: alActivarGps),
+              )
+            : null,
       ),
     );
   }
