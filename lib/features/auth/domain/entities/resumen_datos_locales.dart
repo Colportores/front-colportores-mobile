@@ -8,6 +8,7 @@ final class ResumenDatosLocales extends Equatable {
     required this.visitas,
     required this.operacionesSinSincronizar,
     required this.hayBackupEnDrive,
+    this.fotosDeTicketsSinSubir = 0,
   });
 
   /// Personas registradas localmente.
@@ -25,8 +26,18 @@ final class ResumenDatosLocales extends Equatable {
   /// Si existe un backup en Drive (`appDataFolder`) que el borrado podría incluir.
   final bool hayBackupEnDrive;
 
+  /// Fotos de tickets que todavía no subieron (la cola de fotos las sube sola con conexión). Hoy solo
+  /// las mira «Eliminar mi cuenta» (HU-AUTH-013): sin la foto, la coordinadora rechaza el ticket.
+  final int fotosDeTicketsSinSubir;
+
   @override
-  List<Object?> get props => [personas, visitas, operacionesSinSincronizar, hayBackupEnDrive];
+  List<Object?> get props => [
+    personas,
+    visitas,
+    operacionesSinSincronizar,
+    hayBackupEnDrive,
+    fotosDeTicketsSinSubir,
+  ];
 }
 
 /// Cómo terminó un borrado de datos locales que llegó a borrar lo del teléfono (HU-AUTH-010).

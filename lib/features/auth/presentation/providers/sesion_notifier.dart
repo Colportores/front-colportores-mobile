@@ -20,11 +20,13 @@ import '../../domain/usecases/bloqueo_reenvio_verificacion_use_cases.dart';
 import '../../domain/usecases/borrar_datos_locales_use_case.dart';
 import '../../domain/usecases/cerrar_otras_sesiones_pendientes_use_case.dart';
 import '../../domain/usecases/confirmar_password_use_case.dart';
+import '../../domain/usecases/eliminar_mi_cuenta_use_case.dart';
 import '../../domain/usecases/iniciar_sesion_use_case.dart';
 import '../../domain/usecases/reenviar_verificacion_use_case.dart';
 import '../../domain/usecases/registrar_usuario_use_case.dart';
 import 'auth_providers.dart';
 import 'aviso_sesion_notifier.dart';
+import 'baja_cuenta_providers.dart';
 import 'password_para_db_local.dart';
 import 'recuperacion_password_providers.dart';
 import 'reingreso_sesion_notifier.dart';
@@ -439,14 +441,61 @@ class SesionNotifier extends _$SesionNotifier {
         alAvanzar: alAvanzar,
       ),
     );
-    if (resultado.isRight()) {
+    if (resultado.isRight()) await _despuesDeBorrarTodo();
+    return resultado;
+  }
+
+  /// Lo que queda por hacer cuando el teléfono ya se borró y la sesión se cerró: olvidar lo que la
+  /// app recuerda de la cuenta y volver al login.
+  Future<void> _despuesDeBorrarTodo() async {
+    try {
       _olvidarPassword();
       await ref.read(ultimoCorreoRepositoryProvider).borrar();
       // El borrado de datos ya vació la clave del almacén seguro; esto cubre el repositorio.
       await _olvidarReenvios();
       await _retirarCierre();
+    } on Object catch (e) {
+      // El teléfono ya se borró y la sesión se cerró: que esto falle no puede dejar a la persona
+      // adentro de una app sin datos. Se vuelve al login igual.
+      _log.warn(LogModulo.auth, 'DESPUES_BORRADO_FAIL', 'no se pudo olvidar lo recordado', {
+        'tipo': e.runtimeType.toString(),
+      });
+    } finally {
       state = const AsyncData(null);
     }
+  }
+
+  /// «Eliminar mi cuenta» (HU-AUTH-013): da de baja la cuenta en el servidor y, solo con la baja
+  /// confirmada, borra el teléfono y cierra la sesión. Mismo contrato que [borrarDatosLocales]: con
+  /// `Left` el estado **no** se toca — la persona sigue adentro y la pantalla ofrece reintentar.
+  ///
+  /// [password] es la que la persona acaba de confirmar: si el servidor ya no acepta la sesión (se
+  /// revocó, como la de una cuenta suspendida), con ella se vuelve a entrar una vez y se reintenta
+  /// el pedido. No se guarda ni se loguea.
+  ///
+  /// [reintento] y [alAvanzar]: ver `EliminarMiCuentaParams`.
+  Future<Either<Failure, ResultadoBorradoDatosLocales>> eliminarMiCuenta({
+    required bool incluirBackupDrive,
+    String? password,
+    bool reintento = false,
+    void Function(PasoBorrado paso)? alAvanzar,
+  }) async {
+    Future<Either<Failure, ResultadoBorradoDatosLocales>> pedir() =>
+        ref.read(eliminarMiCuentaUseCaseProvider)(
+          EliminarMiCuentaParams(
+            incluirBackupDrive: incluirBackupDrive,
+            reintento: reintento,
+            alAvanzar: alAvanzar,
+          ),
+        );
+
+    var resultado = await pedir();
+    final sesionVencida = resultado.fold((f) => f is FailureBajaSesionVencida, (_) => false);
+    if (sesionVencida && !reintento && password != null) {
+      // Una sola vez: si la contraseña tampoco renueva la sesión, se queda con la falla original.
+      if (await confirmarPassword(password) == null) resultado = await pedir();
+    }
+    if (resultado.isRight()) await _despuesDeBorrarTodo();
     return resultado;
   }
 

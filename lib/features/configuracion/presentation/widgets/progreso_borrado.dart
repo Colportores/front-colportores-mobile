@@ -1,22 +1,31 @@
 import 'package:flutter/material.dart';
 
 import '../../../auth/domain/usecases/borrar_datos_locales_use_case.dart' show PasoBorrado;
+import '../flujo_borrado.dart';
 import '../pages/borrar_datos_locales_page.dart' show TextosBorrado;
 
-/// Artboard 06: «Borrando datos». Los tres pasos con su estado y «No cierres la app.».
+/// Artboard 06: «Borrando datos». Los tres pasos con su estado y «No cierres la app.». En «Eliminar
+/// mi cuenta» (HU-AUTH-013) el primer paso es dar de baja la cuenta y los otros dos son el borrado
+/// del teléfono y el cierre de la sesión.
 class BorrandoDatos extends StatelessWidget {
-  const BorrandoDatos({super.key, required this.paso});
+  const BorrandoDatos({super.key, required this.paso, this.flujo = FlujoBorrado.datosLocales});
 
   final PasoBorrado paso;
+  final FlujoBorrado flujo;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // Pisar y eliminar la base es un solo trabajo: los dos pasos pasan juntos a hechos.
     final (estadoPisando, estadoEliminando, estadoCerrando) = switch (paso) {
-      PasoBorrado.borrandoDatos => (
+      PasoBorrado.dandoDeBaja => (
         _EstadoPaso.enCurso,
         _EstadoPaso.pendiente,
+        _EstadoPaso.pendiente,
+      ),
+      PasoBorrado.borrandoDatos => (
+        flujo.esBaja ? _EstadoPaso.hecho : _EstadoPaso.enCurso,
+        flujo.esBaja ? _EstadoPaso.enCurso : _EstadoPaso.pendiente,
         _EstadoPaso.pendiente,
       ),
       PasoBorrado.cerrandoSesion => (_EstadoPaso.hecho, _EstadoPaso.hecho, _EstadoPaso.enCurso),
@@ -30,13 +39,18 @@ class BorrandoDatos extends StatelessWidget {
           header: true,
           liveRegion: true,
           child: Text(
-            'Borrando datos',
+            flujo.tituloProgreso,
             style: theme.textTheme.headlineMedium?.copyWith(fontSize: 26),
           ),
         ),
         const SizedBox(height: 24),
-        _Paso(texto: 'Pisando el archivo con ceros', estado: estadoPisando),
-        _Paso(texto: 'Eliminando la base local', estado: estadoEliminando),
+        if (flujo.esBaja) ...[
+          _Paso(texto: 'Dando de baja tu cuenta', estado: estadoPisando),
+          _Paso(texto: 'Borrando los datos de este teléfono', estado: estadoEliminando),
+        ] else ...[
+          _Paso(texto: 'Pisando el archivo con ceros', estado: estadoPisando),
+          _Paso(texto: 'Eliminando la base local', estado: estadoEliminando),
+        ],
         _Paso(texto: 'Cerrando tu sesión', estado: estadoCerrando),
         const SizedBox(height: 24),
         Text(
@@ -102,8 +116,10 @@ class FallaBackupDrive extends StatelessWidget {
     required this.reintentando,
     required this.onReintentar,
     required this.onIrAlLogin,
+    this.titulo = 'Datos de este teléfono borrados',
   });
 
+  final String titulo;
   final String mensaje;
   final bool reintentando;
   final VoidCallback onReintentar;
@@ -123,7 +139,7 @@ class FallaBackupDrive extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text('Datos de este teléfono borrados', style: theme.textTheme.titleMedium),
+                child: Text(titulo, style: theme.textTheme.titleMedium),
               ),
             ),
           ],
@@ -171,11 +187,20 @@ class ErrorAlBorrar extends StatelessWidget {
     required this.mensaje,
     required this.onReintentar,
     required this.onVolver,
+    this.titulo = 'No pudimos borrar tus datos',
+    this.textoVolver = 'Volver a Configuración',
+    this.reintentable = true,
   });
 
   final String mensaje;
   final VoidCallback onReintentar;
   final VoidCallback onVolver;
+  final String titulo;
+  final String textoVolver;
+
+  /// Con `false` (la baja la rechazó el servidor por una regla: reintentar no la cambia) no hay
+  /// «Reintentar» y «Volver» pasa a ser la salida.
+  final bool reintentable;
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +217,7 @@ class ErrorAlBorrar extends StatelessWidget {
               child: Semantics(
                 header: true,
                 liveRegion: true,
-                child: Text('No pudimos borrar tus datos', style: theme.textTheme.titleMedium),
+                child: Text(titulo, style: theme.textTheme.titleMedium),
               ),
             ),
           ],
@@ -204,18 +229,20 @@ class ErrorAlBorrar extends StatelessWidget {
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: 24),
-        FilledButton(
-          key: const Key('borrar_datos_reintentar'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          onPressed: onReintentar,
-          child: const Text('Reintentar'),
-        ),
-        const SizedBox(height: 8),
+        if (reintentable) ...[
+          FilledButton(
+            key: const Key('borrar_datos_reintentar'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: onReintentar,
+            child: const Text('Reintentar'),
+          ),
+          const SizedBox(height: 8),
+        ],
         TextButton(
           key: const Key('borrar_datos_volver_configuracion'),
           style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: onVolver,
-          child: const Text('Volver a Configuración'),
+          child: Text(textoVolver),
         ),
       ],
     );
