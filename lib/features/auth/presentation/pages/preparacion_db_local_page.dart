@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/config_soporte.dart';
 import '../../../../core/dispositivo/abridor_ajustes_sistema.dart';
 import '../../../../core/dispositivo/abridor_enlace_externo.dart';
+import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/mensaje_para.dart';
 import '../../../../core/theme/colores_colportaje.dart';
@@ -66,6 +67,10 @@ abstract final class TextosPreparacionDbLocal {
   static const comoConfigurarlo = 'CÓMO CONFIGURARLO';
   static const rutaBloqueo = 'Ajustes > Seguridad > Bloqueo de pantalla';
   static const elegiBloqueo = 'Elegí PIN, patrón o contraseña y volvé a la app.';
+
+  /// iOS no deja abrir Ajustes desde la app (#789): el aviso dice dónde está y no hay botón. La ruta
+  /// es [RutasDeAjustesEnIos.seguridad].
+  static const elegiBloqueoEnIos = 'Tocá «Activar código», elegí uno y volvé a la app.';
   static const yaLoConfigure = 'Ya lo configuré';
   static const abrirAjustes = 'Abrir Ajustes';
   static const abrirAlmacenamiento = 'Abrir almacenamiento';
@@ -105,6 +110,9 @@ abstract final class TextosPreparacionDbLocal {
 
   static const sinEspacioQueHacer =
       'Liberá espacio borrando fotos, videos o apps que no uses, y volvé a intentarlo.';
+
+  /// En iOS se suma dónde ver qué ocupa más lugar (#789): [RutasDeAjustesEnIos.almacenamiento].
+  static const sinEspacioDondeVerlo = 'Para ver qué ocupa más lugar:';
 
   static const actualizacionNecesaria = 'ACTUALIZACIÓN NECESARIA';
   static const actualizaLaApp = 'Actualizá la app';
@@ -513,6 +521,8 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
   /// A04: sin bloqueo de pantalla. El texto es el de la HU; "cómo configurarlo" es del diseño.
   _VistaPreparacion _sinBloqueo(ThemeData theme, Failure falla) {
     final colores = theme.extension<ColoresColportaje>()!;
+    // En iOS la app no puede abrir Ajustes: sin botón, y el aviso dice dónde está el ajuste (#789).
+    final puedeAbrir = ref.watch(puedeAbrirAjustesDelSistemaProvider);
     return _VistaPreparacion(
       eyebrow: TextosPreparacionDbLocal.sinBloqueoEyebrow,
       cuerpo: [
@@ -525,27 +535,42 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
               style: theme.textTheme.labelSmall?.copyWith(color: colores.gris),
             ),
             Text(
-              TextosPreparacionDbLocal.rutaBloqueo,
+              puedeAbrir ? TextosPreparacionDbLocal.rutaBloqueo : RutasDeAjustesEnIos.seguridad,
+              key: const Key('preparacion_db_ruta_bloqueo'),
               style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
             ),
-            Text(TextosPreparacionDbLocal.elegiBloqueo, style: theme.textTheme.bodyMedium),
+            Text(
+              puedeAbrir
+                  ? TextosPreparacionDbLocal.elegiBloqueo
+                  : TextosPreparacionDbLocal.elegiBloqueoEnIos,
+              style: theme.textTheme.bodyMedium,
+            ),
           ],
         ),
         if (_avisoAjustes case final aviso?) _avisoAjustesWidget(theme, aviso),
       ],
       acciones: [
-        FilledButton(
-          key: const Key('preparacion_db_abrir_ajustes'),
-          onPressed: _abriendoAjustes
-              ? null
-              : () => unawaited(_abrirAjustes((a) => a.abrirSeguridad())),
-          child: const Text(TextosPreparacionDbLocal.abrirAjustes),
-        ),
-        OutlinedButton(
-          key: const Key('preparacion_db_reintentar'),
-          onPressed: () => unawaited(_notifier.reintentar()),
-          child: const Text(TextosPreparacionDbLocal.yaLoConfigure),
-        ),
+        if (puedeAbrir)
+          FilledButton(
+            key: const Key('preparacion_db_abrir_ajustes'),
+            onPressed: _abriendoAjustes
+                ? null
+                : () => unawaited(_abrirAjustes((a) => a.abrirSeguridad())),
+            child: const Text(TextosPreparacionDbLocal.abrirAjustes),
+          ),
+        // Sin «Abrir Ajustes», «Ya lo configuré» es la acción principal.
+        if (puedeAbrir)
+          OutlinedButton(
+            key: const Key('preparacion_db_reintentar'),
+            onPressed: () => unawaited(_notifier.reintentar()),
+            child: const Text(TextosPreparacionDbLocal.yaLoConfigure),
+          )
+        else
+          FilledButton(
+            key: const Key('preparacion_db_reintentar'),
+            onPressed: () => unawaited(_notifier.reintentar()),
+            child: const Text(TextosPreparacionDbLocal.yaLoConfigure),
+          ),
         _botonCerrarSesion(),
       ],
     );
@@ -761,38 +786,49 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
   );
 
   /// A07: sin espacio. El título es el texto de la HU.
-  _VistaPreparacion _sinEspacio(ThemeData theme, Failure falla) => _VistaPreparacion(
-    eyebrow: TextosPreparacionDbLocal.espacioSeguro,
-    cuerpo: [
-      const _IconoEstado(icono: Icons.storage_outlined),
-      Semantics(
-        header: true,
-        liveRegion: true,
-        child: Text(
-          falla.mensaje,
-          key: const Key('preparacion_db_mensaje'),
-          style: _estiloTitulo(context, theme),
+  _VistaPreparacion _sinEspacio(ThemeData theme, Failure falla) {
+    // En iOS la app no puede abrir Ajustes: sin botón, y el aviso dice dónde está el ajuste (#789).
+    final puedeAbrir = ref.watch(puedeAbrirAjustesDelSistemaProvider);
+    return _VistaPreparacion(
+      eyebrow: TextosPreparacionDbLocal.espacioSeguro,
+      cuerpo: [
+        const _IconoEstado(icono: Icons.storage_outlined),
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Text(
+            falla.mensaje,
+            key: const Key('preparacion_db_mensaje'),
+            style: _estiloTitulo(context, theme),
+          ),
         ),
-      ),
-      Text(TextosPreparacionDbLocal.sinEspacioQueHacer, style: theme.textTheme.bodyLarge),
-      if (_avisoAjustes case final aviso?) _avisoAjustesWidget(theme, aviso),
-    ],
-    acciones: [
-      FilledButton(
-        key: const Key('preparacion_db_reintentar'),
-        onPressed: () => unawaited(_notifier.reintentar()),
-        child: const Text('Reintentar'),
-      ),
-      OutlinedButton(
-        key: const Key('preparacion_db_abrir_almacenamiento'),
-        onPressed: _abriendoAjustes
-            ? null
-            : () => unawaited(_abrirAjustes((a) => a.abrirAlmacenamiento())),
-        child: const Text(TextosPreparacionDbLocal.abrirAlmacenamiento),
-      ),
-      _botonCerrarSesion(),
-    ],
-  );
+        Text(TextosPreparacionDbLocal.sinEspacioQueHacer, style: theme.textTheme.bodyLarge),
+        if (!puedeAbrir)
+          Text(
+            '${TextosPreparacionDbLocal.sinEspacioDondeVerlo} ${RutasDeAjustesEnIos.almacenamiento}.',
+            key: const Key('preparacion_db_ruta_almacenamiento'),
+            style: theme.textTheme.bodyLarge,
+          ),
+        if (_avisoAjustes case final aviso?) _avisoAjustesWidget(theme, aviso),
+      ],
+      acciones: [
+        FilledButton(
+          key: const Key('preparacion_db_reintentar'),
+          onPressed: () => unawaited(_notifier.reintentar()),
+          child: const Text('Reintentar'),
+        ),
+        if (puedeAbrir)
+          OutlinedButton(
+            key: const Key('preparacion_db_abrir_almacenamiento'),
+            onPressed: _abriendoAjustes
+                ? null
+                : () => unawaited(_abrirAjustes((a) => a.abrirAlmacenamiento())),
+            child: const Text(TextosPreparacionDbLocal.abrirAlmacenamiento),
+          ),
+        _botonCerrarSesion(),
+      ],
+    );
+  }
 
   /// A09: la app se cerró a mitad de la preparación. Muestra hasta dónde llegó y ofrece empezar de
   /// nuevo, que descarta lo parcial (nunca se usó) y vuelve a preparar, sin pedir el login.

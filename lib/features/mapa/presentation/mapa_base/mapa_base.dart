@@ -20,6 +20,21 @@ import '../widgets/aviso_mapa.dart';
 import 'modelo_mapa_base.dart';
 import 'zonas_mapa.dart';
 
+/// Qué le dice el mapa al colportor sobre su propia carga (#780).
+enum AvisoDeCargaMapa {
+  /// El mapa se ve, o la vista no avisa nada de su carga: no hay aviso.
+  ninguno,
+
+  /// «Cargando el mapa…».
+  cargando,
+
+  /// «No pudimos mostrar el mapa», con «Reintentar».
+  noSeDibuja;
+
+  /// Hay un aviso sobre el mapa.
+  bool get hay => this != ninguno;
+}
+
 /// El recuadro que tiene que quedar a la vista al abrir el mapa: la cámara más cercana que deja a
 /// todos los [puntos] adentro, con [margen] píxeles libres en cada borde y sin pasar de
 /// [zoomMaximo].
@@ -70,7 +85,9 @@ class MapaBase extends ConsumerStatefulWidget {
     this.cercania,
     this.reservaInferior = 0,
     this.reservaDerecha = _reservaDerechaPorDefecto,
+    this.margenDelAviso = EdgeInsets.zero,
     this.plazoDeCarga = plazoDeCargaPorDefecto,
+    this.alCambiarAviso,
     this.alCrearse,
     this.alMoverCamara,
     this.alQuedarQuieto,
@@ -128,6 +145,11 @@ class MapaBase extends ConsumerStatefulWidget {
   /// ese ancho. Por defecto, un botón de 52 dp a 14 dp del borde y un respiro.
   final double reservaDerecha;
 
+  /// Lo que la pantalla pone encima del mapa y no puede moverse (un aviso fijo arriba, una columna
+  /// de botones, un rótulo): el aviso «No pudimos mostrar el mapa» y «Cargando el mapa…» se centran
+  /// en lo que queda libre, sin pisarlo (#789). Se suma a [reservaInferior].
+  final EdgeInsets margenDelAviso;
+
   static const _reservaDerechaPorDefecto = 80.0;
 
   /// Cuánto se espera a que la vista termine de cargar (preparar lo que necesita y que el mapa
@@ -144,6 +166,12 @@ class MapaBase extends ConsumerStatefulWidget {
 
   /// El plazo de carga de este mapa: [plazoDeCargaPorDefecto], salvo en un test.
   final Duration plazoDeCarga;
+
+  /// Avisa cuando el mapa pasa a decir «Cargando el mapa…» o «No pudimos mostrar el mapa», y cuando
+  /// deja de decirlo. La pantalla esconde lo que depende del mapa dibujado (el pin del centro, los
+  /// botones que lo mueven) mientras haya un aviso: sin mapa no marcan nada y taparían el aviso
+  /// (#789). Se avisa después del cuadro, nunca en medio de un `build`.
+  final ValueChanged<AvisoDeCargaMapa>? alCambiarAviso;
 
   /// El mapa existe: [ControladorMapaBase] para moverlo y leer la cámara.
   final ValueChanged<ControladorMapaBase>? alCrearse;
@@ -240,6 +268,9 @@ class _MapaBaseState extends ConsumerState<MapaBase>
 
   /// Lo que la vista sabe hacer para probar de nuevo: lo trae cada aviso de [carga].
   VoidCallback? _reintentarVista;
+
+  /// El aviso de carga que ya se le contó a [MapaBase.alCambiarAviso].
+  var _avisoNotificado = AvisoDeCargaMapa.ninguno;
   Timer? _timerPlazoCarga;
   Timer? _timerDemoraCargando;
 
@@ -620,10 +651,51 @@ class _MapaBaseState extends ConsumerState<MapaBase>
     return Offset(x, y);
   }
 
+  /// Lo que le queda libre al aviso: la vista menos la hoja de abajo ([MapaBase.reservaInferior]) y lo
+  /// que la pantalla pone encima ([MapaBase.margenDelAviso]). Si entre las dos no deja ni un renglón
+  /// (la hoja alta con un teléfono chico), se ignora el margen de la pantalla: el aviso tiene que
+  /// poder leerse y tocarse, aunque cubra un botón.
+  Rect _zonaDelAviso() {
+    final ancho = _tamano.width;
+    final alto = _tamano.height;
+    final margen = widget.margenDelAviso;
+    final hoja = widget.reservaInferior.clamp(0, alto).toDouble();
+    var arriba = margen.top;
+    var abajo = hoja + margen.bottom;
+    if (alto - arriba - abajo < _altoMinimoDelAviso) {
+      arriba = 0;
+      abajo = hoja;
+    }
+    final izquierda = margen.left.clamp(0, ancho / 2).toDouble();
+    final derecha = margen.right.clamp(0, ancho / 2).toDouble();
+    return Rect.fromLTRB(izquierda, arriba, ancho - derecha, alto - abajo);
+  }
+
+  /// Menos que esto de alto libre y el aviso se pone donde pueda: ni el título entra.
+  static const _altoMinimoDelAviso = 96.0;
+
+  /// Lo que el mapa le está diciendo al colportor de su carga.
+  AvisoDeCargaMapa get _avisoActual => switch (_carga) {
+    _Carga.fallo => AvisoDeCargaMapa.noSeDibuja,
+    _Carga.cargando when _cargandoALaVista => AvisoDeCargaMapa.cargando,
+    _ => AvisoDeCargaMapa.ninguno,
+  };
+
+  /// Le cuenta a la pantalla que el aviso cambió, al terminar el cuadro (en medio de un `build` no se
+  /// puede pedir que otro widget se arme de nuevo).
+  void _contarElAviso(AvisoDeCargaMapa aviso) {
+    if (aviso == _avisoNotificado) return;
+    _avisoNotificado = aviso;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.alCambiarAviso?.call(_avisoNotificado);
+    });
+  }
+
   // ---- Dibujo ---------------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
+    _contarElAviso(_avisoActual);
     final constructor = ref.watch(constructorVistaMapaProvider);
     final colorNuevo = Theme.of(context).colorScheme.primary;
     return LayoutBuilder(
@@ -691,11 +763,8 @@ class _MapaBaseState extends ConsumerState<MapaBase>
             // Encima de todo y fuera del `IgnorePointer` de la vista, en lo que queda a la vista
             // (la hoja de la vista 06 tapa el borde de abajo).
             if (_carga == _Carga.fallo || (_carga == _Carga.cargando && _cargandoALaVista))
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                bottom: widget.reservaInferior.clamp(0, _tamano.height).toDouble(),
+              Positioned.fromRect(
+                rect: _zonaDelAviso(),
                 child: _carga == _Carga.fallo
                     ? AvisoMapaSinDibujar(alReintentar: _reintentarCarga)
                     : const AvisoCargandoMapa(),

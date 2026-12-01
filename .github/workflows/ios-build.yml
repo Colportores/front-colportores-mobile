@@ -365,3 +365,78 @@ jobs:
           path: ${{ runner.temp }}/capturas
           retention-days: 14
           if-no-files-found: warn
+
+  # El recorrido de punta a punta (#789, seguimiento de #780): la app real con la cuenta de demostración
+  # (sin SUPABASE_URL), arranque → inicio de sesión → Inicio → las seis pestañas, con una captura por
+  # paso y el montaje en iPhone chico, Pro Max, texto grande y modo oscuro. El punto de entrada aparte
+  # (integration_test/recorrido_ios.dart) solo se compila acá: el build de tienda no lo incluye.
+  recorrido:
+    name: recorrido · capturas (iPhone simulado)
+    needs: declaraciones
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Caché de Pods
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods
+          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'pubspec.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
+
+      - run: flutter pub get
+      - run: dart run build_runner build
+
+      # Sin dart-defines: sin SUPABASE_URL la app usa la cuenta demo@colportores.app / demo1234 y datos
+      # simulados. Sin Firebase ni Google (el humo ya prueba el arranque con ellos).
+      - name: flutter build ios --simulator (punto de entrada del recorrido)
+        run: >-
+          flutter build ios --simulator --debug
+          -t integration_test/recorrido_ios.dart
+          --build-number=${{ github.run_number }}
+
+      - name: Analizador de capturas y montaje
+        run: |
+          set -euo pipefail
+          swiftc -O scripts/ios/analizar_captura.swift -o "$RUNNER_TEMP/analizar_captura"
+          swiftc -O scripts/ios/montaje.swift -o "$RUNNER_TEMP/montaje"
+          echo "ANALIZADOR=$RUNNER_TEMP/analizar_captura" >> "$GITHUB_ENV"
+          echo "MONTAJE=$RUNNER_TEMP/montaje" >> "$GITHUB_ENV"
+
+      - name: Recorrido en iPhone chico, Pro Max, texto grande y modo oscuro
+        run: bash scripts/ios/recorrido_todo.sh build/ios/iphonesimulator/Runner.app "$RUNNER_TEMP/recorrido"
+
+      - name: Resumen del recorrido
+        if: always()
+        run: |
+          {
+            echo "### Recorrido en el simulador"
+            echo ""
+            for c in "$RUNNER_TEMP"/recorrido/*/; do
+              [ -d "$c" ] || continue
+              echo "- **$(basename "$c")**: $(ls "$c"*.png 2>/dev/null | wc -l | tr -d ' ') capturas"
+            done
+            echo ""
+            echo "El montaje (todas las configuraciones y pasos en una imagen) está en el artefacto «recorrido-ios»."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: recorrido-ios
+          path: ${{ runner.temp }}/recorrido
+          retention-days: 14
+          if-no-files-found: warn

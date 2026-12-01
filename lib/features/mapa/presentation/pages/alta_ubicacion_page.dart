@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/duplicado_ubicacion.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../../domain/value_objects/coordenadas.dart';
+import '../mapa_base/mapa_base.dart' show AvisoDeCargaMapa;
 import '../providers/alta_ubicacion_notifier.dart';
 import '../providers/alta_ubicacion_providers.dart';
 import '../providers/pantallas_sobre_el_mapa.dart' show RutasCapaDelMapa;
@@ -260,6 +261,11 @@ class _ZonaMapaState extends State<_ZonaMapa> {
   /// «Calle actualizada» se muestra un rato cada vez que la calle se actualiza sola.
   var _mostrandoAvisoCalle = false;
   var _avisosVistos = 0;
+
+  /// El aviso que el mapa tiene encima («Cargando el mapa…» o «No pudimos mostrar el mapa», #789):
+  /// mientras hay uno, el pin del centro, la pista y «Volver a mi ubicación» no se dibujan. Sin mapa
+  /// no marcan ni mueven nada, y taparían el aviso y su «Reintentar».
+  var _avisoDelMapa = AvisoDeCargaMapa.ninguno;
   static const _duracionAviso = Duration(seconds: 2);
 
   @override
@@ -308,18 +314,24 @@ class _ZonaMapaState extends State<_ZonaMapa> {
                       estado: estado,
                       alMoverCentro: widget.alMover,
                       alTocar: widget.alTocar,
+                      alCambiarAviso: (aviso) {
+                        if (mounted && aviso != _avisoDelMapa) {
+                          setState(() => _avisoDelMapa = aviso);
+                        }
+                      },
                     ),
                   ),
                   // El pin fijo en el centro: la punta queda justo en el centro del mapa.
-                  IgnorePointer(
-                    child: Center(
-                      child: Transform.translate(
-                        offset: const Offset(0, -22),
-                        child: PinAlta(colocado: estado.punto != null),
+                  if (!_avisoDelMapa.hay)
+                    IgnorePointer(
+                      child: Center(
+                        child: Transform.translate(
+                          offset: const Offset(0, -22),
+                          child: PinAlta(colocado: estado.punto != null),
+                        ),
                       ),
                     ),
-                  ),
-                  if (!widget.tecladoAbierto)
+                  if (!widget.tecladoAbierto && !_avisoDelMapa.hay)
                     Positioned.fill(
                       child: IgnorePointer(
                         child: CustomSingleChildLayout(
@@ -342,7 +354,7 @@ class _ZonaMapaState extends State<_ZonaMapa> {
                         ),
                       ),
                     ),
-                  if (estado.lectura != null)
+                  if (estado.lectura != null && !_avisoDelMapa.hay)
                     Positioned(
                       right: _derechaBotonVolver,
                       bottom: 36,

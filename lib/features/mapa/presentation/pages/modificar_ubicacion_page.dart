@@ -11,6 +11,7 @@ import '../../domain/entities/pendientes_ubicacion.dart';
 import '../../domain/entities/resultado_modificacion_ubicacion.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../../domain/value_objects/coordenadas.dart';
+import '../mapa_base/mapa_base.dart' show AvisoDeCargaMapa;
 import '../providers/alta_ubicacion_notifier.dart'
     show AltaConCandidatas, AltaCreada, AltaFallida, AltaIgnorada;
 import '../providers/alta_ubicacion_providers.dart';
@@ -24,6 +25,7 @@ import '../widgets/hoja_duplicado_alta.dart';
 import '../widgets/hoja_modificar.dart';
 import '../widgets/mapa_modificar.dart';
 import '../widgets/medida_hoja.dart';
+import '../widgets/medir_alto.dart';
 import '../widgets/piezas_alta.dart';
 
 /// Cómo se cerró la edición de una ubicación.
@@ -485,7 +487,7 @@ class _Hoja extends StatelessWidget {
 
 /// El mapa y lo que flota encima: el título, «Mover el punto» o, ya moviendo, cuánto se movió y
 /// «Volver a mi ubicación». «Cerrar» va aparte, encima de la zona y de la hoja (ver `build`).
-class _ZonaMapa extends StatelessWidget {
+class _ZonaMapa extends StatefulWidget {
   const _ZonaMapa({
     required this.parametros,
     required this.estado,
@@ -509,7 +511,22 @@ class _ZonaMapa extends StatelessWidget {
   final VoidCallback alVolverAMiUbicacion;
 
   @override
+  State<_ZonaMapa> createState() => _ZonaMapaState();
+}
+
+class _ZonaMapaState extends State<_ZonaMapa> {
+  /// El aviso que el mapa tiene encima (#789): mientras hay uno, los botones que flotan sobre el
+  /// mapa («Mover el punto» y «Volver a mi ubicación») no se dibujan. Sin mapa no sirven para nada y,
+  /// con el texto grande, taparían «Reintentar» (un error sin salida).
+  var _avisoDelMapa = AvisoDeCargaMapa.ninguno;
+
+  /// Lo que miden los rótulos de arriba: el aviso del mapa se acomoda debajo de ellos.
+  var _altoRotulos = 0.0;
+
+  @override
   Widget build(BuildContext context) {
+    final estado = widget.estado;
+    final tecladoAbierto = widget.tecladoAbierto;
     final arriba = MediaQuery.paddingOf(context).top;
     final mover = estado.modo == ModoEdicion.moverPunto;
     final metros = estado.metrosMovidos ?? 0;
@@ -529,25 +546,36 @@ class _ZonaMapa extends StatelessWidget {
               child: IgnorePointer(
                 ignoring: estado.guardando,
                 child: MapaModificar(
-                  colportorId: parametros.colportorId,
+                  colportorId: widget.parametros.colportorId,
                   estado: estado,
-                  alMoverCentro: alMoverCentro,
-                  alTocar: alTocar,
+                  alMoverCentro: widget.alMoverCentro,
+                  alTocar: widget.alTocar,
+                  margenDelAviso: EdgeInsets.only(top: _altoRotulos),
+                  alCambiarAviso: (aviso) {
+                    if (mounted && aviso != _avisoDelMapa) setState(() => _avisoDelMapa = aviso);
+                  },
                 ),
               ),
             ),
             LayoutId(
               id: _Parte.rotulos,
-              child: _Rotulos(
-                arriba: arriba,
-                mover: mover,
-                metros: metros,
-                tecladoAbierto: tecladoAbierto,
+              child: MedirAlto(
+                alMedir: (alto) {
+                  if (mounted && alto != _altoRotulos) setState(() => _altoRotulos = alto);
+                },
+                child: _Rotulos(
+                  arriba: arriba,
+                  mover: mover,
+                  metros: metros,
+                  tecladoAbierto: tecladoAbierto,
+                ),
               ),
             ),
           ],
         ),
-        if (mover)
+        if (_avisoDelMapa.hay)
+          const SizedBox.shrink()
+        else if (mover)
           Positioned(
             right: 14,
             bottom: 36,
@@ -555,14 +583,14 @@ class _ZonaMapa extends StatelessWidget {
               tamano: 52,
               icono: Icons.my_location,
               etiqueta: TextosModificar.volverAMiUbicacion,
-              alPresionar: alVolverAMiUbicacion,
+              alPresionar: widget.alVolverAMiUbicacion,
             ),
           )
         else if (!tecladoAbierto)
           Positioned(
             right: 14,
             bottom: 36,
-            child: _BotonMoverPunto(alPresionar: estado.guardando ? null : alMoverElPunto),
+            child: _BotonMoverPunto(alPresionar: estado.guardando ? null : widget.alMoverElPunto),
           ),
       ],
     );

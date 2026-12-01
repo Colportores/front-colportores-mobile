@@ -31,6 +31,7 @@ class MapaAlta extends ConsumerStatefulWidget {
     required this.estado,
     required this.alMoverCentro,
     required this.alTocar,
+    this.alCambiarAviso,
   });
 
   final ParametrosAlta parametros;
@@ -41,6 +42,10 @@ class MapaAlta extends ConsumerStatefulWidget {
 
   /// El colportor tocó el mapa en [Coordenadas].
   final ValueChanged<Coordenadas> alTocar;
+
+  /// «Cargando el mapa…» o «No pudimos mostrar el mapa» aparecen o se van (#789): la vista esconde el
+  /// pin y lo que mueve el mapa mientras tanto.
+  final ValueChanged<AvisoDeCargaMapa>? alCambiarAviso;
 
   /// Dónde se centra el mapa si no hay GPS ni punto: Uruguay entero (HU-UBI-003, «ciudad del
   /// colportor» todavía no se conoce).
@@ -184,6 +189,7 @@ class _MapaAltaState extends ConsumerState<MapaAlta> {
                 radioMetros: lectura.precisionMetros.isFinite ? lectura.precisionMetros : 0,
               )
             : null,
+        alCambiarAviso: widget.alCambiarAviso,
         alCrearse: _alCrearse,
         alMoverCamara: _alMoverCamara,
         alQuedarQuieto: _alQuedarQuieto,
