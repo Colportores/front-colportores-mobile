@@ -26,10 +26,18 @@ feature/* ──squash──▶ develop ──(staging: solo evaluadores)
 - **SemVer** `MAJOR.MINOR.PATCH`, en `version:` del `pubspec.yaml`. Lo escribe release-please en el Release PR; nadie
   lo toca a mano. La primera versión es `0.1.0` (`initial-version` en `release-please-config.json`; el repo no tenía
   tags `v*`).
-- El **número de build** no sale del pubspec (el `+N` de ahí lo incrementa release-please y la CI lo ignora): es el
-  **número de corrida de `production.yml`**, monotónico, y es el mismo para las dos plataformas:
-  Android `versionCode` = iOS `CFBundleVersion` = `github.run_number`. Volver a desplegar un tag (corrida manual) usa un
-  número nuevo, así que Play nunca recibe un `versionCode` repetido. Staging usa su propio contador (`staging.yml`) y
+- El **número de build** no sale del pubspec (el `+N` de ahí lo incrementa release-please y la CI lo ignora): es
+  `VERSION_CODE_BASE` (variable del repositorio, por defecto **100**) **+ el número de corrida de `production.yml`**,
+  monotónico, y es el mismo para las dos plataformas:
+  Android `versionCode` = iOS `CFBundleVersion` = `VERSION_CODE_BASE + github.run_number`. La base existe porque la
+  primera versión (1.0.0, `versionCode` **1**) se subió a mano a Play en prueba interna: el de CI tiene que ser siempre
+  mayor (con la base por defecto, la primera corrida da 101). Volver a desplegar un tag (corrida manual) usa un
+  número nuevo, así que Play nunca recibe un `versionCode` repetido. El cálculo y su validación (entero positivo,
+  máximo 2100000000 de Play, mensaje que dice qué corregir) están en `scripts/version_code.sh`, con su prueba en
+  `scripts/test_version_code.sh` (corre en el job `estatico` del CI). El job `android` además exige que el número
+  supere la base que ve su environment, para detectar una variable distinta en el repo y en `production`.
+  **iOS comparte este número** (lo recibe como `numero-build`); `ios-release.yml` (#780) no se tocó: si ahí se quiere
+  un contador propio, es una decisión pendiente de #780, no de este cálculo. Staging usa su propio contador (`staging.yml`) y
   otro `applicationId` (`.staging`), así que no se pisan.
 - La app muestra `APP_VERSION` = `X.Y.Z+N-production` (`lib/plataforma/identidad_instalacion.dart`).
 
@@ -144,6 +152,7 @@ falla al empezar con un mensaje que dice cuál y cómo cargarlo; nunca imprime v
 
 | Nombre | Tipo | Workflow / job | Para qué | Quién | ¿Cargada? |
 |---|---|---|---|---|---|
+| `VERSION_CODE_BASE` | variable **de repositorio** | production → plan (y android la verifica) | Piso del número de build: `versionCode = VERSION_CODE_BASE + github.run_number`. Opcional, entero positivo, por defecto 100 (el `versionCode` 1 de la primera versión manual ya se usó en Play). Si se cambia, subirla, nunca bajarla; si se carga también en el environment, tiene que valer lo mismo. `gh variable set VERSION_CODE_BASE --body 100` | Cristian | no (opcional) |
 | `APP_ENV` | variable | production → android | Marca de environment configurado; vale `production` | Cristian | sí |
 | `PRODUCTION_SUPABASE_URL` | variable | production → android | Proyecto Supabase de producción (`tiybkoltyxqzjoxmkqtt`); falla si es el de dev | Cristian | sí |
 | `PRODUCTION_SUPABASE_ANON_KEY` | variable | production → android | Clave pública del proyecto de producción | Cristian | sí |
@@ -159,8 +168,12 @@ falla al empezar con un mensaje que dice cuál y cómo cargarlo; nunca imprime v
 | `FIREBASE_ANDROID_APP_ID` | variable | (ninguno todavía) | Cargada en el environment; ningún workflow la lee hoy | Cristian | sí |
 | iOS: los define `ios-release.yml` (#780) | variable / secreto | ios-release (TestFlight) | Team ID, API key de App Store Connect, firma, `GoogleService-Info.plist` | Cristian | ver `docs/ios-deploy.md` de #780 |
 
-Además, aunque no es un secreto: **`android/app/google-services.json` tiene que traer la app de producción**
-(`com.colportores.colportores_mobile`); hoy solo trae la de staging y el job android falla con ese motivo (#781).
+Además, aunque no es un secreto: **`android/app/google-services.json` tiene que traer la app de producción** junto con
+la de staging, las dos del proyecto Firebase `colportores-66b3b`. Hoy solo trae la de staging y el job android de
+producción falla con ese motivo (#781). **Pendiente: espera el `google-services.json` de los paquetes nuevos** (el
+`applicationId` de producción y de staging va a cambiar; ese archivo se baja de Firebase cuando se confirme la
+migración y se commitea entonces). No tiene claves privadas: los `api_key` y los `client_id` son públicos. El job android
+lo verifica (`exigir-entorno`).
 
 ### Contrato con iOS (#780)
 

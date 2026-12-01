@@ -79,7 +79,7 @@ on:
         type: string
         default: ""
       numero-build:
-        description: "versionCode / --build-number; vacío = número de corrida del workflow que llama. Tiene que crecer siempre (Play rechaza uno repetido)"
+        description: "versionCode / --build-number; vacío = número de corrida del workflow que llama (staging). Tiene que crecer siempre (Play rechaza uno repetido). Producción lo exige: production.yml pasa VERSION_CODE_BASE + corrida"
         type: string
         default: ""
       tambien-apk:
@@ -138,6 +138,9 @@ jobs:
           EXIGIR_ENTORNO: ${{ inputs.exigir-entorno }}
           EXIGIR_FIRMA: ${{ inputs.exigir-firma }}
           NUMERO_BUILD: ${{ inputs.numero-build }}
+          # Piso del versionCode de producción (el mismo VERSION_CODE_BASE que usa production.yml; acá se lee del environment
+          # si lo tiene, si no del repo). Vacío = 100.
+          VERSION_CODE_BASE: ${{ vars.VERSION_CODE_BASE }}
           TAMBIEN_APK: ${{ inputs.tambien-apk }}
           APP_ENV: ${{ vars.APP_ENV }}
           # Dos juegos de nombres: producción nunca lee SUPABASE_URL / SUPABASE_ANON_KEY (pueden venir del repo, con valores de dev).
@@ -161,6 +164,19 @@ jobs:
           # versionCode de Android: entero positivo, como mucho 2100000000 (límite de Google Play).
           if [ -n "$NUMERO_BUILD" ] && { ! printf '%s' "$NUMERO_BUILD" | grep -Eq '^[1-9][0-9]{0,9}$' || [ "$NUMERO_BUILD" -gt 2100000000 ]; }; then
             falla "numero-build «${NUMERO_BUILD}» inválido: entero entre 1 y 2100000000."
+          fi
+          # Producción (exigir-entorno): el número lo calcula production.yml como VERSION_CODE_BASE + corrida y tiene que
+          # quedar siempre por encima de la base (Play ya recibió el versionCode 1, subido a mano). Si el número no la
+          # supera, la variable del environment y la del repo no coinciden, o alguien llamó este workflow sin número.
+          if [ "$EXIGIR_ENTORNO" = true ]; then
+            base="${VERSION_CODE_BASE:-100}"
+            if [ -z "$NUMERO_BUILD" ]; then
+              falla "producción exige numero-build: lo calcula production.yml (VERSION_CODE_BASE + número de corrida); sin él se usaría el número de corrida suelto y podría repetir un versionCode ya subido a Play."
+            elif ! printf '%s' "$base" | grep -Eq '^[1-9][0-9]{0,9}$'; then
+              falla "VERSION_CODE_BASE «${base}» inválida: entero positivo (gh variable set VERSION_CODE_BASE --body 100)."
+            elif printf '%s' "$NUMERO_BUILD" | grep -Eq '^[1-9][0-9]{0,9}$' && [ "$NUMERO_BUILD" -le "$base" ]; then
+              falla "numero-build ${NUMERO_BUILD} no supera VERSION_CODE_BASE ${base}: el versionCode de producción tiene que ser siempre mayor (Play ya usó el 1). Revisá que VERSION_CODE_BASE valga lo mismo en el repo y en el environment ${ENTORNO}."
+            fi
           fi
           # Producción exige la conexión y la lee de PRODUCTION_*; staging sigue sin ella (la app abre sin Supabase) y avisa qué cargar.
           if [ "$EXIGIR_ENTORNO" = true ]; then
