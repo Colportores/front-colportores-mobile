@@ -22,6 +22,8 @@ import 'pedir_pedido_page.dart';
 /// - **No autorizado**: el motivo de su coordinador y «Armar uno nuevo».
 /// - **No se envió** (#748): el servidor rechazó el pedido al sincronizar; la causa, qué hacer y «Armar uno
 ///   nuevo». No se cancela (no llegó) ni se borra.
+/// - **No se pudo confirmar** (#805): el servidor rechazó la confirmación de lo recibido; la causa, qué hacer
+///   (avisarle al coordinador) y lo que se contó. Sin botón: la confirmación no se descarta ni se repite.
 /// - **Despachado** (37C·02, #790): con el flujo de recibir disponible, el aviso de qué hacer y «Confirmar lo
 ///   recibido»; sin él, solo lectura.
 /// - **Recibido** con lo confirmado (37C·06): lo que se sumó al stock y, por línea, recibido de despachado.
@@ -252,6 +254,11 @@ class _Cuerpo extends StatelessWidget {
               clase: ClaseDeAviso.error,
               texto: TextosPedidos.noSeEnvio(pedido.rechazoAlEnviar),
             ),
+          if (pedido.estado == EstadoDelPedido.noSePudoConfirmar)
+            AvisoDePedido(
+              clase: ClaseDeAviso.error,
+              texto: TextosPedidos.noSePudoConfirmar(pedido.rechazoAlConfirmar),
+            ),
           if (pedido.estado == EstadoDelPedido.cancelado)
             const AvisoDePedido(
               clase: ClaseDeAviso.sinConexion,
@@ -264,7 +271,12 @@ class _Cuerpo extends StatelessWidget {
                   FilaDeDato(
                     key: Key('pedido_linea_${l.productoId}'),
                     rotulo: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
-                    valor: l.cantidadAutorizada != null && l.cantidadAutorizada != l.cantidad
+                    valor:
+                        // Lo que contó queda a la vista: la confirmación no se aceptó, pero no se perdió.
+                        pedido.estado == EstadoDelPedido.noSePudoConfirmar &&
+                            l.cantidadRecibida != null
+                        ? TextosPedidos.deTotal(l.cantidadRecibida!, l.cantidadVigente)
+                        : l.cantidadAutorizada != null && l.cantidadAutorizada != l.cantidad
                         ? TextosPedidos.lineaAutorizada(l.cantidad, l.cantidadAutorizada!)
                         : TextosPedidos.linea(l.cantidad),
                     mono: false,

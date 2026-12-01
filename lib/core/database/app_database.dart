@@ -249,10 +249,12 @@ class AppDatabase extends _$AppDatabase {
   /// - 49: `campania_coordinador`, los coordinadores de la campaña que baja el pull (solo lectura), y
   ///   `jornada_acompaniante`, quién acompañó cada jornada, una fila por acompañante, que sube con ella
   ///   (backend-supabase 0176 y 0178, «Dos acomp.» y «Lista acomp.» de Cristian; HU-JOR-003, #146).
+  /// - 50: `pedido_casa_editora.despachado_en` y `recibido_en`, la fecha real de despacho y la hora en que la
+  ///   colportora confirmó lo recibido (backend-supabase 0216; HU-STK-009, #805).
   ///
   /// Al subirla: `dart run drift_dev make-migrations` congela la versión nueva en `drift_schemas/`,
   /// regenera `app_database.steps.dart` y los tests de `test/drift/` (convenciones §9).
-  static const int versionEsquema = 49;
+  static const int versionEsquema = 50;
 
   /// Versión del esquema (`PRAGMA user_version`). HU-AUTH-009 la lee para validar que la DB abrió
   /// bien; `DatabaseHelper.abrir` hace esa comprobación.
@@ -706,6 +708,12 @@ class AppDatabase extends _$AppDatabase {
       await m.createIndex(esquema.campaniaCoordinadorCampaniaIdx);
       await m.createTable(esquema.jornadaAcompaniante);
       await m.createIndex(esquema.jornadaAcompanianteJornadaIdx);
+    },
+    // Dos columnas que aceptan nulo: lo que ya estaba (pedidos, líneas y la cola de sync) no se toca y los
+    // pedidos de antes quedan sin fecha real; el pull de lo propio las llena. Nada se encola.
+    from49To50: (m, esquema) async {
+      await m.addColumn(esquema.pedidoCasaEditora, esquema.pedidoCasaEditora.despachadoEn);
+      await m.addColumn(esquema.pedidoCasaEditora, esquema.pedidoCasaEditora.recibidoEn);
     },
   );
 }

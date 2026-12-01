@@ -15,7 +15,8 @@ import '../../../../core/database/fecha_utc_converter.dart';
 ///
 /// Lo que pone el servidor y el push descarta: `coordinador_id`, `fecha_pedido` (cuándo **llegó**), `origen`,
 /// `monto_total`, `excede_limite`, `monto_autorizado`, `decidido_por`, `decidido_en`, `motivo_rechazo` y
-/// `numero`. `estado` es del push en el alta (`PENDIENTE_AUTORIZACION`) y en la cancelación (`CANCELADO`).
+/// `numero`, más `despachado_en`. `estado` es del push en el alta (`PENDIENTE_AUTORIZACION`), en la cancelación
+/// (`CANCELADO`) y al confirmar lo recibido (`RECIBIDO`, con `recibido_en`).
 @DataClassName('PedidoCasaEditoraFila')
 @TableIndex(name: 'pedido_casa_editora_colportor_idx', columns: {#colportorId})
 class PedidosCasaEditora extends Table {
@@ -65,6 +66,15 @@ class PedidosCasaEditora extends Table {
   IntColumn get deletedAt => integer().nullable().map(const FechaUtcConverter())();
 
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();
+
+  /// Cuándo la casa editora despachó el pedido (backend-supabase 0216); `null` mientras no lo despachó o si
+  /// el pedido bajó de antes de que el servidor la guardara. Es lo que dice «Despachado el 18/10» (37C·02).
+  IntColumn get despachadoEn => integer().nullable().map(const FechaUtcConverter())();
+
+  /// Cuándo la colportora confirmó lo recibido: la hora de **este teléfono** al confirmar, que el servidor
+  /// guarda tal cual (0216) aunque la confirmación suba días después. Es lo que dice «Recibido el 18/10
+  /// 14:40» (37C·06); `null` mientras no se confirmó o en un pedido que bajó recibido sin esa hora.
+  IntColumn get recibidoEn => integer().nullable().map(const FechaUtcConverter())();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
