@@ -55,9 +55,11 @@ abstract final class TextosAvisoMapa {
 
   // El mapa no se dibuja (#780): la vista no pudo preparar lo que necesita, o el mapa nativo no
   // avisó a tiempo que cargó. No es «No pudimos cargar el mapa de esta ciudad»: acá tampoco se ven
-  // las ubicaciones, y no depende de la ciudad ni de la descarga. Textos propuestos (pendientes de
-  // confirmar); el botón es [reintentar].
+  // las ubicaciones, y no depende de la ciudad ni de la descarga. Literales de la decisión del
+  // orquestador del 30/11 (P10 de #780, por el mapa de decisiones: avisos de error). El cuerpo guía
+  // cuando «Reintentar» no alcanza; el botón es [reintentar].
   static const noSeDibujaTitulo = 'No pudimos mostrar el mapa';
+  static const noSeDibujaCuerpo = 'Si sigue sin verse, cerrá la app y abrila otra vez.';
   static const cargandoElMapa = 'Cargando el mapa…';
 
   /// Se suma a una falla del servidor, que dice qué pasó pero no qué hacer.
@@ -786,7 +788,7 @@ class _TarjetaNoCarga extends StatelessWidget {
 
 /// El mapa no se pudo dibujar (#780): la vista no pudo preparar lo que necesita o el mapa nativo no
 /// avisó a tiempo que cargó. La misma tarjeta de «No pudimos cargar el mapa de esta ciudad» (blanca,
-/// «!» roja, un botón), con su título y sin cuerpo: «Reintentar» es lo que hay para hacer.
+/// «!» roja, un botón), con su título y el cuerpo que dice qué hacer si «Reintentar» no alcanza.
 ///
 /// La pone `MapaBase` encima del mapa, centrada en lo que queda a la vista. No tapa los toques fuera
 /// de sí misma, y si no entra (un mapa chico, el texto grande) se desliza.
@@ -816,6 +818,7 @@ class AvisoMapaSinDibujar extends StatelessWidget {
                 glyph: '!',
               ),
               titulo: TextosAvisoMapa.noSeDibujaTitulo,
+              cuerpo: TextosAvisoMapa.noSeDibujaCuerpo,
               colorTitulo: _tintaAviso,
               colorCuerpo: ColoresAlta.tinta,
               pesoTitulo: FontWeight.w600,

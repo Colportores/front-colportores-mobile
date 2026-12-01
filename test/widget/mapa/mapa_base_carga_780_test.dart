@@ -34,6 +34,14 @@ const _unMomento = Duration(milliseconds: 1);
 Finder get _aviso => find.byKey(ClavesAvisoMapa.noSeDibuja);
 Finder get _cargando => find.byKey(ClavesAvisoMapa.cargando);
 Finder get _titulo => find.text('No pudimos mostrar el mapa');
+
+/// El cuerpo del aviso (decisión del 30/11, P10 de #780): qué hacer si «Reintentar» no alcanza.
+Finder get _cuerpo => find.text('Si sigue sin verse, cerrá la app y abrila otra vez.');
+
+/// Lo que se ve del aviso: la ventana por la que la tarjeta se desliza cuando no entra entera (un
+/// mapa chico, el texto grande). Si entra, mide lo mismo que la tarjeta.
+Finder get _ventanaDelAviso =>
+    find.ancestor(of: _aviso, matching: find.byType(SingleChildScrollView)).first;
 Finder get _textoCargando => find.text('Cargando el mapa…');
 Finder get _reintentar => find.widgetWithText(FilledButton, 'Reintentar');
 
@@ -536,11 +544,20 @@ void main() {
           await _montar(tester, vista, ancho: null, alto: null, textScale: 2);
 
           expect(tester.takeException(), isNull);
+          // Con el cuerpo, en la pantalla más chica la tarjeta puede no entrar entera: se desliza.
+          // Lo que se ve no se sale de la pantalla, arranca por el título y nada queda fuera de
+          // alcance: el cuerpo está y «Reintentar» se alcanza deslizando.
+          final ventana = tester.getRect(_ventanaDelAviso);
+          _esperarDentro(ventana, pantalla, que: 'el aviso');
+          _esperarDentro(tester.getRect(_titulo), ventana, que: 'el título');
+          expect(_cuerpo, findsOneWidget);
+          await tester.ensureVisible(_reintentar);
+          await tester.pump();
+          expect(tester.takeException(), isNull);
           final tarjeta = tester.getRect(_aviso);
-          _esperarDentro(tarjeta, pantalla, que: 'el aviso');
-          _esperarDentro(tester.getRect(_titulo), tarjeta, que: 'el título');
           final boton = tester.getRect(_reintentar);
           _esperarDentro(boton, tarjeta, que: '«Reintentar»');
+          _esperarDentro(boton, ventana, que: '«Reintentar», deslizando');
           expect(boton.height, greaterThanOrEqualTo(48));
           expect(boton.width, greaterThanOrEqualTo(48));
           _esperarDentro(
@@ -608,7 +625,12 @@ void main() {
 
         final mapa = tester.getRect(find.byType(MapaBase));
         final libre = Rect.fromLTRB(mapa.left, mapa.top, mapa.right, mapa.bottom - 200);
-        _esperarDentro(tester.getRect(_aviso), libre, que: 'el aviso');
+        // Lo que se ve del aviso queda arriba de la hoja; si la tarjeta no entra entera en ese
+        // espacio se desliza, y «Reintentar» se alcanza sin quedar debajo de la hoja.
+        _esperarDentro(tester.getRect(_ventanaDelAviso), libre, que: 'el aviso');
+        await tester.ensureVisible(_reintentar);
+        await tester.pump();
+        _esperarDentro(tester.getRect(_reintentar), libre, que: '«Reintentar»');
 
         await _avisar(tester, vista, CargaVistaMapa.preparando);
         _esperarDentro(tester.getRect(_cargando), libre, que: '«Cargando el mapa…»');
