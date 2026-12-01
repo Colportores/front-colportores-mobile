@@ -12,9 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Misma versión que dockerfile.dev. Subirlas juntas. Al pasar a Dart >= 3.13 se borra
-  # tool/riverpod_lint_plugin y analysis_options.yaml declara `riverpod_lint: ^3.1.9` (ver #87).
-  FLUTTER_VERSION: "3.44.0"
+  # Misma versión que dockerfile.dev (ARG FLUTTER_VERSION) y android-build.yml. Subirlas juntas.
+  FLUTTER_VERSION: "3.47.9"
 
 # Solo los checks que gatean el merge. Los compilados (APK/AAB) y las publicaciones salen de staging.yml y production.yml.
 jobs:
@@ -72,11 +71,15 @@ jobs:
   # Cada tanda sube su lcov; el job `cobertura` los junta y verifica los umbrales.
   # 10/11: con 5 tandas cada una tardaba 21-30 min y varias se cortaban por el límite de 30 min
   # («exceeded the maximum execution time»). Pasa a 6 tandas y 50 min de margen.
+  # 01/12 (#792): con Flutter 3.47.9 las 6 tandas tardaban 36-50 min y varias se cortaban a los 50
+  # (sin ningún test rojo). Más tandas no lo arreglan: cada tanda carga y compila TODOS los archivos de
+  # test (`--total-shards` reparte los tests de cada archivo), así que con 8 tardaban 33-50 min igual.
+  # Quedan 6 tandas y el límite sube a 70 min.
   # Ningún ruleset exige los checks `test (n/…)`; el que mira la tubería es `cobertura`.
   tests:
     name: test (${{ matrix.tanda }}/6)
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:

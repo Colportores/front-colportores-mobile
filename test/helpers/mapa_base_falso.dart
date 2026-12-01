@@ -69,6 +69,22 @@ final class FabricaMapaFalsa {
     return VistaMapaFalsa(fabrica: this, config: config, eventos: eventos);
   }
 
+  /// Cuántas veces `MapaBase` le pidió a la vista que pruebe de nuevo su carga («Reintentar»).
+  var reintentosDeCarga = 0;
+
+  /// Lo que la vista avisa cuando le piden reintentar la carga; `null`: no contesta nada.
+  CargaVistaMapa? alReintentarCarga = CargaVistaMapa.dibujando;
+
+  /// La vista avisa en qué está su carga (#780): «Cargando el mapa…» y «No pudimos mostrar el mapa».
+  void avisarCarga(CargaVistaMapa estado) => _eventos!.carga(
+    estado,
+    reintentar: () {
+      reintentosDeCarga++;
+      final respuesta = alReintentarCarga;
+      if (respuesta != null) avisarCarga(respuesta);
+    },
+  );
+
   /// Un toque simulado en [coordenadas], sin gesto de por medio.
   void tocar(Coordenadas coordenadas) => _eventos!.toque(coordenadas);
 

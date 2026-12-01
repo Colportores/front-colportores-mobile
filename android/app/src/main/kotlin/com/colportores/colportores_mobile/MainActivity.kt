@@ -244,6 +244,7 @@ class MainActivity : FlutterActivity() {
                     "abrirAjustesAlmacenamiento" ->
                         result.success(abrirAjustes(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
                     "abrirAjustesRed" -> result.success(abrirAjustes(Settings.ACTION_WIRELESS_SETTINGS))
+                    "abrirAjustesFechaYHora" -> result.success(abrirAjustes(Settings.ACTION_DATE_SETTINGS))
                     "abrirAjustesApp" -> result.success(abrirAjustesDeLaApp())
                     "abrirEnlace" -> result.success(abrirEnlace(call.argument<String>("url")))
                     else -> result.notImplemented()

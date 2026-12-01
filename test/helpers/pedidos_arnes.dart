@@ -36,6 +36,7 @@ final class ArnesDePedidos {
     int deudaPesos = 18400,
     this.recepcion,
     this.verMiStock,
+    this.extras = const [],
   }) : armado = armado ?? ArmadoFalso(),
        pedidos = pedidos ?? PedidosFalsos(),
        cuenta =
@@ -67,6 +68,9 @@ final class ArnesDePedidos {
   /// El destino de «Ver mi stock» (37C·06); `null` = sin destino.
   final void Function(BuildContext)? verMiStock;
 
+  /// Overrides sueltos de un test (por ejemplo, el abridor de ajustes del sistema).
+  final List<Override> extras;
+
   var _n = 0;
 
   /// Los ids que genera la pantalla: `id-1` (el pedido) y `id-2`, `id-3`… (las líneas), en ese orden.
@@ -88,6 +92,7 @@ final class ArnesDePedidos {
     if (recepcion != null) recepcionDelPedidoRepositoryProvider.overrideWithValue(recepcion),
     if (verMiStock != null) verMiStockDesdeLosPedidosProvider.overrideWithValue(verMiStock),
     generadorIdPedidoProvider.overrideWithValue(generarId),
+    ...extras,
     monitorConectividadProvider.overrideWithValue(monitor ?? ConexionFija(conexion)),
   ];
 }

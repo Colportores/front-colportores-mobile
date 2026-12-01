@@ -55,7 +55,9 @@ import 'generated/schema_v45.dart' as v45;
 import 'generated/schema_v46.dart' as v46;
 import 'generated/schema_v47.dart' as v47;
 import 'generated/schema_v48.dart' as v48;
+import 'generated/schema_v49.dart' as v49;
 import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v50.dart' as v50;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
@@ -2904,11 +2906,10 @@ void main() {
           final notas = await nuevo.select(nuevo.nota).get();
           final deptos = notas.where((n) => n.targetType == 'ESPACIO').toList()
             ..sort((a, b) => a.targetId.compareTo(b.targetId));
-          expect(
-            deptos.map((n) => (n.targetId, n.texto)),
-            [('e-baja', 'el perro muerde'), ('e-con', 'timbre roto, tocar fuerte')],
-            reason: 'también el depto dado de baja: nunca se descarta un texto escrito',
-          );
+          expect(deptos.map((n) => (n.targetId, n.texto)), [
+            ('e-baja', 'el perro muerde'),
+            ('e-con', 'timbre roto, tocar fuerte'),
+          ], reason: 'también el depto dado de baja: nunca se descarta un texto escrito');
           for (final n in deptos) {
             expect((n.createdAt, n.updatedAt, n.createdBy), (1000, 2000, 'col-1'));
             expect((n.deletedAt, n.categoria, n.syncVersion), (null, null, 0));
@@ -3146,4 +3147,148 @@ void main() {
       );
     },
   );
+
+  test('dado lo guardado en la versión 48, cuando migra a la 49, se conserva todo, la jornada con su '
+      'acompañante de antes y las dos tablas del acompañamiento quedan vacías y sin nada para subir '
+      '(#146)', () async {
+    // HU-JOR-003 (#146): solo se suman `campania_coordinador` y `jornada_acompaniante`. La jornada (con
+    // su `acompaniante_id`, que el servidor ya pasó a su tabla), la cola y los watermarks no se tocan: lo
+    // que esperaba subir sigue esperando (convenciones §9).
+    const jornada = v48.JornadaData(
+      id: 'jor-1',
+      colportorId: 'col-1',
+      inicio: 1758700000000,
+      acompanianteId: 'u-marta',
+      totalVisitas: 0,
+      totalVentas: 0,
+      createdAt: 1,
+      updatedAt: 1,
+      syncVersion: 2,
+    );
+    const job = v48.SyncQueueData(
+      id: 'q-1',
+      clientOpId: 'op-1',
+      entity: 'jornada',
+      op: 'insert',
+      payload: '{"id":"jor-1"}',
+      rowPk: 'jor-1',
+      createdAt: 1758700000000,
+      state: 'PENDING',
+      code: '',
+      message: '',
+    );
+
+    await verificador.testWithDataIntegrity(
+      oldVersion: 48,
+      newVersion: 49,
+      createOld: v48.DatabaseAtV48.new,
+      createNew: v49.DatabaseAtV49.new,
+      openTestedDatabase: _abrir,
+      createItems: (batch, viejo) {
+        batch
+          ..insert(viejo.jornada, jornada)
+          ..insert(viejo.syncQueue, job);
+      },
+      validateItems: (nuevo) async {
+        final jornadas = await nuevo.select(nuevo.jornada).get();
+        expect(jornadas.map((j) => j.toJson()), [jornada.toJson()]);
+        final jobs = await nuevo.select(nuevo.syncQueue).get();
+        expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+        expect(await nuevo.select(nuevo.campaniaCoordinador).get(), isEmpty);
+        expect(await nuevo.select(nuevo.jornadaAcompaniante).get(), isEmpty);
+
+        await nuevo.customStatement(
+          'INSERT INTO campania_coordinador (id, campania_id, usuario_id, nombre, apellido, created_at, '
+          "updated_at) VALUES ('c-1', 'cam-1', 'u-marta', 'Marta', 'Pérez', 1, 1)",
+        );
+        await nuevo.customStatement(
+          'INSERT INTO jornada_acompaniante (id, jornada_id, acompaniante_id, created_at, updated_at) '
+          "VALUES ('ja-1', 'jor-1', 'u-marta', 1, 1)",
+        );
+        expect(await nuevo.select(nuevo.campaniaCoordinador).get(), hasLength(1));
+        expect(
+          (await nuevo.select(nuevo.jornadaAcompaniante).getSingle()).acompanianteId,
+          'u-marta',
+        );
+      },
+    );
+  });
+
+  test('dado lo guardado en la versión 49, cuando migra a la 50, se conserva todo, un pedido ya recibido '
+      'queda sin las fechas reales y nada cambia en la cola de sync (#805)', () async {
+    // HU-STK-009 (#805): `pedido_casa_editora` suma `despachado_en` y `recibido_en`, nulables. Los pedidos y
+    // sus líneas, y lo que esperaba subir (la confirmación de lo recibido incluida), no se tocan: los pedidos
+    // de antes quedan sin fecha real y el pull de lo propio la llena (convenciones §9).
+    const pedido = v49.PedidoCasaEditoraData(
+      id: 'ped-1',
+      colportorId: 'col-1',
+      fechaPedido: 1758700000000,
+      estado: 'RECIBIDO',
+      montoTotal: 1184000,
+      origen: 'COLPORTOR',
+      excedeLimite: 0,
+      numero: 231,
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 7,
+    );
+    const linea = v49.PedidoItemData(
+      id: 'lin-1',
+      pedidoId: 'ped-1',
+      productoId: 'p-1',
+      cantidad: 4,
+      cantidadRecibida: 4,
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 3,
+    );
+    const job = v49.SyncQueueData(
+      id: 'q-1',
+      clientOpId: 'op-1',
+      entity: 'pedido_casa_editora',
+      op: 'update',
+      payload: '{"id":"ped-1","estado":"RECIBIDO","recibido_en":"2026-11-18T17:40:12.000Z"}',
+      rowPk: 'ped-1',
+      createdAt: 1758700000000,
+      state: 'PENDING',
+      code: '',
+      message: '',
+    );
+
+    await verificador.testWithDataIntegrity(
+      oldVersion: 49,
+      newVersion: 50,
+      createOld: v49.DatabaseAtV49.new,
+      createNew: v50.DatabaseAtV50.new,
+      openTestedDatabase: _abrir,
+      createItems: (batch, viejo) {
+        batch
+          ..insert(viejo.pedidoCasaEditora, pedido)
+          ..insert(viejo.pedidoItem, linea)
+          ..insert(viejo.syncQueue, job);
+      },
+      validateItems: (nuevo) async {
+        final pedidos = await nuevo.select(nuevo.pedidoCasaEditora).get();
+        expect(pedidos, hasLength(1));
+        expect(pedidos.single.id, 'ped-1');
+        expect(pedidos.single.estado, 'RECIBIDO');
+        expect(pedidos.single.numero, 231);
+        expect(pedidos.single.syncVersion, 7);
+        expect(pedidos.single.despachadoEn, isNull);
+        expect(pedidos.single.recibidoEn, isNull);
+        final lineas = await nuevo.select(nuevo.pedidoItem).get();
+        expect(lineas.map((l) => l.toJson()), [linea.toJson()]);
+        final jobs = await nuevo.select(nuevo.syncQueue).get();
+        expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+
+        await nuevo.customStatement(
+          'UPDATE pedido_casa_editora SET despachado_en = 1758800000000, recibido_en = 1758900000000 '
+          "WHERE id = 'ped-1'",
+        );
+        final con = await nuevo.select(nuevo.pedidoCasaEditora).getSingle();
+        expect(con.despachadoEn, 1758800000000);
+        expect(con.recibidoEn, 1758900000000);
+      },
+    );
+  });
 }

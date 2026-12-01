@@ -40,24 +40,22 @@ void main() {
     skip: !_qaHallazgos,
   );
 
-  testWidgets(
-    'a 360×640 con letra normal el correo de la cuenta de ahora cabe en un renglón',
-    (tester) async {
-      await armarEstado550(tester, Estado550.hoja01, ancho: 360, alto: 640, fuentesReales: true);
+  testWidgets('a 360×640 con letra normal el correo de la cuenta de ahora cabe en un renglón', (
+    tester,
+  ) async {
+    await armarEstado550(tester, Estado550.hoja01, ancho: 360, alto: 640, fuentesReales: true);
 
-      // skip: QA #550 — «lu.silva.casa@gmail.com» se parte en «…gmail.co» / «m» (captura
-      // 550_hoja04_360x640_1x): el valor es un `Expanded` que parte por letra.
-      final correo = tester.getSize(
-        find.descendant(
-          of: find.byKey(const Key('drive_otra_cuenta_fila_2')),
-          matching: find.text('lu.silva.casa@gmail.com'),
-        ),
-      );
-      final rotulo = tester.getSize(find.text('Cuenta de ahora'));
-      expect(correo.height, lessThanOrEqualTo(rotulo.height * 1.2), reason: 'un solo renglón');
-    },
-    skip: !_qaHallazgos,
-  );
+    // skip: QA #550 — «lu.silva.casa@gmail.com» se parte en «…gmail.co» / «m» (captura
+    // 550_hoja04_360x640_1x): el valor es un `Expanded` que parte por letra.
+    final correo = tester.getSize(
+      find.descendant(
+        of: find.byKey(const Key('drive_otra_cuenta_fila_2')),
+        matching: find.text('lu.silva.casa@gmail.com'),
+      ),
+    );
+    final rotulo = tester.getSize(find.text('Cuenta de ahora'));
+    expect(correo.height, lessThanOrEqualTo(rotulo.height * 1.2), reason: 'un solo renglón');
+  }, skip: !_qaHallazgos);
 
   testWidgets('a 412×915 con letra normal las tres filas caben en un renglón cada una', (
     tester,

@@ -23,7 +23,7 @@ name: iOS release (TestFlight)
 # Qué se puede compilar con las credenciales de cada entorno (scripts/ios/validar_release.sh, antes de
 # compilar nada): producción, solo un tag vX.Y.Z que está en la rama `production` y, para subir, que
 # tiene su GitHub Release (lo mismo que exige production.yml); staging, solo las ramas `staging` y
-# `develop`, sin tag. El build corre código del repo (Podfile, hooks, fases de Xcode) con la API key a
+# `develop`, sin tag. El build corre código del repo (paquetes de Swift, hooks, fases de Xcode) con la API key a
 # la vista: por eso no se compila una rama cualquiera.
 #
 # Environment (staging | production). Tabla completa, con cómo conseguir cada dato, en docs/ios-deploy.md.
@@ -69,9 +69,12 @@ concurrency:
 
 env:
   # Misma versión que ci.yml, android-build.yml, ios-build.yml y dockerfile.dev. Subirlas juntas.
-  FLUTTER_VERSION: "3.44.0"
+  FLUTTER_VERSION: "3.47.9"
   # El Xcode con el que se compila lo que va a App Store. Fijo, el mismo de ios-build.yml.
   XCODE_VERSION: "26.6"
+  # geolocator sin el código del permiso «siempre», igual que ios-build.yml (ver el comentario allá).
+  # Lo toma `flutter build ios`; el archive lo recibe como ajuste en «Archivar y firmar».
+  FLUTTER_XCODE_GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) BYPASS_PERMISSION_LOCATION_ALWAYS=1"
   # Proyecto Supabase de desarrollo/demo: producción no puede apuntar acá (igual que android-build.yml).
   SUPABASE_REF_DEV_DEFECTO: ohdsavwpasfpapbyutrv
 
@@ -161,7 +164,7 @@ jobs:
           SUPABASE_REF_DEV: ${{ vars.SUPABASE_REF_DEV }}
         run: bash scripts/ios/validar_release.sh
 
-      - name: Xcode y CocoaPods fijados
+      - name: Xcode fijado
         run: bash scripts/ios/fijar_herramientas.sh
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -169,17 +172,6 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-
-      - name: Caché de Pods
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            ios/Pods
-            ~/Library/Caches/CocoaPods
-            ~/.cocoapods
-          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'pubspec.lock') }}
-          restore-keys: |
-            pods-${{ runner.os }}-
 
       - run: flutter pub get
       - run: dart run build_runner build
@@ -207,7 +199,7 @@ jobs:
 
       # Solo el Firebase del entorno, que el build necesita. La API key de firma NO se escribe acá: va
       # justo antes de «Archivar y firmar», para que no esté en el disco mientras corren pub get,
-      # build_runner, pod install y el build sin firma.
+      # build_runner, la resolución de paquetes de Swift y el build sin firma.
       - name: Firebase desde el secreto (archivo temporal, se borra al final)
         id: credenciales
         env:
@@ -225,7 +217,7 @@ jobs:
             echo "firebase=no" >> "$GITHUB_OUTPUT"
           fi
 
-      # Compila sin firmar con la identidad y los dart-defines del entorno: corre pod install, deja
+      # Compila sin firmar con la identidad y los dart-defines del entorno: resuelve los paquetes de Swift, deja
       # ios/Flutter/Generated.xcconfig con la versión y los defines, y falla acá (no al firmar) si el
       # Firebase o el cliente de Google del entorno están mal (ios/scripts/configurar_entorno.sh).
       - name: flutter build ios --release --no-codesign
@@ -277,6 +269,8 @@ jobs:
         run: |
           set -euo pipefail
           ajustes=("DEVELOPMENT_TEAM=${APPLE_TEAM_ID}" "CODE_SIGN_STYLE=Automatic" "COLPORTORES_EXIGIR_FIREBASE=${EXIGIR_FIREBASE}")
+          # El archive recompila los paquetes de Swift: la misma definición que tomó `flutter build ios`.
+          ajustes+=("GCC_PREPROCESSOR_DEFINITIONS=${FLUTTER_XCODE_GCC_PREPROCESSOR_DEFINITIONS}")
           [ -z "$SUFIJO" ] || ajustes+=("COLPORTORES_APP_ID_SUFFIX=${SUFIJO}")
           [ -z "$NOMBRE" ] || ajustes+=("COLPORTORES_APP_NAME=${NOMBRE}")
           [ -z "$GOOGLE_IOS_CLIENT_ID" ] || ajustes+=("COLPORTORES_GOOGLE_IOS_CLIENT_ID=${GOOGLE_IOS_CLIENT_ID}")

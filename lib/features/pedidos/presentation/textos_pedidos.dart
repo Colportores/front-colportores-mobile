@@ -123,6 +123,7 @@ abstract final class TextosPedidos {
     EstadoDelPedido.rechazado => 'No autorizado',
     EstadoDelPedido.cancelado => 'Cancelado',
     EstadoDelPedido.noSeEnvio => 'No se envió',
+    EstadoDelPedido.noSePudoConfirmar => 'No se pudo confirmar',
   };
 
   /// La fecha de la tarjeta: «HOY» o «15/10».
@@ -158,15 +159,25 @@ abstract final class TextosPedidos {
     return switch (p.estado) {
       EstadoDelPedido.porAutorizar =>
         '${estado(p.estado)} · ${p.llego ? 'enviado' : 'guardado'} $cuando',
-      // 37C·02: el canvas dice «Despachado el 18/10 · 26 productos»; el teléfono no guarda cuándo despachó
-      // la casa editora, así que dice lo que sabe (mapa §2: texto).
-      EstadoDelPedido.despachado => '${estado(p.estado)} · ${productos(p.unidades)}',
+      // 37C·02: «Despachado el 18/10 · 26 productos», con la fecha real que baja del servidor (#805). Un pedido
+      // que bajó sin ella dice lo que sabe: «Despachado · 26 productos».
+      EstadoDelPedido.despachado =>
+        p.despachadoEn == null
+            ? '${estado(p.estado)} · ${productos(p.unidades)}'
+            : '${estado(p.estado)} el ${_diaYMes(p.despachadoEn!)} · ${productos(p.unidades)}',
       // 37C·06: «Recibido hoy 14:40» solo cuando hay una recepción confirmada con su cantidad; la hora es la
-      // de la última actualización del pedido (mapa §2: texto).
+      // de la confirmación en el teléfono (#805), aunque haya subido días después. Mientras el pedido no trae esa
+      // hora, la de la última actualización (mapa §2: texto).
       EstadoDelPedido.recibido when p.unidadesRecibidas != null =>
-        '${estado(p.estado)} ${_cuandoRecibido(p.auditoria.updatedAt, ahora)}',
+        '${estado(p.estado)} ${_cuandoRecibido(p.recibidoEn ?? p.auditoria.updatedAt, ahora)}',
       _ => estado(p.estado),
     };
+  }
+
+  static String _diaYMes(DateTime instante) {
+    final f = instante.toLocal();
+    String dos(int n) => n.toString().padLeft(2, '0');
+    return '${dos(f.day)}/${dos(f.month)}';
   }
 
   static String _cuandoRecibido(DateTime instante, DateTime ahora) {
@@ -200,6 +211,48 @@ abstract final class TextosPedidos {
       'Tu pedido no se envió: el servidor no lo aceptó. Armalo de nuevo o hablá con tu coordinador.',
   };
 
+  /// 37B, pedido que el teléfono tiene recibido y cuya confirmación el servidor rechazó al sincronizar (#805,
+  /// decisión del 01/12: «No se pudo confirmar» con la causa y qué hacer; la confirmación no se descarta). El
+  /// canvas no lo dibuja; un texto por código de backend-supabase 0216, todos dicen qué hacer: avisarle al
+  /// coordinador (mapa §2: texto).
+  ///
+  /// Con [conBoton] (#812, el detalle ofrece «Volver a confirmar») `RC003` y `RC004` dicen cómo corregirlo y
+  /// tocar el botón, en vez de mandar al coordinador: son errores que la colportora arregla sola. `RC004` lleva
+  /// a los ajustes de fecha y hora: en Android con el botón [abrirAjustesDeFechaYHora] (decisión del 01/12, P2
+  /// del QA de #813) y en iOS, que no deja abrir esa pantalla, con la ruta en el texto ([rutaDeFechaYHora]).
+  static String noSePudoConfirmar(
+    CausaDelRechazoAlConfirmar? causa, {
+    bool conBoton = false,
+    String? rutaDeFechaYHora,
+  }) => switch (causa) {
+    CausaDelRechazoAlConfirmar.masDeLoDespachado when conBoton =>
+      'No se pudo confirmar lo recibido: contaste más de lo que despachó la casa editora. Revisá lo que '
+          'te llegó y tocá «$volverAConfirmar».',
+    CausaDelRechazoAlConfirmar.horaNoValida when conBoton =>
+      'No se pudo confirmar lo recibido: la fecha u hora de tu teléfono no coincide con las del pedido. '
+          '${_corregirLaHora(rutaDeFechaYHora)} y tocá «$volverAConfirmar».',
+    CausaDelRechazoAlConfirmar.yaNoEstaDespachado =>
+      'No se pudo confirmar lo recibido: para el servidor este pedido ya no está despachado (lo pueden '
+          'haber cancelado o ya figura recibido). Avisale a tu coordinador.',
+    CausaDelRechazoAlConfirmar.faltoContar =>
+      'No se pudo confirmar lo recibido: faltó contar algún producto del pedido. Avisale a tu coordinador '
+          'para confirmarlo juntos.',
+    CausaDelRechazoAlConfirmar.masDeLoDespachado =>
+      'No se pudo confirmar lo recibido: contaste más de lo que despachó la casa editora. Revisá lo que '
+          'te llegó y avisale a tu coordinador.',
+    CausaDelRechazoAlConfirmar.horaNoValida =>
+      'No se pudo confirmar lo recibido: la fecha u hora de tu teléfono no coincide con las del pedido. '
+          'Revisá que estén bien y avisale a tu coordinador.',
+    CausaDelRechazoAlConfirmar.noPermitido =>
+      'No se pudo confirmar lo recibido: el servidor no dejó confirmar este pedido (por ejemplo, porque '
+          'ya estaba confirmado). Avisale a tu coordinador.',
+    _ => 'No se pudo confirmar lo recibido: el servidor no lo aceptó. Avisale a tu coordinador.',
+  };
+
+  static String _corregirLaHora(String? ruta) => ruta == null
+      ? 'Corregí la fecha y la hora en los ajustes del teléfono'
+      : 'Corregí la fecha y la hora ($ruta)';
+
   static const pedidoCancelado = 'Cancelaste este pedido. Ya no le llega a tu coordinador.';
   static const cancelarPedido = 'Cancelar pedido';
   static const cancelando = 'Cancelando…';
@@ -230,6 +283,26 @@ abstract final class TextosPedidos {
   static const avisoDespachado =
       'Cuando te lleguen, contalos y confirmá lo que recibiste. Recién ahí se suman a tu stock.';
   static const confirmarLoRecibido = 'Confirmar lo recibido';
+
+  /// El botón del detalle cuando el servidor rechazó la confirmación por algo que ella corrige (#812,
+  /// `RC003` y `RC004`): reabre el conteo.
+  static const volverAConfirmar = 'Volver a confirmar';
+
+  /// Lleva a los ajustes de fecha y hora cuando el rechazo es por la hora del teléfono (`RC004`, #812); solo
+  /// en Android (mapa §2: texto).
+  static const abrirAjustesDeFechaYHora = 'Abrir ajustes de fecha y hora';
+  static const noPudimosAbrirAjustesDeFechaYHora =
+      'No pudimos abrir los ajustes. Abrilos desde el teléfono y corregí la fecha y la hora.';
+
+  /// El aviso de «¿Qué te llegó?» al volver a confirmar: dice qué corregir antes de tocar (#812).
+  static String avisoVolverAConfirmar(CausaDelRechazoAlConfirmar? causa) => switch (causa) {
+    CausaDelRechazoAlConfirmar.horaNoValida =>
+      'La vez anterior el servidor no aceptó la hora de tu teléfono. Antes de confirmar, revisá que la '
+          'fecha y la hora estén bien. Lo que contaste ya está guardado y no se cambia.',
+    _ =>
+      'La vez anterior contaste más de lo que despachó la casa editora en algún producto. Corregí '
+          'solo ese: lo demás ya está confirmado y no se cambia.',
+  };
 
   /// 37C·03.
   static const tituloRecibir = '¿Qué te llegó?';
@@ -300,12 +373,21 @@ abstract final class TextosPedidos {
   /// Los que el servidor rechazó al sincronizar, para que Mi Cuenta no los esconda (mapa §2: texto).
   static String noSeEnviaron(int n) => n == 1 ? '1 no se envió' : '$n no se enviaron';
 
+  /// Los recibidos que el servidor no aceptó al sincronizar (#805), por lo mismo (mapa §2: texto).
+  static String noSePudieronConfirmar(int n) =>
+      n == 1 ? '1 no se pudo confirmar' : '$n no se pudieron confirmar';
+
   /// El resumen de la fila «Mis pedidos» de Mi Cuenta: lo que sigue en juego y lo que no se envió; `null` si
   /// no hay ni una cosa ni la otra.
-  static String? resumenDePedidos({required int porAutorizar, required int noSeEnviaron}) {
+  static String? resumenDePedidos({
+    required int porAutorizar,
+    required int noSeEnviaron,
+    int noSePudieronConfirmar = 0,
+  }) {
     final partes = [
       if (porAutorizar > 0) TextosPedidos.porAutorizar(porAutorizar),
       if (noSeEnviaron > 0) TextosPedidos.noSeEnviaron(noSeEnviaron),
+      if (noSePudieronConfirmar > 0) TextosPedidos.noSePudieronConfirmar(noSePudieronConfirmar),
     ];
     return partes.isEmpty ? null : partes.join(' · ');
   }

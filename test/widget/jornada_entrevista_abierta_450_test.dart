@@ -87,9 +87,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// «Finalizar jornada» de Hoy abre la pantalla de antes de cerrar (21J) y su botón es el que cierra (#146).
   Future<void> finalizarJornada(WidgetTester tester) async {
-    await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
-    await tester.tap(find.byKey(const Key('jornada_finalizar')));
+    if (find.byKey(const Key('finalizar_cerrar')).evaluate().isEmpty) {
+      await tester.ensureVisible(find.byKey(const Key('jornada_finalizar')));
+      await tester.tap(find.byKey(const Key('jornada_finalizar')));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(find.byKey(const Key('finalizar_cerrar')));
+    await tester.tap(find.byKey(const Key('finalizar_cerrar')));
     await tester.pumpAndSettle();
   }
 
@@ -152,7 +158,7 @@ void main() {
     expect(montaje.almacen.guardadas, hasLength(1));
     // «Finalizar jornada» vuelve a responder: nada quedó «finalizando».
     expect(
-      tester.widget<FilledButton>(find.byKey(const Key('jornada_finalizar'))).onPressed,
+      tester.widget<FilledButton>(find.byKey(const Key('finalizar_cerrar'))).onPressed,
       isNotNull,
     );
   });
@@ -188,7 +194,7 @@ void main() {
       );
       // «Finalizar jornada» vuelve a responder: nada quedó «finalizando».
       expect(
-        tester.widget<FilledButton>(find.byKey(const Key('jornada_finalizar'))).onPressed,
+        tester.widget<FilledButton>(find.byKey(const Key('finalizar_cerrar'))).onPressed,
         isNotNull,
       );
     },

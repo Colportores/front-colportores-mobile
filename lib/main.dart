@@ -19,6 +19,7 @@ import 'core/database/database_helper.dart';
 import 'core/database/database_providers.dart';
 import 'core/dispositivo/dispositivo_providers.dart';
 import 'core/dispositivo/orientacion_app.dart';
+import 'core/dispositivo/seguridad_dispositivo.dart';
 import 'core/dispositivo/seguridad_dispositivo_canal.dart';
 import 'core/logging/app_logger.dart';
 import 'core/notificaciones/canal_avisos_campania.dart';
@@ -105,7 +106,7 @@ import 'plataforma/respaldo_nocturno_workmanager.dart';
 
 /// El arranque (#780, «ninguna pantalla en negro»): `main()` no espera nada antes del primer cuadro.
 ///
-/// Monta [ArranqueDeLaApp], que dibuja la marca y «Preparando la app…» mientras [_prepararLaApp] corre
+/// Monta [ArranqueDeLaApp], que dibuja la marca y «Preparando la app…» mientras [prepararLaApp] corre
 /// detrás; si un paso indispensable falla, muestra el motivo y «Reintentar» en vez de dejar la
 /// pantalla de lanzamiento congelada. Todo dentro de una zona con guarda, y con los manejadores de
 /// errores del framework y del motor instalados ([GuardiaDeErrores]): un error sin atrapar se
@@ -119,8 +120,8 @@ void main() {
     // log.
     EquatableConfig.stringify = false;
     // El `ProviderScope` lo arma `ReiniciadorDeRaiz`, que es lo que devuelve la preparación.
-    // ignore: riverpod_lint_plugin/missing_provider_scope
-    runApp(const ArranqueDeLaApp(preparar: _prepararLaApp));
+    // ignore: riverpod_lint/missing_provider_scope
+    runApp(const ArranqueDeLaApp(preparar: prepararLaApp));
   }, GuardiaDeErrores.alErrorDeZona);
 }
 
@@ -129,7 +130,11 @@ void main() {
 /// Lo indispensable (las carpetas de la app, el cliente de Supabase) lanza [FallaDeArranque] con su
 /// paso; lo demás (orientación, mapas offline, recordatorios, push, respaldo de la noche) falla sin
 /// tumbar la app, como ya hacía. Puede correr más de una vez («Reintentar»).
-Future<Widget> _prepararLaApp() async {
+///
+/// Es pública solo para el punto de entrada del recorrido de iOS (`integration_test/recorrido_ios.dart`,
+/// #789), que arranca la app real con otro [seguridadDispositivo] (el bloqueo de
+/// pantalla que un simulador no tiene). `main()` no pasa ninguno.
+Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async {
   // Solo vertical (#301): la misma regla que el manifest de Android y el Info.plist de iOS. Si el
   // sistema no contesta, la app abre igual: el manifest y el Info.plist ya la dejan vertical.
   try {
@@ -364,7 +369,9 @@ Future<Widget> _prepararLaApp() async {
       compresorDeImagenProvider.overrideWithValue(CompresorFlutterImageCompress()),
       // Bloqueo de pantalla y nivel del Keystore: canal nativo propio (MainActivity.kt,
       // AppDelegate.swift).
-      seguridadDispositivoProvider.overrideWithValue(SeguridadDispositivoCanal()),
+      seguridadDispositivoProvider.overrideWithValue(
+        seguridadDispositivo ?? SeguridadDispositivoCanal(),
+      ),
       monitorConectividadProvider.overrideWithValue(conectividad),
       // Lo que debe cada persona (HU-COB-001): las ventas del teléfono menos sus cobros.
       saldosDePersonasProvider.overrideWith(

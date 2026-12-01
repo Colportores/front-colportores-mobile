@@ -1,8 +1,10 @@
 /// La frase que se escribe para confirmar el borrado de datos locales (HU-AUTH-010, vista 19):
 /// `BORRAR-DATOS-<NOMBRE>-<APELLIDO>`, en mayúsculas, sin tildes (`ñ` → `N`) y con guiones en
-/// lugar de espacios. Se compara sin distinguir mayúsculas.
+/// lugar de espacios. Se compara sin distinguir mayúsculas. «Eliminar mi cuenta» (HU-AUTH-013) usa
+/// la misma con otro prefijo: `ELIMINAR-CUENTA-<NOMBRE>-<APELLIDO>`.
 abstract final class FraseBorrado {
   static const prefijo = 'BORRAR-DATOS-';
+  static const prefijoBaja = 'ELIMINAR-CUENTA-';
 
   static const _sinTilde = {
     'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'ã': 'a', //
@@ -18,7 +20,7 @@ abstract final class FraseBorrado {
 
   /// La frase para [nombreCompleto] («Lucía Silva» → `BORRAR-DATOS-LUCIA-SILVA`), o `null` si el
   /// nombre no tiene ninguna letra ni número (no hay con qué armarla).
-  static String? para(String? nombreCompleto) {
+  static String? para(String? nombreCompleto, {String prefijo = FraseBorrado.prefijo}) {
     if (nombreCompleto == null) return null;
     final buffer = StringBuffer();
     for (final c in nombreCompleto.trim().toLowerCase().split('')) {

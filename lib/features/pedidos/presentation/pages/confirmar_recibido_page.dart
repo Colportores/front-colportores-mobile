@@ -23,6 +23,13 @@ import '../widgets/piezas_pedidos.dart';
 /// descuenta sola), la hoja de confirmar (37C·05), recibido (37C·06), sin conexión (37C·07) y error al guardar
 /// (37C·08, «Reintentar»). El de cargando es el esqueleto de «Mis pedidos».
 ///
+/// **Volver a confirmar** (#812): si el servidor rechazó la confirmación por algo que la colportora corrige
+/// (`RC003`, contó de más; `RC004`, la hora de su teléfono), el detalle abre esta misma pantalla. El conteo
+/// arranca de lo que ella había contado (no de lo despachado), con un aviso de qué revisar; confirmar encola
+/// una confirmación nueva y la rechazada no se descarta. Las líneas que el servidor ya aceptó quedan fijas
+/// (no se cambian después de confirmadas): con `RC004` solo se vuelve a mandar la hora, y con `RC003` se
+/// corrigen únicamente las líneas rechazadas.
+///
 /// Un libro que no estaba en el pedido no se suma acá: lo resuelve el coordinador (decisión de Cristian,
 /// 30/11), y la pantalla lo dice. La deuda de lo que no llegó tampoco se descuenta sola (ídem).
 ///
@@ -55,12 +62,44 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
   var _hojaAbierta = false;
   Failure? _falla;
 
+  /// El scroll de la pantalla: al fallar el guardado se lleva hasta el aviso (37C·08).
+  final _controlador = ScrollController();
+  final _claveDelAviso = GlobalKey();
+
   /// El pedido que devolvió confirmar: con él se dibuja 37C·06 sin esperar a que la lectura se refresque.
   Pedido? _recibido;
 
-  int _de(LineaDelPedido l) => (_contado[l.id] ?? l.cantidadVigente).clamp(0, l.cantidadVigente);
+  /// Lo contado de una línea: lo que tocó; si no, lo despachado, o, al volver a confirmar (#812), lo que había
+  /// contado la vez anterior. Nunca pasa de lo despachado.
+  int _de(Pedido p, LineaDelPedido l) {
+    // Lo que el servidor ya aceptó de una línea no se cambia: queda como estaba (#812).
+    if (l.cantidadFirme) return l.cantidadRecibida ?? l.cantidadVigente;
+    final inicial = p.sePuedeVolverAConfirmar
+        ? (l.cantidadRecibida ?? l.cantidadVigente)
+        : l.cantidadVigente;
+    return (_contado[l.id] ?? inicial).clamp(0, l.cantidadVigente);
+  }
 
-  Map<String, int> _contadoDe(Pedido p) => {for (final l in p.lineas) l.id: _de(l)};
+  Map<String, int> _contadoDe(Pedido p) => {for (final l in p.lineas) l.id: _de(p, l)};
+
+  @override
+  void dispose() {
+    _controlador.dispose();
+    super.dispose();
+  }
+
+  /// Muestra el aviso de que no se pudo guardar: aparece arriba de la lista y la pantalla estaba abajo (con el
+  /// botón), así que se lleva la vista hasta él. Sin esto la colportora toca «Confirmar», la hoja se cierra y
+  /// no ve ni el error ni cómo reintentar (QA #796).
+  void _mostrarLaFalla(Failure falla) {
+    setState(() => _falla = falla);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final aviso = _claveDelAviso.currentContext;
+      if (!mounted || aviso == null) return;
+      // Sin animación: es una falla, no un adorno, y el lector de pantalla ya la anuncia.
+      unawaited(Scrollable.ensureVisible(aviso, alignment: 0.1));
+    });
+  }
 
   Future<void> _preguntar(Pedido pedido) async {
     // La guarda es un campo: un segundo toque no abre otra hoja encima aunque llegue antes de redibujar.
@@ -87,22 +126,26 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
     if (_guardando) return;
     final confirmar = ref.read(confirmarRecepcionDelPedidoUseCaseProvider);
     if (confirmar == null) {
-      setState(() => _falla = const FailureRecepcionNoGuardada());
+      _mostrarLaFalla(const FailureRecepcionNoGuardada());
       return;
     }
     _guardando = true;
     setState(() => _falla = null);
     try {
+      // El pedido de ahora, no el de cuando se tocó el botón: si bajó un cambio mientras la hoja estaba
+      // abierta (una línea reducida, un estado nuevo), se valida contra eso.
+      final actual = [
+        for (final p in ref.read(pedidosProvider(widget.colportorId)).value ?? const <Pedido>[])
+          if (p.id == pedido.id) p,
+      ];
+      final vigente = actual.isEmpty ? pedido : actual.first;
       final resultado = await confirmar(
-        ConfirmarRecepcionParams(pedido: pedido, recibidoPorLinea: _contadoDe(pedido)),
+        ConfirmarRecepcionParams(pedido: vigente, recibidoPorLinea: _contadoDe(vigente)),
       );
       if (!mounted) return;
-      resultado.fold(
-        (falla) => setState(() => _falla = falla),
-        (p) => setState(() => _recibido = p),
-      );
+      resultado.fold(_mostrarLaFalla, (p) => setState(() => _recibido = p));
     } on Object {
-      if (mounted) setState(() => _falla = const FailureRecepcionNoGuardada());
+      if (mounted) _mostrarLaFalla(const FailureRecepcionNoGuardada());
     } finally {
       _guardando = false;
       if (mounted) setState(() {});
@@ -154,7 +197,7 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
         clave: Key('recibido_no_encontrado'),
         texto: TextosPedidos.pedidoNoEncontrado,
       );
-    } else if (!pedido.estado.sePuedeConfirmarLoRecibido) {
+    } else if (!pedido.sePuedeConfirmar) {
       cuerpo = const _Nota(clave: Key('recibido_ya_no'), texto: TextosPedidos.yaNoSePuedeConfirmar);
     } else {
       eyebrow = TextosPedidos.eyebrowDetalle(pedido, ahora);
@@ -182,14 +225,23 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
                 clase: ClaseDeAviso.sinConexion,
                 texto: TextosPedidos.sinConexionRecibir,
               ),
-            if (_falla != null) AvisoDePedido(clase: ClaseDeAviso.error, texto: _falla!.mensaje),
+            if (pedido.sePuedeVolverAConfirmar)
+              AvisoDePedido(
+                clase: ClaseDeAviso.info,
+                texto: TextosPedidos.avisoVolverAConfirmar(pedido.rechazoAlConfirmar),
+              ),
+            if (_falla != null)
+              KeyedSubtree(
+                key: _claveDelAviso,
+                child: AvisoDePedido(clase: ClaseDeAviso.error, texto: _falla!.mensaje),
+              ),
             for (final l in pedido.lineas)
               FilaDeRecibido(
                 lineaId: l.id,
                 nombre: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
                 despachado: l.cantidadVigente,
                 recibido: contado[l.id]!,
-                habilitada: !_guardando,
+                habilitada: !_guardando && !l.cantidadFirme,
                 alCambiar: (n) => setState(() => _contado[l.id] = n),
               ),
             CuadroDeDatos(
@@ -250,6 +302,7 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
       ),
       cuerpo: cuerpo,
       pie: pie,
+      controlador: _controlador,
     );
   }
 }

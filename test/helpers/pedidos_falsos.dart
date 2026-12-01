@@ -77,6 +77,9 @@ Pedido pedidoDe({
   String? motivoRechazo,
   int? numero,
   CausaDelRechazoAlEnviar? rechazoAlEnviar,
+  CausaDelRechazoAlConfirmar? rechazoAlConfirmar,
+  DateTime? despachadoEn,
+  DateTime? recibidoEn,
 }) {
   final f = fecha ?? ahoraPedidos;
   return Pedido(
@@ -97,6 +100,9 @@ Pedido pedidoDe({
     motivoRechazo: motivoRechazo,
     numero: numero,
     rechazoAlEnviar: rechazoAlEnviar,
+    rechazoAlConfirmar: rechazoAlConfirmar,
+    despachadoEn: despachadoEn,
+    recibidoEn: recibidoEn,
     auditoria: Auditoria(createdAt: f, updatedAt: f, createdBy: 'col-1'),
   );
 }

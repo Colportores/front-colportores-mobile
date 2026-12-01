@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Contrasta lo que iOS declara (Info.plist, Runner.entitlements, PrivacyInfo.xcprivacy, el proyecto de
-Xcode, el Podfile y los íconos) con lo que el código usa de verdad (#780).
+Xcode, Swift Package Manager y los íconos) con lo que el código usa de verdad (#780).
 
 Corre en Linux y en macOS, sin Xcode: solo lee archivos del repo. Lo llama ios-build.yml antes de gastar
 un runner de macOS, y se puede correr a mano:  python3 scripts/ios/verificar_declaraciones.py
@@ -59,10 +59,24 @@ familias = set(re.findall(r"TARGETED_DEVICE_FAMILY = ([^;]+);", proyecto))
 exigir(familias == {"1"}, f"project.pbxproj: TARGETED_DEVICE_FAMILY tiene que ser 1 (solo iPhone) en todas las configuraciones: {familias}")
 minimos = set(re.findall(r"IPHONEOS_DEPLOYMENT_TARGET = ([^;]+);", proyecto))
 exigir(minimos == {"15.0"}, f"project.pbxproj: IPHONEOS_DEPLOYMENT_TARGET tiene que ser 15.0 (#614): {minimos}")
-podfile = texto("ios/Podfile")
-exigir(re.search(r"^platform :ios, '15\.0'$", podfile, re.M), "Podfile: platform :ios, '15.0'.")
-exigir("config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'" in podfile, "Podfile: el post_install fija el mínimo en todos los Pods.")
-exigir("enable-swift-package-manager: false" in pubspec, "pubspec.yaml: mientras exista ios/Podfile, SwiftPM va apagado (ver el comentario del Podfile).")
+# --- Dependencias nativas: Swift Package Manager, sin CocoaPods (#792) ----------------------------
+exigir(not re.search(r"^\s*enable-swift-package-manager:\s*false", pubspec, re.M), "pubspec.yaml: Swift Package Manager no se apaga (#792; docs/ios-deploy.md § Dependencias nativas).")
+for sobra in ("ios/Podfile", "ios/Podfile.lock"):
+    exigir(not (RAIZ / sobra).exists(), f"{sobra}: iOS va por Swift Package Manager desde #792; no hay Podfile.")
+exigir(not re.search(r"Pods|\[CP\]|PODS_", proyecto), "project.pbxproj: quedó integración de CocoaPods (Pods, [CP] o PODS_).")
+exigir("FlutterGeneratedPluginSwiftPackage" in proyecto, "project.pbxproj: falta el paquete FlutterGeneratedPluginSwiftPackage (integración de Swift Package Manager de Flutter).")
+exigir("Pods" not in texto("ios/Runner.xcworkspace/contents.xcworkspacedata"), "Runner.xcworkspace: quedó la referencia a Pods.xcodeproj.")
+for modo in ("Debug", "Release"):
+    exigir("Pods" not in texto(f"ios/Flutter/{modo}.xcconfig"), f"{modo}.xcconfig: quedó el #include de Pods.")
+# Las versiones nativas quedan fijadas en los Package.resolved versionados (lo que era el Podfile.lock;
+# decisión sobre #798). ios-build.yml falla si el build los cambia.
+for resuelto in ("ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved", "ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"):
+    ruta_resuelto = RAIZ / resuelto
+    exigir(ruta_resuelto.is_file(), f"{resuelto}: falta (bajarlo del artefacto «ios-generado» de ios-build.yml).")
+    if ruta_resuelto.is_file():
+        fijados = {pin["identity"] for pin in json.loads(ruta_resuelto.read_text(encoding="utf-8")).get("pins", [])}
+        for paquete in ("firebase-ios-sdk", "googlesignin-ios", "maplibre-gl-native-distribution"):
+            exigir(paquete in fijados, f"{resuelto}: no fija {paquete}.")
 ids = re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", proyecto)
 de_la_app = [i for i in ids if "RunnerTests" not in i]
 exigir(
@@ -91,8 +105,14 @@ for clave, valor in USO.items():
 dart = "\n".join(p.read_text(encoding="utf-8") for p in (RAIZ / "lib").rglob("*.dart") if not p.name.endswith(".g.dart"))
 # «Siempre» o ubicación en segundo plano: si el código empieza a pedirlo, hay que declararlo (y decidirlo).
 for prohibido in ("allowBackgroundLocationUpdates", "AppleSettings(", "requestTemporaryFullAccuracy", "myLocationEnabled: true"):
-    exigir(prohibido not in dart, f"lib/: aparece «{prohibido}». Eso cambia los permisos de ubicación que iOS exige declarar: actualizar Info.plist, el Podfile (BYPASS_PERMISSION_LOCATION_ALWAYS) y docs/ios-deploy.md.")
-exigir("BYPASS_PERMISSION_LOCATION_ALWAYS=1" in podfile, "Podfile: geolocator se compila sin el permiso «siempre» (BYPASS_PERMISSION_LOCATION_ALWAYS=1).")
+    exigir(prohibido not in dart, f"lib/: aparece «{prohibido}». Eso cambia los permisos de ubicación que iOS exige declarar: actualizar Info.plist, la definición BYPASS_PERMISSION_LOCATION_ALWAYS de los workflows de iOS y docs/ios-deploy.md.")
+# Con Swift Package Manager, geolocator se compila sin el código de «siempre» por una definición que los
+# dos workflows pasan a xcodebuild (el paquete no hereda los ajustes del proyecto). El archive de
+# ios-release.yml la recibe aparte. verificar_build.py comprueba en el binario que llegó.
+BYPASS = 'FLUTTER_XCODE_GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) BYPASS_PERMISSION_LOCATION_ALWAYS=1"'
+for flujo in ("ios-build.yml", "ios-release.yml"):
+    exigir(BYPASS in texto(f".github/workflows/{flujo}"), f"{flujo}: geolocator se compila sin el permiso «siempre» ({BYPASS}).")
+exigir('ajustes+=("GCC_PREPROCESSOR_DEFINITIONS=${FLUTTER_XCODE_GCC_PREPROCESSOR_DEFINITIONS}")' in texto(".github/workflows/ios-release.yml"), "ios-release.yml: el archive tiene que recibir la misma GCC_PREPROCESSOR_DEFINITIONS que `flutter build ios`.")
 # Video (micrófono) o guardar en la galería: no se usan.
 for prohibido in ("pickVideo", "pickMultipleMedia", "pickMedia(", "ImageGallerySaver", "GallerySaver"):
     exigir(prohibido not in dart, f"lib/: aparece «{prohibido}»: revisar NSMicrophoneUsageDescription / NSPhotoLibraryAddUsageDescription.")

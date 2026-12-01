@@ -45,7 +45,7 @@ esac
 
 # --- Desde dónde -------------------------------------------------------------------------------
 # Los dos entornos traen credenciales de firma: lo que se compila con ellas corre código del repo
-# (Podfile, hooks de build, fases de Xcode), así que no puede ser el de una rama cualquiera.
+# (paquetes de Swift, hooks de build, fases de Xcode), así que no puede ser el de una rama cualquiera.
 if [ "$entorno" = production ] && [ "${RAMA:-}" != production ]; then
   falla "producción solo se compila desde la rama production (se pidió desde «${RAMA:-?}»)."
 fi

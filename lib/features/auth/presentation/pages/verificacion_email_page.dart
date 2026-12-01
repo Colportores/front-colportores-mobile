@@ -200,7 +200,7 @@ class _VerificacionEmailPageState extends ConsumerState<VerificacionEmailPage>
     try {
       return (await consultar(
         ConsultarReenviosVerificacionParams(ahora: widget.ahora()),
-      )).fold((_) => ReenviosGuardados.vacio, (guardados) => guardados);
+      )).fold<ReenviosGuardados>((_) => ReenviosGuardados.vacio, (guardados) => guardados);
     } on Object {
       return ReenviosGuardados.vacio;
     }
@@ -481,7 +481,7 @@ class _VerificacionEmailPageState extends ConsumerState<VerificacionEmailPage>
     DateTime local,
   ) async {
     try {
-      return (await guardado.timeout(_topeAlmacen)).fold((_) => local, (vence) => vence);
+      return (await guardado.timeout(_topeAlmacen)).fold<DateTime>((_) => local, (vence) => vence);
     } on Object {
       return local;
     }

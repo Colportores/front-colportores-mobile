@@ -54,6 +54,10 @@ class _TerminarJornadaDeLaCuentaState extends ConsumerState<TerminarJornadaDeLaC
   @override
   bool get permiteRegistrarVentaAlTerminar => false;
 
+  /// La cuenta restringida no es «Hoy»: el cierre vuelve «al inicio» como en 21A·06.
+  @override
+  String get textoVolverDelResumen => 'Volver al inicio';
+
   @override
   void initState() {
     super.initState();

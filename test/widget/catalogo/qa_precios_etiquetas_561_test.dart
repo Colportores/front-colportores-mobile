@@ -231,18 +231,16 @@ void main() {
     for (final tamano in [telefonoChico561, telefonoGrande561]) {
       for (final escala in [1.0, 2.0]) {
         for (final pestana in ['libros', 'misioneros', 'revistas']) {
-          testWidgets(
-            '${tamano.width.toInt()}x${tamano.height.toInt()} ×$escala $pestana',
-            (tester) async {
-              await montar561(tester, Entorno561(), tamano: tamano, escala: escala);
-              await irA561(tester, pestana);
-              await capturar561(tester, '${tamano.width.toInt()}_x${escala}_$pestana');
-              await tester.drag(find.byKey(const Key('precios_scroll')), const Offset(0, -450));
-              await tester.pump();
-              await capturar561(tester, '${tamano.width.toInt()}_x${escala}_${pestana}_2');
-            },
-            skip: !conCapturas561,
-          );
+          testWidgets('${tamano.width.toInt()}x${tamano.height.toInt()} ×$escala $pestana', (
+            tester,
+          ) async {
+            await montar561(tester, Entorno561(), tamano: tamano, escala: escala);
+            await irA561(tester, pestana);
+            await capturar561(tester, '${tamano.width.toInt()}_x${escala}_$pestana');
+            await tester.drag(find.byKey(const Key('precios_scroll')), const Offset(0, -450));
+            await tester.pump();
+            await capturar561(tester, '${tamano.width.toInt()}_x${escala}_${pestana}_2');
+          }, skip: !conCapturas561);
         }
       }
     }

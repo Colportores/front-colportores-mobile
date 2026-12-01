@@ -120,7 +120,9 @@ abstract final class FlujoRegistrarVisita {
       final tocada = datos.agendaId;
       if (tocada != null) return tocada;
       try {
-        return (await agendas.agendaProgramadaDe(espacioId)).fold((_) => null, (a) => a?.id);
+        return (await agendas.agendaProgramadaDe(
+          espacioId,
+        )).fold<String?>((_) => null, (a) => a?.id);
       } on Object {
         return null;
       }
@@ -435,7 +437,7 @@ abstract final class FlujoRegistrarVisita {
         ObtenerJornadaActivaParams(colportorId: colportorId),
       );
       final ahora = contenedor.read(relojVisitaProvider)();
-      return r.fold(
+      return r.fold<String?>(
         (_) => null,
         (jornada) =>
             jornada == null ||

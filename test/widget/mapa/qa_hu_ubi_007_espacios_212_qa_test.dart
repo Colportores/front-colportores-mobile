@@ -230,18 +230,16 @@ void main() {
       }
     }
 
-    prueba212(
-      'el botón «Dar de baja» sigue habilitado tras cerrar el bloqueo (nada trabado)',
-      (tester) async {
-        await montar212(tester);
-        await abrirHoja212(tester);
-        await editarDepto212(tester, 'esp-1');
-        await tocar212(tester, botonDarDeBaja);
-        await tocar212(tester, find.text('Entendido'));
+    prueba212('el botón «Dar de baja» sigue habilitado tras cerrar el bloqueo (nada trabado)', (
+      tester,
+    ) async {
+      await montar212(tester);
+      await abrirHoja212(tester);
+      await editarDepto212(tester, 'esp-1');
+      await tocar212(tester, botonDarDeBaja);
+      await tocar212(tester, find.text('Entendido'));
 
-        expect(habilitado(tester, botonDarDeBaja), isTrue);
-      },
-      sembrar: edificioConUnDepto212,
-    );
+      expect(habilitado(tester, botonDarDeBaja), isTrue);
+    }, sembrar: edificioConUnDepto212);
   });
 }

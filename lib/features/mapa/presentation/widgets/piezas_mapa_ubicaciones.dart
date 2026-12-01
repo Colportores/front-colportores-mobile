@@ -34,6 +34,9 @@ abstract final class ClavesMapaUbicaciones {
   static const error = Key('mapa_error');
   static const reintentar = Key('mapa_reintentar');
   static const activarGps = Key('mapa_activar_gps');
+
+  /// El aviso de «sin GPS» en iOS con la Localización apagada: sin botón, con la ruta de Ajustes (#801).
+  static const sinGpsEnIos = Key('mapa_sin_gps_en_ios');
   static const registrarPrimera = Key('mapa_registrar_primera');
   static const hojaReferencias = Key('mapa_hoja_referencias');
   static const cerrarReferencias = Key('mapa_referencias_cerrar');

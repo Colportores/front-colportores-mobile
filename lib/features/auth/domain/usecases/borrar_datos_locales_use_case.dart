@@ -9,6 +9,10 @@ import '../repositories/datos_locales_repository.dart';
 
 /// Etapas visibles del borrado (vista 19, artboard 06).
 enum PasoBorrado {
+  /// Pidiendo al servidor la baja de la cuenta (solo «Eliminar mi cuenta», HU-AUTH-013). Hasta que
+  /// termina, el teléfono no se tocó.
+  dandoDeBaja,
+
   /// Pisando con ceros y eliminando el archivo de la DB local, y sus claves.
   borrandoDatos,
 

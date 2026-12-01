@@ -105,7 +105,7 @@ permissions:
 
 env:
   # Misma versión que ci.yml y dockerfile.dev. Subirlas juntas.
-  FLUTTER_VERSION: "3.44.0"
+  FLUTTER_VERSION: "3.47.9"
   # Proyecto Supabase de desarrollo/demo (público: ya figura en el README del panel). Producción no puede apuntar acá.
   # Se cambia con la variable SUPABASE_REF_DEV; este es solo el valor por defecto.
   SUPABASE_REF_DEV_DEFECTO: ohdsavwpasfpapbyutrv

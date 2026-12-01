@@ -85,6 +85,8 @@ Map<String, Object?> _pedido(
   'decidido_en': null,
   'motivo_rechazo': null,
   'numero': numero,
+  'despachado_en': null,
+  'recibido_en': null,
   ..._auditoria(),
   if (deBaja) 'deleted_at': '2026-11-01T10:00:00+00:00',
   'xmin_w': '1',

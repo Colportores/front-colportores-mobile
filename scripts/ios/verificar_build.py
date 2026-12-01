@@ -119,12 +119,31 @@ for marco in marcos:
         exigir("arm64" in archs, f"{marco.name}: el simulador de Apple Silicon necesita arm64 ({archs})")
     if minimo != "?":
         exigir(version_tupla(minimo) <= (15, 0), f"{marco.name}: pide iOS {minimo}, más que el mínimo de la app (15.0)")
-    # El manifiesto puede estar en la raíz del framework o dentro de su bundle de recursos (así lo
-    # dejan los Pods: FirebaseCore.framework/FirebaseCore_Privacy.bundle/PrivacyInfo.xcprivacy).
+    # El manifiesto puede estar en la raíz del framework o dentro de su bundle de recursos
+    # (FirebaseCore.framework/FirebaseCore_Privacy.bundle/PrivacyInfo.xcprivacy).
     (con_manifiesto if any(marco.rglob("PrivacyInfo.xcprivacy")) else sin_manifiesto).append(marco.name)
 paquetes = sorted(q.name for q in app.glob("*.bundle") if any(q.rglob("PrivacyInfo.xcprivacy")))
 print(f"  manifiestos de privacidad: la app, {len(con_manifiesto)} frameworks ({', '.join(con_manifiesto)}) y {len(paquetes)} bundles ({', '.join(paquetes)})")
 print(f"  frameworks sin manifiesto propio: {', '.join(sin_manifiesto) or 'ninguno'}")
+
+# geolocator sin el código del permiso «siempre» (#792): con Swift Package Manager la definición
+# BYPASS_PERMISSION_LOCATION_ALWAYS entra por la línea de comandos de xcodebuild (los workflows de iOS),
+# no por un Podfile. Con ella, el plugin no compila `containsLocationAlwaysDescription` (PermissionHandler.m)
+# ni la llamada a requestAlwaysAuthorization que cuelga de ese método. Se busca en todos los binarios
+# del .app, porque el plugin puede quedar dentro de Runner (estático), en Runner.debug.dylib (build de
+# debug de Xcode) o en su propio framework.
+con_geolocator, con_siempre = [], []
+for binario in binarios + sorted(app.glob("*.dylib")) + [m / (cargar(m / "Info.plist").get("CFBundleExecutable", m.stem) if (m / "Info.plist").is_file() else m.stem) for m in marcos]:
+    if not binario.is_file():
+        continue
+    datos = binario.read_bytes()
+    if b"GeolocatorPlugin" in datos:
+        con_geolocator.append(binario.name)
+    if b"containsLocationAlwaysDescription" in datos:
+        con_siempre.append(binario.name)
+exigir(con_geolocator, "no se encontró geolocator (GeolocatorPlugin) en ningún binario: la comprobación del permiso «siempre» no sirve así")
+exigir(not con_siempre, f"geolocator se compiló CON el código del permiso «siempre» ({', '.join(con_siempre)}): falta BYPASS_PERMISSION_LOCATION_ALWAYS=1 (FLUTTER_XCODE_GCC_PREPROCESSOR_DEFINITIONS del workflow)")
+print(f"  geolocator en {', '.join(con_geolocator) or '—'}; código de «siempre»: {', '.join(con_siempre) or 'no'}")
 
 if fallas:
     print(f"\n{len(fallas)} problemas en {app}:")

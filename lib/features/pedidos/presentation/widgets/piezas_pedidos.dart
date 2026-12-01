@@ -654,7 +654,8 @@ class TarjetaDePedido extends StatelessWidget {
       EstadoDelPedido.despachado => ('⇢', ColoresCuenta.azulFondo, ColoresCuenta.azul),
       EstadoDelPedido.recibido => ('✓', ColoresCuenta.verdeFondo, ColoresCuenta.verde),
       EstadoDelPedido.rechazado ||
-      EstadoDelPedido.noSeEnvio => ('!', Colors.white, ColoresCuenta.rojo),
+      EstadoDelPedido.noSeEnvio ||
+      EstadoDelPedido.noSePudoConfirmar => ('!', Colors.white, ColoresCuenta.rojo),
       EstadoDelPedido.cancelado => ('✕', ColoresCuenta.grisFondo, ColoresCuenta.gris),
     };
     final fecha = TextosPedidos.fechaCorta(pedido.fecha, ahora);
@@ -696,7 +697,8 @@ class TarjetaDePedido extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                         border:
                             pedido.estado == EstadoDelPedido.rechazado ||
-                                pedido.estado == EstadoDelPedido.noSeEnvio
+                                pedido.estado == EstadoDelPedido.noSeEnvio ||
+                                pedido.estado == EstadoDelPedido.noSePudoConfirmar
                             ? Border.all(color: tinta, width: 1.5)
                             : null,
                       ),
@@ -948,7 +950,7 @@ class ResumenDeLoRecibido extends StatelessWidget {
   ) => [
     for (final l in pedido.lineasConFaltante)
       (
-        cuantas: l.cantidadVigente - l.cantidadRecibida!,
+        cuantas: l.cantidadVigente - (l.cantidadRecibida ?? 0),
         producto: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
       ),
   ];

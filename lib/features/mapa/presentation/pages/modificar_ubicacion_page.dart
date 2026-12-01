@@ -11,12 +11,14 @@ import '../../domain/entities/pendientes_ubicacion.dart';
 import '../../domain/entities/resultado_modificacion_ubicacion.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../../domain/value_objects/coordenadas.dart';
+import '../mapa_base/mapa_base.dart' show AvisoDeCargaMapa;
 import '../providers/alta_ubicacion_notifier.dart'
     show AltaConCandidatas, AltaCreada, AltaFallida, AltaIgnorada;
 import '../providers/alta_ubicacion_providers.dart';
 import '../providers/baja_ubicacion_providers.dart';
 import '../providers/modificar_ubicacion_notifier.dart';
 import '../providers/pantallas_sobre_el_mapa.dart' show RutasCapaDelMapa;
+import '../widgets/aviso_punto_sin_mapa.dart';
 import '../widgets/dialogos_modificar.dart';
 import '../widgets/hoja_baja.dart';
 import '../widgets/hoja_ciudad.dart';
@@ -24,6 +26,7 @@ import '../widgets/hoja_duplicado_alta.dart';
 import '../widgets/hoja_modificar.dart';
 import '../widgets/mapa_modificar.dart';
 import '../widgets/medida_hoja.dart';
+import '../widgets/medir_alto.dart';
 import '../widgets/piezas_alta.dart';
 
 /// Cómo se cerró la edición de una ubicación.
@@ -126,6 +129,10 @@ class _ModificarUbicacionPageState extends ConsumerState<ModificarUbicacionPage>
   var _eligiendoCiudad = false;
   var _confirmandoSalida = false;
   var _abriendoBaja = false;
+
+  /// El mapa no se dibuja («No pudimos mostrar el mapa»): «Guardar cambios» sigue habilitado y la hoja
+  /// dice de dónde sale el punto que se guarda (#801).
+  var _mapaSinDibujar = false;
 
   ModificarUbicacionNotifier get _notificador =>
       ref.read(modificarUbicacionProvider(widget.parametros).notifier);
@@ -399,11 +406,20 @@ class _ModificarUbicacionPageState extends ConsumerState<ModificarUbicacionPage>
                             alTocar: _notificador.marcarPunto,
                             alMoverElPunto: _notificador.entrarAMoverPunto,
                             alVolverAMiUbicacion: () => unawaited(_volverAMiUbicacion()),
+                            alCambiarAviso: (aviso) {
+                              final sinDibujar = aviso == AvisoDeCargaMapa.noSeDibuja;
+                              if (mounted && sinDibujar != _mapaSinDibujar) {
+                                setState(() => _mapaSinDibujar = sinDibujar);
+                              }
+                            },
                           ),
                         ),
                         _Hoja(
                           parametros: widget.parametros,
                           estado: estado,
+                          avisoDelPunto: _mapaSinDibujar && estado.punto != null
+                              ? TextosPuntoSinMapa.deLaEdicion(cambiado: estado.puntoCambiado)
+                              : null,
                           cuerpo: caja.maxHeight,
                           alGuardar: () => unawaited(_guardar()),
                           alElegirCiudad: () => unawaited(_elegirCiudad()),
@@ -451,10 +467,14 @@ class _Hoja extends StatelessWidget {
     required this.alElegirCiudad,
     required this.alDarDeBaja,
     required this.tecladoAbierto,
+    this.avisoDelPunto,
   });
 
   final ParametrosModificar parametros;
   final ModificarUbicacionState estado;
+
+  /// De dónde sale el punto que se guarda, cuando el mapa no se dibuja (#801).
+  final String? avisoDelPunto;
 
   /// El alto del cuerpo de la pantalla (ya sin el teclado).
   final double cuerpo;
@@ -478,6 +498,7 @@ class _Hoja extends StatelessWidget {
               alElegirCiudad: alElegirCiudad,
               alDarDeBaja: alDarDeBaja,
               tecladoAbierto: tecladoAbierto,
+              avisoDelPunto: avisoDelPunto,
             ),
     );
   }
@@ -485,7 +506,7 @@ class _Hoja extends StatelessWidget {
 
 /// El mapa y lo que flota encima: el título, «Mover el punto» o, ya moviendo, cuánto se movió y
 /// «Volver a mi ubicación». «Cerrar» va aparte, encima de la zona y de la hoja (ver `build`).
-class _ZonaMapa extends StatelessWidget {
+class _ZonaMapa extends StatefulWidget {
   const _ZonaMapa({
     required this.parametros,
     required this.estado,
@@ -494,10 +515,14 @@ class _ZonaMapa extends StatelessWidget {
     required this.alTocar,
     required this.alMoverElPunto,
     required this.alVolverAMiUbicacion,
+    required this.alCambiarAviso,
   });
 
   final ParametrosModificar parametros;
   final ModificarUbicacionState estado;
+
+  /// El mapa cambió de aviso de carga (la pantalla se entera de si no se dibuja).
+  final ValueChanged<AvisoDeCargaMapa> alCambiarAviso;
 
   /// Con el teclado abierto el mapa queda muy chico: el botón «Mover el punto» y el título «EDITAR
   /// UBICACIÓN» se ocultan para no tapar el pin ni quedar a medio tapar bajo la hoja. El colportor
@@ -509,7 +534,22 @@ class _ZonaMapa extends StatelessWidget {
   final VoidCallback alVolverAMiUbicacion;
 
   @override
+  State<_ZonaMapa> createState() => _ZonaMapaState();
+}
+
+class _ZonaMapaState extends State<_ZonaMapa> {
+  /// El aviso que el mapa tiene encima (#789): mientras hay uno, los botones que flotan sobre el
+  /// mapa («Mover el punto» y «Volver a mi ubicación») no se dibujan. Sin mapa no sirven para nada y,
+  /// con el texto grande, taparían «Reintentar» (un error sin salida).
+  var _avisoDelMapa = AvisoDeCargaMapa.ninguno;
+
+  /// Lo que miden los rótulos de arriba: el aviso del mapa se acomoda debajo de ellos.
+  var _altoRotulos = 0.0;
+
+  @override
   Widget build(BuildContext context) {
+    final estado = widget.estado;
+    final tecladoAbierto = widget.tecladoAbierto;
     final arriba = MediaQuery.paddingOf(context).top;
     final mover = estado.modo == ModoEdicion.moverPunto;
     final metros = estado.metrosMovidos ?? 0;
@@ -529,25 +569,37 @@ class _ZonaMapa extends StatelessWidget {
               child: IgnorePointer(
                 ignoring: estado.guardando,
                 child: MapaModificar(
-                  colportorId: parametros.colportorId,
+                  colportorId: widget.parametros.colportorId,
                   estado: estado,
-                  alMoverCentro: alMoverCentro,
-                  alTocar: alTocar,
+                  alMoverCentro: widget.alMoverCentro,
+                  alTocar: widget.alTocar,
+                  margenDelAviso: EdgeInsets.only(top: _altoRotulos),
+                  alCambiarAviso: (aviso) {
+                    if (mounted && aviso != _avisoDelMapa) setState(() => _avisoDelMapa = aviso);
+                    widget.alCambiarAviso(aviso);
+                  },
                 ),
               ),
             ),
             LayoutId(
               id: _Parte.rotulos,
-              child: _Rotulos(
-                arriba: arriba,
-                mover: mover,
-                metros: metros,
-                tecladoAbierto: tecladoAbierto,
+              child: MedirAlto(
+                alMedir: (alto) {
+                  if (mounted && alto != _altoRotulos) setState(() => _altoRotulos = alto);
+                },
+                child: _Rotulos(
+                  arriba: arriba,
+                  mover: mover,
+                  metros: metros,
+                  tecladoAbierto: tecladoAbierto,
+                ),
               ),
             ),
           ],
         ),
-        if (mover)
+        if (_avisoDelMapa.hay)
+          const SizedBox.shrink()
+        else if (mover)
           Positioned(
             right: 14,
             bottom: 36,
@@ -555,14 +607,14 @@ class _ZonaMapa extends StatelessWidget {
               tamano: 52,
               icono: Icons.my_location,
               etiqueta: TextosModificar.volverAMiUbicacion,
-              alPresionar: alVolverAMiUbicacion,
+              alPresionar: widget.alVolverAMiUbicacion,
             ),
           )
         else if (!tecladoAbierto)
           Positioned(
             right: 14,
             bottom: 36,
-            child: _BotonMoverPunto(alPresionar: estado.guardando ? null : alMoverElPunto),
+            child: _BotonMoverPunto(alPresionar: estado.guardando ? null : widget.alMoverElPunto),
           ),
       ],
     );

@@ -5,7 +5,7 @@ version: 0.1.0+1
 
 environment:
   sdk: ^3.12.0
-  flutter: ">=3.44.0"
+  flutter: ">=3.47.0"
 
 # Stack según ADR-007. Las dependencias de mapa y GPS se agregan en el sprint que las introduce
 # (S5 mapa) — no antes. Supabase entró en S3 (auth real, #22).
@@ -21,17 +21,15 @@ environment:
 # `core/secure_storage/` (read/write/delete/deleteAll) es la misma en las dos líneas.
 #
 # Nota: `riverpod_lint` **no está en este pubspec**: corre como plugin nativo del analyzer,
-# declarado en `analysis_options.yaml` y envuelto en `tool/riverpod_lint_plugin` (issue #87,
-# opción (a) de #6). Por eso el análisis es `dart analyze --fatal-infos`: `flutter analyze` no
+# declarado en `analysis_options.yaml` (issue #87, opción (a) de #6; sin envoltorio desde Dart
+# 3.13, #792). Por eso el análisis es `dart analyze --fatal-infos`: `flutter analyze` no
 # muestra los diagnósticos de plugins. `custom_lint` salió: su 0.8.1 quedó en analyzer ^8, no
 # convivía con `drift_dev` y desde riverpod_lint 3.1.0 ya no corría ninguna regla.
 #
-# Nota: `drift_dev` queda en 2.34.0 porque `flutter_test` 3.44 fija `test_api` 0.7.11 → `test`
-# 1.31 → analyzer < 13, y drift_dev ≥ 2.34.1 pide analyzer ^13. `drift` va fijo en 2.34.0, su
-# pareja: `drift_dev make-migrations` y `SchemaVerifier` no compilan con drift 2.34.1 a 2.34.4
-# (decisión de Cristian del 23/09 en #70; lo que se pierde es de web, `rowid` de tablas virtuales
-# y `MultiExecutor`, que la app no usa). Al subir Flutter a 3.47 o más (destraba analyzer 13) se
-# vuelve a `^` y se sube `drift_dev`.
+# Nota: `drift` y `drift_dev` estuvieron fijos en 2.34.0 (con Flutter 3.44, `flutter_test` →
+# `test` 1.31 → analyzer < 13 no dejaba subir `drift_dev`, y `make-migrations` y `SchemaVerifier`
+# no compilaban con drift 2.34.1 a 2.34.4: decisión de Cristian del 23/09 en #70). Con Flutter
+# 3.47 (analyzer 13) volvieron a `^` (#792).
 dependencies:
   app_links: ^7.2.1          # deep link propio de verificación de email (#84) — antes transitiva
                               # vía supabase_flutter, ahora también uso directo en AuthRemoteDataSourceSupabase
@@ -47,7 +45,7 @@ dependencies:
   connectivity_plus: ^7.3.1
   crypto: ^3.0.7
   dartz: ^0.10.1            # Either<Failure, T> (convenciones §4.3)
-  drift: 2.34.0             # DB local (ADR-009); cifrada con SQLCipher (ADR-006) — fijo: ver nota arriba
+  drift: ^2.35.4            # DB local (ADR-009); cifrada con SQLCipher (ADR-006) — ver nota arriba
   drift_flutter: ^0.3.1     # driftDatabase(): archivo, isolate de fondo y temp dir de sqlite en Android
   equatable: ^2.1.0
   firebase_core: ^5.1.0       # push remotas (HU-NOT-003, ADR-014): solo FCM, sin Analytics ni Crashlytics
@@ -83,7 +81,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: ^2.15.1
-  drift_dev: ^2.34.0        # codegen de tablas de `core/database` (ver nota arriba)
+  drift_dev: ^2.35.3        # codegen de tablas de `core/database` (ver nota arriba)
   fake_async: ^1.3.3        # tests con el reloj falso (reintentos de la descarga de tiles)
   flutter_lints: ^6.0.0
   flutter_test:
@@ -95,15 +93,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # iOS resuelve sus dependencias nativas con CocoaPods (ios/Podfile), no con Swift Package Manager,
-  # que es el default de Flutter 3.44 (#780). Con SwiftPM el build de iOS no resuelve:
-  # `google_sign_in_ios` 6.3.8 (GoogleSignIn-iOS 9, gtm-session-fetcher 3.x) y `firebase_core` 5.1.0
-  # (firebase-ios-sdk 13.1.1, gtm-session-fetcher 4 o 5) no tienen una versión en común, y la
-  # `google_sign_in_ios` que lo arregla (6.4.0) pide Flutter 3.47. Al subir Flutter se borra este
-  # bloque, ios/Podfile y ios/Podfile.lock (docs/ios-deploy.md § Dependencias nativas). No afecta a
-  # Android ni al código Dart.
-  config:
-    enable-swift-package-manager: false
+  # iOS resuelve sus dependencias nativas con Swift Package Manager, el default de Flutter (#792): no
+  # hay Podfile. No volver a apagarlo (`config: enable-swift-package-manager: false`) sin leer
+  # docs/ios-deploy.md § Dependencias nativas.
 
   # El estilo, los glyphs y los sprites del mapa no se declaran acá: son assets de `colportores_mapa`
   # (lib-mapa), que la app lee como `packages/colportores_mapa/assets/mapa/…` (ver assets/mapa/NOTICE.md).

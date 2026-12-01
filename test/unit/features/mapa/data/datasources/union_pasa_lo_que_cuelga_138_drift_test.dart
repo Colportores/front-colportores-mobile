@@ -341,11 +341,10 @@ void main() {
 
         await unirBAEnA();
 
-        expect(
-          await casaEnElMapa('ub-a'),
-          ('ENTREVISTA_PROGRAMADA', false),
-          reason: 'la entrevista programada (3) le gana a la entrevista sin venta (5)',
-        );
+        expect(await casaEnElMapa('ub-a'), (
+          'ENTREVISTA_PROGRAMADA',
+          false,
+        ), reason: 'la entrevista programada (3) le gana a la entrevista sin venta (5)');
         expect(await casaEnElMapa('ub-b'), ('ENTREVISTA_SIN_VENTA', true), reason: 'baja con B');
         expect(
           [

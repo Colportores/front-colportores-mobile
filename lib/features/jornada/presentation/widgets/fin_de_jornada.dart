@@ -91,6 +91,30 @@ mixin FinDeJornada<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// pantalla suelta lo suyo (avisos de inicio, bloqueos).
   void alCerrarLaJornada() {}
 
+  /// Suelta la hora de fin que se había elegido (ya no vale o la jornada se cerró). La pantalla de
+  /// «Finalizar jornada» (21J) lo suma para soltarla también en «Hoy», de donde vino.
+  void soltarHoraFin() => horaFin = null;
+
+  /// Qué hacer cuando el cierre rechaza la hora de fin elegida. En «Hoy» la hora se elige ahí mismo; la pantalla
+  /// de «Finalizar jornada» (21J), donde no se elige, manda a volver a «Hoy».
+  String get sugerenciaDeOtraHora => 'Elegí otra hora y volvé a intentar.';
+
+  /// Se llama cuando el caso de uso dice que no había jornada en curso (la cerró otro teléfono, o un doble
+  /// toque): «Hoy» se relee y muestra lo guardado; la pantalla de «Finalizar jornada» vuelve a «Hoy».
+  void alYaEstarCerrada() {}
+
+  /// Lo que dice el botón del cierre: vuelve a la pantalla de la que se cerró. La cuenta restringida (#472) no
+  /// es «Hoy» y lo cambia.
+  String get textoVolverDelResumen => 'Volver a Hoy';
+
+  /// El cierre a pantalla completa (vista 21): el botón vuelve a la pantalla de la que se cerró, ya sin
+  /// jornada. La pantalla de «Finalizar jornada» lo reemplaza a sí misma por el cierre.
+  Future<void> mostrarResumen(Jornada cerrada) => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => ResumenJornadaPage(jornada: cerrada, textoVolver: textoVolverDelResumen),
+    ),
+  );
+
   /// Redibuja justo cuando cambia el minuto: así "Ahora · 14:35", la hora elegida y lo que se
   /// guarda (que sale del mismo instante, ver [ahoraMostrado]) nunca quedan un minuto atrás del
   /// reloj del teléfono (revisión de #107).
@@ -185,7 +209,7 @@ mixin FinDeJornada<T extends ConsumerStatefulWidget> on ConsumerState<T> {
           margen: FinalizarJornadaUseCase.margenHaciaAtras,
         );
     if (falloLaHoraVieja) {
-      setState(() => horaFin = null);
+      setState(soltarHoraFin);
       resultado = await notifier.finalizar();
       if (!mounted) return;
     }
@@ -209,18 +233,19 @@ mixin FinDeJornada<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       if (!mounted) return;
       if (corregida == null) {
         // Ya estaba cerrada (otro teléfono) o no había hora válida: la pantalla muestra lo guardado.
-        setState(() => horaFin = null);
+        setState(soltarHoraFin);
         return;
       }
       setState(() {
-        horaFin = null;
+        soltarHoraFin();
         alCerrarLaJornada();
       });
-      unawaited(_mostrarResumen(corregida));
+      unawaited(mostrarResumen(corregida));
       return;
     }
 
     Jornada? cerrada;
+    var yaEstabaCerrada = false;
     setState(() {
       finalizando = false;
       resultado.fold<void>(
@@ -228,10 +253,11 @@ mixin FinDeJornada<T extends ConsumerStatefulWidget> on ConsumerState<T> {
           // La pantalla se relee y muestra lo que hay guardado. La hora de fin elegida era de esa
           // jornada (que cerró otro teléfono): no pasa a la próxima.
           FailureSinJornadaActiva() => () {
-            horaFin = null;
+            yaEstabaCerrada = true;
+            soltarHoraFin();
             return null;
           }(),
-          FailureHoraFueraDeRango(:final mensaje) => '$mensaje Elegí otra hora y volvé a intentar.',
+          FailureHoraFueraDeRango(:final mensaje) => '$mensaje $sugerenciaDeOtraHora',
           // Reloj atrasado: qué pasó y qué hacer (#102).
           FailureValidacion(:final mensaje) => mensaje,
           // No debería llegar acá: se maneja arriba con la navegación a CorregirJornadaPage.
@@ -242,19 +268,14 @@ mixin FinDeJornada<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         },
         (jornadaCerrada) {
           cerrada = jornadaCerrada;
-          horaFin = null;
+          soltarHoraFin();
           alCerrarLaJornada();
         },
       );
     });
-    if (cerrada case final cerrada?) unawaited(_mostrarResumen(cerrada));
+    if (yaEstabaCerrada) alYaEstarCerrada();
+    if (cerrada case final cerrada?) unawaited(mostrarResumen(cerrada));
   }
-
-  /// El cierre a pantalla completa (vista 21): "Volver al inicio" vuelve a la pantalla de la que se
-  /// cerró, ya sin jornada.
-  Future<void> _mostrarResumen(Jornada cerrada) => Navigator.of(
-    context,
-  ).push<void>(MaterialPageRoute(builder: (_) => ResumenJornadaPage(jornada: cerrada)));
 
   Future<void> elegirHoraFin(DateTime ahora, int maximo) async {
     final actual = horaFin;
