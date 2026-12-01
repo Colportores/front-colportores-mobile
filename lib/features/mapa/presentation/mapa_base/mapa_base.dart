@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:colportores_mapa/colportores_mapa.dart';
 import 'package:equatable/equatable.dart';
@@ -13,6 +14,7 @@ import '../../domain/services/proyeccion_mercator.dart';
 import '../../domain/value_objects/area_mapa.dart';
 import '../../domain/value_objects/camara_mapa.dart';
 import '../../domain/value_objects/coordenadas.dart';
+import '../../domain/value_objects/limites_camara.dart';
 import '../providers/mapa_base_providers.dart';
 import '../widgets/aviso_mapa.dart';
 import 'modelo_mapa_base.dart';
@@ -57,6 +59,7 @@ class MapaBase extends ConsumerStatefulWidget {
     this.ajuste,
     this.zoomMinimo = 3,
     this.zoomMaximo = TokensMapa.zoomMaximo,
+    this.limites,
     this.interaccion = const InteraccionMapa(),
     this.zoomSobreCentro = false,
     this.fondo = ColoresMapa.fondo,
@@ -81,6 +84,12 @@ class MapaBase extends ConsumerStatefulWidget {
   final AjusteMapa? ajuste;
   final double zoomMinimo;
   final double zoomMaximo;
+
+  /// Hasta dónde llega la cámara: el rectángulo del paquete de mapa y el zoom más lejano (el que
+  /// sea más cercano entre este y [zoomMinimo]). Con `null` no hay límites (sin paquete o sin su
+  /// rectángulo el mapa no se bloquea). La cámara inicial y toda cámara que se pida por
+  /// [ControladorMapaBase.moverCamara] se ajustan a ellos.
+  final LimitesCamara? limites;
   final InteraccionMapa interaccion;
 
   /// El zoom con los dedos se hace sobre el centro del mapa: el pellizco y el doble toque (con su
@@ -247,6 +256,14 @@ class _MapaBaseState extends ConsumerState<MapaBase>
     if (ajuste != null && ajuste != anterior.ajuste && _tamano.longestSide > 0) {
       unawaited(moverCamara(_resolverInicial()));
     }
+    // Los límites llegan cuando se lee el paquete (puede ser después de abrir el mapa): si la
+    // cámara quedó afuera, vuelve adentro.
+    final limites = widget.limites;
+    if (limites != null && limites != anterior.limites && _tamano.longestSide > 0) {
+      final actual = camara;
+      final ajustada = limites.ajustar(actual, alCentro: true);
+      if (ajustada != actual) unawaited(moverCamara(ajustada));
+    }
   }
 
   @override
@@ -262,9 +279,11 @@ class _MapaBaseState extends ConsumerState<MapaBase>
   bool get _zoomSobreCentro => widget.zoomSobreCentro && widget.interaccion.zoom;
 
   CamaraMapa _resolverInicial() {
-    final camara = widget.camaraInicial;
-    if (camara != null) return camara;
-    final ajuste = widget.ajuste!;
+    final camara = widget.camaraInicial ?? _camaraDelAjuste(widget.ajuste!);
+    return widget.limites?.ajustar(camara, alCentro: true) ?? camara;
+  }
+
+  CamaraMapa _camaraDelAjuste(AjusteMapa ajuste) {
     return ProyeccionMercator.camaraQueAjusta(
       ajuste.puntos,
       ancho: _tamano.width,
@@ -281,6 +300,9 @@ class _MapaBaseState extends ConsumerState<MapaBase>
 
   @override
   Future<void> moverCamara(CamaraMapa camara) async {
+    // Lo que se pide afuera de los límites se lleva al borde: la cámara nativa haría lo mismo, y
+    // acá se sabe dónde quedó.
+    camara = widget.limites?.ajustar(camara) ?? camara;
     _camara = camara;
     _ecos.add(camara);
     if (_ecos.length > _ecosRecordados) _ecos.removeAt(0);
@@ -616,8 +638,9 @@ class _MapaBaseState extends ConsumerState<MapaBase>
         final config = ConfigVistaMapa(
           fuente: widget.fuente,
           camaraInicial: inicial,
-          zoomMinimo: widget.zoomMinimo,
+          zoomMinimo: math.max(widget.zoomMinimo, widget.limites?.zoomMinimo ?? 0),
           zoomMaximo: widget.zoomMaximo,
+          limites: widget.limites,
           interaccion: widget.interaccion,
           dobleToqueZoom: widget.interaccion.zoom,
           fondo: widget.fondo,

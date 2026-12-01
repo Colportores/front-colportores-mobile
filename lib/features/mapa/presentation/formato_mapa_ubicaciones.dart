@@ -31,6 +31,16 @@ abstract final class TextosMapaUbicaciones {
   static const seguimientoCortado =
       'Dejamos de seguir tu ubicación: el GPS se apagó o dejó de responder. '
       'Activalo y tocá el botón para volver a seguirte.';
+
+  /// El aviso de «Mi ubicación» cuando la colportora está fuera del mapa descargado (propuesta:
+  /// pendiente «mapa §2: texto/aviso»): dice qué pasa y qué hacer; el mapa se queda donde estaba.
+  static String fueraDelMapaDescargado(String? ciudad) {
+    final nombre = ciudad?.trim();
+    final de = nombre == null || nombre.isEmpty ? '' : ' de $nombre';
+    return 'Estás fuera del mapa descargado$de. El mapa solo cubre esa zona: '
+        'cuando vuelvas, tocá «Mi ubicación» y te mostramos dónde estás.';
+  }
+
   static const cerrarVistaPrevia = 'Cerrar vista previa';
   static const leyendaSinVisita = 'Sin visita';
   static const leyendaAgrupadas = 'Agrupadas';
