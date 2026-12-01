@@ -6665,6 +6665,57 @@
       "references": [],
       "type": "table",
       "data": {
+        "name": "preferencia_de_avisos_pendiente",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "clave",
+            "getter_name": "clave",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "valor",
+            "getter_name": "valor",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "updated_at",
+            "getter_name": "updatedAt",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const FechaUtcConverter()",
+              "dart_type_name": "DateTime"
+            }
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "explicit_pk": [
+          "clave"
+        ]
+      }
+    },
+    {
+      "id": 50,
+      "references": [],
+      "type": "table",
+      "data": {
         "name": "campania_companiero",
         "was_declared_in_moor": false,
         "columns": [
@@ -6800,7 +6851,7 @@
       }
     },
     {
-      "id": 50,
+      "id": 51,
       "references": [],
       "type": "table",
       "data": {
@@ -6943,245 +6994,7 @@
       }
     },
     {
-      "id": 51,
-      "references": [],
-      "type": "table",
-      "data": {
-        "name": "campania_coordinador",
-        "was_declared_in_moor": false,
-        "columns": [
-          {
-            "name": "id",
-            "getter_name": "id",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "campania_id",
-            "getter_name": "campaniaId",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "usuario_id",
-            "getter_name": "usuarioId",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "nombre",
-            "getter_name": "nombre",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "apellido",
-            "getter_name": "apellido",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "created_at",
-            "getter_name": "createdAt",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [],
-            "type_converter": {
-              "dart_expr": "const FechaUtcConverter()",
-              "dart_type_name": "DateTime"
-            }
-          },
-          {
-            "name": "updated_at",
-            "getter_name": "updatedAt",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [],
-            "type_converter": {
-              "dart_expr": "const FechaUtcConverter()",
-              "dart_type_name": "DateTime"
-            }
-          },
-          {
-            "name": "created_by",
-            "getter_name": "createdBy",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "deleted_at",
-            "getter_name": "deletedAt",
-            "moor_type": "int",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [],
-            "type_converter": {
-              "dart_expr": "const FechaUtcConverter()",
-              "dart_type_name": "DateTime"
-            }
-          },
-          {
-            "name": "sync_version",
-            "getter_name": "syncVersion",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": "const CustomExpression('0')",
-            "default_client_dart": null,
-            "dsl_features": []
-          }
-        ],
-        "is_virtual": false,
-        "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
-          "id"
-        ]
-      }
-    },
-    {
       "id": 52,
-      "references": [],
-      "type": "table",
-      "data": {
-        "name": "jornada_acompaniante",
-        "was_declared_in_moor": false,
-        "columns": [
-          {
-            "name": "id",
-            "getter_name": "id",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "jornada_id",
-            "getter_name": "jornadaId",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "acompaniante_id",
-            "getter_name": "acompanianteId",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "created_at",
-            "getter_name": "createdAt",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [],
-            "type_converter": {
-              "dart_expr": "const FechaUtcConverter()",
-              "dart_type_name": "DateTime"
-            }
-          },
-          {
-            "name": "updated_at",
-            "getter_name": "updatedAt",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [],
-            "type_converter": {
-              "dart_expr": "const FechaUtcConverter()",
-              "dart_type_name": "DateTime"
-            }
-          },
-          {
-            "name": "created_by",
-            "getter_name": "createdBy",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "deleted_at",
-            "getter_name": "deletedAt",
-            "moor_type": "int",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [],
-            "type_converter": {
-              "dart_expr": "const FechaUtcConverter()",
-              "dart_type_name": "DateTime"
-            }
-          },
-          {
-            "name": "sync_version",
-            "getter_name": "syncVersion",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": "const CustomExpression('0')",
-            "default_client_dart": null,
-            "dsl_features": []
-          }
-        ],
-        "is_virtual": false,
-        "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
-          "id"
-        ]
-      }
-    },
-    {
-      "id": 53,
       "references": [
         0
       ],
@@ -7204,7 +7017,7 @@
       }
     },
     {
-      "id": 54,
+      "id": 53,
       "references": [
         1
       ],
@@ -7227,7 +7040,7 @@
       }
     },
     {
-      "id": 55,
+      "id": 54,
       "references": [
         2
       ],
@@ -7246,7 +7059,7 @@
       }
     },
     {
-      "id": 56,
+      "id": 55,
       "references": [
         4
       ],
@@ -7265,7 +7078,7 @@
       }
     },
     {
-      "id": 57,
+      "id": 56,
       "references": [
         5
       ],
@@ -7284,7 +7097,7 @@
       }
     },
     {
-      "id": 58,
+      "id": 57,
       "references": [
         6
       ],
@@ -7307,7 +7120,7 @@
       }
     },
     {
-      "id": 59,
+      "id": 58,
       "references": [
         8
       ],
@@ -7330,7 +7143,7 @@
       }
     },
     {
-      "id": 60,
+      "id": 59,
       "references": [
         9
       ],
@@ -7357,7 +7170,7 @@
       }
     },
     {
-      "id": 61,
+      "id": 60,
       "references": [
         9
       ],
@@ -7380,7 +7193,7 @@
       }
     },
     {
-      "id": 62,
+      "id": 61,
       "references": [
         9
       ],
@@ -7403,7 +7216,7 @@
       }
     },
     {
-      "id": 63,
+      "id": 62,
       "references": [
         13
       ],
@@ -7422,7 +7235,7 @@
       }
     },
     {
-      "id": 64,
+      "id": 63,
       "references": [
         13
       ],
@@ -7441,7 +7254,7 @@
       }
     },
     {
-      "id": 65,
+      "id": 64,
       "references": [
         14
       ],
@@ -7464,7 +7277,7 @@
       }
     },
     {
-      "id": 66,
+      "id": 65,
       "references": [
         15
       ],
@@ -7487,7 +7300,7 @@
       }
     },
     {
-      "id": 67,
+      "id": 66,
       "references": [
         15
       ],
@@ -7506,7 +7319,7 @@
       }
     },
     {
-      "id": 68,
+      "id": 67,
       "references": [
         15
       ],
@@ -7525,7 +7338,7 @@
       }
     },
     {
-      "id": 69,
+      "id": 68,
       "references": [
         15
       ],
@@ -7544,7 +7357,7 @@
       }
     },
     {
-      "id": 70,
+      "id": 69,
       "references": [
         16
       ],
@@ -7567,7 +7380,7 @@
       }
     },
     {
-      "id": 71,
+      "id": 70,
       "references": [
         16
       ],
@@ -7586,7 +7399,7 @@
       }
     },
     {
-      "id": 72,
+      "id": 71,
       "references": [
         16
       ],
@@ -7605,7 +7418,7 @@
       }
     },
     {
-      "id": 73,
+      "id": 72,
       "references": [
         17
       ],
@@ -7624,7 +7437,7 @@
       }
     },
     {
-      "id": 74,
+      "id": 73,
       "references": [
         19
       ],
@@ -7643,7 +7456,7 @@
       }
     },
     {
-      "id": 75,
+      "id": 74,
       "references": [
         22
       ],
@@ -7662,7 +7475,7 @@
       }
     },
     {
-      "id": 76,
+      "id": 75,
       "references": [
         23
       ],
@@ -7681,7 +7494,7 @@
       }
     },
     {
-      "id": 77,
+      "id": 76,
       "references": [
         23
       ],
@@ -7700,7 +7513,7 @@
       }
     },
     {
-      "id": 78,
+      "id": 77,
       "references": [
         23
       ],
@@ -7719,7 +7532,7 @@
       }
     },
     {
-      "id": 79,
+      "id": 78,
       "references": [
         24
       ],
@@ -7738,7 +7551,7 @@
       }
     },
     {
-      "id": 80,
+      "id": 79,
       "references": [
         24
       ],
@@ -7757,7 +7570,7 @@
       }
     },
     {
-      "id": 81,
+      "id": 80,
       "references": [
         26
       ],
@@ -7776,7 +7589,7 @@
       }
     },
     {
-      "id": 82,
+      "id": 81,
       "references": [
         27
       ],
@@ -7795,7 +7608,7 @@
       }
     },
     {
-      "id": 83,
+      "id": 82,
       "references": [
         27
       ],
@@ -7814,7 +7627,7 @@
       }
     },
     {
-      "id": 84,
+      "id": 83,
       "references": [
         28
       ],
@@ -7833,7 +7646,7 @@
       }
     },
     {
-      "id": 85,
+      "id": 84,
       "references": [
         32
       ],
@@ -7852,7 +7665,7 @@
       }
     },
     {
-      "id": 86,
+      "id": 85,
       "references": [
         33
       ],
@@ -7875,7 +7688,7 @@
       }
     },
     {
-      "id": 87,
+      "id": 86,
       "references": [
         33
       ],
@@ -7894,7 +7707,7 @@
       }
     },
     {
-      "id": 88,
+      "id": 87,
       "references": [
         34
       ],
@@ -7913,7 +7726,7 @@
       }
     },
     {
-      "id": 89,
+      "id": 88,
       "references": [
         35
       ],
@@ -7932,7 +7745,7 @@
       }
     },
     {
-      "id": 90,
+      "id": 89,
       "references": [
         36
       ],
@@ -7951,7 +7764,7 @@
       }
     },
     {
-      "id": 91,
+      "id": 90,
       "references": [
         37
       ],
@@ -7970,7 +7783,7 @@
       }
     },
     {
-      "id": 92,
+      "id": 91,
       "references": [
         38
       ],
@@ -7989,7 +7802,7 @@
       }
     },
     {
-      "id": 93,
+      "id": 92,
       "references": [
         41
       ],
@@ -8008,7 +7821,7 @@
       }
     },
     {
-      "id": 94,
+      "id": 93,
       "references": [
         42
       ],
@@ -8031,7 +7844,7 @@
       }
     },
     {
-      "id": 95,
+      "id": 94,
       "references": [
         43
       ],
@@ -8050,7 +7863,7 @@
       }
     },
     {
-      "id": 96,
+      "id": 95,
       "references": [
         44
       ],
@@ -8069,13 +7882,13 @@
       }
     },
     {
-      "id": 97,
+      "id": 96,
       "references": [
-        49
+        50
       ],
       "type": "index",
       "data": {
-        "on": 49,
+        "on": 50,
         "name": "campania_companiero_campania_idx",
         "sql": null,
         "unique": false,
@@ -8088,13 +7901,13 @@
       }
     },
     {
-      "id": 98,
+      "id": 97,
       "references": [
-        50
+        51
       ],
       "type": "index",
       "data": {
-        "on": 50,
+        "on": 51,
         "name": "alquiler_decision_usuario_campania_idx",
         "sql": null,
         "unique": false,
@@ -8105,44 +7918,6 @@
           },
           {
             "column": "campania_id",
-            "order_by": null
-          }
-        ]
-      }
-    },
-    {
-      "id": 99,
-      "references": [
-        51
-      ],
-      "type": "index",
-      "data": {
-        "on": 51,
-        "name": "campania_coordinador_campania_idx",
-        "sql": null,
-        "unique": false,
-        "columns": [
-          {
-            "column": "campania_id",
-            "order_by": null
-          }
-        ]
-      }
-    },
-    {
-      "id": 100,
-      "references": [
-        52
-      ],
-      "type": "index",
-      "data": {
-        "on": 52,
-        "name": "jornada_acompaniante_jornada_idx",
-        "sql": null,
-        "unique": false,
-        "columns": [
-          {
-            "column": "jornada_id",
             "order_by": null
           }
         ]
@@ -8592,6 +8367,15 @@
       ]
     },
     {
+      "name": "preferencia_de_avisos_pendiente",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"preferencia_de_avisos_pendiente\" (\"clave\" TEXT NOT NULL, \"valor\" TEXT NOT NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"clave\"));"
+        }
+      ]
+    },
+    {
       "name": "campania_companiero",
       "sql": [
         {
@@ -8606,24 +8390,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"alquiler_decision\" (\"id\" TEXT NOT NULL, \"usuario_id\" TEXT NOT NULL, \"campania_id\" TEXT NOT NULL, \"decision\" TEXT NOT NULL, \"monto\" INTEGER NOT NULL, \"decidido_en\" INTEGER NOT NULL, \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL, \"created_by\" TEXT NULL, \"deleted_at\" INTEGER NULL, \"sync_version\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"id\"));"
-        }
-      ]
-    },
-    {
-      "name": "campania_coordinador",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"campania_coordinador\" (\"id\" TEXT NOT NULL, \"campania_id\" TEXT NOT NULL, \"usuario_id\" TEXT NOT NULL, \"nombre\" TEXT NOT NULL, \"apellido\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL, \"created_by\" TEXT NULL, \"deleted_at\" INTEGER NULL, \"sync_version\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"id\"));"
-        }
-      ]
-    },
-    {
-      "name": "jornada_acompaniante",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"jornada_acompaniante\" (\"id\" TEXT NOT NULL, \"jornada_id\" TEXT NOT NULL, \"acompaniante_id\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL, \"created_by\" TEXT NULL, \"deleted_at\" INTEGER NULL, \"sync_version\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"id\"));"
         }
       ]
     },
@@ -9038,24 +8804,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX alquiler_decision_usuario_campania_idx ON alquiler_decision (usuario_id, campania_id)"
-        }
-      ]
-    },
-    {
-      "name": "campania_coordinador_campania_idx",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE INDEX campania_coordinador_campania_idx ON campania_coordinador (campania_id)"
-        }
-      ]
-    },
-    {
-      "name": "jornada_acompaniante_jornada_idx",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE INDEX jornada_acompaniante_jornada_idx ON jornada_acompaniante (jornada_id)"
         }
       ]
     }

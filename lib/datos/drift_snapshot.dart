@@ -35,7 +35,8 @@ import '../core/database/app_database.dart';
 /// entra si se escribió desde ese instante. Las bajas son lógicas (`deleted_at`), así que una baja
 /// también mueve `updated_at` y viaja. Las tablas sin fecha de escritura (la cola, los pares
 /// decididos, el historial de avisos) van enteras con `modo: replace`: son chicas y se compactan
-/// o se borran, así que el restore las reemplaza en vez de sumarles.
+/// o se borran, así que el restore las reemplaza en vez de sumarles. Lo mismo las que se vacían al
+/// aplicarse aunque tengan fecha (`_siempreEnteras`).
 ///
 /// **Restore** (HU-SYNC-006, #186). [restore] aplica una cadena (la base y sus incrementales, en
 /// orden) y [restoreChains] fusiona varias, las de cada teléfono que la persona tuvo (decisión de
@@ -62,6 +63,12 @@ final class DriftSnapshot implements SnapshotPort {
 
   /// La columna de la fecha de escritura de cada tabla; sin entrada, no tiene.
   static const _columnaDeFecha = {'audit_log': 'creado_en'};
+
+  /// Tablas que, aunque tengan `updated_at`, van **enteras** con `modo: replace` en cada copia, también en las
+  /// incrementales: sus filas se borran al aplicarse y el modo `upsert` no tiene bajas, así que una copia vieja
+  /// las resucitaría al restaurar la cadena (`preferencia_de_avisos_pendiente`: un cambio de avisos que ya subió
+  /// volvería a pisar al servidor; #783, decisión del 30/11).
+  static const _siempreEnteras = {'preferencia_de_avisos_pendiente'};
 
   @override
   Future<List<int>> export({DateTime? since}) async {
@@ -96,8 +103,9 @@ final class DriftSnapshot implements SnapshotPort {
     DateTime? since,
   ) async {
     final columnas = {for (final c in tabla.$columns) c.name};
-    final fecha =
-        _columnaDeFecha[nombre] ?? (columnas.contains('updated_at') ? 'updated_at' : null);
+    final fecha = _siempreEnteras.contains(nombre)
+        ? null
+        : _columnaDeFecha[nombre] ?? (columnas.contains('updated_at') ? 'updated_at' : null);
 
     final filtrar = since != null && fecha != null;
     final filas = await _db
@@ -250,8 +258,9 @@ final class DriftSnapshot implements SnapshotPort {
     final lista = presentes.map((c) => '"$c"').join(', ');
     final marcas = List.filled(presentes.length, '?').join(', ');
     final claves = [for (final c in tabla.$primaryKey) c.name];
-    final fecha =
-        _columnaDeFecha[nombre] ?? (columnas.contains('updated_at') ? 'updated_at' : null);
+    final fecha = _siempreEnteras.contains(nombre)
+        ? null
+        : _columnaDeFecha[nombre] ?? (columnas.contains('updated_at') ? 'updated_at' : null);
 
     final sinFecha = fecha == null || !presentes.contains(fecha);
     if (!soloSiEsIgualOMasNueva || claves.isEmpty || sinFecha) {

@@ -30,6 +30,8 @@ Future<void> sembrarUbicacion(
   String tipo = 'CASA',
   double lat = -34.9,
   double lon = -56.16,
+  String? calle,
+  String? numero,
   String ciudadId = 'ciu-1',
   DateTime? borrada,
 }) => db
@@ -38,6 +40,8 @@ Future<void> sembrarUbicacion(
       UbicacionesCompanion.insert(
         id: id,
         tipo: tipo,
+        calle: Value(calle),
+        numero: Value(numero),
         lat: lat,
         lon: lon,
         ciudadId: ciudadId,
@@ -71,6 +75,7 @@ Future<void> sembrarVinculo(
   String id = 'ep-1',
   String espacioId = 'esp-1',
   String personaId = 'per-1',
+  String? ubicacionCobranzaAltId,
   DateTime? borrado,
 }) => db
     .into(db.espacioPersonas)
@@ -79,6 +84,7 @@ Future<void> sembrarVinculo(
         id: id,
         espacioId: espacioId,
         personaId: personaId,
+        ubicacionCobranzaAltId: Value(ubicacionCobranzaAltId),
         createdAt: t0,
         updatedAt: t0,
         deletedAt: Value(borrado),
@@ -107,6 +113,16 @@ Future<void> sembrarCasa(AppDatabase db) async {
   await sembrarVinculo(db);
 }
 
+/// Fija [ubicacionId] como la ubicación alternativa de cobranza del vínculo [vinculoId] (HU-UBI-013): la
+/// agenda de una cobranza con esa alternativa solo se acepta si es la vigente de la persona (HU-VIS-006).
+Future<void> ponerAlternativaDelVinculo(
+  AppDatabase db,
+  String? ubicacionId, {
+  String vinculoId = 'ep-1',
+}) => (db.update(db.espacioPersonas)..where((v) => v.id.equals(vinculoId))).write(
+  EspacioPersonasCompanion(ubicacionCobranzaAltId: Value(ubicacionId)),
+);
+
 /// Un edificio con dos deptos y una persona en cada uno: `ub-1` → `esp-1`/`esp-2` → `ep-1`/`ep-2`.
 Future<void> sembrarEdificio(AppDatabase db) async {
   await sembrarUbicacion(db, tipo: 'EDIFICIO');
@@ -127,6 +143,7 @@ Agenda agendaDe(
   String? visitaId,
   bool esEstricta = false,
   String? slot,
+  String? ubicacionAlt,
   String? ventaId,
   String? entregaId,
   DateTime? fecha,
@@ -138,6 +155,7 @@ Agenda agendaDe(
   fechaProgramada: fecha ?? DateTime.utc(2026, 10, 25, 14),
   slotCodigo: slot,
   esEstricta: esEstricta,
+  ubicacionAltId: ubicacionAlt,
   estado: estado,
   colportorId: 'col-1',
   visitaId: visitaId,

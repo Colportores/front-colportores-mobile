@@ -133,6 +133,14 @@ final agendarEnUnDiaDesdeLaAgendaProvider = Provider<FutureOr<Object?> Function(
   (ref) => null,
 );
 
+/// A dónde lleva «Cambiar» de la tarjeta de la cobranza agendada en la hoja de la casa (vista 22C·02,
+/// HU-VIS-006): «Agendar cobranza», que reprograma la misma cita y dice dónde se va a cobrar. Recibe el
+/// `id` de la agenda y devuelve `true` si se guardó (la hoja se cierra y el mapa queda libre, 22C·03).
+/// **Sin destino** (`null`) «Cambiar» abre el detalle de la cita ([abrirDetalleDeAgendaProvider]).
+final cambiarCobranzaDeLaCasaProvider = Provider<FutureOr<Object?> Function(String agendaId)?>(
+  (ref) => null,
+);
+
 /// A dónde lleva tocar una agenda (vista 23C·01, #409): su detalle. Recibe el `id` de la agenda.
 /// **Sin destino** (`null`) las filas no se tocan y no llevan la flecha «›».
 final abrirDetalleDeAgendaProvider = Provider<FutureOr<Object?> Function(String agendaId)?>(

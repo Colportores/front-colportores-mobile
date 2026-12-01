@@ -166,7 +166,14 @@ class _DetalleDeTicketPageState extends ConsumerState<DetalleDeTicketPage> {
   Widget _aviso(ItemDelHistorial item) {
     final sinTicket = item.ticketId == null;
     final (texto, tipo) = switch (item.estado) {
-      EstadoDelItem.rechazado => (TextosTickets.rechazado(item.motivoRechazo), TipoDeAviso.error),
+      EstadoDelItem.rechazado => (
+        TextosTickets.rechazado(
+          item.motivoRechazo,
+          sinCobro: item.lugar == LugarDelTicket.cobroConTarjeta && item.cobroId == null,
+          cobroAnulado: item.cobroAnulado,
+        ),
+        TipoDeAviso.error,
+      ),
       EstadoDelItem.validado => (TextosTickets.validado(item), TipoDeAviso.ok),
       EstadoDelItem.porValidar => (
         sinTicket ? TextosTickets.porValidarSinTicket : TextosTickets.porValidarConTicket,

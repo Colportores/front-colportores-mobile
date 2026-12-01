@@ -15,6 +15,8 @@ class CambiosDeAgenda extends Equatable {
     this.slotCodigo,
     this.nota,
     required this.idNota,
+    this.cambiaLaAlternativa = false,
+    this.ubicacionAltId,
   });
 
   final String agendaId;
@@ -34,9 +36,27 @@ class CambiosDeAgenda extends Equatable {
   /// cada intento: un doble toque o un reintento no crean dos notas.
   final String idNota;
 
+  /// HU-VIS-006: la persona tocó dónde se cobra (la tarjeta «DÓNDE» de 23C·02). Con `false` la agenda
+  /// conserva su `ubicacion_alt_id`, así que reprogramar una cobranza ya agendada en la alternativa no
+  /// la pierde (y no vuelve a exigir que la alternativa siga vigente).
+  final bool cambiaLaAlternativa;
+
+  /// La alternativa donde se cobra, cuando [cambiaLaAlternativa]; `null` = cobrar donde está el espacio.
+  /// Una agenda que deja de ser cobranza pierde la alternativa sola (solo aplica a `COBRANZA`).
+  final String? ubicacionAltId;
+
   @override
   bool? get stringify => false;
 
   @override
-  List<Object?> get props => [agendaId, tipo, fechaProgramada, slotCodigo, nota, idNota];
+  List<Object?> get props => [
+    agendaId,
+    tipo,
+    fechaProgramada,
+    slotCodigo,
+    nota,
+    idNota,
+    cambiaLaAlternativa,
+    ubicacionAltId,
+  ];
 }

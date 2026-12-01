@@ -26126,6 +26126,248 @@ class PreferenciaDeAvisosCompanion
   }
 }
 
+class PreferenciaDeAvisosPendiente extends Table
+    with
+        TableInfo<
+          PreferenciaDeAvisosPendiente,
+          PreferenciaDeAvisosPendienteData
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PreferenciaDeAvisosPendiente(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> clave = GeneratedColumn<String>(
+    'clave',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> valor = GeneratedColumn<String>(
+    'valor',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [clave, valor, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'preferencia_de_avisos_pendiente';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {clave};
+  @override
+  PreferenciaDeAvisosPendienteData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PreferenciaDeAvisosPendienteData(
+      clave: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}clave'],
+      )!,
+      valor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}valor'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  PreferenciaDeAvisosPendiente createAlias(String alias) {
+    return PreferenciaDeAvisosPendiente(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const ['PRIMARY KEY(clave)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class PreferenciaDeAvisosPendienteData extends DataClass
+    implements Insertable<PreferenciaDeAvisosPendienteData> {
+  final String clave;
+  final String valor;
+  final int updatedAt;
+  const PreferenciaDeAvisosPendienteData({
+    required this.clave,
+    required this.valor,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['clave'] = Variable<String>(clave);
+    map['valor'] = Variable<String>(valor);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  PreferenciaDeAvisosPendienteCompanion toCompanion(bool nullToAbsent) {
+    return PreferenciaDeAvisosPendienteCompanion(
+      clave: Value(clave),
+      valor: Value(valor),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PreferenciaDeAvisosPendienteData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PreferenciaDeAvisosPendienteData(
+      clave: serializer.fromJson<String>(json['clave']),
+      valor: serializer.fromJson<String>(json['valor']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'clave': serializer.toJson<String>(clave),
+      'valor': serializer.toJson<String>(valor),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  PreferenciaDeAvisosPendienteData copyWith({
+    String? clave,
+    String? valor,
+    int? updatedAt,
+  }) => PreferenciaDeAvisosPendienteData(
+    clave: clave ?? this.clave,
+    valor: valor ?? this.valor,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PreferenciaDeAvisosPendienteData copyWithCompanion(
+    PreferenciaDeAvisosPendienteCompanion data,
+  ) {
+    return PreferenciaDeAvisosPendienteData(
+      clave: data.clave.present ? data.clave.value : this.clave,
+      valor: data.valor.present ? data.valor.value : this.valor,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PreferenciaDeAvisosPendienteData(')
+          ..write('clave: $clave, ')
+          ..write('valor: $valor, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(clave, valor, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PreferenciaDeAvisosPendienteData &&
+          other.clave == this.clave &&
+          other.valor == this.valor &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PreferenciaDeAvisosPendienteCompanion
+    extends UpdateCompanion<PreferenciaDeAvisosPendienteData> {
+  final Value<String> clave;
+  final Value<String> valor;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const PreferenciaDeAvisosPendienteCompanion({
+    this.clave = const Value.absent(),
+    this.valor = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PreferenciaDeAvisosPendienteCompanion.insert({
+    required String clave,
+    required String valor,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : clave = Value(clave),
+       valor = Value(valor),
+       updatedAt = Value(updatedAt);
+  static Insertable<PreferenciaDeAvisosPendienteData> custom({
+    Expression<String>? clave,
+    Expression<String>? valor,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (clave != null) 'clave': clave,
+      if (valor != null) 'valor': valor,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PreferenciaDeAvisosPendienteCompanion copyWith({
+    Value<String>? clave,
+    Value<String>? valor,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PreferenciaDeAvisosPendienteCompanion(
+      clave: clave ?? this.clave,
+      valor: valor ?? this.valor,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (clave.present) {
+      map['clave'] = Variable<String>(clave.value);
+    }
+    if (valor.present) {
+      map['valor'] = Variable<String>(valor.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PreferenciaDeAvisosPendienteCompanion(')
+          ..write('clave: $clave, ')
+          ..write('valor: $valor, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class CampaniaCompaniero extends Table
     with TableInfo<CampaniaCompaniero, CampaniaCompanieroData> {
   @override
@@ -27224,958 +27466,6 @@ class AlquilerDecisionCompanion extends UpdateCompanion<AlquilerDecisionData> {
   }
 }
 
-class CampaniaCoordinador extends Table
-    with TableInfo<CampaniaCoordinador, CampaniaCoordinadorData> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  CampaniaCoordinador(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> campaniaId = GeneratedColumn<String>(
-    'campania_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> usuarioId = GeneratedColumn<String>(
-    'usuario_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> nombre = GeneratedColumn<String>(
-    'nombre',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> apellido = GeneratedColumn<String>(
-    'apellido',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
-    'created_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
-    'updated_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
-    'created_by',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
-    'deleted_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<int> syncVersion = GeneratedColumn<int>(
-    'sync_version',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT 0',
-    defaultValue: const CustomExpression('0'),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    campaniaId,
-    usuarioId,
-    nombre,
-    apellido,
-    createdAt,
-    updatedAt,
-    createdBy,
-    deletedAt,
-    syncVersion,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'campania_coordinador';
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  CampaniaCoordinadorData map(
-    Map<String, dynamic> data, {
-    String? tablePrefix,
-  }) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return CampaniaCoordinadorData(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      campaniaId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}campania_id'],
-      )!,
-      usuarioId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}usuario_id'],
-      )!,
-      nombre: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}nombre'],
-      )!,
-      apellido: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}apellido'],
-      )!,
-      createdAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}created_at'],
-      )!,
-      updatedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}updated_at'],
-      )!,
-      createdBy: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}created_by'],
-      ),
-      deletedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}deleted_at'],
-      ),
-      syncVersion: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}sync_version'],
-      )!,
-    );
-  }
-
-  @override
-  CampaniaCoordinador createAlias(String alias) {
-    return CampaniaCoordinador(attachedDatabase, alias);
-  }
-
-  @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
-  @override
-  bool get dontWriteConstraints => true;
-}
-
-class CampaniaCoordinadorData extends DataClass
-    implements Insertable<CampaniaCoordinadorData> {
-  final String id;
-  final String campaniaId;
-  final String usuarioId;
-  final String nombre;
-  final String apellido;
-  final int createdAt;
-  final int updatedAt;
-  final String? createdBy;
-  final int? deletedAt;
-  final int syncVersion;
-  const CampaniaCoordinadorData({
-    required this.id,
-    required this.campaniaId,
-    required this.usuarioId,
-    required this.nombre,
-    required this.apellido,
-    required this.createdAt,
-    required this.updatedAt,
-    this.createdBy,
-    this.deletedAt,
-    required this.syncVersion,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    map['campania_id'] = Variable<String>(campaniaId);
-    map['usuario_id'] = Variable<String>(usuarioId);
-    map['nombre'] = Variable<String>(nombre);
-    map['apellido'] = Variable<String>(apellido);
-    map['created_at'] = Variable<int>(createdAt);
-    map['updated_at'] = Variable<int>(updatedAt);
-    if (!nullToAbsent || createdBy != null) {
-      map['created_by'] = Variable<String>(createdBy);
-    }
-    if (!nullToAbsent || deletedAt != null) {
-      map['deleted_at'] = Variable<int>(deletedAt);
-    }
-    map['sync_version'] = Variable<int>(syncVersion);
-    return map;
-  }
-
-  CampaniaCoordinadorCompanion toCompanion(bool nullToAbsent) {
-    return CampaniaCoordinadorCompanion(
-      id: Value(id),
-      campaniaId: Value(campaniaId),
-      usuarioId: Value(usuarioId),
-      nombre: Value(nombre),
-      apellido: Value(apellido),
-      createdAt: Value(createdAt),
-      updatedAt: Value(updatedAt),
-      createdBy: createdBy == null && nullToAbsent
-          ? const Value.absent()
-          : Value(createdBy),
-      deletedAt: deletedAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(deletedAt),
-      syncVersion: Value(syncVersion),
-    );
-  }
-
-  factory CampaniaCoordinadorData.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return CampaniaCoordinadorData(
-      id: serializer.fromJson<String>(json['id']),
-      campaniaId: serializer.fromJson<String>(json['campaniaId']),
-      usuarioId: serializer.fromJson<String>(json['usuarioId']),
-      nombre: serializer.fromJson<String>(json['nombre']),
-      apellido: serializer.fromJson<String>(json['apellido']),
-      createdAt: serializer.fromJson<int>(json['createdAt']),
-      updatedAt: serializer.fromJson<int>(json['updatedAt']),
-      createdBy: serializer.fromJson<String?>(json['createdBy']),
-      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
-      syncVersion: serializer.fromJson<int>(json['syncVersion']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'campaniaId': serializer.toJson<String>(campaniaId),
-      'usuarioId': serializer.toJson<String>(usuarioId),
-      'nombre': serializer.toJson<String>(nombre),
-      'apellido': serializer.toJson<String>(apellido),
-      'createdAt': serializer.toJson<int>(createdAt),
-      'updatedAt': serializer.toJson<int>(updatedAt),
-      'createdBy': serializer.toJson<String?>(createdBy),
-      'deletedAt': serializer.toJson<int?>(deletedAt),
-      'syncVersion': serializer.toJson<int>(syncVersion),
-    };
-  }
-
-  CampaniaCoordinadorData copyWith({
-    String? id,
-    String? campaniaId,
-    String? usuarioId,
-    String? nombre,
-    String? apellido,
-    int? createdAt,
-    int? updatedAt,
-    Value<String?> createdBy = const Value.absent(),
-    Value<int?> deletedAt = const Value.absent(),
-    int? syncVersion,
-  }) => CampaniaCoordinadorData(
-    id: id ?? this.id,
-    campaniaId: campaniaId ?? this.campaniaId,
-    usuarioId: usuarioId ?? this.usuarioId,
-    nombre: nombre ?? this.nombre,
-    apellido: apellido ?? this.apellido,
-    createdAt: createdAt ?? this.createdAt,
-    updatedAt: updatedAt ?? this.updatedAt,
-    createdBy: createdBy.present ? createdBy.value : this.createdBy,
-    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
-    syncVersion: syncVersion ?? this.syncVersion,
-  );
-  CampaniaCoordinadorData copyWithCompanion(CampaniaCoordinadorCompanion data) {
-    return CampaniaCoordinadorData(
-      id: data.id.present ? data.id.value : this.id,
-      campaniaId: data.campaniaId.present
-          ? data.campaniaId.value
-          : this.campaniaId,
-      usuarioId: data.usuarioId.present ? data.usuarioId.value : this.usuarioId,
-      nombre: data.nombre.present ? data.nombre.value : this.nombre,
-      apellido: data.apellido.present ? data.apellido.value : this.apellido,
-      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
-      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
-      syncVersion: data.syncVersion.present
-          ? data.syncVersion.value
-          : this.syncVersion,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('CampaniaCoordinadorData(')
-          ..write('id: $id, ')
-          ..write('campaniaId: $campaniaId, ')
-          ..write('usuarioId: $usuarioId, ')
-          ..write('nombre: $nombre, ')
-          ..write('apellido: $apellido, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('createdBy: $createdBy, ')
-          ..write('deletedAt: $deletedAt, ')
-          ..write('syncVersion: $syncVersion')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    campaniaId,
-    usuarioId,
-    nombre,
-    apellido,
-    createdAt,
-    updatedAt,
-    createdBy,
-    deletedAt,
-    syncVersion,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is CampaniaCoordinadorData &&
-          other.id == this.id &&
-          other.campaniaId == this.campaniaId &&
-          other.usuarioId == this.usuarioId &&
-          other.nombre == this.nombre &&
-          other.apellido == this.apellido &&
-          other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt &&
-          other.createdBy == this.createdBy &&
-          other.deletedAt == this.deletedAt &&
-          other.syncVersion == this.syncVersion);
-}
-
-class CampaniaCoordinadorCompanion
-    extends UpdateCompanion<CampaniaCoordinadorData> {
-  final Value<String> id;
-  final Value<String> campaniaId;
-  final Value<String> usuarioId;
-  final Value<String> nombre;
-  final Value<String> apellido;
-  final Value<int> createdAt;
-  final Value<int> updatedAt;
-  final Value<String?> createdBy;
-  final Value<int?> deletedAt;
-  final Value<int> syncVersion;
-  final Value<int> rowid;
-  const CampaniaCoordinadorCompanion({
-    this.id = const Value.absent(),
-    this.campaniaId = const Value.absent(),
-    this.usuarioId = const Value.absent(),
-    this.nombre = const Value.absent(),
-    this.apellido = const Value.absent(),
-    this.createdAt = const Value.absent(),
-    this.updatedAt = const Value.absent(),
-    this.createdBy = const Value.absent(),
-    this.deletedAt = const Value.absent(),
-    this.syncVersion = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  CampaniaCoordinadorCompanion.insert({
-    required String id,
-    required String campaniaId,
-    required String usuarioId,
-    required String nombre,
-    required String apellido,
-    required int createdAt,
-    required int updatedAt,
-    this.createdBy = const Value.absent(),
-    this.deletedAt = const Value.absent(),
-    this.syncVersion = const Value.absent(),
-    this.rowid = const Value.absent(),
-  }) : id = Value(id),
-       campaniaId = Value(campaniaId),
-       usuarioId = Value(usuarioId),
-       nombre = Value(nombre),
-       apellido = Value(apellido),
-       createdAt = Value(createdAt),
-       updatedAt = Value(updatedAt);
-  static Insertable<CampaniaCoordinadorData> custom({
-    Expression<String>? id,
-    Expression<String>? campaniaId,
-    Expression<String>? usuarioId,
-    Expression<String>? nombre,
-    Expression<String>? apellido,
-    Expression<int>? createdAt,
-    Expression<int>? updatedAt,
-    Expression<String>? createdBy,
-    Expression<int>? deletedAt,
-    Expression<int>? syncVersion,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (campaniaId != null) 'campania_id': campaniaId,
-      if (usuarioId != null) 'usuario_id': usuarioId,
-      if (nombre != null) 'nombre': nombre,
-      if (apellido != null) 'apellido': apellido,
-      if (createdAt != null) 'created_at': createdAt,
-      if (updatedAt != null) 'updated_at': updatedAt,
-      if (createdBy != null) 'created_by': createdBy,
-      if (deletedAt != null) 'deleted_at': deletedAt,
-      if (syncVersion != null) 'sync_version': syncVersion,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  CampaniaCoordinadorCompanion copyWith({
-    Value<String>? id,
-    Value<String>? campaniaId,
-    Value<String>? usuarioId,
-    Value<String>? nombre,
-    Value<String>? apellido,
-    Value<int>? createdAt,
-    Value<int>? updatedAt,
-    Value<String?>? createdBy,
-    Value<int?>? deletedAt,
-    Value<int>? syncVersion,
-    Value<int>? rowid,
-  }) {
-    return CampaniaCoordinadorCompanion(
-      id: id ?? this.id,
-      campaniaId: campaniaId ?? this.campaniaId,
-      usuarioId: usuarioId ?? this.usuarioId,
-      nombre: nombre ?? this.nombre,
-      apellido: apellido ?? this.apellido,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      createdBy: createdBy ?? this.createdBy,
-      deletedAt: deletedAt ?? this.deletedAt,
-      syncVersion: syncVersion ?? this.syncVersion,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (campaniaId.present) {
-      map['campania_id'] = Variable<String>(campaniaId.value);
-    }
-    if (usuarioId.present) {
-      map['usuario_id'] = Variable<String>(usuarioId.value);
-    }
-    if (nombre.present) {
-      map['nombre'] = Variable<String>(nombre.value);
-    }
-    if (apellido.present) {
-      map['apellido'] = Variable<String>(apellido.value);
-    }
-    if (createdAt.present) {
-      map['created_at'] = Variable<int>(createdAt.value);
-    }
-    if (updatedAt.present) {
-      map['updated_at'] = Variable<int>(updatedAt.value);
-    }
-    if (createdBy.present) {
-      map['created_by'] = Variable<String>(createdBy.value);
-    }
-    if (deletedAt.present) {
-      map['deleted_at'] = Variable<int>(deletedAt.value);
-    }
-    if (syncVersion.present) {
-      map['sync_version'] = Variable<int>(syncVersion.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('CampaniaCoordinadorCompanion(')
-          ..write('id: $id, ')
-          ..write('campaniaId: $campaniaId, ')
-          ..write('usuarioId: $usuarioId, ')
-          ..write('nombre: $nombre, ')
-          ..write('apellido: $apellido, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('createdBy: $createdBy, ')
-          ..write('deletedAt: $deletedAt, ')
-          ..write('syncVersion: $syncVersion, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class JornadaAcompaniante extends Table
-    with TableInfo<JornadaAcompaniante, JornadaAcompanianteData> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  JornadaAcompaniante(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> jornadaId = GeneratedColumn<String>(
-    'jornada_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> acompanianteId = GeneratedColumn<String>(
-    'acompaniante_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
-    'created_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
-    'updated_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
-    'created_by',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
-    'deleted_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<int> syncVersion = GeneratedColumn<int>(
-    'sync_version',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT 0',
-    defaultValue: const CustomExpression('0'),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    jornadaId,
-    acompanianteId,
-    createdAt,
-    updatedAt,
-    createdBy,
-    deletedAt,
-    syncVersion,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'jornada_acompaniante';
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  JornadaAcompanianteData map(
-    Map<String, dynamic> data, {
-    String? tablePrefix,
-  }) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return JornadaAcompanianteData(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      jornadaId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}jornada_id'],
-      )!,
-      acompanianteId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}acompaniante_id'],
-      )!,
-      createdAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}created_at'],
-      )!,
-      updatedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}updated_at'],
-      )!,
-      createdBy: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}created_by'],
-      ),
-      deletedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}deleted_at'],
-      ),
-      syncVersion: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}sync_version'],
-      )!,
-    );
-  }
-
-  @override
-  JornadaAcompaniante createAlias(String alias) {
-    return JornadaAcompaniante(attachedDatabase, alias);
-  }
-
-  @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
-  @override
-  bool get dontWriteConstraints => true;
-}
-
-class JornadaAcompanianteData extends DataClass
-    implements Insertable<JornadaAcompanianteData> {
-  final String id;
-  final String jornadaId;
-  final String acompanianteId;
-  final int createdAt;
-  final int updatedAt;
-  final String? createdBy;
-  final int? deletedAt;
-  final int syncVersion;
-  const JornadaAcompanianteData({
-    required this.id,
-    required this.jornadaId,
-    required this.acompanianteId,
-    required this.createdAt,
-    required this.updatedAt,
-    this.createdBy,
-    this.deletedAt,
-    required this.syncVersion,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    map['jornada_id'] = Variable<String>(jornadaId);
-    map['acompaniante_id'] = Variable<String>(acompanianteId);
-    map['created_at'] = Variable<int>(createdAt);
-    map['updated_at'] = Variable<int>(updatedAt);
-    if (!nullToAbsent || createdBy != null) {
-      map['created_by'] = Variable<String>(createdBy);
-    }
-    if (!nullToAbsent || deletedAt != null) {
-      map['deleted_at'] = Variable<int>(deletedAt);
-    }
-    map['sync_version'] = Variable<int>(syncVersion);
-    return map;
-  }
-
-  JornadaAcompanianteCompanion toCompanion(bool nullToAbsent) {
-    return JornadaAcompanianteCompanion(
-      id: Value(id),
-      jornadaId: Value(jornadaId),
-      acompanianteId: Value(acompanianteId),
-      createdAt: Value(createdAt),
-      updatedAt: Value(updatedAt),
-      createdBy: createdBy == null && nullToAbsent
-          ? const Value.absent()
-          : Value(createdBy),
-      deletedAt: deletedAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(deletedAt),
-      syncVersion: Value(syncVersion),
-    );
-  }
-
-  factory JornadaAcompanianteData.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return JornadaAcompanianteData(
-      id: serializer.fromJson<String>(json['id']),
-      jornadaId: serializer.fromJson<String>(json['jornadaId']),
-      acompanianteId: serializer.fromJson<String>(json['acompanianteId']),
-      createdAt: serializer.fromJson<int>(json['createdAt']),
-      updatedAt: serializer.fromJson<int>(json['updatedAt']),
-      createdBy: serializer.fromJson<String?>(json['createdBy']),
-      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
-      syncVersion: serializer.fromJson<int>(json['syncVersion']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'jornadaId': serializer.toJson<String>(jornadaId),
-      'acompanianteId': serializer.toJson<String>(acompanianteId),
-      'createdAt': serializer.toJson<int>(createdAt),
-      'updatedAt': serializer.toJson<int>(updatedAt),
-      'createdBy': serializer.toJson<String?>(createdBy),
-      'deletedAt': serializer.toJson<int?>(deletedAt),
-      'syncVersion': serializer.toJson<int>(syncVersion),
-    };
-  }
-
-  JornadaAcompanianteData copyWith({
-    String? id,
-    String? jornadaId,
-    String? acompanianteId,
-    int? createdAt,
-    int? updatedAt,
-    Value<String?> createdBy = const Value.absent(),
-    Value<int?> deletedAt = const Value.absent(),
-    int? syncVersion,
-  }) => JornadaAcompanianteData(
-    id: id ?? this.id,
-    jornadaId: jornadaId ?? this.jornadaId,
-    acompanianteId: acompanianteId ?? this.acompanianteId,
-    createdAt: createdAt ?? this.createdAt,
-    updatedAt: updatedAt ?? this.updatedAt,
-    createdBy: createdBy.present ? createdBy.value : this.createdBy,
-    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
-    syncVersion: syncVersion ?? this.syncVersion,
-  );
-  JornadaAcompanianteData copyWithCompanion(JornadaAcompanianteCompanion data) {
-    return JornadaAcompanianteData(
-      id: data.id.present ? data.id.value : this.id,
-      jornadaId: data.jornadaId.present ? data.jornadaId.value : this.jornadaId,
-      acompanianteId: data.acompanianteId.present
-          ? data.acompanianteId.value
-          : this.acompanianteId,
-      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
-      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
-      syncVersion: data.syncVersion.present
-          ? data.syncVersion.value
-          : this.syncVersion,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('JornadaAcompanianteData(')
-          ..write('id: $id, ')
-          ..write('jornadaId: $jornadaId, ')
-          ..write('acompanianteId: $acompanianteId, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('createdBy: $createdBy, ')
-          ..write('deletedAt: $deletedAt, ')
-          ..write('syncVersion: $syncVersion')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    jornadaId,
-    acompanianteId,
-    createdAt,
-    updatedAt,
-    createdBy,
-    deletedAt,
-    syncVersion,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is JornadaAcompanianteData &&
-          other.id == this.id &&
-          other.jornadaId == this.jornadaId &&
-          other.acompanianteId == this.acompanianteId &&
-          other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt &&
-          other.createdBy == this.createdBy &&
-          other.deletedAt == this.deletedAt &&
-          other.syncVersion == this.syncVersion);
-}
-
-class JornadaAcompanianteCompanion
-    extends UpdateCompanion<JornadaAcompanianteData> {
-  final Value<String> id;
-  final Value<String> jornadaId;
-  final Value<String> acompanianteId;
-  final Value<int> createdAt;
-  final Value<int> updatedAt;
-  final Value<String?> createdBy;
-  final Value<int?> deletedAt;
-  final Value<int> syncVersion;
-  final Value<int> rowid;
-  const JornadaAcompanianteCompanion({
-    this.id = const Value.absent(),
-    this.jornadaId = const Value.absent(),
-    this.acompanianteId = const Value.absent(),
-    this.createdAt = const Value.absent(),
-    this.updatedAt = const Value.absent(),
-    this.createdBy = const Value.absent(),
-    this.deletedAt = const Value.absent(),
-    this.syncVersion = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  JornadaAcompanianteCompanion.insert({
-    required String id,
-    required String jornadaId,
-    required String acompanianteId,
-    required int createdAt,
-    required int updatedAt,
-    this.createdBy = const Value.absent(),
-    this.deletedAt = const Value.absent(),
-    this.syncVersion = const Value.absent(),
-    this.rowid = const Value.absent(),
-  }) : id = Value(id),
-       jornadaId = Value(jornadaId),
-       acompanianteId = Value(acompanianteId),
-       createdAt = Value(createdAt),
-       updatedAt = Value(updatedAt);
-  static Insertable<JornadaAcompanianteData> custom({
-    Expression<String>? id,
-    Expression<String>? jornadaId,
-    Expression<String>? acompanianteId,
-    Expression<int>? createdAt,
-    Expression<int>? updatedAt,
-    Expression<String>? createdBy,
-    Expression<int>? deletedAt,
-    Expression<int>? syncVersion,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (jornadaId != null) 'jornada_id': jornadaId,
-      if (acompanianteId != null) 'acompaniante_id': acompanianteId,
-      if (createdAt != null) 'created_at': createdAt,
-      if (updatedAt != null) 'updated_at': updatedAt,
-      if (createdBy != null) 'created_by': createdBy,
-      if (deletedAt != null) 'deleted_at': deletedAt,
-      if (syncVersion != null) 'sync_version': syncVersion,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  JornadaAcompanianteCompanion copyWith({
-    Value<String>? id,
-    Value<String>? jornadaId,
-    Value<String>? acompanianteId,
-    Value<int>? createdAt,
-    Value<int>? updatedAt,
-    Value<String?>? createdBy,
-    Value<int?>? deletedAt,
-    Value<int>? syncVersion,
-    Value<int>? rowid,
-  }) {
-    return JornadaAcompanianteCompanion(
-      id: id ?? this.id,
-      jornadaId: jornadaId ?? this.jornadaId,
-      acompanianteId: acompanianteId ?? this.acompanianteId,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      createdBy: createdBy ?? this.createdBy,
-      deletedAt: deletedAt ?? this.deletedAt,
-      syncVersion: syncVersion ?? this.syncVersion,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (jornadaId.present) {
-      map['jornada_id'] = Variable<String>(jornadaId.value);
-    }
-    if (acompanianteId.present) {
-      map['acompaniante_id'] = Variable<String>(acompanianteId.value);
-    }
-    if (createdAt.present) {
-      map['created_at'] = Variable<int>(createdAt.value);
-    }
-    if (updatedAt.present) {
-      map['updated_at'] = Variable<int>(updatedAt.value);
-    }
-    if (createdBy.present) {
-      map['created_by'] = Variable<String>(createdBy.value);
-    }
-    if (deletedAt.present) {
-      map['deleted_at'] = Variable<int>(deletedAt.value);
-    }
-    if (syncVersion.present) {
-      map['sync_version'] = Variable<int>(syncVersion.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('JornadaAcompanianteCompanion(')
-          ..write('id: $id, ')
-          ..write('jornadaId: $jornadaId, ')
-          ..write('acompanianteId: $acompanianteId, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('createdBy: $createdBy, ')
-          ..write('deletedAt: $deletedAt, ')
-          ..write('syncVersion: $syncVersion, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
 class DatabaseAtV48 extends GeneratedDatabase {
   DatabaseAtV48(QueryExecutor e) : super(e);
   late final Jornada jornada = Jornada(this);
@@ -28236,14 +27526,10 @@ class DatabaseAtV48 extends GeneratedDatabase {
   late final PreferenciaDeAvisos preferenciaDeAvisos = PreferenciaDeAvisos(
     this,
   );
+  late final PreferenciaDeAvisosPendiente preferenciaDeAvisosPendiente =
+      PreferenciaDeAvisosPendiente(this);
   late final CampaniaCompaniero campaniaCompaniero = CampaniaCompaniero(this);
   late final AlquilerDecision alquilerDecision = AlquilerDecision(this);
-  late final CampaniaCoordinador campaniaCoordinador = CampaniaCoordinador(
-    this,
-  );
-  late final JornadaAcompaniante jornadaAcompaniante = JornadaAcompaniante(
-    this,
-  );
   late final Index jornadaColportorIdx = Index(
     'jornada_colportor_idx',
     'CREATE INDEX jornada_colportor_idx ON jornada (colportor_id, inicio)',
@@ -28428,14 +27714,6 @@ class DatabaseAtV48 extends GeneratedDatabase {
     'alquiler_decision_usuario_campania_idx',
     'CREATE INDEX alquiler_decision_usuario_campania_idx ON alquiler_decision (usuario_id, campania_id)',
   );
-  late final Index campaniaCoordinadorCampaniaIdx = Index(
-    'campania_coordinador_campania_idx',
-    'CREATE INDEX campania_coordinador_campania_idx ON campania_coordinador (campania_id)',
-  );
-  late final Index jornadaAcompanianteJornadaIdx = Index(
-    'jornada_acompaniante_jornada_idx',
-    'CREATE INDEX jornada_acompaniante_jornada_idx ON jornada_acompaniante (jornada_id)',
-  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -28490,10 +27768,9 @@ class DatabaseAtV48 extends GeneratedDatabase {
     syncFueraDelArea,
     ubicacionUnida,
     preferenciaDeAvisos,
+    preferenciaDeAvisosPendiente,
     campaniaCompaniero,
     alquilerDecision,
-    campaniaCoordinador,
-    jornadaAcompaniante,
     jornadaColportorIdx,
     ubicacionCiudadIdx,
     espacioUbicacionIdx,
@@ -28540,8 +27817,6 @@ class DatabaseAtV48 extends GeneratedDatabase {
     pedidoItemPedidoIdx,
     campaniaCompanieroCampaniaIdx,
     alquilerDecisionUsuarioCampaniaIdx,
-    campaniaCoordinadorCampaniaIdx,
-    jornadaAcompanianteJornadaIdx,
   ];
   @override
   int get schemaVersion => 48;

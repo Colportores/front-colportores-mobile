@@ -31,8 +31,6 @@ final _errorLeer = find.byKey(const Key('avisos_error_leer'));
 final _reintentarLeer = find.byKey(const Key('avisos_reintentar_leer'));
 
 const _textoError = 'No pudimos guardar el cambio. El interruptor volvió a como estaba.';
-const _textoSinBajar =
-    'Todavía no recibimos tus preferencias de avisos. Cuando termine la sincronización, probá de nuevo.';
 
 /// El teléfono de la colportora `col-1`: la base real y la cola del sync (que no sube nada).
 final class _Base {
@@ -213,32 +211,57 @@ void main() {
     });
   });
 
-  group('antes de la primera sincronización (la fila todavía no bajó)', () {
+  group('antes de la primera sincronización (la fila todavía no bajó; #783, «Avisos antes»)', () {
     testWidgets(
-      'el cambio no se guarda en silencio: el interruptor vuelve, dice que no pudo y, cuando baja la fila, se puede',
+      'el cambio se guarda igual: el interruptor queda como lo dejó, sin error ni «Reintentar», y cuando baja la fila se aplica y sube',
       (tester) async {
         await _abrir(tester, base);
 
         await _tocar(tester, _tickets);
 
-        expect(_prendido(tester, _tickets), isTrue, reason: 'volvió a como estaba');
-        // Texto propio de este caso (QA de #773): dice qué pasa y qué hacer; «Reintentar» sigue.
-        expect(find.text(_textoSinBajar), findsOneWidget);
-        expect(find.text(_textoError), findsNothing);
-        expect(_reintentarGuardar, findsOneWidget);
-        _sinAvisosDeConexion();
-        expect(base.cola.encolados, isEmpty);
-
-        await _sembrar(tester, base, {});
-        await _tocar(tester, _reintentarGuardar);
-
+        expect(_prendido(tester, _tickets), isFalse, reason: 'queda como lo dejó Diego');
         expect(_errorGuardar, findsNothing);
-        expect(find.text(_textoSinBajar), findsNothing);
-        expect(_prendido(tester, _tickets), isFalse);
+        expect(_reintentarGuardar, findsNothing);
+        expect(find.textContaining('Todavía no recibimos'), findsNothing);
+        _sinAvisosDeConexion();
+        expect(base.cola.encolados, isEmpty, reason: 'a la espera de la versión que baje');
         expect((await _guardado(tester, base))!['tickets'], isFalse);
-        expect(base.cola.encolados.single.operacion, OperacionSync.update);
+
+        // Baja la fila del servidor (con una hora que Diego no tocó) y el pull aplica lo que dejó.
+        await _sembrar(tester, base, {'hora_cuota': '07:30'});
+        await tester.runAsync(() => base.local.aplicarPendientes());
+
+        final cambio = base.cola.encolados.single;
+        expect(cambio.operacion, OperacionSync.update);
+        expect(cambio.payload['sync_version'], 3);
+        expect(cambio.payload['notif_preferences'], {'hora_cuota': '07:30', 'tickets': false});
+        expect((await _guardado(tester, base))!['tickets'], isFalse);
       },
     );
+
+    testWidgets('dos toques seguidos: gana el último y no hay error', (tester) async {
+      await _abrir(tester, base);
+
+      await _tocar(tester, _tickets);
+      await _tocar(tester, _tickets);
+
+      expect(_prendido(tester, _tickets), isTrue);
+      expect(_errorGuardar, findsNothing);
+      expect((await _guardado(tester, base))!['tickets'], isTrue);
+    });
+
+    testWidgets('salir y volver a entrar muestra lo que quedó guardado a la espera', (
+      tester,
+    ) async {
+      await _abrir(tester, base);
+      await _tocar(tester, _tickets);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _abrir(tester, base);
+
+      expect(_prendido(tester, _tickets), isFalse);
+      expect(_errorGuardar, findsNothing);
+    });
   });
 
   group('si la base del teléfono no puede guardar', () {

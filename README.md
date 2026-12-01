@@ -130,7 +130,9 @@ Ramas `develop → staging → production`. Los compilados de despliegue no corr
 |---|---|---|---|
 | `staging.yml` | push a `staging` | APK release, `applicationId` con sufijo `.staging` y nombre «Colportores (staging)», variables de **dev** | pre-release `staging-<n>` en GitHub Releases |
 | `staging.yml` | a mano (`gh workflow run staging.yml --ref develop`) | por defecto el `app-debug.apk` de la demo (debug, sin sufijo, Supabase dev) | artefacto de Actions; pre-release solo si se pide y desde `staging`/`develop` |
-| `production.yml` | push a `production` | AAB release firmado, variables de **producción** (exige `APP_ENV=production` y rechaza el proyecto dev) | Google Play (track `PLAY_TRACK`, por defecto `internal`, en borrador) |
+| `production.yml` | push a `production`: release-please abre el Release PR; al mergearlo crea el tag `vX.Y.Z` y el GitHub Release y despliega en la misma corrida. A mano: ensayo (`dry_run`) o redespliegue de un tag | AAB + APK release firmados desde el tag, variables de **producción** (exige `APP_ENV=production` y rechaza el proyecto dev) | Google Play (track `PLAY_TRACK`, por defecto `internal`, en borrador), adjuntos al GitHub Release, y `ios-release.yml` (TestFlight) si existe |
+
+Versionado automático (SemVer desde los commits, Conventional Commits en el título del PR), cómo se corta un release, hotfix y rollback: [`docs/releases.md`](docs/releases.md).
 
 - Variables (`vars`, no secretas): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `APP_ENV` y opcionales (`GOOGLE_SERVER_CLIENT_ID`, `SOPORTE_WHATSAPP`, `SOPORTE_WHATSAPP_VISIBLE`, `LOG_LEVEL`). En `staging`, si el environment no las define, valen las del repo (proyecto dev).
 - Secretos del environment: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (obligatorios en producción; en staging, sin ellos el release se firma con la clave de debug del runner y para actualizarlo hay que desinstalar) y `PLAY_SERVICE_ACCOUNT_JSON` (producción).

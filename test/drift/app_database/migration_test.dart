@@ -55,6 +55,7 @@ import 'generated/schema_v45.dart' as v45;
 import 'generated/schema_v46.dart' as v46;
 import 'generated/schema_v47.dart' as v47;
 import 'generated/schema_v48.dart' as v48;
+import 'generated/schema_v49.dart' as v49;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
@@ -3104,14 +3105,56 @@ void main() {
       );
     },
   );
+  test(
+    'dado una fila de preferencias de avisos y una cola guardadas en la versión 47, cuando migra a la 48, '
+    'no se pierde nada, nacen los cambios de avisos a la espera vacíos, no se encola nada y la tabla '
+    'acepta un cambio por clave',
+    () async {
+      // #783 («Avisos antes»): `preferencia_de_avisos_pendiente`, solo local.
+      const preferencias = v47.PreferenciaDeAvisosData(
+        id: 'col-1',
+        notifPreferences: '{"tickets":false}',
+        createdAt: 1,
+        updatedAt: 2,
+        syncVersion: 3,
+      );
 
-  test('dado lo guardado en la versión 47, cuando migra a la 48, se conserva todo, la jornada con su '
+      await verificador.testWithDataIntegrity(
+        oldVersion: 47,
+        newVersion: 48,
+        createOld: v47.DatabaseAtV47.new,
+        createNew: v48.DatabaseAtV48.new,
+        openTestedDatabase: _abrir,
+        createItems: (batch, viejo) {
+          batch.insert(viejo.preferenciaDeAvisos, preferencias);
+        },
+        validateItems: (nuevo) async {
+          final fila = await nuevo.select(nuevo.preferenciaDeAvisos).getSingle();
+          expect(
+            (fila.id, fila.notifPreferences, fila.syncVersion),
+            ('col-1', '{"tickets":false}', 3),
+          );
+          expect(await nuevo.select(nuevo.preferenciaDeAvisosPendiente).get(), isEmpty);
+          expect(await nuevo.select(nuevo.syncQueue).get(), isEmpty);
+
+          await nuevo.customStatement(
+            'INSERT INTO preferencia_de_avisos_pendiente (clave, valor, updated_at) '
+            "VALUES ('tickets', 'false', 7)",
+          );
+          final pendiente = await nuevo.select(nuevo.preferenciaDeAvisosPendiente).getSingle();
+          expect((pendiente.clave, pendiente.valor, pendiente.updatedAt), ('tickets', 'false', 7));
+        },
+      );
+    },
+  );
+
+  test('dado lo guardado en la versión 48, cuando migra a la 49, se conserva todo, la jornada con su '
       'acompañante de antes y las dos tablas del acompañamiento quedan vacías y sin nada para subir '
       '(#146)', () async {
     // HU-JOR-003 (#146): solo se suman `campania_coordinador` y `jornada_acompaniante`. La jornada (con
     // su `acompaniante_id`, que el servidor ya pasó a su tabla), la cola y los watermarks no se tocan: lo
     // que esperaba subir sigue esperando (convenciones §9).
-    const jornada = v47.JornadaData(
+    const jornada = v48.JornadaData(
       id: 'jor-1',
       colportorId: 'col-1',
       inicio: 1758700000000,
@@ -3122,7 +3165,7 @@ void main() {
       updatedAt: 1,
       syncVersion: 2,
     );
-    const job = v47.SyncQueueData(
+    const job = v48.SyncQueueData(
       id: 'q-1',
       clientOpId: 'op-1',
       entity: 'jornada',
@@ -3136,10 +3179,10 @@ void main() {
     );
 
     await verificador.testWithDataIntegrity(
-      oldVersion: 47,
-      newVersion: 48,
-      createOld: v47.DatabaseAtV47.new,
-      createNew: v48.DatabaseAtV48.new,
+      oldVersion: 48,
+      newVersion: 49,
+      createOld: v48.DatabaseAtV48.new,
+      createNew: v49.DatabaseAtV49.new,
       openTestedDatabase: _abrir,
       createItems: (batch, viejo) {
         batch
