@@ -26,7 +26,9 @@ import '../widgets/piezas_pedidos.dart';
 /// **Volver a confirmar** (#812): si el servidor rechazó la confirmación por algo que la colportora corrige
 /// (`RC003`, contó de más; `RC004`, la hora de su teléfono), el detalle abre esta misma pantalla. El conteo
 /// arranca de lo que ella había contado (no de lo despachado), con un aviso de qué revisar; confirmar encola
-/// una confirmación nueva y la rechazada no se descarta.
+/// una confirmación nueva y la rechazada no se descarta. Las líneas que el servidor ya aceptó quedan fijas
+/// (no se cambian después de confirmadas): con `RC004` solo se vuelve a mandar la hora, y con `RC003` se
+/// corrigen únicamente las líneas rechazadas.
 ///
 /// Un libro que no estaba en el pedido no se suma acá: lo resuelve el coordinador (decisión de Cristian,
 /// 30/11), y la pantalla lo dice. La deuda de lo que no llegó tampoco se descuenta sola (ídem).
@@ -70,6 +72,8 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
   /// Lo contado de una línea: lo que tocó; si no, lo despachado, o, al volver a confirmar (#812), lo que había
   /// contado la vez anterior. Nunca pasa de lo despachado.
   int _de(Pedido p, LineaDelPedido l) {
+    // Lo que el servidor ya aceptó de una línea no se cambia: queda como estaba (#812).
+    if (l.cantidadFirme) return l.cantidadRecibida ?? l.cantidadVigente;
     final inicial = p.sePuedeVolverAConfirmar
         ? (l.cantidadRecibida ?? l.cantidadVigente)
         : l.cantidadVigente;
@@ -237,7 +241,7 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
                 nombre: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
                 despachado: l.cantidadVigente,
                 recibido: contado[l.id]!,
-                habilitada: !_guardando,
+                habilitada: !_guardando && !l.cantidadFirme,
                 alCambiar: (n) => setState(() => _contado[l.id] = n),
               ),
             CuadroDeDatos(

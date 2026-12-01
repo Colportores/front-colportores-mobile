@@ -285,10 +285,10 @@ abstract final class TextosPedidos {
   static String avisoVolverAConfirmar(CausaDelRechazoAlConfirmar? causa) => switch (causa) {
     CausaDelRechazoAlConfirmar.horaNoValida =>
       'La vez anterior el servidor no aceptó la hora de tu teléfono. Antes de confirmar, revisá que la '
-          'fecha y la hora estén bien.',
+          'fecha y la hora estén bien. Lo que contaste ya está guardado y no se cambia.',
     _ =>
-      'La vez anterior contaste más de lo que despachó la casa editora. Revisá lo que te llegó y '
-          'corregí la cantidad.',
+      'La vez anterior contaste más de lo que despachó la casa editora en algún producto. Corregí '
+          'solo ese: lo demás ya está confirmado y no se cambia.',
   };
 
   /// 37C·03.

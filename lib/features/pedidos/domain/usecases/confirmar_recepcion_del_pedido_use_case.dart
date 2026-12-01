@@ -27,7 +27,8 @@ final class ConfirmarRecepcionParams extends Equatable {
 /// (decisión de Cristian, 30/11): este caso de uso no la toca.
 ///
 /// También se confirma de nuevo un pedido cuya confirmación rechazó el servidor por algo que la colportora
-/// corrige (`RC003`, `RC004`; #812): vale lo mismo que la primera vez.
+/// corrige (`RC003`, `RC004`; #812): vale lo mismo que la primera vez, y las líneas que el servidor ya aceptó
+/// ([LineaDelPedido.cantidadFirme]) no se cambian.
 ///
 /// Se rechaza (con [FailureRecepcionInvalida]) un pedido que no está despachado, una línea que falta o
 /// sobra, una cantidad negativa o mayor que la despachada, y no haber recibido nada: «después no se cambia»,
@@ -53,7 +54,11 @@ final class ConfirmarRecepcionDelPedidoUseCase
         recibido.length == ids.length &&
         recibido.entries.every((e) {
           final linea = ids[e.key];
-          return linea != null && e.value >= 0 && e.value <= linea.cantidadVigente;
+          return linea != null &&
+              e.value >= 0 &&
+              e.value <= linea.cantidadVigente &&
+              // Lo que el servidor ya aceptó de una línea no se cambia (#812).
+              (!linea.cantidadFirme || e.value == linea.cantidadRecibida);
         }) &&
         recibido.values.any((n) => n > 0);
     if (!valido) return Future.value(const Left(FailureRecepcionInvalida()));

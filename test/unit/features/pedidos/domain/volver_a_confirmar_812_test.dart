@@ -41,6 +41,44 @@ void main() {
       });
     }
 
+    test(
+      'RC003 con todas las líneas ya aceptadas por el servidor no tiene qué corregir: sin botón',
+      () {
+        final p = _sinConfirmar(
+          CausaDelRechazoAlConfirmar.masDeLoDespachado,
+          lineas: const [
+            LineaDelPedido(
+              id: 'sc-l1',
+              productoId: 'p-salud',
+              cantidad: 4,
+              cantidadRecibida: 4,
+              cantidadFirme: true,
+            ),
+          ],
+        );
+        expect(p.sePuedeVolverAConfirmar, isFalse);
+      },
+    );
+
+    test(
+      'RC004 se puede volver a confirmar aunque todas las líneas estén firmes (solo sube la hora)',
+      () {
+        final p = _sinConfirmar(
+          CausaDelRechazoAlConfirmar.horaNoValida,
+          lineas: const [
+            LineaDelPedido(
+              id: 'sc-l1',
+              productoId: 'p-salud',
+              cantidad: 4,
+              cantidadRecibida: 4,
+              cantidadFirme: true,
+            ),
+          ],
+        );
+        expect(p.sePuedeVolverAConfirmar, isTrue);
+      },
+    );
+
     test('sin causa conocida, no se ofrece (ante la duda, el coordinador)', () {
       final p = _sinConfirmar(null);
       expect(p.sePuedeVolverAConfirmar, isFalse);
@@ -113,6 +151,28 @@ void main() {
         expect(recepcion.llamadas, 0);
       });
     }
+
+    test(
+      'una línea firme no se cambia: con otra cantidad es inválido y con la misma pasa',
+      () async {
+        final p = _sinConfirmar(
+          CausaDelRechazoAlConfirmar.masDeLoDespachado,
+          lineas: const [
+            LineaDelPedido(
+              id: 'sc-l1',
+              productoId: 'p-salud',
+              cantidad: 4,
+              cantidadRecibida: 4,
+              cantidadFirme: true,
+            ),
+            LineaDelPedido(id: 'sc-l2', productoId: 'p-hijos', cantidad: 2, cantidadRecibida: 2),
+          ],
+        );
+        expect(await intentar(p, {'sc-l1': 3, 'sc-l2': 1}), isA<FailureRecepcionInvalida>());
+        expect(recepcion.llamadas, 0);
+        expect(await intentar(p, {'sc-l1': 4, 'sc-l2': 1}), isNull);
+      },
+    );
 
     test(
       'vale lo mismo que la primera vez: no pasa de lo despachado, ni nada en cero, ni faltan líneas',

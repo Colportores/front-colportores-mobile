@@ -162,6 +162,85 @@ void main() {
       },
     );
 
+    testWidgets(
+      'con RC004 las líneas que el servidor ya aceptó quedan fijas: no se pueden cambiar y el aviso lo dice',
+      (tester) async {
+        final p = _sinConfirmar(
+          lineas: const [
+            LineaDelPedido(
+              id: _l1,
+              productoId: 'p-salud',
+              cantidad: 4,
+              cantidadRecibida: 4,
+              cantidadFirme: true,
+            ),
+            LineaDelPedido(
+              id: _l2,
+              productoId: 'p-hijos',
+              cantidad: 2,
+              cantidadRecibida: 1,
+              cantidadFirme: true,
+            ),
+          ],
+        );
+        final arnes = _arnes(pedido: p);
+        await montarDetalle(tester, arnes, 'sc');
+        await _abrirDesdeElDetalle(tester);
+
+        for (final l in [_l1, _l2]) {
+          expect(tester.widget<IconButton>(find.byKey(Key('recibido_mas_$l'))).onPressed, isNull);
+          expect(tester.widget<IconButton>(find.byKey(Key('recibido_menos_$l'))).onPressed, isNull);
+        }
+        expect(_cantidad(tester, _l2), '1');
+        expect(find.textContaining('ya está guardado y no se cambia'), findsOneWidget);
+
+        await _confirmar(tester);
+        expect(arnes.recepcion!.confirmadas.single.recibidoPorLinea, {_l1: 4, _l2: 1});
+      },
+    );
+
+    testWidgets(
+      'con RC003 solo se puede corregir la línea que el servidor rechazó; las otras quedan fijas',
+      (tester) async {
+        final p = _sinConfirmar(
+          causa: CausaDelRechazoAlConfirmar.masDeLoDespachado,
+          lineas: const [
+            LineaDelPedido(
+              id: _l1,
+              productoId: 'p-salud',
+              cantidad: 4,
+              cantidadRecibida: 4,
+              cantidadFirme: true,
+            ),
+            LineaDelPedido(
+              id: _l3,
+              productoId: 'p-vida',
+              cantidad: 20,
+              cantidadAutorizada: 15,
+              cantidadRecibida: 20,
+            ),
+          ],
+        );
+        final arnes = _arnes(pedido: p);
+        await montarDetalle(tester, arnes, 'sc');
+        await _abrirDesdeElDetalle(tester);
+
+        expect(
+          tester.widget<IconButton>(find.byKey(const Key('recibido_menos_$_l1'))).onPressed,
+          isNull,
+        );
+        // La rechazada arranca en el tope vigente (15, no los 20 que había contado) y se puede bajar.
+        expect(_cantidad(tester, _l3), '15');
+        expect(
+          tester.widget<IconButton>(find.byKey(const Key('recibido_menos_$_l3'))).onPressed,
+          isNotNull,
+        );
+        await tocar(tester, find.byKey(const Key('recibido_menos_$_l3')), cuadros: 1);
+        await _confirmar(tester);
+        expect(arnes.recepcion!.confirmadas.single.recibidoPorLinea, {_l1: 4, _l3: 14});
+      },
+    );
+
     testWidgets('con RC003 el aviso habla de la cantidad, no de la hora', (tester) async {
       await montarDetalle(
         tester,
