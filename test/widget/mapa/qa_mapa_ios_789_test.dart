@@ -387,13 +387,18 @@ void main() {
           expect(_noSeDibuja, findsOneWidget);
           await capturarQa(tester, 'v07_sin_dibujar_${_tam(tam)}_${(escala * 100).toInt()}');
           expect(find.byType(PinAlta), findsNothing);
+          // Sin mapa, «Mover el punto» no se dibuja: no tapa «Reintentar» (B1 del QA de #800).
+          expect(find.text('Mover el punto'), findsNothing);
           expect(tester.getSize(_reintentar).height, greaterThanOrEqualTo(48));
+          // «Reintentar» queda a la vista y recibe el toque: es lo que está encima en su centro.
+          final boton = tester.renderObject(_reintentar);
+          final golpe = tester.hitTestOnBinding(tester.getCenter(_reintentar));
+          expect(golpe.path.any((e) => identical(e.target, boton)), isTrue);
           await guiasQa(tester);
           await _reintentarYCargar(tester, mapa);
           expect(find.byType(PinAlta), findsOneWidget);
-          // skip: 'QA #800: con el texto al 200 % «Reintentar» queda tapado por «Mover el punto» y la
-          // hoja en la vista 07'
-        }, skip: escala == 2.0);
+          expect(find.text('Mover el punto'), findsOneWidget);
+        });
       }
     }
   });

@@ -34,6 +34,8 @@ class MapaModificar extends ConsumerStatefulWidget {
     required this.estado,
     required this.alMoverCentro,
     required this.alTocar,
+    this.margenDelAviso = EdgeInsets.zero,
+    this.alCambiarAviso,
   });
 
   final String colportorId;
@@ -44,6 +46,14 @@ class MapaModificar extends ConsumerStatefulWidget {
 
   /// El colportor tocó el mapa en [Coordenadas] (solo en «Mover el punto»).
   final ValueChanged<Coordenadas> alTocar;
+
+  /// Lo que la pantalla tapa del mapa (los rótulos de arriba): el aviso «No pudimos mostrar el mapa»
+  /// se acomoda en lo que sobra (#789).
+  final EdgeInsets margenDelAviso;
+
+  /// El mapa tiene (o dejó de tener) un aviso de carga encima (#789): la pantalla aparta lo que
+  /// flota sobre el mapa.
+  final ValueChanged<AvisoDeCargaMapa>? alCambiarAviso;
 
   /// Lo que se mueve el punto para que cuente como movido y se dibuje «Antes»: menos de un metro es
   /// el mismo punto.
@@ -151,8 +161,11 @@ class _MapaModificarState extends ConsumerState<MapaModificar> {
                     radioMetros: lectura.precisionMetros.isFinite ? lectura.precisionMetros : 0,
                   )
                 : null,
+            margenDelAviso: widget.margenDelAviso,
             alCambiarAviso: (aviso) {
-              if (mounted && aviso != _avisoDelMapa) setState(() => _avisoDelMapa = aviso);
+              if (!mounted || aviso == _avisoDelMapa) return;
+              setState(() => _avisoDelMapa = aviso);
+              widget.alCambiarAviso?.call(aviso);
             },
             alCrearse: _alCrearse,
             alMoverCamara: _alMoverCamara,
