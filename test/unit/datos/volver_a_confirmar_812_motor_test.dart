@@ -22,6 +22,9 @@ import 'package:colportores_mobile/features/pedidos/data/repositories/pedido_rep
 import 'package:colportores_mobile/features/pedidos/data/repositories/recepcion_del_pedido_repository_impl.dart';
 import 'package:colportores_mobile/features/pedidos/domain/entities/pedido.dart';
 import 'package:colportores_mobile/features/pedidos/domain/usecases/confirmar_recepcion_del_pedido_use_case.dart';
+import 'package:colportores_mobile/features/sincronizacion/data/repositories/confirmaciones_superadas_repository_impl.dart';
+import 'package:colportores_mobile/features/sincronizacion/data/services/servicio_sincronizacion_motor.dart';
+import 'package:colportores_mobile/features/sincronizacion/domain/repositories/uniones_deshechas_repository.dart';
 import 'package:colportores_mobile/features/stock/data/datasources/stock_local_data_source.dart';
 import 'package:dartz/dartz.dart' show Either;
 import 'package:drift/drift.dart' show OrderingTerm, driftRuntimeOptions;
@@ -446,6 +449,60 @@ void main() {
       expect((await confirmarCon(const {'l-1': 4, 'l-2': 1, 'l-3': 14})).isRight(), isTrue);
       expect((await motor.syncNow()).ok, isTrue);
       expect(cuentasDelServidor()['l-3'], 14);
+    });
+  });
+
+  group('«Reintentar» en Sincronización (decisión del 01/12, P1 del QA de #813)', () {
+    ServicioSincronizacionMotor servicio() => ServicioSincronizacionMotor(
+      motor,
+      const SinUnionesDeshechas(),
+      ConfirmacionesSuperadasRepositoryImpl(db),
+    );
+
+    test(
+      'la confirmación rechazada que ya reemplazó una nueva sigue a la vista, pero «Reintentar» no la reenvía',
+      () async {
+        await confirmarYSubir(const {'l-1': 4, 'l-2': 1, 'l-3': 20}, hora: horaMala);
+        reloj = _ahora.add(const Duration(hours: 3));
+        servidor.offline();
+        expect((await confirmarCon(const {'l-1': 4, 'l-2': 1, 'l-3': 20})).isRight(), isTrue);
+        final jobs = await colaDelPedido();
+        final vieja = jobs.first;
+        final nueva = jobs.last;
+        expect(vieja.state, EstadoJob.invalid);
+
+        // Sigue en la lista de «no se pudieron enviar».
+        expect((await servicio().operacionesFallidas()).map((o) => o.id), contains(vieja.id));
+        // Ni uno ni todos la vuelven a la cola.
+        expect(await servicio().reintentarFallidas(id: vieja.id), 0);
+        expect(await servicio().reintentarFallidas(), 0);
+        expect((await colaDelPedido()).first.state, EstadoJob.invalid);
+
+        servidor.online();
+        expect((await motor.syncNow()).ok, isTrue);
+        expect(servidor.rowsOf('pedido_casa_editora').single['estado'], 'RECIBIDO');
+        final despues = await colaDelPedido();
+        expect(despues.singleWhere((j) => j.id == nueva.id).state, EstadoJob.done);
+        expect(despues.first.state, EstadoJob.invalid, reason: 'la vieja nunca salió de nuevo');
+        expect((await servicio().operacionesFallidas()).map((o) => o.id), contains(vieja.id));
+      },
+    );
+
+    test('si la nueva también se rechaza, esa sí se reintenta y la vieja no', () async {
+      await confirmarYSubir(const {'l-1': 4, 'l-2': 1, 'l-3': 20}, hora: horaMala);
+      reloj = horaMala.add(const Duration(minutes: 5));
+      expect((await confirmarCon(const {'l-1': 4, 'l-2': 1, 'l-3': 20})).isRight(), isTrue);
+      expect((await motor.syncNow()).ok, isTrue);
+      final jobs = await colaDelPedido();
+      expect(jobs.map((j) => j.state), [EstadoJob.invalid, EstadoJob.invalid]);
+
+      expect(await servicio().reintentarFallidas(id: jobs.first.id), 0);
+      expect(await servicio().reintentarFallidas(id: jobs.last.id), 1);
+    });
+
+    test('una confirmación rechazada que nadie reemplazó se sigue pudiendo reintentar', () async {
+      await confirmarYRechazarElPedido('XX999');
+      expect(await servicio().reintentarFallidas(), 1);
     });
   });
 

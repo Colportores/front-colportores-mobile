@@ -5,6 +5,8 @@
 // guardar, dos acciones seguidas, volver atrás y reentrar, y datos límite (texto al 200 %, lista larga).
 import 'dart:async';
 
+import 'package:colportores_mobile/core/dispositivo/abridor_ajustes_sistema.dart';
+import 'package:colportores_mobile/core/dispositivo/ajustes_en_esta_plataforma.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/features/pedidos/domain/entities/pedido.dart';
 import 'package:colportores_mobile/features/pedidos/presentation/textos_pedidos.dart';
@@ -40,9 +42,44 @@ Pedido _sinConfirmar({
       ],
 );
 
-ArnesDePedidos _arnes({Pedido? pedido, bool conFlujo = true}) {
+ArnesDePedidos _arnes({
+  Pedido? pedido,
+  bool conFlujo = true,
+  _AjustesFalsos? ajustes,
+  bool puedeAbrirAjustes = true,
+}) {
   final p = PedidosFalsos([pedido ?? _sinConfirmar()]);
-  return ArnesDePedidos(pedidos: p, recepcion: conFlujo ? RecepcionFalsa(p) : null);
+  return ArnesDePedidos(
+    pedidos: p,
+    recepcion: conFlujo ? RecepcionFalsa(p) : null,
+    extras: [
+      abridorAjustesSistemaProvider.overrideWithValue(ajustes ?? _AjustesFalsos()),
+      puedeAbrirAjustesDelSistemaProvider.overrideWithValue(puedeAbrirAjustes),
+    ],
+  );
+}
+
+/// El abridor de ajustes del sistema: cuenta cuántas veces abrió la fecha y la hora y puede fallar o esperar.
+final class _AjustesFalsos implements AbridorAjustesSistema {
+  var fechaYHoraAbiertos = 0;
+  var abre = true;
+  Completer<void>? espera;
+
+  @override
+  Future<bool> abrirFechaYHora() async {
+    fechaYHoraAbiertos++;
+    await espera?.future;
+    return abre;
+  }
+
+  @override
+  Future<bool> abrirSeguridad() async => true;
+
+  @override
+  Future<bool> abrirAlmacenamiento() async => true;
+
+  @override
+  Future<bool> abrirRed() async => true;
 }
 
 String _cantidad(WidgetTester tester, String linea) =>
@@ -318,6 +355,116 @@ void main() {
       expect(_t('Recibido hoy 14:40'), findsOneWidget);
       expect(find.textContaining('No se pudo confirmar'), findsNothing);
       expect(find.text('Volver a confirmar'), findsNothing);
+    });
+  });
+
+  group('RC004 · «Abrir ajustes de fecha y hora» (decisión del 01/12, P2 del QA de #813)', () {
+    const boton = Key('pedido_abrir_ajustes_hora');
+
+    testWidgets(
+      'en Android el aviso de RC004 lleva el botón que abre los ajustes de fecha y hora',
+      (tester) async {
+        final ajustes = _AjustesFalsos();
+        await montarDetalle(tester, _arnes(ajustes: ajustes), 'sc');
+
+        expect(find.byKey(boton), findsOneWidget);
+        expect(_t('Abrir ajustes de fecha y hora'), findsOneWidget);
+        expect(
+          _t(
+            TextosPedidos.noSePudoConfirmar(
+              CausaDelRechazoAlConfirmar.horaNoValida,
+              conBoton: true,
+            ),
+          ),
+          findsOneWidget,
+        );
+        // El botón de abajo sigue siendo «Volver a confirmar».
+        expect(_t('Volver a confirmar'), findsOneWidget);
+
+        await tocar(tester, find.byKey(boton), cuadros: 4);
+        expect(ajustes.fechaYHoraAbiertos, 1);
+        expect(find.byType(SnackBar), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'si la plataforma no los pudo abrir, un aviso dice cómo llegar a mano y el botón sigue',
+      (tester) async {
+        final ajustes = _AjustesFalsos()..abre = false;
+        await montarDetalle(tester, _arnes(ajustes: ajustes), 'sc');
+
+        await tocar(tester, find.byKey(boton), cuadros: 4);
+
+        expect(_t(TextosPedidos.noPudimosAbrirAjustesDeFechaYHora), findsOneWidget);
+        expect(
+          tester
+              .widget<OutlinedButton>(find.byKey(const Key('pedidos_boton_secundario')))
+              .onPressed,
+          isNotNull,
+        );
+        await tocar(tester, find.byKey(boton), cuadros: 4);
+        expect(ajustes.fechaYHoraAbiertos, 2);
+      },
+    );
+
+    testWidgets('doble toque: se abren una sola vez, y el botón se vuelve a habilitar', (
+      tester,
+    ) async {
+      final ajustes = _AjustesFalsos();
+      final espera = ajustes.espera = Completer<void>();
+      await montarDetalle(tester, _arnes(ajustes: ajustes), 'sc');
+
+      await tester.tap(find.byKey(boton));
+      await tester.tap(find.byKey(boton), warnIfMissed: false);
+      await tester.pump();
+      expect(ajustes.fechaYHoraAbiertos, 1);
+
+      espera.complete();
+      await tester.pumpAndSettle();
+      expect(ajustes.fechaYHoraAbiertos, 1);
+      await tocar(tester, find.byKey(boton), cuadros: 4);
+      expect(ajustes.fechaYHoraAbiertos, 2);
+    });
+
+    testWidgets('en iOS no hay botón: iOS no deja abrir esa pantalla, y el texto dice la ruta', (
+      tester,
+    ) async {
+      final ajustes = _AjustesFalsos();
+      await montarDetalle(tester, _arnes(ajustes: ajustes, puedeAbrirAjustes: false), 'sc');
+
+      expect(find.byKey(boton), findsNothing);
+      final texto = TextosPedidos.noSePudoConfirmar(
+        CausaDelRechazoAlConfirmar.horaNoValida,
+        conBoton: true,
+        rutaDeFechaYHora: RutasDeAjustesEnIos.fechaYHora,
+      );
+      expect(texto, contains('Ajustes › General › Fecha y hora'));
+      expect(_t(texto), findsOneWidget);
+      expect(_t('Volver a confirmar'), findsOneWidget);
+      expect(ajustes.fechaYHoraAbiertos, 0);
+    });
+
+    for (final causa in [
+      CausaDelRechazoAlConfirmar.masDeLoDespachado,
+      CausaDelRechazoAlConfirmar.faltoContar,
+      CausaDelRechazoAlConfirmar.otra,
+    ]) {
+      testWidgets('con $causa no hay botón de ajustes de fecha y hora', (tester) async {
+        await montarDetalle(tester, _arnes(pedido: _sinConfirmar(causa: causa)), 'sc');
+        expect(find.byKey(boton), findsNothing);
+      });
+    }
+
+    testWidgets('sin el flujo de confirmar disponible no hay botón de ajustes', (tester) async {
+      await montarDetalle(tester, _arnes(conFlujo: false), 'sc');
+      expect(find.byKey(boton), findsNothing);
+    });
+
+    testWidgets('con el texto al 200 % a 320×568 el botón y el aviso no desbordan', (tester) async {
+      await montarDetalle(tester, _arnes(), 'sc', tamano: const Size(320, 568), escala: 2);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(boton));
+      expect(find.byKey(boton), findsOneWidget);
     });
   });
 
