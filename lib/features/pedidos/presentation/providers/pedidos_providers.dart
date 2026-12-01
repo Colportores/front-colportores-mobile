@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -12,7 +13,9 @@ import '../../domain/entities/armado_del_pedido.dart';
 import '../../domain/entities/pedido.dart';
 import '../../domain/repositories/armado_del_pedido_repository.dart';
 import '../../domain/repositories/pedido_repository.dart';
+import '../../domain/repositories/recepcion_del_pedido_repository.dart';
 import '../../domain/usecases/cancelar_pedido_use_case.dart';
+import '../../domain/usecases/confirmar_recepcion_del_pedido_use_case.dart';
 import '../../domain/usecases/enviar_pedido_use_case.dart';
 
 // Cableado de los pedidos a la casa editora (HU-STK-009, #387). Presentation conoce domain; data se inyecta
@@ -35,6 +38,26 @@ final pedidoLocalProvider = Provider<PedidoLocalDataSourceDrift>((ref) {
 final pedidoRepositoryProvider = Provider<PedidoRepository>(
   (ref) => PedidoRepositoryImpl(ref.watch(pedidoLocalProvider)),
 );
+
+/// Confirmar lo recibido de un pedido despachado (37C). **Sin implementación hasta que el contrato de sync
+/// lo defina** (#790, pedido a backend): `null` = el teléfono no sabe confirmar una recepción, y entonces el
+/// detalle y la lista no ofrecen el flujo (un pedido despachado se ve solo de lectura, como hasta ahora). Se
+/// cablea cuando exista el contrato; los tests lo reemplazan con un falso.
+final recepcionDelPedidoRepositoryProvider = Provider<RecepcionDelPedidoRepository?>((ref) => null);
+
+/// El caso de uso de confirmar lo recibido; `null` mientras [recepcionDelPedidoRepositoryProvider] no tiene
+/// qué usar.
+final confirmarRecepcionDelPedidoUseCaseProvider = Provider<ConfirmarRecepcionDelPedidoUseCase?>((
+  ref,
+) {
+  final repositorio = ref.watch(recepcionDelPedidoRepositoryProvider);
+  if (repositorio == null) return null;
+  return ConfirmarRecepcionDelPedidoUseCase(repositorio, ahora: ref.watch(relojPedidoProvider));
+});
+
+/// El destino de «Ver mi stock» (37C·06): la app todavía no tiene una pantalla «Mi stock» (el canvas la nombra
+/// en 37C·05 y 37C·06). `null` = sin destino: el botón no se dibuja y se vuelve a «Mis pedidos» con la flecha.
+final verMiStockDesdeLosPedidosProvider = Provider<void Function(BuildContext)?>((ref) => null);
 
 /// Generador de UUID v7 del pedido y sus líneas; un test lo reemplaza para fijar los ids.
 final generadorIdPedidoProvider = Provider<String Function()>((ref) => const Uuid().v7);

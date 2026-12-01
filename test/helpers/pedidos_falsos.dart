@@ -9,6 +9,7 @@ import 'package:colportores_mobile/features/pedidos/domain/entities/armado_del_p
 import 'package:colportores_mobile/features/pedidos/domain/entities/pedido.dart';
 import 'package:colportores_mobile/features/pedidos/domain/repositories/armado_del_pedido_repository.dart';
 import 'package:colportores_mobile/features/pedidos/domain/repositories/pedido_repository.dart';
+import 'package:colportores_mobile/features/pedidos/domain/repositories/recepcion_del_pedido_repository.dart';
 import 'package:dartz/dartz.dart';
 
 /// Los productos del canvas 37A·01: dos libros bonificables, dos revistas y un misionero.
@@ -184,6 +185,92 @@ final class PedidosFalsos implements PedidoRepository {
     await for (final _ in _cambios.stream) {
       yield List.of(pedidos);
     }
+  }
+}
+
+/// Un pedido despachado con las líneas del canvas 37C (4 Salud y Hogar, 2 Nuestros Hijos, 20 Vida Feliz).
+Pedido despachadoDe({String id = 'desp-1', List<LineaDelPedido>? lineas}) => pedidoDe(
+  id: id,
+  estado: EstadoDelPedido.despachado,
+  fecha: DateTime(2026, 10, 15, 12),
+  montoCentavos: 1184000,
+  montoAutorizadoCentavos: 1184000,
+  numero: 200,
+  lineas: lineas,
+);
+
+/// Lo despachado, para componer casos: `LineaDelPedido(id: '$id-l1', …)`.
+List<LineaDelPedido> lineasDespachadas(String id, List<int> cantidades) => [
+  for (var i = 0; i < cantidades.length; i++)
+    LineaDelPedido(
+      id: '$id-l${i + 1}',
+      productoId: const ['p-salud', 'p-hijos', 'p-vida', 'p-nsalud', 'p-camino'][i % 5],
+      cantidad: cantidades[i],
+    ),
+];
+
+/// El repositorio de «confirmar lo recibido» que el test maneja (#790): pasa el pedido a recibido en
+/// [pedidos], puede fallar, lanzar o quedarse esperando.
+final class RecepcionFalsa implements RecepcionDelPedidoRepository {
+  RecepcionFalsa(this.pedidos);
+
+  final PedidosFalsos pedidos;
+  final confirmadas = <RecepcionDelPedido>[];
+
+  /// Las próximas respuestas de [confirmar] son estas fallas, de a una.
+  final fallas = <Failure>[];
+
+  /// Si es `true`, la próxima llamada a [confirmar] lanza (una excepción que no es una [Failure]).
+  bool lanzarLaProxima = false;
+
+  /// Si no es `null`, [confirmar] espera a que se complete.
+  Completer<void>? espera;
+
+  /// Cuándo se guardó lo recibido en el pedido que devuelve.
+  DateTime cuando = DateTime(2026, 11, 23, 14, 40);
+
+  var llamadas = 0;
+
+  @override
+  Future<Either<Failure, Pedido>> confirmar(
+    RecepcionDelPedido recepcion, {
+    required DateTime ahora,
+  }) async {
+    llamadas++;
+    confirmadas.add(recepcion);
+    await espera?.future;
+    if (lanzarLaProxima) {
+      lanzarLaProxima = false;
+      throw StateError('se cayó');
+    }
+    if (fallas.isNotEmpty) return Left(fallas.removeAt(0));
+    final i = pedidos.pedidos.indexWhere((p) => p.id == recepcion.pedidoId);
+    if (i < 0) return const Left(FailureRecepcionInvalida());
+    final actual = pedidos.pedidos[i];
+    final recibido = Pedido(
+      id: actual.id,
+      colportorId: actual.colportorId,
+      estado: EstadoDelPedido.recibido,
+      lineas: [
+        for (final l in actual.lineas)
+          LineaDelPedido(
+            id: l.id,
+            productoId: l.productoId,
+            cantidad: l.cantidad,
+            cantidadAutorizada: l.cantidadAutorizada,
+            precioUnitarioCentavos: l.precioUnitarioCentavos,
+            cantidadRecibida: recepcion.recibidoPorLinea[l.id],
+          ),
+      ],
+      fecha: actual.fecha,
+      montoCentavos: actual.montoCentavos,
+      montoAutorizadoCentavos: actual.montoAutorizadoCentavos,
+      numero: actual.numero,
+      auditoria: Auditoria(createdAt: actual.fecha, updatedAt: cuando, createdBy: 'col-1'),
+    );
+    pedidos.pedidos[i] = recibido;
+    pedidos.cambiar();
+    return Right(recibido);
   }
 }
 

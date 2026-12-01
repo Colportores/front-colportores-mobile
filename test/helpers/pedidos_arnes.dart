@@ -6,6 +6,7 @@ import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cuenta/domain/entities/resumen_de_cuenta.dart';
 import 'package:colportores_mobile/features/cuenta/presentation/providers/cuenta_providers.dart';
 import 'package:colportores_mobile/features/pedidos/domain/entities/armado_del_pedido.dart';
+import 'package:colportores_mobile/features/pedidos/presentation/pages/confirmar_recibido_page.dart';
 import 'package:colportores_mobile/features/pedidos/presentation/pages/detalle_de_pedido_page.dart';
 import 'package:colportores_mobile/features/pedidos/presentation/pages/mis_pedidos_page.dart';
 import 'package:colportores_mobile/features/pedidos/presentation/pages/pedir_pedido_page.dart';
@@ -33,6 +34,8 @@ final class ArnesDePedidos {
     RepositorioDeDeudaControlable? deudaRepo,
     int? limitePesos,
     int deudaPesos = 18400,
+    this.recepcion,
+    this.verMiStock,
   }) : armado = armado ?? ArmadoFalso(),
        pedidos = pedidos ?? PedidosFalsos(),
        cuenta =
@@ -58,6 +61,12 @@ final class ArnesDePedidos {
   final RepositorioDeCuentaControlable cuenta;
   final RepositorioDeDeudaControlable repoDeDeuda;
 
+  /// El flujo de «Confirmar lo recibido» (#790); `null` = el teléfono todavía no sabe confirmarlo.
+  final RecepcionFalsa? recepcion;
+
+  /// El destino de «Ver mi stock» (37C·06); `null` = sin destino.
+  final void Function(BuildContext)? verMiStock;
+
   var _n = 0;
 
   /// Los ids que genera la pantalla: `id-1` (el pedido) y `id-2`, `id-3`… (las líneas), en ese orden.
@@ -76,6 +85,8 @@ final class ArnesDePedidos {
     // También deja el reloj de Mi Cuenta en [ahoraDeLaDeuda]; el de los pedidos, en [ahoraLocal].
     ...overridesDeDeuda(repoDeDeuda),
     relojPedidoProvider.overrideWithValue(() => ahoraLocal),
+    if (recepcion != null) recepcionDelPedidoRepositoryProvider.overrideWithValue(recepcion),
+    if (verMiStock != null) verMiStockDesdeLosPedidosProvider.overrideWithValue(verMiStock),
     generadorIdPedidoProvider.overrideWithValue(generarId),
     monitorConectividadProvider.overrideWithValue(monitor ?? ConexionFija(conexion)),
   ];
@@ -175,6 +186,43 @@ Future<void> montarDetalle(
   tamano: tamano,
   escala: escala,
 );
+
+/// Monta «¿Qué te llegó?» (37C) abierta desde una pantalla de abajo, para poder volver atrás y reentrar.
+Future<void> montarRecibir(
+  WidgetTester tester,
+  ArnesDePedidos arnes,
+  String pedidoId, {
+  Size tamano = const Size(390, 844),
+  double escala = 1,
+  TipoConexion conexion = TipoConexion.wifi,
+  MonitorConectividad? monitor,
+}) async {
+  await _montar(
+    tester,
+    arnes,
+    Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: FilledButton(
+            key: const Key('abrir_recibir'),
+            onPressed: () =>
+                ConfirmarRecibidoPage.abrir(context, colportorId: 'col-1', pedidoId: pedidoId),
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    ),
+    tamano: tamano,
+    escala: escala,
+    conexion: conexion,
+    monitor: monitor,
+  );
+  await tester.tap(find.byKey(const Key('abrir_recibir')));
+  await tester.pump();
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
 
 /// Toca [finder] y deja correr los cuadros.
 Future<void> tocar(WidgetTester tester, Finder finder, {int cuadros = 3}) async {
