@@ -26,6 +26,7 @@ Corre cuando un PR toca `ios/`, `lib/`, `pubspec.*`, `scripts/ios/` o los workfl
 | `pod install` limpio | el build no cambia `Podfile.lock` ni el proyecto versionados | `git diff --exit-code -- ios` |
 | Build de simulador | con la identidad de staging, un Firebase de valores falsos y un cliente de Google de mentira | |
 | Prueba de humo | el `.app` se abre en un iPhone simulado y la captura tiene que mostrar el inicio de sesión | `scripts/ios/humo.sh` |
+| Recorrido (job aparte) | la app real, con la cuenta de demostración, de punta a punta con una captura por paso, en cuatro configuraciones | `scripts/ios/recorrido_todo.sh` |
 
 La prueba de humo saca una captura y la analiza (`scripts/ios/analizar_captura.swift`): la pantalla no
 puede ser un color liso (se descuentan la barra de estado y el indicador de inicio, que iOS dibuja
@@ -303,6 +304,25 @@ Un `workflow_dispatch` solo se puede lanzar cuando el archivo ya está en la ram
   redondeadas) y quedó aceptado así (decisión del 30/11: gana el canvas). Un ícono diseñado sería un
   pedido aparte: se reemplazan los PNG de `ios/Runner/Assets.xcassets/AppIcon.appiconset/`.
 
+### El recorrido de punta a punta (#789)
+
+El job `recorrido` de `ios-build.yml` compila la app con otro punto de entrada
+(`flutter build ios --simulator --debug -t integration_test/recorrido_ios.dart`) y la maneja como un
+dedo: arranque → inicio de sesión (cuenta `demo@colportores.app`, sin `SUPABASE_URL`) → preparación de
+la base cifrada → Inicio → las seis pestañas (Hoy, Mapa, Lista, Agenda, Ventas, Cuenta). **El punto de
+entrada no va en el build de tienda**: este arranca `lib/main.dart`, y el recorrido no usa el paquete
+`integration_test` (como plugin de `dev_dependencies` entraría en el binario de App Store). Lo único
+distinto del `main()` real es el bloqueo de pantalla, que un simulador no tiene (`prepararLaApp` recibe
+`overridesExtra`).
+
+Cada captura sigue un acuerdo por archivos: la app deja el paso en `Documents/recorrido/paso` y espera;
+`scripts/ios/recorrido.sh` saca la captura con `simctl io screenshot`, la analiza (ninguna puede ser un
+color liso, salvo el arranque) y escribe el número en `ack`. Si algo falla, la app deja `fallo` con los
+textos que se veían y el script lo muestra. Las cuatro configuraciones (`recorrido_todo.sh`): iPhone 16e
+(chico), iPhone 17 Pro Max, texto grande (`accessibility-large`, el más cercano al 200 % de Flutter) y
+modo oscuro del sistema. El montaje (`scripts/ios/montaje.swift`) junta todo en una imagen:
+artefacto `recorrido-ios` de la corrida, `montaje.png`.
+
 ## 12. Prueba en dispositivo (no se puede hacer en CI)
 
 El simulador no tiene APNs, GPS real, cámara ni Keychain respaldado por hardware, y Flutter no corre en
@@ -328,8 +348,9 @@ modo release en el simulador. Con el primer build de TestFlight, en un iPhone re
   que sin credenciales, sin tag o con un tag mal formado corta con la lista de lo que falta. Tampoco se
   probó el encadenado real desde `production.yml`: las entradas coinciden con su contrato, pero la
   primera corrida va a ser la de un release de verdad.
-- **El recorrido de todas las pantallas** en el simulador y el flujo de punta a punta después del
-  inicio de sesión: pasaron al seguimiento #789 (decisión del 30/11, «Recorrido iOS»).
+- **El recorrido** cubre el flujo hasta las seis pestañas de Inicio (sección 1). Las pantallas que se
+  abren desde ahí (más de 40 vistas) no tienen captura: hace falta decidir cuáles (ver el archivo de
+  pendientes de #789). El build de tienda no se abre en el simulador (decisión del 30/11).
 - **El build de release abierto en un equipo:** se compila e inspecciona, no se ejecuta (límite de
   Flutter con el simulador). La prueba de humo corre el build de debug.
 - **Las validaciones de App Store Connect** al subir (textos de permisos que exige el análisis del
