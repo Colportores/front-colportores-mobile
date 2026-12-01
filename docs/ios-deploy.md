@@ -313,7 +313,7 @@ la base cifrada → Inicio → las seis pestañas (Hoy, Mapa, Lista, Agenda, Ven
 entrada no va en el build de tienda**: este arranca `lib/main.dart`, y el recorrido no usa el paquete
 `integration_test` (como plugin de `dev_dependencies` entraría en el binario de App Store). Lo único
 distinto del `main()` real es el bloqueo de pantalla, que un simulador no tiene (`prepararLaApp` recibe
-`overridesExtra`).
+el parámetro `seguridadDispositivo`).
 
 Cada captura sigue un acuerdo por archivos: la app deja el paso en `Documents/recorrido/paso` y espera;
 `scripts/ios/recorrido.sh` saca la captura con `simctl io screenshot`, la analiza (ninguna puede ser un

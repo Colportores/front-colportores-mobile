@@ -21,7 +21,6 @@ import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/arranque/arranque_de_la_app.dart';
 import 'package:colportores_mobile/core/arranque/guardia_de_errores.dart';
-import 'package:colportores_mobile/core/dispositivo/dispositivo_providers.dart';
 import 'package:colportores_mobile/core/dispositivo/fakes/seguridad_dispositivo_fija.dart';
 import 'package:colportores_mobile/main.dart' show prepararLaApp;
 import 'package:equatable/equatable.dart';
@@ -37,11 +36,7 @@ void main() {
     // ignore: riverpod_lint_plugin/missing_provider_scope
     runApp(
       ArranqueDeLaApp(
-        preparar: () => prepararLaApp(
-          overridesExtra: [
-            seguridadDispositivoProvider.overrideWithValue(SeguridadDispositivoFija()),
-          ],
-        ),
+        preparar: () => prepararLaApp(seguridadDispositivo: SeguridadDispositivoFija()),
       ),
     );
     unawaited(_Recorrido().correr());

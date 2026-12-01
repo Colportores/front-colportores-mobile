@@ -4,7 +4,6 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -20,6 +19,7 @@ import 'core/database/database_helper.dart';
 import 'core/database/database_providers.dart';
 import 'core/dispositivo/dispositivo_providers.dart';
 import 'core/dispositivo/orientacion_app.dart';
+import 'core/dispositivo/seguridad_dispositivo.dart';
 import 'core/dispositivo/seguridad_dispositivo_canal.dart';
 import 'core/logging/app_logger.dart';
 import 'core/notificaciones/canal_avisos_campania.dart';
@@ -132,9 +132,9 @@ void main() {
 /// tumbar la app, como ya hacía. Puede correr más de una vez («Reintentar»).
 ///
 /// Es pública solo para el punto de entrada del recorrido de iOS (`integration_test/recorrido_ios.dart`,
-/// #789), que arranca la app real con [overridesExtra] encima de los de producción (el bloqueo de
+/// #789), que arranca la app real con otro [seguridadDispositivo] (el bloqueo de
 /// pantalla que un simulador no tiene). `main()` no pasa ninguno.
-Future<Widget> prepararLaApp({List<Override> overridesExtra = const []}) async {
+Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async {
   // Solo vertical (#301): la misma regla que el manifest de Android y el Info.plist de iOS. Si el
   // sistema no contesta, la app abre igual: el manifest y el Info.plist ya la dejan vertical.
   try {
@@ -369,7 +369,9 @@ Future<Widget> prepararLaApp({List<Override> overridesExtra = const []}) async {
       compresorDeImagenProvider.overrideWithValue(CompresorFlutterImageCompress()),
       // Bloqueo de pantalla y nivel del Keystore: canal nativo propio (MainActivity.kt,
       // AppDelegate.swift).
-      seguridadDispositivoProvider.overrideWithValue(SeguridadDispositivoCanal()),
+      seguridadDispositivoProvider.overrideWithValue(
+        seguridadDispositivo ?? SeguridadDispositivoCanal(),
+      ),
       monitorConectividadProvider.overrideWithValue(conectividad),
       // Lo que debe cada persona (HU-COB-001): las ventas del teléfono menos sus cobros.
       saldosDePersonasProvider.overrideWith(
@@ -671,7 +673,6 @@ Future<Widget> prepararLaApp({List<Override> overridesExtra = const []}) async {
       ),
       // Los cierres que la raíz vieja deja en vuelo (el ciclo del motor): `alTirar` los espera.
       cierreDeLaRaizProvider.overrideWithValue(cierreDeLaRaiz),
-      ...overridesExtra,
     ],
     child: const ColportoresApp(),
   );
