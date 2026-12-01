@@ -70,6 +70,7 @@ final class ItemDelHistorial extends Equatable {
     this.ticketId,
     this.depositoId,
     this.cobroId,
+    this.cobroAnulado = false,
     this.numeroAutorizacion,
     this.tarjetaTipo,
     this.motivoRechazo,
@@ -130,12 +131,20 @@ final class ItemDelHistorial extends Equatable {
   /// no bajó.
   ///
   /// [cobroId] es el cobro con tarjeta vivo que hoy tiene este ticket ligado (`cobranza.ticket_id`); sin
-  /// él (el cobro se anuló o ya se ligó a un ticket nuevo) no hay a qué cobro volver a cargarle el ticket.
-  factory ItemDelHistorial.deTicket(Ticket ticket, {FotoLocalDeTicket? foto, String? cobroId}) {
+  /// él no hay a qué cobro volver a cargarle el ticket. Sin él hay tres casos: el cobro se anuló o se dio
+  /// de baja ([cobroAnulado] `true`), el cobro ya se ligó a un ticket nuevo, o el ticket nunca estuvo
+  /// ligado a un cobro (los dos últimos, [cobroAnulado] `false`).
+  factory ItemDelHistorial.deTicket(
+    Ticket ticket, {
+    FotoLocalDeTicket? foto,
+    String? cobroId,
+    bool cobroAnulado = false,
+  }) {
     return ItemDelHistorial(
       id: ticket.id,
       ticketId: ticket.id,
       cobroId: cobroId,
+      cobroAnulado: cobroId == null && cobroAnulado,
       fecha: ticket.fecha,
       montoCentavos: ticket.montoCentavos,
       lugar: switch (ticket.tipo) {
@@ -175,6 +184,11 @@ final class ItemDelHistorial extends Equatable {
 
   /// El cobro con tarjeta al que está ligado el ticket (solo en [LugarDelTicket.cobroConTarjeta]).
   final String? cobroId;
+
+  /// El cobro que tenía ligado este ticket se anuló o se dio de baja (y no hay otro vivo con él). Con
+  /// [cobroId] `null` y esto en `false` no se sabe que se anuló: el cobro se ligó a un ticket nuevo o el
+  /// ticket nunca tuvo cobro, y no hay que decirle a la persona que su cobro se anuló.
+  final bool cobroAnulado;
 
   /// Cuándo se depositó o se sacó el ticket (UTC).
   final DateTime fecha;
@@ -226,6 +240,7 @@ final class ItemDelHistorial extends Equatable {
     ticketId,
     depositoId,
     cobroId,
+    cobroAnulado,
     fecha,
     montoCentavos,
     lugar,

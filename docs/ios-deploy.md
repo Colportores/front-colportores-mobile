@@ -49,7 +49,11 @@ Nada de esto se puede hacer ni decidir desde el repo. Con todo cargado, `ios-rel
    las capacidades (Push Notifications) sola la primera vez.
 3. **API key de App Store Connect** (Usuarios y acceso → Integraciones → App Store Connect API → +),
    con rol **Admin** o **App Manager**. Se baja una sola vez el archivo `AuthKey_<KEY_ID>.p8`; anotar
-   el **Key ID** y el **Issuer ID**.
+   el **Key ID** y el **Issuer ID**. Esa key vale para **todas las apps del equipo**, así que va solo
+   en el environment `production`. Si se quiere firmar staging, **otra key aparte**, con el rol más
+   bajo que alcance para subir builds (al crearla, probar con «Developer» y acceso a certificados; si
+   la firma automática no anda con ese rol, subirlo), y antes cerrar el environment `staging`
+   (sección 10).
 4. **Firebase** (proyecto `colportores-66b3b`): agregar una app de iOS por bundle id (producción y, si
    se usa, staging) y bajar el `GoogleService-Info.plist` de cada una.
 5. **Clave de APNs para FCM**: developer.apple.com → Keys → + → «Apple Push Notifications service
@@ -131,6 +135,10 @@ el paquete de Firebase. Así falló la primera corrida de iOS de este repo. Con 
   (`BYPASS_PERMISSION_LOCATION_ALWAYS`).
 - `ios/Podfile.lock` versionado: CI falla si `pod install` lo cambia. Si se sube una dependencia con
   parte nativa, bajar el artefacto `ios-generado` de la corrida de `ios-build.yml` y commitearlo.
+- **Xcode y CocoaPods fijados** (`scripts/ios/fijar_herramientas.sh`, en los dos workflows): Xcode es
+  el de `XCODE_VERSION` (hoy 26.6) y CocoaPods, el de la línea `COCOAPODS:` del lock (hoy 1.17.0). Si
+  GitHub actualiza la imagen del runner, no cambian solos ni el SDK del binario ni el lock: el paso
+  instala la versión pedida o falla diciendo cuál falta. Se suben a propósito, en un PR.
 - Con CocoaPods, FlutterFire usa Firebase iOS SDK 12.19.3 (la última publicada en CocoaPods).
 
 Decisión de Cristian (30/11, «iOS Pods»): CocoaPods ahora, y subir Flutter para volver a Swift Package
@@ -264,6 +272,25 @@ Primera vez, a mano:
 
 Staging: `entorno` = `staging`, desde `staging` o `develop`, sin `tag`; queda con el bundle id `.staging`.
 
+**Qué deja compilar cada entorno** (lo comprueba `scripts/ios/validar_release.sh` antes de compilar):
+
+- **Producción:** solo un tag `vX.Y.Z` cuyo commit **está en la rama `production`** y cuyo pubspec dice
+  esa versión; para subir (sin ensayo), además tiene que existir su GitHub Release. Es lo mismo que
+  exige `production.yml`. Un tag bien formado empujado sobre otra rama no pasa, tampoco como ensayo.
+- **Staging:** solo las ramas `staging` y `develop`, y sin tag.
+
+El motivo: el build corre código del repo (el `Podfile`, los hooks de build, las fases de script de
+Xcode) con la credencial de firma en el runner. La API key se escribe recién antes de «Archivar y
+firmar», pero el archive vuelve a correr esas fases, así que lo que protege es no compilar una rama
+cualquiera.
+
+**Falta configurar (admin del repo):** el environment `staging` hoy no tiene reglas (ni ramas
+permitidas ni revisores); `production` sí. Antes de cargarle una credencial de firma: Settings →
+Environments → `staging` → Deployment branches → solo `staging` y `develop`. El script ya lo exige,
+pero la regla del environment lo hace cumplir aunque alguien cambie el workflow en su rama.
+
+Dos releases seguidos no se pisan: cada corrida espera en una cola propia de su tag.
+
 Un `workflow_dispatch` solo se puede lanzar cuando el archivo ya está en la rama por defecto del repo
 (`production`): hasta que este workflow llegue ahí, no aparece en «Run workflow».
 
@@ -344,6 +371,9 @@ modo release en el simulador. Con el primer build de TestFlight, en un iPhone re
 
 ## 13. Lo que no se pudo verificar desde el repo
 
+- **Instalar otra versión de CocoaPods** en `scripts/ios/fijar_herramientas.sh`: hoy la del runner
+  coincide con la del lock, así que esa rama del script nunca corrió. Si no logra dejarla, falla con
+  el motivo.
 - **La firma y la subida** (`ios-release.yml`): nunca corrió con una cuenta de Apple. Lo probado es
   que sin credenciales, sin tag o con un tag mal formado corta con la lista de lo que falta. Tampoco se
   probó el encadenado real desde `production.yml`: las entradas coinciden con su contrato, pero la
