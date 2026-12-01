@@ -4,7 +4,7 @@
 // los pisan con variables de entorno `FLUTTER_XCODE_<NOMBRE>`, que Flutter le pasa a xcodebuild como
 // build settings (ver .github/workflows/ios-build.yml e ios-release.yml):
 //   COLPORTORES_APP_ID_SUFFIX          sufijo del bundle id (".staging"), para instalar staging al lado
-//                                      de producción. Vacío = com.colportores.colportoresMobile.
+//                                      de producción. Vacío = com.colportores.mobile.
 //   COLPORTORES_APP_NAME               nombre visible bajo el ícono. «Colportores» (decisión de Cristian
 //                                      del 30/11, «Nombre app»), el mismo que en Android.
 //   COLPORTORES_GOOGLE_IOS_CLIENT_ID   ID del cliente OAuth de iOS (respaldo en Drive). Con él,

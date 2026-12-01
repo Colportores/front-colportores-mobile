@@ -235,7 +235,7 @@ jobs:
             exit 1
           fi
           { echo "sufijo=${SUFIJO}"; echo "nombre=${NOMBRE}"; } >> "$GITHUB_OUTPUT"
-          echo "applicationId: com.colportores.colportores_mobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
+          echo "applicationId: com.colportores.mobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
 
       # Push remotas (HU-NOT-003, #614): si google-services.json no tiene el applicationId que se compila,
       # app/build.gradle.kts no aplica el plugin de Google Services y la app sale sin push. Producción
@@ -244,7 +244,7 @@ jobs:
         env:
           ENTORNO: ${{ inputs.environment }}
           EXIGIR_ENTORNO: ${{ inputs.exigir-entorno }}
-          APP_ID: com.colportores.colportores_mobile${{ steps.identidad.outputs.sufijo }}
+          APP_ID: com.colportores.mobile${{ steps.identidad.outputs.sufijo }}
         run: |
           if python3 - "$APP_ID" android/app/google-services.json <<'PY'
           import json, sys
@@ -269,6 +269,58 @@ jobs:
               echo "::error title=Build ${ENTORNO}::${mensaje}"
               exit 1
             fi
+            echo "::warning title=Build ${ENTORNO}::${mensaje}"
+          fi
+
+      # La app inicializa Firebase desde Dart con las opciones de su entorno (lib/firebase/opciones_firebase.dart, #799):
+      # sufijo .staging → firebase_options_staging.dart; sin sufijo y APP_ENV=production → firebase_options_production.dart;
+      # otra cosa → sin Firebase. Esos archivos los genera `flutterfire configure` (docs/firebase.md). Se verifica que el del
+      # entorno tenga la app Android y, si el environment tiene FIREBASE_ANDROID_APP_ID, que sea esa. Producción
+      # (exigir-entorno) no puede salir sin push; staging avisa y sigue.
+      - name: Firebase (las opciones de Dart del entorno)
+        env:
+          ENTORNO: ${{ inputs.environment }}
+          EXIGIR_ENTORNO: ${{ inputs.exigir-entorno }}
+          APP_ENV: ${{ vars.APP_ENV }}
+          SUFIJO: ${{ steps.identidad.outputs.sufijo }}
+          APP_ID_ESPERADO: ${{ vars.FIREBASE_ANDROID_APP_ID }}
+        run: |
+          if [ "$SUFIJO" = .staging ]; then
+            config=staging
+          elif [ -z "$SUFIJO" ] && [ "$APP_ENV" = production ]; then
+            config=production
+          else
+            config=""
+          fi
+          mensaje=""
+          if [ -z "$config" ]; then
+            mensaje="este build (sufijo «${SUFIJO}», APP_ENV «${APP_ENV}») no tiene configuración de Firebase: sale sin push remotas. Firebase va con el sufijo .staging o con APP_ENV=production sin sufijo (lib/firebase/opciones_firebase.dart)."
+          elif ! salida=$(python3 - "lib/firebase/firebase_options_${config}.dart" "$APP_ID_ESPERADO" <<'PY'
+          import re, sys
+          ruta, esperado = sys.argv[1], sys.argv[2].strip()
+          try:
+              with open(ruta, encoding="utf-8") as f:
+                  texto = f.read()
+          except OSError:
+              print(f"no existe {ruta}: la app saldría sin push remotas.")
+              sys.exit(1)
+          ids = re.findall(r"appId:\s*'(1:[0-9]+:android:[0-9a-f]+)'", texto)
+          if not ids:
+              print(f"{ruta} no tiene la app Android (sigue el archivo provisional: falta correr flutterfire configure, docs/firebase.md): la app saldría sin push remotas.")
+              sys.exit(1)
+          if esperado and esperado not in ids:
+              print(f"{ruta} es de otra app Android que la de la variable FIREBASE_ANDROID_APP_ID del environment: los tokens irían a otra app de Firebase. Regenerarlo (docs/firebase.md) o corregir la variable.")
+              sys.exit(1)
+          PY
+          ); then
+            mensaje="$salida"
+          fi
+          if [ -z "$mensaje" ]; then
+            echo "Firebase: firebase_options_${config}.dart tiene la app Android${APP_ID_ESPERADO:+ de FIREBASE_ANDROID_APP_ID}."
+          elif [ "$EXIGIR_ENTORNO" = true ]; then
+            echo "::error title=Build ${ENTORNO}::${mensaje}"
+            exit 1
+          else
             echo "::warning title=Build ${ENTORNO}::${mensaje}"
           fi
 
@@ -318,11 +370,15 @@ jobs:
           SOPORTE_WHATSAPP_VISIBLE: ${{ vars.SOPORTE_WHATSAPP_VISIBLE }}
           LOG_LEVEL: ${{ vars.LOG_LEVEL }}
           APP_VERSION: ${{ steps.version.outputs.version }}-${{ inputs.environment }}
+          # Eligen la configuración de Firebase en Dart (lib/firebase/opciones_firebase.dart, #799): los mismos valores que
+          # eligen el applicationId. APP_ENV solo lo tiene el environment production.
+          APP_ENV: ${{ vars.APP_ENV }}
+          COLPORTORES_APP_ID_SUFFIX: ${{ steps.identidad.outputs.sufijo }}
         run: |
           python3 - "$RUNNER_TEMP/dart-defines.json" <<'PY'
           import json, os, sys
           claves = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "GOOGLE_SERVER_CLIENT_ID", "SOPORTE_WHATSAPP",
-                    "SOPORTE_WHATSAPP_VISIBLE", "LOG_LEVEL", "APP_VERSION"]
+                    "SOPORTE_WHATSAPP_VISIBLE", "LOG_LEVEL", "APP_VERSION", "APP_ENV", "COLPORTORES_APP_ID_SUFFIX"]
           # Producción solo lee PRODUCTION_*; staging, las SUPABASE_* (environment o repo).
           prefijo = "PRODUCTION_" if os.environ.get("EXIGIR_ENTORNO") == "true" else "STAGING_"
           for k in ("SUPABASE_URL", "SUPABASE_ANON_KEY"):

@@ -49,7 +49,7 @@ correr() {
   # correr <VAR=valor>...  → $salida y $codigo
   salida=$(env -i PATH="$PATH" SRCROOT="$dir/src" TARGET_BUILD_DIR="$dir/build" \
     UNLOCALIZED_RESOURCES_FOLDER_PATH=Runner.app INFOPLIST_PATH=Runner.app/Info.plist \
-    PRODUCT_BUNDLE_IDENTIFIER=com.colportores.colportoresMobile "$@" /bin/sh "$guion" 2>&1); codigo=$?
+    PRODUCT_BUNDLE_IDENTIFIER=com.colportores.mobile "$@" /bin/sh "$guion" 2>&1); codigo=$?
 }
 # Sin tubería: con `printf … | grep -q` y pipefail, grep corta al primer acierto y el pipeline puede
 # dar error aunque el texto esté.
@@ -70,7 +70,7 @@ preparar; correr COLPORTORES_EXIGIR_FIREBASE=1
 [ "$codigo" -ne 0 ] && tiene "IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64" && ok "falla y dice qué secreto falta" || mal "no falla"
 
 echo "Firebase válido y cliente de Google"
-preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.colportoresMobile
+preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.mobile
 correr COLPORTORES_GOOGLE_IOS_CLIENT_ID="$CLIENTE"
 [ "$codigo" -eq 0 ] && ok "no falla" || { mal "falló"; echo "$salida"; }
 cmp -s "$dir/src/Runner/GoogleService-Info.plist" "$dir/build/Runner.app/GoogleService-Info.plist" && ok "copia el plist" || mal "no copió el plist"
@@ -82,23 +82,23 @@ correr COLPORTORES_GOOGLE_IOS_CLIENT_ID="$CLIENTE"
 plutil -lint "$dir/build/Runner.app/Info.plist" >/dev/null && ok "el Info.plist sigue siendo válido" || mal "rompió el Info.plist"
 
 echo "Firebase con el cliente de Google adentro (CLIENT_ID) y sin variable"
-preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.colportoresMobile
+preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.mobile
 "$PB" -c "Add :CLIENT_ID string $CLIENTE" "$dir/src/Runner/GoogleService-Info.plist"
 correr
 [ "$codigo" -eq 0 ] && con_esquema "$INVERTIDO" && ok "toma el cliente del plist de Firebase" || mal "no tomó el cliente del plist"
 
 echo "configuraciones rotas: el build falla con el motivo (no sale una app que se cierra al abrir)"
-preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.colportoresMobile.staging; correr
+preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.mobile.staging; correr
 [ "$codigo" -ne 0 ] && tiene "es de la app" && ok "plist de otro bundle id" || mal "aceptó el plist de otro bundle id"
 [ ! -e "$dir/build/Runner.app/GoogleService-Info.plist" ] && ok "y no lo copió" || mal "lo copió igual"
 for clave in GOOGLE_APP_ID GCM_SENDER_ID API_KEY PROJECT_ID BUNDLE_ID; do
-  preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.colportoresMobile "$clave"; correr
+  preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.mobile "$clave"; correr
   [ "$codigo" -ne 0 ] && tiene "$clave" && ok "sin $clave" || mal "aceptó un plist sin $clave"
 done
-preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.colportoresMobile
+preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.mobile
 "$PB" -c "Set :GOOGLE_APP_ID 1:123456789012:android:abcdef" "$dir/src/Runner/GoogleService-Info.plist"; correr
 [ "$codigo" -ne 0 ] && tiene "otra plataforma" && ok "plist de Android" || mal "aceptó el app id de Android"
-preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.colportoresMobile
+preparar; firebase "$dir/src/Runner/GoogleService-Info.plist" com.colportores.mobile
 "$PB" -c "Set :API_KEY corta" "$dir/src/Runner/GoogleService-Info.plist"; correr
 [ "$codigo" -ne 0 ] && tiene "API_KEY" && ok "API key mal formada" || mal "aceptó una API key mal formada"
 preparar; printf 'esto no es un plist' > "$dir/src/Runner/GoogleService-Info.plist"; correr

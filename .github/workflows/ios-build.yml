@@ -160,7 +160,7 @@ jobs:
       - name: El .app de release trae lo declarado (identidad, versión, arm64, privacidad)
         run: >-
           python3 scripts/ios/verificar_build.py build/ios/iphoneos/Runner.app
-          --bundle-id com.colportores.colportoresMobile
+          --bundle-id com.colportores.mobile
           --nombre "Colportores"
           --numero ${{ github.run_number }}
           --firebase no
@@ -200,7 +200,7 @@ jobs:
       # ---------------------------------------------------------------------------------------------
       - name: Firebase de prueba (valores falsos con la forma que Firebase exige)
         run: |
-          python3 - ios/Runner/GoogleService-Info.plist "com.colportores.colportoresMobile${SUFIJO_STAGING}" <<'PY'
+          python3 - ios/Runner/GoogleService-Info.plist "com.colportores.mobile${SUFIJO_STAGING}" <<'PY'
           import plistlib, sys
           # Nada de esto existe: es para ver que la app abre con un Firebase que no puede registrar nada.
           datos = {
@@ -235,7 +235,7 @@ jobs:
       - name: El .app de simulador trae la identidad de staging, el Firebase y el cliente de Google
         run: >-
           python3 scripts/ios/verificar_build.py build/ios/iphonesimulator/Runner.app
-          --bundle-id "com.colportores.colportoresMobile${SUFIJO_STAGING}"
+          --bundle-id "com.colportores.mobile${SUFIJO_STAGING}"
           --nombre "$NOMBRE_STAGING"
           --numero ${{ github.run_number }}
           --firebase si

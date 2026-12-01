@@ -132,13 +132,15 @@
 	<array>
 		<string>com.colportores.respaldo_nocturno</string>
 	</array>
-	<!-- Modos de fondo: solo el que se usa. `processing` es el de la BGProcessingTask de arriba.
-	     No van `fetch` (la app no registra tareas de refresco) ni `remote-notification` (las push
-	     traen el título fijo del servidor y las dibuja iOS; no hay push silenciosas ni handler de
-	     fondo, decisión «Push fondo» del 04/11). Apple rechaza los modos declarados que no se usan. -->
+	<!-- Modos de fondo. `processing` es el de la BGProcessingTask de arriba. `remote-notification` es
+	     la capacidad de push de FCM (firebase_messaging): decisión de Cristian del 01/12 (#799,
+	     «Push Notifications + Background Modes → remote-notification»). No va `fetch` (la app no
+	     registra tareas de refresco). Apple rechaza los modos declarados que no se usan:
+	     scripts/ios/verificar_declaraciones.py los contrasta con el código. -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>processing</string>
+		<string>remote-notification</string>
 	</array>
 </dict>
 </plist>

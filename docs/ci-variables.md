@@ -41,7 +41,8 @@ Un environment pisa a las variables del repo (Settings → Secrets and variables
 | `ANDROID_KEYSTORE_PASSWORD` | secreto | staging, production | Contraseña de la keystore | con la keystore | (secreto) |
 | `ANDROID_KEY_ALIAS` | secreto | staging, production | Alias de la clave | con la keystore | (secreto) |
 | `ANDROID_KEY_PASSWORD` | secreto | staging, production | Contraseña de la clave | con la keystore | (secreto) |
-| `PLAY_PACKAGE_NAME` | variable | production | `applicationId` de la app en Google Play | production: sí | `com.colportores.colportores_mobile` |
+| `PLAY_PACKAGE_NAME` | variable | production | `applicationId` de la app en Google Play; tiene que ser el que se compila | production: sí | `com.colportores.mobile` |
+| `FIREBASE_ANDROID_APP_ID` | variable | staging, production | App ID de Firebase de la app Android del entorno: `android-build.yml` verifica que `lib/firebase/firebase_options_<entorno>.dart` sea de esa app (`docs/firebase.md`) | no (si falta, solo se verifica que haya app Android) | `1:224402660816:android:68c3f56774102cfbfd6dd5` |
 | `PLAY_TRACK` | variable | production | Pista de Play: `internal`, `alpha`, `beta` o `production` | no (`internal`) | `internal` |
 | `VERSION_CODE_BASE` | variable (de repositorio) | production | Piso del `versionCode`: `VERSION_CODE_BASE + github.run_number` (ver `docs/releases.md`) | no (`100`) | `100` |
 | `PLAY_RELEASE_STATUS` | variable | production | `draft` (queda en borrador en la consola) o `completed` | no (`draft`) | `draft` |
@@ -61,7 +62,7 @@ una lista; el workflow no pide nada más y ninguna implica una cuenta o un costo
 - **p2, firma y sufijo de staging.** Sufijo y nombre: `COLPORTORES_APP_ID_SUFFIX` y `COLPORTORES_APP_NAME` (ya andan con
   sus defaults). Firma: cargar los cuatro `ANDROID_KEY*` como secretos del environment `staging` con una keystore de
   prueba; así el APK se actualiza sin desinstalar. Si se quiere respaldo en Drive en staging, el cliente OAuth Android
-  se crea para `…colportores_mobile.staging` con el SHA-1 de esa keystore (`docs/google-drive-oauth.md`).
+  se crea para `com.colportores.mobile.staging` con el SHA-1 de esa keystore (`docs/google-drive-oauth.md`).
 - **p3, producción en Google Play.** Con el environment `production` cargado (`APP_ENV`, `PRODUCTION_SUPABASE_*`, firma,
   `PLAY_PACKAGE_NAME`, `PLAY_SERVICE_ACCOUNT_JSON`) cada release `vX.Y.Z` (Release PR de release-please mergeado en
   `production`) compila el AAB y lo sube a la pista `PLAY_TRACK` (interno) en borrador; el AAB y el APK quedan adjuntos

@@ -111,7 +111,7 @@ jobs:
           { echo "nombre=${nombre}"; echo "numero=${numero}"; echo "version=${nombre}+${numero}"; } >> "$GITHUB_OUTPUT"
 
       # Staging: sufijo y nombre propios, para instalarla al lado de producción (como el APK).
-      # Producción: el bundle id y el nombre de siempre (com.colportores.colportoresMobile).
+      # Producción: el bundle id y el nombre de siempre (com.colportores.mobile).
       - name: Identidad de la app (bundle id y nombre)
         id: identidad
         env:
@@ -132,7 +132,7 @@ jobs:
             exit 1
           fi
           { echo "sufijo=${SUFIJO}"; echo "nombre=${NOMBRE}"; } >> "$GITHUB_OUTPUT"
-          echo "bundle id: com.colportores.colportoresMobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
+          echo "bundle id: com.colportores.mobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
 
       - name: Validar variables y secretos (corta acá si falta algo; todavía no se compiló ni firmó nada)
         env:
@@ -194,11 +194,16 @@ jobs:
           SOPORTE_WHATSAPP_VISIBLE: ${{ vars.SOPORTE_WHATSAPP_VISIBLE }}
           LOG_LEVEL: ${{ vars.LOG_LEVEL }}
           APP_VERSION: ${{ steps.version.outputs.version }}-${{ inputs.entorno }}-ios
+          # Eligen la configuración de Firebase en Dart (lib/firebase/opciones_firebase.dart, #799), igual que en
+          # android-build.yml: sufijo .staging → staging; sin sufijo y APP_ENV=production → producción.
+          APP_ENV: ${{ vars.APP_ENV }}
+          COLPORTORES_APP_ID_SUFFIX: ${{ steps.identidad.outputs.sufijo }}
         run: |
           python3 - "$RUNNER_TEMP/dart-defines.json" <<'PY'
           import json, os, sys
           claves = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "GOOGLE_SERVER_CLIENT_ID", "GOOGLE_IOS_CLIENT_ID",
-                    "SOPORTE_WHATSAPP", "SOPORTE_WHATSAPP_VISIBLE", "LOG_LEVEL", "APP_VERSION"]
+                    "SOPORTE_WHATSAPP", "SOPORTE_WHATSAPP_VISIBLE", "LOG_LEVEL", "APP_VERSION", "APP_ENV",
+                    "COLPORTORES_APP_ID_SUFFIX"]
           defines = {k: os.environ[k] for k in claves if os.environ.get(k, "").strip()}
           with open(sys.argv[1], "w", encoding="utf-8") as f:
               json.dump(defines, f)
@@ -297,7 +302,7 @@ jobs:
           FIREBASE: ${{ steps.credenciales.outputs.firebase }}
         run: >-
           python3 scripts/ios/verificar_build.py "$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
-          --bundle-id "com.colportores.colportoresMobile${SUFIJO}"
+          --bundle-id "com.colportores.mobile${SUFIJO}"
           --nombre "${NOMBRE:-Colportores}"
           --numero "$NUMERO"
           --firebase "$FIREBASE"

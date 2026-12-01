@@ -66,8 +66,8 @@ exigir("enable-swift-package-manager: false" in pubspec, "pubspec.yaml: mientras
 ids = re.findall(r"PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);", proyecto)
 de_la_app = [i for i in ids if "RunnerTests" not in i]
 exigir(
-    len(de_la_app) == 3 and set(de_la_app) == {'"com.colportores.colportoresMobile$(COLPORTORES_APP_ID_SUFFIX)"'},
-    f"project.pbxproj: el bundle id de Runner es com.colportores.colportoresMobile + $(COLPORTORES_APP_ID_SUFFIX) en Debug, Release y Profile: {de_la_app}",
+    len(de_la_app) == 3 and set(de_la_app) == {'"com.colportores.mobile$(COLPORTORES_APP_ID_SUFFIX)"'},
+    f"project.pbxproj: el bundle id de Runner es com.colportores.mobile + $(COLPORTORES_APP_ID_SUFFIX) en Debug, Release y Profile: {de_la_app}",
 )
 identidad = texto("ios/Flutter/Identidad.xcconfig")
 for variable in ("COLPORTORES_APP_ID_SUFFIX", "COLPORTORES_APP_NAME", "COLPORTORES_GOOGLE_IOS_CLIENT_ID"):
@@ -118,8 +118,9 @@ if "registerProcessingTask" in dart:
 # Las periódicas de workmanager en iOS (BGAppRefreshTask) se registran en AppDelegate; hoy no hay.
 if "registerPeriodicTask(" in delegado or "registerBGAppRefresh" in delegado:
     esperados_fondo.add("fetch")
-# Push silenciosas o con handler de fondo: hoy no hay (decisión «Push fondo», 04/11).
-if "FirebaseMessaging.onBackgroundMessage(" in dart:
+# Push remotas con FCM (firebase_messaging): capacidad Background Modes → remote-notification, decisión de
+# Cristian del 01/12 (#799). Va mientras la app use firebase_messaging, haya o no handler de fondo.
+if "firebase_messaging:" in pubspec or "FirebaseMessaging.onBackgroundMessage(" in dart:
     esperados_fondo.add("remote-notification")
 exigir(modos == esperados_fondo, f"Info.plist: UIBackgroundModes tiene que ser exactamente lo que el código usa {sorted(esperados_fondo)}; hay {sorted(modos)}. Apple rechaza los modos declarados sin uso.")
 

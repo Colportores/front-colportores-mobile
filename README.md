@@ -114,8 +114,10 @@ flutter run --dart-define=SUPABASE_URL=https://xxx.supabase.co --dart-define=SUP
 ### Plataformas mínimas y push remotas (Firebase)
 
 - **Android 10+ e iOS 15+.** iOS subió de 13 a 15 por `firebase_core` 5 / `firebase_messaging` 17 (push remotas, HU-NOT-003, ADR-014): decisión de Cristian del 11/11 en #614. El mínimo de iOS está en `IPHONEOS_DEPLOYMENT_TARGET` de `ios/Runner.xcodeproj` y en `ios/Podfile` (los plugins de iOS van por CocoaPods: con Swift Package Manager el build no resuelve, ver `docs/ios-deploy.md` § Dependencias nativas); no se bajan versiones de Firebase para sostener iOS viejos.
-- Android: `android/app/google-services.json` (proyecto Firebase `colportores-66b3b`). El plugin de Google Services se aplica solo si el archivo tiene el applicationId del build (`app/build.gradle.kts`); si no, el build avisa y la app arranca sin push. En producción (`exigir-entorno`) `android-build.yml` falla si falta la app.
-- iOS: el `GoogleService-Info.plist` no se versiona; lo arma `ios-release.yml` desde un secreto del environment, por entorno. Sin él (desarrollo, CI) la app compila y abre sin push; uno inválido corta el build. Falta crear la app de iOS y cargar la clave de APNs en Firebase (`docs/ios-deploy.md`).
+- Paquete: `com.colportores.mobile` (Android e iOS) y `com.colportores.mobile.staging` en staging (#799).
+- Firebase (proyecto `colportores-66b3b`) con dos configuraciones, producción y staging, generadas con FlutterFire en `lib/firebase/`: la app las elige en el build (sufijo `.staging` → staging; `APP_ENV=production` sin sufijo → producción) y llama `Firebase.initializeApp(options: …)`. Sin entorno (desarrollo local, Docker) arranca sin push. Cómo regenerarlas: `docs/firebase.md`.
+- Android: `android/app/google-services.json` también lo genera FlutterFire; el plugin de Google Services se aplica solo si el archivo tiene el applicationId del build (`app/build.gradle.kts`). En producción (`exigir-entorno`) `android-build.yml` falla si falta la configuración.
+- iOS: el `GoogleService-Info.plist` del entorno lo arma `ios-release.yml` desde un secreto del environment. Sin él (desarrollo, CI) la app compila y abre sin push; uno inválido corta el build. La clave de APNs se carga en Firebase (`docs/ios-deploy.md`).
 - Con la app cerrada o en segundo plano, el sistema muestra el título fijo del servidor en el canal de Android `avisos_campania` («Avisos de tu campaña»); la app arma el texto completo al tocar o al abrir.
 
 ## CI

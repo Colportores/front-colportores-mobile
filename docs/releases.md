@@ -161,19 +161,19 @@ falla al empezar con un mensaje que dice cuál y cómo cargarlo; nunca imprime v
 | `SUPABASE_REF_DEV` | variable | production → android | Opcional: otro ref que producción no puede usar | Cristian | no (opcional) |
 | `ANDROID_KEYSTORE_BASE64` | secreto | production → android | Clave de subida `.jks` en base64 | Cristian | sí |
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secreto | production → android | Contraseñas y alias de la clave de subida | Cristian | sí |
-| `PLAY_PACKAGE_NAME` | variable | production → play | `applicationId` (`com.colportores.colportores_mobile`) | Cristian | sí |
+| `PLAY_PACKAGE_NAME` | variable | production → play | `applicationId` (`com.colportores.mobile`, #799); el job play falla si es otro | Cristian | sí |
 | `PLAY_TRACK` | variable | production → play | Pista: `internal` → `alpha` (prueba cerrada) → `production` (decisión del 30/11 en #781) | Cristian | sí |
 | `PLAY_RELEASE_STATUS` | variable | production → play | `draft` o `completed` | Cristian | sí |
 | `PLAY_SERVICE_ACCOUNT_JSON` | secreto | production → play | Cuenta de servicio de Play con permiso de publicar | Cristian | sí |
-| `FIREBASE_ANDROID_APP_ID` | variable | (ninguno todavía) | Cargada en el environment; ningún workflow la lee hoy | Cristian | sí |
+| `FIREBASE_ANDROID_APP_ID` | variable | production → android (y staging) | App ID de Firebase de la app Android del entorno (producción `1:224402660816:android:68c3f56774102cfbfd6dd5`). `android-build.yml` verifica que `lib/firebase/firebase_options_<entorno>.dart` sea de esa app (#799). Staging pasa a `1:224402660816:android:475f510388c1d973fd6dd5` cuando la migración llegue a la rama `staging` | Cristian | sí |
 | iOS: los define `ios-release.yml` (#780) | variable / secreto | ios-release (TestFlight) | Team ID, API key de App Store Connect, firma, `GoogleService-Info.plist` | Cristian | ver `docs/ios-deploy.md` de #780 |
 
-Además, aunque no es un secreto: **`android/app/google-services.json` tiene que traer la app de producción** junto con
-la de staging, las dos del proyecto Firebase `colportores-66b3b`. Hoy solo trae la de staging y el job android de
-producción falla con ese motivo (#781). **Pendiente: espera el `google-services.json` de los paquetes nuevos** (el
-`applicationId` de producción y de staging va a cambiar; ese archivo se baja de Firebase cuando se confirme la
-migración y se commitea entonces). No tiene claves privadas: los `api_key` y los `client_id` son públicos. El job android
-lo verifica (`exigir-entorno`).
+Además, aunque no son secretos: **la configuración de Firebase de producción tiene que estar en el repo** (#799,
+[`firebase.md`](firebase.md)). La genera `flutterfire configure` en `lib/firebase/firebase_options_production.dart` (con
+la que la app inicializa Firebase) y en `android/app/google-services.json` (con las apps `com.colportores.mobile` y
+`com.colportores.mobile.staging` del proyecto `colportores-66b3b`). Con `exigir-entorno`, el job android falla si el
+archivo de Dart sigue siendo el provisional o es de otra app que `FIREBASE_ANDROID_APP_ID`, y si `google-services.json`
+no trae `com.colportores.mobile`. No tienen claves privadas: los `api_key` y los `client_id` son públicos.
 
 ### Contrato con iOS (#780)
 

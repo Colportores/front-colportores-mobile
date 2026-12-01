@@ -3,7 +3,7 @@
 
 Corre en macOS (usa `lipo`), después de `flutter build ios`. Uso:
   python3 scripts/ios/verificar_build.py build/ios/iphoneos/Runner.app \
-      --bundle-id com.colportores.colportoresMobile --nombre "Colportores Mobile" --numero 123 \
+      --bundle-id com.colportores.mobile --nombre "Colportores Mobile" --numero 123 \
       [--firebase si|no] [--google <id de cliente>] [--simulador]
 """
 import argparse
