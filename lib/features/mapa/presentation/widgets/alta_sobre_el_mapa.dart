@@ -1152,7 +1152,7 @@ class _HojaCiudadesState extends ConsumerState<_HojaCiudades> {
       } on Object {
         deZona = null;
       }
-      return lista.fold(
+      return lista.fold<_Ciudades>(
         (_) => const _Ciudades.noSePudieronLeer(),
         (ciudades) => _Ciudades(ciudades, deZona: deZona),
       );

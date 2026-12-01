@@ -132,11 +132,9 @@ void main() {
         expect(venta.numeroTalonario, '0039');
         expect(a.montaje.almacen.guardadas, isEmpty);
         expect(a.salidasDeEntrevista.single, isA<VentaRegistradaEnLaCasa>());
-        expect(
-          a.resultados,
-          [true],
-          reason: 'tras guardar (05/11): la hoja de la casa se cierra y el mapa queda libre',
-        );
+        expect(a.resultados, [
+          true,
+        ], reason: 'tras guardar (05/11): la hoja de la casa se cierra y el mapa queda libre');
         expect(a.contenedor(tester).read(navegacionInicioProvider).intencion?.ubicacionId, 'ub-1');
         expect(a.contenedor(tester).read(navegacionInicioProvider).intencion?.conSuHoja, isFalse);
         expect(find.text('Venta 0039 guardada. Cobranza sin fecha.'), findsOneWidget);

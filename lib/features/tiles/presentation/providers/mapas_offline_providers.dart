@@ -371,7 +371,7 @@ class MapasOfflineNotifier extends Notifier<EstadoMapasOffline> {
   Future<CoberturaTiles> _leerCobertura(AmbitoTrabajo ambito) async {
     try {
       final resultado = await ref.read(listarCoberturaTilesUseCaseProvider)(ambito);
-      return resultado.fold(
+      return resultado.fold<CoberturaTiles>(
         (f) => CoberturaTiles(opciones: _vacias, otrosDescargados: const [], falloCatalogo: f),
         (c) => c,
       );

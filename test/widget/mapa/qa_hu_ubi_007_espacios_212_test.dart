@@ -432,24 +432,22 @@ void main() {
       },
     );
 
-    _prueba(
-      'doble toque en «Agregar»: un solo depto en el teléfono y un solo insert en la cola',
-      (tester) async {
-        await _montar(tester);
-        await _abrirHoja(tester);
-        await _tocar(tester, botonAgregarDepto);
-        await escribir(tester, campoNumero, 'Apto 5B');
+    _prueba('doble toque en «Agregar»: un solo depto en el teléfono y un solo insert en la cola', (
+      tester,
+    ) async {
+      await _montar(tester);
+      await _abrirHoja(tester);
+      await _tocar(tester, botonAgregarDepto);
+      await escribir(tester, campoNumero, 'Apto 5B');
 
-        await tester.tap(botonAgregar);
-        await tester.tap(botonAgregar);
-        await _drenar(tester);
+      await tester.tap(botonAgregar);
+      await tester.tap(botonAgregar);
+      await _drenar(tester);
 
-        expect(await _espacios(tester), hasLength(1));
-        expect(_tel.deptosEncolados(), hasLength(1));
-        expect(find.text('1 depto'), findsOneWidget);
-      },
-      sembrar: _edificioVacio,
-    );
+      expect(await _espacios(tester), hasLength(1));
+      expect(_tel.deptosEncolados(), hasLength(1));
+      expect(find.text('1 depto'), findsOneWidget);
+    }, sembrar: _edificioVacio);
 
     _prueba(
       'falla a mitad del alta: avisa qué hacer, no queda nada guardado ni a medias, y reintentar '
@@ -480,26 +478,24 @@ void main() {
       sembrar: _edificioVacio,
     );
 
-    _prueba(
-      'volver atrás y reentrar: la hoja se lee de nuevo y trae el depto recién agregado',
-      (tester) async {
-        await _montar(tester);
-        await _abrirHoja(tester);
-        await _tocar(tester, botonAgregarDepto);
-        await escribir(tester, campoNumero, 'Apto 5B');
-        await _tocar(tester, botonAgregar);
+    _prueba('volver atrás y reentrar: la hoja se lee de nuevo y trae el depto recién agregado', (
+      tester,
+    ) async {
+      await _montar(tester);
+      await _abrirHoja(tester);
+      await _tocar(tester, botonAgregarDepto);
+      await escribir(tester, campoNumero, 'Apto 5B');
+      await _tocar(tester, botonAgregar);
 
-        await _cerrarHoja(tester);
-        expect(hojaUbicacion, findsNothing);
-        await _abrirHoja(tester);
+      await _cerrarHoja(tester);
+      expect(hojaUbicacion, findsNothing);
+      await _abrirHoja(tester);
 
-        expect(find.text('Depto Apto 5B'), findsOneWidget);
-        expect(find.text('1 depto'), findsOneWidget);
-        await _tocar(tester, botonAgregarDepto);
-        expect(textoDelCampo(tester), isEmpty, reason: 'el alta nueva arranca vacía');
-      },
-      sembrar: _edificioVacio,
-    );
+      expect(find.text('Depto Apto 5B'), findsOneWidget);
+      expect(find.text('1 depto'), findsOneWidget);
+      await _tocar(tester, botonAgregarDepto);
+      expect(textoDelCampo(tester), isEmpty, reason: 'el alta nueva arranca vacía');
+    }, sembrar: _edificioVacio);
 
     _prueba(
       'un número del largo máximo (40 caracteres) a 320 × 568 con el texto al 200 % se guarda y se '
@@ -628,27 +624,25 @@ void main() {
       },
     );
 
-    _prueba(
-      'doble toque en «Dar de baja» y luego en «Dar de baja» del aviso: una sola baja',
-      (tester) async {
-        await _montar(tester);
-        await _abrirHoja(tester);
-        await _editarDepto(tester, 'esp-1');
+    _prueba('doble toque en «Dar de baja» y luego en «Dar de baja» del aviso: una sola baja', (
+      tester,
+    ) async {
+      await _montar(tester);
+      await _abrirHoja(tester);
+      await _editarDepto(tester, 'esp-1');
 
-        await tester.tap(botonDarDeBaja);
-        await tester.tap(botonDarDeBaja);
-        await _drenar(tester);
-        expect(find.text(_avisoDosPersonas), findsOneWidget, reason: 'un solo aviso');
-        await tester.tap(find.byKey(ClavesHojaDepto.confirmarBaja));
-        await tester.tap(find.byKey(ClavesHojaDepto.confirmarBaja), warnIfMissed: false);
-        await _drenar(tester);
+      await tester.tap(botonDarDeBaja);
+      await tester.tap(botonDarDeBaja);
+      await _drenar(tester);
+      expect(find.text(_avisoDosPersonas), findsOneWidget, reason: 'un solo aviso');
+      await tester.tap(find.byKey(ClavesHojaDepto.confirmarBaja));
+      await tester.tap(find.byKey(ClavesHojaDepto.confirmarBaja), warnIfMissed: false);
+      await _drenar(tester);
 
-        expect(_tel.deptosEncolados(), hasLength(1));
-        expect((await _espacio(tester, 'esp-1')).deletedAt, isNotNull);
-        expect(tester.takeException(), isNull);
-      },
-      sembrar: _edificioConDosDeptos,
-    );
+      expect(_tel.deptosEncolados(), hasLength(1));
+      expect((await _espacio(tester, 'esp-1')).deletedAt, isNotNull);
+      expect(tester.takeException(), isNull);
+    }, sembrar: _edificioConDosDeptos);
 
     _prueba(
       'falla a mitad de la baja: el depto sigue activo con sus personas, el aviso dice qué hacer, '
@@ -680,35 +674,33 @@ void main() {
       sembrar: _edificioConDosDeptos,
     );
 
-    _prueba(
-      'el aviso a 320 × 568 con el texto al 200 % se lee entero y sus botones se alcanzan',
-      (tester) async {
-        await _montar(tester, tamano: const Size(320, 568), escala: 2);
-        await _abrirHoja(tester);
-        // Con el texto al 200 % la cabecera ocupa casi toda la hoja: la fila se busca desplazando.
-        await tester.dragUntilVisible(
-          filaDepto('esp-1'),
-          find.byType(Scrollable).last,
-          const Offset(0, -80),
-        );
-        await _editarDepto(tester, 'esp-1');
-        expect(hojaDepto, findsOneWidget);
-        await _tocar(tester, botonDarDeBaja);
+    _prueba('el aviso a 320 × 568 con el texto al 200 % se lee entero y sus botones se alcanzan', (
+      tester,
+    ) async {
+      await _montar(tester, tamano: const Size(320, 568), escala: 2);
+      await _abrirHoja(tester);
+      // Con el texto al 200 % la cabecera ocupa casi toda la hoja: la fila se busca desplazando.
+      await tester.dragUntilVisible(
+        filaDepto('esp-1'),
+        find.byType(Scrollable).last,
+        const Offset(0, -80),
+      );
+      await _editarDepto(tester, 'esp-1');
+      expect(hojaDepto, findsOneWidget);
+      await _tocar(tester, botonDarDeBaja);
 
-        expect(find.text(_avisoDosPersonas), findsOneWidget);
-        final dialogo = tester.getRect(find.byType(AlertDialog));
-        expect(dialogo.left, greaterThanOrEqualTo(0));
-        expect(dialogo.right, lessThanOrEqualTo(320));
-        expect(dialogo.bottom, lessThanOrEqualTo(568));
-        for (final clave in [ClavesHojaDepto.cancelarBaja, ClavesHojaDepto.confirmarBaja]) {
-          await tester.ensureVisible(find.byKey(clave));
-          await tester.pump();
-          expect(tester.getRect(find.byKey(clave)).bottom, lessThanOrEqualTo(568));
-        }
-        expect(tester.takeException(), isNull);
-      },
-      sembrar: _edificioConDosDeptos,
-    );
+      expect(find.text(_avisoDosPersonas), findsOneWidget);
+      final dialogo = tester.getRect(find.byType(AlertDialog));
+      expect(dialogo.left, greaterThanOrEqualTo(0));
+      expect(dialogo.right, lessThanOrEqualTo(320));
+      expect(dialogo.bottom, lessThanOrEqualTo(568));
+      for (final clave in [ClavesHojaDepto.cancelarBaja, ClavesHojaDepto.confirmarBaja]) {
+        await tester.ensureVisible(find.byKey(clave));
+        await tester.pump();
+        expect(tester.getRect(find.byKey(clave)).bottom, lessThanOrEqualTo(568));
+      }
+      expect(tester.takeException(), isNull);
+    }, sembrar: _edificioConDosDeptos);
   });
 
   // ------------------------------------------------------------------------------------------
@@ -796,31 +788,29 @@ void main() {
       sembrar: sembrarCasa,
     );
 
-    _prueba(
-      'a una casa no se le agregan deptos, ni siquiera por debajo de la pantalla',
-      (tester) async {
-        final contenedor = ProviderContainer(
-          overrides: [
-            dbLocalProvider.overrideWith(() => _DbFija(_db)),
-            encoladorSyncProvider.overrideWithValue(_tel.encolador),
-          ],
-        );
-        addTearDown(contenedor.dispose);
+    _prueba('a una casa no se le agregan deptos, ni siquiera por debajo de la pantalla', (
+      tester,
+    ) async {
+      final contenedor = ProviderContainer(
+        overrides: [
+          dbLocalProvider.overrideWith(() => _DbFija(_db)),
+          encoladorSyncProvider.overrideWithValue(_tel.encolador),
+        ],
+      );
+      addTearDown(contenedor.dispose);
 
-        final repo = contenedor.read(espacioRepositoryProvider);
-        final espacio = EspacioModel(
-          id: 'esp-nuevo',
-          ubicacionId: 'ub-casa',
-          numeroDepto: '5B',
-          auditoria: Auditoria(createdAt: _hoy, updatedAt: _hoy, createdBy: 'col-1'),
-        ).toEntity();
-        final r = await _real(tester, () => repo.agregar(espacio));
+      final repo = contenedor.read(espacioRepositoryProvider);
+      final espacio = EspacioModel(
+        id: 'esp-nuevo',
+        ubicacionId: 'ub-casa',
+        numeroDepto: '5B',
+        auditoria: Auditoria(createdAt: _hoy, updatedAt: _hoy, createdBy: 'col-1'),
+      ).toEntity();
+      final r = await _real(tester, () => repo.agregar(espacio));
 
-        expect(r.isLeft(), isTrue);
-        expect(await _espacios(tester), hasLength(1), reason: 'solo el espacio único de la casa');
-      },
-      sembrar: sembrarCasa,
-    );
+      expect(r.isLeft(), isTrue);
+      expect(await _espacios(tester), hasLength(1), reason: 'solo el espacio único de la casa');
+    }, sembrar: sembrarCasa);
   });
 
   // ------------------------------------------------------------------------------------------

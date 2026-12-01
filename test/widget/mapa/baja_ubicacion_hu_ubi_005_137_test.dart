@@ -691,11 +691,11 @@ void main() {
         isA<UbicacionBajaRealizada>(),
       ], reason: 'cerrar sin baja, y luego baja');
       expect((await _auditoria(tester, t)).single.motivo, 'No quiere visitas');
-      expect(
-        t.pendientes.consultadas,
-        ['ubi-1', 'ubi-1', 'ubi-1'],
-        reason: 'cada hoja revisa de nuevo, y la baja vuelve a mirar al escribirse',
-      );
+      expect(t.pendientes.consultadas, [
+        'ubi-1',
+        'ubi-1',
+        'ubi-1',
+      ], reason: 'cada hoja revisa de nuevo, y la baja vuelve a mirar al escribirse');
     });
 
     for (final (nombre, tamano, escala) in [

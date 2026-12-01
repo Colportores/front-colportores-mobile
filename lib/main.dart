@@ -120,7 +120,7 @@ void main() {
     // log.
     EquatableConfig.stringify = false;
     // El `ProviderScope` lo arma `ReiniciadorDeRaiz`, que es lo que devuelve la preparación.
-    // ignore: riverpod_lint_plugin/missing_provider_scope
+    // ignore: riverpod_lint/missing_provider_scope
     runApp(const ArranqueDeLaApp(preparar: prepararLaApp));
   }, GuardiaDeErrores.alErrorDeZona);
 }
