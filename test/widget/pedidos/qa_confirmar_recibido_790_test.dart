@@ -301,6 +301,23 @@ void main() {
       },
     );
 
+    testWidgets('una línea de 999 al 200 % a 360x640 no desborda y se confirma', (tester) async {
+      final lineas = [
+        const LineaDelPedido(id: 'desp-1-l1', productoId: 'p-salud', cantidad: 999),
+        const LineaDelPedido(id: 'desp-1-l2', productoId: 'p-hijos', cantidad: 2),
+      ];
+      final arnes = _arnes(pedidos: [despachadoDe(lineas: lineas)]);
+      await montarRecibir(tester, arnes, 'desp-1', tamano: _chico, escala: 2);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull, reason: 'RenderFlex overflowed');
+      sinTextoFueraDeLosCostados(tester, _chico.width);
+      await _abrirLaHoja(tester);
+      await _confirmarEnLaHoja(tester);
+      await tester.pumpAndSettle();
+      expect(arnes.recepcion!.llamadas, 1);
+    });
+
     testWidgets(
       'un pedido sin líneas no se puede confirmar: botón apagado y la nota dice por qué',
       (tester) async {
