@@ -257,6 +257,13 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
                 clase: ClaseDeAviso.sinConexion,
                 texto: TextosPedidos.sinConexionRecibir,
               ),
+            // El servidor no aceptó lo que se confirmó antes (#823): se dice qué pasó y se cuenta de nuevo.
+            if (p.rechazoDeLaLlegada != null)
+              AvisoDePedido(
+                key: const Key('recibido_llegada_rechazada'),
+                clase: ClaseDeAviso.error,
+                texto: TextosPedidos.noSePudoConfirmarLoQueLlego(p.rechazoDeLaLlegada),
+              ),
             if (_falla != null)
               KeyedSubtree(
                 key: _claveDelAviso,

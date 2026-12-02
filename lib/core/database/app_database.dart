@@ -251,10 +251,13 @@ class AppDatabase extends _$AppDatabase {
   ///   (backend-supabase 0176 y 0178, «Dos acomp.» y «Lista acomp.» de Cristian; HU-JOR-003, #146).
   /// - 50: `pedido_casa_editora.despachado_en` y `recibido_en`, la fecha real de despacho y la hora en que la
   ///   colportora confirmó lo recibido (backend-supabase 0216; HU-STK-009, #805).
+  /// - 51: `pedido_item.cantidad_recibida_tarde` y `falta_llegar`, lo que llegó después de la primera recepción y
+  ///   lo que todavía falta llegar de la línea (backend-supabase 0217, «Llegó tarde» de Cristian; HU-STK-009,
+  ///   #823).
   ///
   /// Al subirla: `dart run drift_dev make-migrations` congela la versión nueva en `drift_schemas/`,
   /// regenera `app_database.steps.dart` y los tests de `test/drift/` (convenciones §9).
-  static const int versionEsquema = 50;
+  static const int versionEsquema = 51;
 
   /// Versión del esquema (`PRAGMA user_version`). HU-AUTH-009 la lee para validar que la DB abrió
   /// bien; `DatabaseHelper.abrir` hace esa comprobación.
@@ -714,6 +717,13 @@ class AppDatabase extends _$AppDatabase {
     from49To50: (m, esquema) async {
       await m.addColumn(esquema.pedidoCasaEditora, esquema.pedidoCasaEditora.despachadoEn);
       await m.addColumn(esquema.pedidoCasaEditora, esquema.pedidoCasaEditora.recibidoEn);
+    },
+    // Dos columnas que aceptan nulo (HU-STK-009, «Llegó tarde», backend-supabase 0217): lo que llegó después de
+    // la primera recepción y lo que sigue faltando por línea. Lo que ya estaba (pedidos, líneas y la cola de
+    // sync) no se toca: las líneas de antes quedan sin ellas y el pull de lo propio las llena. Nada se encola.
+    from50To51: (m, esquema) async {
+      await m.addColumn(esquema.pedidoItem, esquema.pedidoItem.cantidadRecibidaTarde);
+      await m.addColumn(esquema.pedidoItem, esquema.pedidoItem.faltaLlegar);
     },
   );
 }

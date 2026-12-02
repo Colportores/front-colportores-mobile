@@ -58,6 +58,7 @@ import 'generated/schema_v48.dart' as v48;
 import 'generated/schema_v49.dart' as v49;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v50.dart' as v50;
+import 'generated/schema_v51.dart' as v51;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
@@ -3288,6 +3289,83 @@ void main() {
         final con = await nuevo.select(nuevo.pedidoCasaEditora).getSingle();
         expect(con.despachadoEn, 1758800000000);
         expect(con.recibidoEn, 1758900000000);
+      },
+    );
+  });
+
+  test('dado lo guardado en la versión 50, cuando migra a la 51, se conserva todo, las líneas de antes quedan '
+      'sin lo que llegó tarde y nada cambia en la cola de sync (#823)', () async {
+    // HU-STK-009 (#823, backend-supabase 0217): `pedido_item` suma `cantidad_recibida_tarde` y `falta_llegar`,
+    // nulables. Los pedidos, las líneas y lo que esperaba subir no se tocan: las líneas de antes quedan sin las
+    // dos y el pull de lo propio las llena (convenciones §9).
+    const pedido = v50.PedidoCasaEditoraData(
+      id: 'ped-1',
+      colportorId: 'col-1',
+      fechaPedido: 1758700000000,
+      estado: 'RECIBIDO',
+      montoTotal: 1184000,
+      origen: 'COLPORTOR',
+      excedeLimite: 0,
+      numero: 231,
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 7,
+    );
+    const linea = v50.PedidoItemData(
+      id: 'lin-1',
+      pedidoId: 'ped-1',
+      productoId: 'p-1',
+      cantidad: 4,
+      cantidadRecibida: 3,
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 3,
+    );
+    const job = v50.SyncQueueData(
+      id: 'q-1',
+      clientOpId: 'op-1',
+      entity: 'pedido_item',
+      op: 'update',
+      payload: '{"id":"lin-1","cantidad_recibida":3}',
+      rowPk: 'lin-1',
+      createdAt: 1758700000000,
+      state: 'PENDING',
+      code: '',
+      message: '',
+    );
+
+    await verificador.testWithDataIntegrity(
+      oldVersion: 50,
+      newVersion: 51,
+      createOld: v50.DatabaseAtV50.new,
+      createNew: v51.DatabaseAtV51.new,
+      openTestedDatabase: _abrir,
+      createItems: (batch, viejo) {
+        batch
+          ..insert(viejo.pedidoCasaEditora, pedido)
+          ..insert(viejo.pedidoItem, linea)
+          ..insert(viejo.syncQueue, job);
+      },
+      validateItems: (nuevo) async {
+        final pedidos = await nuevo.select(nuevo.pedidoCasaEditora).get();
+        expect(pedidos.map((p) => p.toJson()), [pedido.toJson()]);
+        final lineas = await nuevo.select(nuevo.pedidoItem).get();
+        expect(lineas, hasLength(1));
+        expect(lineas.single.id, 'lin-1');
+        expect(lineas.single.cantidadRecibida, 3);
+        expect(lineas.single.syncVersion, 3);
+        expect(lineas.single.cantidadRecibidaTarde, isNull);
+        expect(lineas.single.faltaLlegar, isNull);
+        final jobs = await nuevo.select(nuevo.syncQueue).get();
+        expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+
+        await nuevo.customStatement(
+          'UPDATE pedido_item SET cantidad_recibida_tarde = 1, falta_llegar = 0 '
+          "WHERE id = 'lin-1'",
+        );
+        final con = await nuevo.select(nuevo.pedidoItem).getSingle();
+        expect(con.cantidadRecibidaTarde, 1);
+        expect(con.faltaLlegar, 0);
       },
     );
   });

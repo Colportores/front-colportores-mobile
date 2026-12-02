@@ -33,8 +33,8 @@ final class LlegadaTardiaDelPedido extends Equatable {
 /// stock del teléfono al instante, no vuelve atrás y puede ser parcial (llega 1 de 2: lo que sigue faltando
 /// queda como estaba). La deuda no se toca desde el teléfono.
 ///
-/// **Sin implementación todavía**: lo que sube y lo que baja lo define backend-supabase#341; hasta entonces el
-/// provider vale `null` y la pantalla no ofrece el flujo.
+/// Lo que sube es un `update` de cada línea con el **total** llegado tarde y la hora de este teléfono, y lo que
+/// baja es lo que falta llegar por línea (backend-supabase 0217, #341; #823).
 abstract interface class LlegadaTardiaDelPedidoRepository {
   /// Guarda lo que llegó y lo encola para subir, todo o nada. Devuelve el pedido con lo que sigue faltando.
   Future<Either<Failure, Pedido>> confirmar(
