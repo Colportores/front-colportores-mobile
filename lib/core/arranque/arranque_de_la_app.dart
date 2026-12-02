@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../logging/app_logger.dart';
+import '../marca/logo_colportores.dart';
 import '../theme/tema_colportaje.dart';
 
 /// El paso del arranque que falló: de acá sale el motivo corto que lee la persona.
@@ -49,7 +50,6 @@ abstract final class TextosArranque {
       'Tocá «Reintentar». Si sigue sin abrir, cerrá la app y volvé a abrirla. Tus visitas y '
       'cobranzas siguen guardadas en el teléfono.';
   static const reintentar = 'Reintentar';
-  static const marca = 'COLPORTAJE';
 }
 
 /// Lo primero que dibuja la app (#780, «ninguna pantalla en negro»).
@@ -152,38 +152,17 @@ class _ArranqueDeLaAppState extends State<ArranqueDeLaApp> {
   }
 }
 
-/// La marca del inicio de sesión (cuadrado navy + «COLPORTAJE»), más grande: es lo único de la
-/// pantalla mientras la app se prepara.
+/// El símbolo de la marca (#795), más grande: es lo único de la pantalla mientras la app se prepara.
+///
+/// Es el mismo que dibuja la pantalla de arranque nativa (`flutter_native_splash.yaml`: crema
+/// `#FAFAF7` y el símbolo centrado), así que entre una y otra no hay salto. Mide 96 y deja el aire
+/// de un cuarto de su ancho a cada lado.
 class _Marca extends StatelessWidget {
   const _Marca();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ExcludeSemantics(
-          child: Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary,
-              borderRadius: BorderRadius.circular(15),
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          TextosArranque.marca,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.labelMedium?.copyWith(
-            letterSpacing: 2.4,
-            color: theme.colorScheme.primary,
-          ),
-        ),
-      ],
-    );
+    return const SimboloColportores(key: Key('arranque_marca'));
   }
 }
 

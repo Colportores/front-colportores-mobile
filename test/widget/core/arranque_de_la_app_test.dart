@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/arranque/arranque_de_la_app.dart';
+import 'package:colportores_mobile/core/marca/logo_colportores.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,7 +39,7 @@ void main() {
     await tester.pumpWidget(ArranqueDeLaApp(preparar: preparacion.call));
 
     // Sin ningún `pump` más: la preparación ni empezó a contestar.
-    expect(find.text(TextosArranque.marca), findsOneWidget);
+    expect(find.byKey(const Key('arranque_marca')), findsOneWidget);
     expect(find.text(TextosArranque.preparando), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byKey(const Key('raiz')), findsNothing);
@@ -49,6 +50,31 @@ void main() {
     expect(find.byKey(const Key('raiz')), findsOneWidget);
     expect(find.text(TextosArranque.preparando), findsNothing);
   });
+
+  testWidgets(
+    'la marca es el símbolo de Colportores, con su aire, mientras prepara y si falla (#795)',
+    (tester) async {
+      final preparacion = _Preparacion();
+      await tester.pumpWidget(ArranqueDeLaApp(preparar: preparacion.call));
+      final simbolo = find.byType(SimboloColportores);
+      expect(simbolo, findsOneWidget);
+      expect(tester.getSize(simbolo), const Size(96, 96));
+      // El aire del símbolo: un cuarto de su ancho hasta el resto del contenido.
+      final aire = ReglasDeMarca.zonaDeRespetoDelSimbolo(96);
+      expect(
+        tester.getTopLeft(find.byType(CircularProgressIndicator)).dy -
+            tester.getBottomLeft(simbolo).dy,
+        greaterThanOrEqualTo(aire),
+      );
+      // El mismo lugar: el centro de la pantalla en horizontal, como el símbolo de la pantalla nativa.
+      expect(tester.getCenter(simbolo).dx, tester.getCenter(find.byType(Scaffold)).dx);
+
+      preparacion.intentos.single.completeError(const FallaDeArranque(PasoDeArranque.sesion));
+      await tester.pump();
+      expect(find.byType(SimboloColportores), findsOneWidget);
+      expect(find.byKey(const Key('arranque_marca')), findsOneWidget);
+    },
+  );
 
   testWidgets('si la preparación falla, dice qué pasó y qué hacer, con «Reintentar»', (
     tester,

@@ -344,10 +344,11 @@ Un `workflow_dispatch` solo se puede lanzar cuando el archivo ya está en la ram
   la app. Va en tres issues: la HU (docs-organizacion#223), la RPC (backend-supabase#330) y la pantalla
   (#791).
 - [ ] **Cifrado:** sección 8. **Privacidad de la app:** sección 7.
-- [ ] **Ícono:** hoy es la marca del inicio de sesión (cuadrado azul sobre crema), generada con
-  `scripts/ios/generar_iconos.py`. Cumple lo que Apple exige (1024×1024, sin transparencia, sin esquinas
-  redondeadas) y quedó aceptado así (decisión del 30/11: gana el canvas). Un ícono diseñado sería un
-  pedido aparte: se reemplazan los PNG de `ios/Runner/Assets.xcassets/AppIcon.appiconset/`.
+- [x] **Ícono y pantalla de lanzamiento:** son los de la marca (logotipo 02g, aprobado el 30/11), generados
+  con `flutter_launcher_icons` y `flutter_native_splash` desde `tool/marca/` (#795). El `AppIcon` sale sin
+  canal alfa (`remove_alpha_ios`) y `verificar_declaraciones.py` lo comprueba. Para regenerar:
+  `scripts/marca/regenerar.sh` (README, «Marca, ícono y pantalla de arranque»). La variante oscura y la
+  tintada del `AppIcon` de iOS 18 no están en el paquete de la marca: hoy no hay.
 
 ### El recorrido de punta a punta (#789)
 
@@ -428,5 +429,5 @@ modo release en el simulador. Con el primer build de TestFlight, en un iPhone re
 | `scripts/ios/verificar_build.py` | inspección de un `.app` compilado (macOS) |
 | `scripts/ios/humo.sh`, `analizar_captura.swift` | prueba de humo en el simulador (macOS) |
 | `scripts/ios/validar_release.sh` y `probar_*.sh` | validación del environment y sus pruebas |
-| `scripts/ios/generar_iconos.py` | ícono y pantalla de lanzamiento a partir de la marca |
+| `scripts/marca/regenerar.sh` | ícono y pantalla de lanzamiento (Android e iOS) a partir de `tool/marca/` |
 | `.github/workflows/ios-build.yml`, `ios-release.yml` | verificación en cada PR; firma y subida a mano |

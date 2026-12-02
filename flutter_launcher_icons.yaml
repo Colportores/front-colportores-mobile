@@ -1,0 +1,21 @@
+# Ícono de la app (Android e iOS), generado con flutter_launcher_icons (#795).
+# Regenerar:  dart run flutter_launcher_icons
+# Las imágenes de entrada están en tool/marca/ (de docs-organizacion/disenio-vistas/marca/, ver
+# tool/marca/LEEME.md). No se editan a mano los mipmap, los drawable ni el AppIcon.appiconset.
+flutter_launcher_icons:
+  # El ícono maestro: 1024 × 1024, fondo lleno #0E1A2B, sin esquinas redondeadas y SIN canal alfa
+  # (App Store rechaza un ícono con alfa). De él salen los mipmap de cada densidad y todo el AppIcon.
+  image_path: "tool/marca/icono-app-1024.png"
+
+  android: "ic_launcher"
+  # Ícono adaptativo (Android 8 o más): fondo liso + primer plano transparente de 108 dp con el
+  # símbolo dentro del círculo seguro de 66 dp, y la capa monocroma del ícono temático (Android 13).
+  adaptive_icon_background: "#0E1A2B"
+  adaptive_icon_foreground: "tool/marca/android-primer-plano.png"
+  adaptive_icon_monochrome: "tool/marca/android-monocromo.png"
+  # El primer plano ya viene con su margen de seguridad: la librería no le suma otro.
+  adaptive_icon_foreground_inset: 0
+
+  ios: true
+  # Sin canal alfa en el AppIcon (la guarda scripts/ios/verificar_declaraciones.py y un test).
+  remove_alpha_ios: true
