@@ -187,6 +187,10 @@ final class RobotDePruebas implements ManosDelRobot {
   /// Los nombres de las capturas que pidieron los pasos, en orden (`capturar` no saca imagen).
   final capturas = <String>[];
 
+  /// Las pantallas (`…Page`) que se veían en cada captura, de abajo hacia arriba, por nombre de captura (#815: con
+  /// esto el test de cobertura comprueba que el recorrido pasa por cada pantalla del inventario del PR).
+  final paginasPorCaptura = <String, List<String>>{};
+
   Future<void> _cola = Future<void>.value();
 
   /// Una sola llamada al `WidgetTester` a la vez (`pump`, `tapAt`, `runAsync` no se pueden solapar): lo que corre
@@ -368,6 +372,14 @@ final class RobotDePruebas implements ManosDelRobot {
   Future<void> capturar(String nombre) async {
     await pausa(const Duration(milliseconds: 600));
     capturas.add(nombre);
+    // El árbol va de la pantalla de abajo a la de arriba; las de abajo de una pantalla opaca están fuera de escena
+    // (no cuentan), las de abajo de una hoja o un diálogo se siguen viendo. Los genéricos (`FormularioDeNotaPage<T>`)
+    // se anotan sin el tipo.
+    paginasPorCaptura[nombre] = find
+        .byWidgetPredicate((w) => RegExp(r'Page(<.*>)?$').hasMatch(w.runtimeType.toString()))
+        .evaluate()
+        .map((e) => e.widget.runtimeType.toString().split('<').first)
+        .toList();
   }
 
   @override

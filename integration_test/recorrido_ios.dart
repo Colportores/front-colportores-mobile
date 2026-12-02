@@ -142,8 +142,8 @@ class _Recorrido implements ManosDelRobot {
       // Los datos de la cuenta de demostración para las pantallas que cuelgan de ellos (#815): se siembran
       // después de las visitas de arriba, que se hicieron con la cuenta vacía (la Lista sin ubicaciones
       // ofrece «Registrar la primera»; con datos esa clave desaparece).
-      // La segunda tanda (#815) es de a poco: sin la bandera el recorrido es el de #814. Se activa con
-      // `--dart-define=RECORRIDO_SEGUNDA_TANDA=true` en el `flutter build ios` del job (pendiente: ver el PR).
+      // La segunda tanda (#815): sin la bandera el recorrido es el de #814. El `flutter build ios` del job
+      // `recorrido` (ios-build.yml) la activa con `--dart-define=RECORRIDO_SEGUNDA_TANDA=true`.
       if (_segundaTanda) {
         final sembrada = await _sembrar();
         // Sin datos no hay nada que visitar con datos: las visitas de abajo cuentan como omitidas.

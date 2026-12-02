@@ -30,6 +30,66 @@ import '../../integration_test/recorrido/visitas_c.dart';
 import '../../integration_test/recorrido/visitas_d.dart';
 import '../helpers/robot_de_pruebas.dart';
 
+/// Lo que vio cada visita: las pantallas (`…Page`) que se veían en cada captura, por visita. Lo usa el test de
+/// cobertura del final del archivo (los tests de un archivo corren en orden y en el mismo proceso).
+final _vistoPorVisita = <String, Map<String, List<String>>>{};
+
+/// Las pantallas del inventario de #815 (las 50 que la primera tanda de #814 no alcanzaba): el recorrido tiene que
+/// fotografiar cada una al menos una vez. Cuando una pasa a la lista de `_sinCaptura` es porque no se puede
+/// alcanzar con el robot y el PR dice por qué.
+const _inventario = <String>[
+  'AgendarVisitaPage',
+  'AlquilerPage',
+  'AltaPersonaPage',
+  'ElegirCasaParaAgendarPage',
+  'FichaPersonaPage',
+  'ModificarUbicacionPage',
+  'RegistrarDepositoPage',
+  'TicketDeTarjetaPage',
+  'AgregarProductosPage',
+  'AnularCobroPage',
+  'ArmarColeccionPage',
+  'AsiQuedoLaVentaPage',
+  'CobroEfectivoPage',
+  'ConfirmarRecibidoPage',
+  'ConfirmarRecuperacionPasswordPage',
+  'CorregirJornadaPage',
+  'CuandoCobrarPage',
+  'CuentaAsignadaPage',
+  'CuotasDeLaVentaPage',
+  'DetalleAgendaPage',
+  'DetalleDePedidoPage',
+  'DetalleDeTicketPage',
+  'DetalleDeTransferenciaPage',
+  'DetalleDelCobroPage',
+  'DeudaCasaPage',
+  'DevolucionPage',
+  'ElegirUbicacionAlternativaPage',
+  'EntregarAhoraPage',
+  'EntregarOtroDiaPage',
+  'EsperandoAsignacionPage',
+  'FormularioDeNotaPage',
+  'JornadasPorCerrarPage',
+  'MarcarEntregadoPage',
+  'ModificarAgendaPage',
+  'ModificarCuotasPage',
+  'ModificarPersonaPage',
+  'NotaPersonaFormPage',
+  'NotaUbicacionFormPage',
+  'NotasBorradasDelLugarPage',
+  'NotasBorradasPage',
+  'NotasDePersonaPage',
+  'NuevaVentaPage',
+  'PersonasDelEspacioPage',
+  'PlanDeCuotasPage',
+  'PosiblesDuplicadosPage',
+  'PreparacionDbLocalPage',
+  'ResumenJornadaPage',
+  'RevisandoCuentaPage',
+  'VentaRegistradaPage',
+  'VerificacionEmailPage',
+];
+
 /// Monta la app, siembra, corre [visita] y cierra la raíz.
 Future<void> _correr(WidgetTester tester, Visita visita) async {
   final app = await montarAppDemo(tester);
@@ -37,6 +97,7 @@ Future<void> _correr(WidgetTester tester, Visita visita) async {
   await robot.sembrar();
   await robot.pausa(const Duration(seconds: 2));
   await correrVisita(tester, robot, visita);
+  _vistoPorVisita[visita.nombre] = Map.of(robot.paginasPorCaptura);
   await cerrarAppDemo(tester, app);
 }
 
@@ -58,6 +119,32 @@ void main() {
   _grupo('B', visitasB);
   _grupo('C', visitasC);
   _grupo('D', visitasD);
+
+  // Al final: corre cuando ya corrieron todas las visitas (con `--plain-name` de un grupo no corre).
+  group('cobertura del inventario', () {
+    test('cada pantalla del inventario de #815 sale en alguna captura', () {
+      final dondeSale = <String, List<String>>{};
+      _vistoPorVisita.forEach((visita, capturas) {
+        capturas.forEach((captura, paginas) {
+          // La de arriba de todo va marcada con «*»: es la pantalla de la captura.
+          for (var i = 0; i < paginas.length; i++) {
+            (dondeSale[paginas[i]] ??= []).add(
+              '$visita/$captura${i == paginas.length - 1 ? '*' : ''}',
+            );
+          }
+        });
+      });
+      for (final pagina in _inventario) {
+        // ignore: avoid_print
+        print('COBERTURA|$pagina|${(dondeSale[pagina] ?? const <String>[]).join(', ')}');
+      }
+      expect(
+        _inventario.where((p) => !dondeSale.containsKey(p)).toList(),
+        isEmpty,
+        reason: 'pantallas del inventario que ninguna captura de ninguna visita muestra',
+      );
+    });
+  });
 
   group('arnés', () {
     testWidgets('la semilla deja a la vista el colportor de la sesión y la casa sembrada', (

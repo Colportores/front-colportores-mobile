@@ -214,8 +214,10 @@ final _campaniaTerminada = Visita('venta-campania-terminada', 'ventas', [
   Fn('terminar la campaña un momento y abrir la venta', (robot) async {
     final db = robot.contenedor.read(dbLocalProvider)!;
     final campania = db.update(db.campanias)..where((c) => c.id.equals(IdsDemo.campania));
-    final ayer = DateTime.now().subtract(const Duration(days: 1));
-    await campania.write(CampaniasCompanion(fechaFin: Value(_dia(ayer))));
+    // Anteayer y no ayer: la app cuenta el día en la hora de Montevideo (UTC-3) y el arnés de Linux corre en UTC, así
+    // que «ayer» de la máquina puede ser «hoy» de Montevideo entre las 21 y las 24 h.
+    final anteayer = DateTime.now().subtract(const Duration(days: 2));
+    await campania.write(CampaniasCompanion(fechaFin: Value(_dia(anteayer))));
     try {
       await robot.empujar(
         NuevaVentaPage.ruta(
