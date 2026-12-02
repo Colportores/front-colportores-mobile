@@ -2,15 +2,18 @@
 // el aviso de fotos de tickets sin subir en «Borrar datos locales» y en la hoja «Cerrar sesión», la
 // cuenta suspendida con pendientes y «Ir al estado de sincronización». Cada estado en 360×640 y
 // 412×915 a 1,0× y 2,0×, con las guías de toque y de etiqueta. Capturas: `QA_CAPTURAS=true`.
+import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/estado_cuenta.dart';
 import 'package:colportores_mobile/features/sincronizacion/presentation/providers/sincronizacion_providers.dart';
-import 'package:dartz/dartz.dart' show Right;
+import 'package:dartz/dartz.dart' show Left, Right;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/qa_eliminar_cuenta_791_arnes.dart';
 import '../helpers/qa_terminar_el_borrado_806_arnes.dart' show capturar806, chico806, grande806;
 import '../helpers/sincronizacion_falsos.dart';
+
+const _verHallazgos = bool.fromEnvironment('QA_HALLAZGOS');
 
 enum _Est {
   borrarConFotos,
@@ -104,5 +107,25 @@ void main() {
         });
       }
     }
+  });
+  group('hoja «Cerrar sesión»: el recuento que falla', () {
+    // skip: QA #806 — «Reintentar» con el recuento fallido pone las fotos en 0: `_contarSinSubir`
+    // devuelve `(operaciones: null, fotos: 0)` y la hoja las pisa; las 3 fotos que ya se conocían
+    // dejan de frenar el cierre. Arreglo: con `operaciones == null` conservar el `_fotos` anterior.
+    testWidgets('dado que se sabían 3 fotos sin subir, cuando el recuento falla, siguen frenando', (
+      tester,
+    ) async {
+      final m = _mundo(fotos: 3);
+      await montar791(tester, m, tamano: chico806, escala: 1);
+      await tocar791(tester, k791('configuracion_cerrar_sesion'));
+      expect(k791('configuracion_aviso_fotos'), findsOneWidget);
+
+      m.datos.respuestas
+        ..clear()
+        ..add(const Left(FailureDatosLocalesIlegibles()));
+      await tocar791(tester, k791('configuracion_reintentar_conteo'));
+
+      expect(k791('configuracion_aviso_fotos'), findsOneWidget);
+    }, skip: !_verHallazgos);
   });
 }
