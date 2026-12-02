@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/marca/logo_colportores.dart';
 import '../../../agenda/presentation/pages/agenda_page.dart';
 import '../../../auth/domain/entities/sesion.dart';
 import '../../../auth/presentation/providers/avisos_zona_notifier.dart';
@@ -243,7 +244,12 @@ class _InicioPageState extends ConsumerState<InicioPage> {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         titleSpacing: 26,
-        title: const _Marca(),
+        // El logo de la marca (#795), a su tamaño mínimo: la barra mide 56 y deja más que la zona de
+        // respeto (1x = 10,6) arriba y abajo.
+        title: const Align(
+          alignment: Alignment.centerLeft,
+          child: LogoColportores(alto: ReglasDeMarca.altoMinimo),
+        ),
         actions: [
           // El centro de notificaciones (HU-NOT-005, 24C·01), con el número de avisos sin leer.
           const CampanaNotificaciones(),
@@ -551,26 +557,6 @@ class PestanaProvisoria extends StatelessWidget {
                 ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Marca de la app en la barra: la palabra "COLPORTAJE" en mono, como en el diseño.
-class _Marca extends StatelessWidget {
-  const _Marca();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ExcludeSemantics(
-      child: Text(
-        'COLPORTAJE',
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.labelMedium?.copyWith(
-          letterSpacing: 2.4,
-          color: theme.colorScheme.primary,
         ),
       ),
     );

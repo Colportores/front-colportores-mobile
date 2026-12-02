@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../../core/marca/logo_colportores.dart';
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../configuracion/presentation/pages/borrar_datos_locales_page.dart';
 import '../../../configuracion/presentation/pages/configuracion_page.dart';
@@ -19,7 +20,6 @@ import '../widgets/terminar_jornada_de_la_cuenta.dart';
 /// Textos de la pantalla de espera (HU-AUTH-008, vista 18). Los literales de la HU van tal cual;
 /// el resto es propuesta del diseño.
 abstract final class TextosEsperaAsignacion {
-  static const marca = 'COLPORTAJE';
   static const eyebrowPendiente = 'CUENTA PENDIENTE';
   static const eyebrowSuspendida = 'CUENTA SUSPENDIDA';
 
@@ -179,8 +179,13 @@ class _EsperandoAsignacionPageState extends ConsumerState<EsperandoAsignacionPag
 
   void _abrirConfiguracion() => unawaited(Navigator.of(context).push(ConfiguracionPage.ruta()));
 
-  void _abrirEliminarCuenta() =>
-      unawaited(Navigator.of(context).push(BorrarDatosLocalesPage.rutaEliminarCuenta()));
+  void _abrirEliminarCuenta() => unawaited(
+    Navigator.of(context).push(
+      BorrarDatosLocalesPage.rutaEliminarCuenta(
+        cuentaSuspendida: widget.estado == EstadoCuenta.suspendida,
+      ),
+    ),
+  );
 
   void _tocoModulo(PestanaInicio pestana) {
     if (pestana == PestanaInicio.hoy) return; // «Hoy» es esta pantalla.
@@ -208,15 +213,10 @@ class _EsperandoAsignacionPageState extends ConsumerState<EsperandoAsignacionPag
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         titleSpacing: 26,
-        title: ExcludeSemantics(
-          child: Text(
-            TextosEsperaAsignacion.marca,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
-              letterSpacing: 2.4,
-              color: theme.colorScheme.primary,
-            ),
-          ),
+        // El logo de la marca (#795), a su tamaño mínimo (la barra deja más que la zona de respeto).
+        title: const Align(
+          alignment: Alignment.centerLeft,
+          child: LogoColportores(alto: ReglasDeMarca.altoMinimo),
         ),
         actions: [
           IconButton(

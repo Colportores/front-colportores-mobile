@@ -31,6 +31,8 @@ import 'pedir_pedido_page.dart';
 /// - **Despachado** (37C·02, #790): con el flujo de recibir disponible, el aviso de qué hacer y «Confirmar lo
 ///   recibido»; sin él, solo lectura.
 /// - **Recibido** con lo confirmado (37C·06): lo que se sumó al stock y, por línea, recibido de despachado.
+///   Con una diferencia en espera o descontada que todavía no llegó (#820): «Falta llegar: N» y, si el
+///   teléfono sabe confirmarlo, «Confirmar lo que llegó» (la misma pantalla, solo por esa diferencia).
 /// - Autorizado, despachado, recibido y cancelado: solo lectura (el canvas no los dibuja; con lo autorizado
 ///   cuando el coordinador redujo una línea).
 ///
@@ -195,6 +197,11 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
       final recibido =
           pedido.estado == EstadoDelPedido.recibido && pedido.unidadesRecibidas != null;
       final verStock = ref.watch(verMiStockDesdeLosPedidosProvider);
+      // «Confirmar lo que llegó» (#820): el pedido recibido al que le falta llegar algo y el teléfono sabe
+      // confirmarlo.
+      final sePuedeConfirmarLoQueLlego =
+          pedido.sePuedeConfirmarLoQueLlego &&
+          ref.watch(confirmarLoQueLlegoDespuesUseCaseProvider) != null;
       cuerpo = recibido
           ? Column(
               spacing: 10,
@@ -232,6 +239,23 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
         EstadoDelPedido.noSePudoConfirmar when sePuedeVolverAConfirmar => BotonDePedido(
           texto: TextosPedidos.volverAConfirmar,
           alTocar: () => unawaited(_confirmarLoRecibido()),
+        ),
+        EstadoDelPedido.recibido when recibido && sePuedeConfirmarLoQueLlego => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            BotonDePedido(
+              key: const Key('pedido_confirmar_lo_que_llego'),
+              texto: TextosPedidos.confirmarLoQueLlego,
+              alTocar: () => unawaited(_confirmarLoRecibido()),
+            ),
+            if (verStock != null)
+              BotonDePedido(
+                texto: TextosPedidos.verMiStock,
+                secundario: true,
+                alTocar: () => verStock(context),
+              ),
+          ],
         ),
         EstadoDelPedido.recibido when recibido && verStock != null => BotonDePedido(
           texto: TextosPedidos.verMiStock,

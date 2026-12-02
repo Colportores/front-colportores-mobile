@@ -139,6 +139,47 @@ void main() {
       },
     );
 
+    test('si hay fotos de tickets sin subir, tampoco borra ni cierra la sesión (decisión «Foto sin '
+        'sub», 03/11; #806)', () async {
+      when(datos.resumen).thenAnswer(
+        (_) async => const Right(
+          ResumenDatosLocales(
+            personas: 1,
+            visitas: 2,
+            operacionesSinSincronizar: 0,
+            hayBackupEnDrive: false,
+            fotosDeTicketsSinSubir: 2,
+          ),
+        ),
+      );
+
+      final r = await BorrarDatosLocalesUseCase(datos, auth)(
+        const BorrarDatosLocalesParams(incluirBackupDrive: true),
+      );
+
+      expect(
+        r,
+        const Left<Failure, ResultadoBorradoDatosLocales>(
+          FailureBorradoConPendientes(pendientes: 2),
+        ),
+      );
+      verifyNever(() => datos.borrar(incluirBackupDrive: any(named: 'incluirBackupDrive')));
+      verifyNever(auth.cerrarSesion);
+    });
+
+    test('con reintento no vuelve a contar las fotos: el borrado ya empezó', () async {
+      when(
+        () => datos.borrar(incluirBackupDrive: false, reintento: true),
+      ).thenAnswer((_) async => const Right(ResultadoBorradoDatosLocales.completo));
+
+      final r = await BorrarDatosLocalesUseCase(datos, auth)(
+        const BorrarDatosLocalesParams(incluirBackupDrive: false, reintento: true),
+      );
+
+      expect(r.isRight(), isTrue);
+      verifyNever(datos.resumen);
+    });
+
     test(
       'si no se pudieron contar, también se niega: sin saber si se pierde algo, no borra',
       () async {

@@ -235,42 +235,53 @@ jobs:
             exit 1
           fi
           { echo "sufijo=${SUFIJO}"; echo "nombre=${NOMBRE}"; } >> "$GITHUB_OUTPUT"
-          echo "applicationId: com.colportores.colportores_mobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
+          echo "applicationId: com.colportores.mobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
 
       # Push remotas (HU-NOT-003, #614): si google-services.json no tiene el applicationId que se compila,
       # app/build.gradle.kts no aplica el plugin de Google Services y la app sale sin push. Producción
       # (exigir-entorno) no puede salir así; staging avisa y sigue (decisión del 11/11, P2 de #614).
+      # Si el environment tiene FIREBASE_ANDROID_APP_ID, el cliente de ese paquete en el archivo tiene que ser esa app de
+      # Firebase (#799): el ID sale del environment, no del repo.
       - name: Firebase (la app en google-services.json)
         env:
           ENTORNO: ${{ inputs.environment }}
           EXIGIR_ENTORNO: ${{ inputs.exigir-entorno }}
-          APP_ID: com.colportores.colportores_mobile${{ steps.identidad.outputs.sufijo }}
+          APP_ID: com.colportores.mobile${{ steps.identidad.outputs.sufijo }}
+          FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
         run: |
-          if python3 - "$APP_ID" android/app/google-services.json <<'PY'
+          if salida=$(python3 - "$APP_ID" android/app/google-services.json "$FIREBASE_ANDROID_APP_ID" <<'PY'
           import json, sys
-          app, ruta = sys.argv[1], sys.argv[2]
+          app, ruta, esperado = sys.argv[1], sys.argv[2], sys.argv[3].strip()
           try:
               with open(ruta, encoding="utf-8") as f:
                   clientes = json.load(f).get("client") or []
           except (OSError, ValueError, AttributeError):
+              print(f"{ruta} no se pudo leer: la app saldría sin push remotas.")
               sys.exit(1)
-          ids = {
-              ((c.get("client_info") or {}).get("android_client_info") or {}).get("package_name")
-              for c in clientes
-              if isinstance(c, dict)
-          }
-          sys.exit(0 if app in ids else 1)
+          ids = {}
+          for c in clientes:
+              if not isinstance(c, dict):
+                  continue
+              info = c.get("client_info") or {}
+              paquete = (info.get("android_client_info") or {}).get("package_name")
+              if paquete:
+                  ids[paquete] = info.get("mobilesdk_app_id")
+          if app not in ids:
+              print(f"{ruta} no tiene la app {app}: la app saldría sin push remotas. Hay que registrarla en el proyecto de Firebase y bajar el archivo de nuevo (docs/firebase.md).")
+              sys.exit(1)
+          if esperado and ids[app] != esperado:
+              print(f"en {ruta} la app {app} no es la de la variable FIREBASE_ANDROID_APP_ID del environment: los tokens irían a otra app de Firebase. Bajar el archivo de nuevo (docs/firebase.md) o corregir la variable.")
+              sys.exit(1)
           PY
-          then
-            echo "Firebase: google-services.json tiene la app ${APP_ID}."
+          ); then
+            echo "Firebase: google-services.json tiene la app ${APP_ID}${FIREBASE_ANDROID_APP_ID:+ (la de FIREBASE_ANDROID_APP_ID)}."
+          elif [ "$EXIGIR_ENTORNO" = true ]; then
+            echo "::error title=Build ${ENTORNO}::${salida}"
+            exit 1
           else
-            mensaje="android/app/google-services.json no tiene la app ${APP_ID}: la app saldría sin push remotas. Hay que registrarla en el proyecto de Firebase y sumar su cliente a ese archivo."
-            if [ "$EXIGIR_ENTORNO" = true ]; then
-              echo "::error title=Build ${ENTORNO}::${mensaje}"
-              exit 1
-            fi
-            echo "::warning title=Build ${ENTORNO}::${mensaje}"
+            echo "::warning title=Build ${ENTORNO}::${salida}"
           fi
+
 
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:

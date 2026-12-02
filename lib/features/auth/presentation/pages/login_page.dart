@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/marca/logo_colportores.dart';
 import '../../../../core/presentation/mensaje_para.dart';
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../tiles/domain/services/puertos_descarga.dart';
@@ -339,7 +340,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         ),
                         const SizedBox(height: 20),
                       ],
-                      const _MarcaColportaje(),
+                      // El logo de la marca (#795): según el tema, sin deformar, con su zona de respeto
+                      // (1x = 0,44 de su alto) libre alrededor: arriba la da el margen de la
+                      // pantalla (24) o el aviso (20), abajo los 20 o 58 de la separación.
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: LogoColportores(key: Key('login_logo'), alto: 36),
+                      ),
                       SizedBox(height: reingreso == null ? 58 : 20),
                       if (reingreso == null) ...[
                         Text(
@@ -585,40 +592,6 @@ class _AvisoSesion extends StatelessWidget {
               child: caja,
             )
           : caja,
-    );
-  }
-}
-
-/// Marca de Colportaje: cuadrado navy + wordmark.
-class _MarcaColportaje extends StatelessWidget {
-  const _MarcaColportaje();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 26,
-          height: 26,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary,
-            borderRadius: BorderRadius.circular(7),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Text(
-            'COLPORTAJE',
-            style: theme.textTheme.labelMedium?.copyWith(
-              letterSpacing: 2.4,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

@@ -157,6 +157,12 @@ final class TelefonoSync {
   List<Override> get overrides => [
     servicioSincronizacionProvider.overrideWithValue(servicio),
     monitorConectividadProvider.overrideWithValue(red),
+    ...overridesSinConexion,
+  ];
+
+  /// Lo mismo sin la conexión: para una pantalla que ya trae la suya (un contenedor no deja
+  /// reemplazar dos veces el mismo provider).
+  List<Override> get overridesSinConexion => [
     modoAhorroRepositoryProvider.overrideWithValue(guardado),
     modoAhorroInicialProvider.overrideWithValue(guardado.activo),
     ahoraSincronizacionProvider.overrideWithValue(() => ahora),

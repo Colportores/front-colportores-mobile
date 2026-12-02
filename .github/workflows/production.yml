@@ -233,7 +233,12 @@ jobs:
           fallas=0
           falla() { echo "::error title=Google Play::$1"; fallas=$((fallas + 1)); }
           donde="Settings → Environments → production"
-          [ -n "$PLAY_PACKAGE_NAME" ] || falla "falta la variable PLAY_PACKAGE_NAME (applicationId, hoy com.colportores.colportores_mobile) en el environment production: se carga en ${donde} → Variables, o con: gh variable set PLAY_PACKAGE_NAME --env production --body com.colportores.colportores_mobile"
+          # El AAB sale con el applicationId de android/app/build.gradle.kts (#799): Play rechaza uno de otro paquete.
+          if [ -z "$PLAY_PACKAGE_NAME" ]; then
+            falla "falta la variable PLAY_PACKAGE_NAME (applicationId, com.colportores.mobile) en el environment production: se carga en ${donde} → Variables, o con: gh variable set PLAY_PACKAGE_NAME --env production --body com.colportores.mobile"
+          elif [ "$PLAY_PACKAGE_NAME" != com.colportores.mobile ]; then
+            falla "PLAY_PACKAGE_NAME no es el applicationId que se compila (com.colportores.mobile, android/app/build.gradle.kts): gh variable set PLAY_PACKAGE_NAME --env production --body com.colportores.mobile"
+          fi
           [ "$HAY_CUENTA" = true ] || falla "falta el secreto PLAY_SERVICE_ACCOUNT_JSON (JSON de la cuenta de servicio de Google Play) en el environment production: se carga en ${donde} → Secrets, o con: gh secret set PLAY_SERVICE_ACCOUNT_JSON --env production < cuenta.json"
           case "${PLAY_TRACK:-internal}" in internal|alpha|beta|production) ;; *) falla "PLAY_TRACK inválido: internal, alpha, beta o production (vacío = internal)." ;; esac
           case "${PLAY_RELEASE_STATUS:-draft}" in draft|completed) ;; *) falla "PLAY_RELEASE_STATUS inválido: draft o completed (vacío = draft)." ;; esac

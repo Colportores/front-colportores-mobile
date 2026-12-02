@@ -13,9 +13,11 @@ import '../../data/repositories/recepcion_del_pedido_repository_impl.dart';
 import '../../domain/entities/armado_del_pedido.dart';
 import '../../domain/entities/pedido.dart';
 import '../../domain/repositories/armado_del_pedido_repository.dart';
+import '../../domain/repositories/llegada_tardia_del_pedido_repository.dart';
 import '../../domain/repositories/pedido_repository.dart';
 import '../../domain/repositories/recepcion_del_pedido_repository.dart';
 import '../../domain/usecases/cancelar_pedido_use_case.dart';
+import '../../domain/usecases/confirmar_lo_que_llego_despues_use_case.dart';
 import '../../domain/usecases/confirmar_recepcion_del_pedido_use_case.dart';
 import '../../domain/usecases/enviar_pedido_use_case.dart';
 
@@ -57,6 +59,23 @@ final confirmarRecepcionDelPedidoUseCaseProvider = Provider<ConfirmarRecepcionDe
   final repositorio = ref.watch(recepcionDelPedidoRepositoryProvider);
   if (repositorio == null) return null;
   return ConfirmarRecepcionDelPedidoUseCase(repositorio, ahora: ref.watch(relojPedidoProvider));
+});
+
+/// Confirmar lo que llegó después de «esperar» o «descontar» (#820, «Llegó tarde»). `null` hasta que
+/// backend-supabase#341 defina lo que sube y lo que baja: entonces el detalle no ofrece el flujo (el pedido
+/// recibido se ve de solo lectura). Los tests lo reemplazan con un falso.
+final llegadaTardiaDelPedidoRepositoryProvider = Provider<LlegadaTardiaDelPedidoRepository?>(
+  (ref) => null,
+);
+
+/// El caso de uso de confirmar lo que llegó después; `null` mientras [llegadaTardiaDelPedidoRepositoryProvider]
+/// no tiene qué usar.
+final confirmarLoQueLlegoDespuesUseCaseProvider = Provider<ConfirmarLoQueLlegoDespuesUseCase?>((
+  ref,
+) {
+  final repositorio = ref.watch(llegadaTardiaDelPedidoRepositoryProvider);
+  if (repositorio == null) return null;
+  return ConfirmarLoQueLlegoDespuesUseCase(repositorio, ahora: ref.watch(relojPedidoProvider));
 });
 
 /// El destino de «Ver mi stock» (37C·06): la app todavía no tiene una pantalla «Mi stock» (el canvas la nombra

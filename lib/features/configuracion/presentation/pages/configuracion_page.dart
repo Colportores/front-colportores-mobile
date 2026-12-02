@@ -313,15 +313,16 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage>
     // Si no se puede contar, la hoja no dice «Todo sincronizado»: dice que no pudo revisar y deja
     // reintentar o cerrar igual (cerrar sesión no borra nada; lo pendiente se sube en el próximo
     // login).
-    final pendientes = await _contarPendientes();
+    final conteo = await _contarSinSubir();
     if (!mounted) return;
     setState(() => _revisando = false);
 
     final navigator = Navigator.of(context);
     await mostrarHojaCerrarSesion(
       context,
-      pendientes: pendientes,
-      contar: _contarPendientes,
+      pendientes: conteo.operaciones,
+      fotosSinSubir: conteo.fotos,
+      contarTodo: _contarSinSubir,
       cerrar: () async {
         final Either<Failure, ResultadoCierreSesion> resultado;
         try {
@@ -344,13 +345,18 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage>
     );
   }
 
-  /// Las operaciones que faltan subir, o `null` si no se pudieron contar.
-  Future<int?> _contarPendientes() async {
+  /// Lo que falta subir, de una sola lectura: las operaciones (`null` si no se pudieron contar) y las
+  /// fotos de tickets (HU-AUTH-006, «Foto sin sub»; 0 si no se pudieron contar: de eso ya avisa el
+  /// conteo de operaciones, que es `null` cuando la base no se puede leer).
+  Future<ConteoSinSubir> _contarSinSubir() async {
     try {
       final resumen = await ref.read(obtenerResumenDatosLocalesUseCaseProvider)(const NoParams());
-      return resumen.fold<int?>((_) => null, (r) => r.operacionesSinSincronizar);
+      return resumen.fold<ConteoSinSubir>(
+        (_) => (operaciones: null, fotos: 0),
+        (r) => (operaciones: r.operacionesSinSincronizar, fotos: r.fotosDeTicketsSinSubir),
+      );
     } on Object {
-      return null;
+      return (operaciones: null, fotos: 0);
     }
   }
 
@@ -597,9 +603,14 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage>
                             ),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => unawaited(
-                              Navigator.of(
-                                context,
-                              ).push(BorrarDatosLocalesPage.rutaEliminarCuenta()),
+                              Navigator.of(context).push(
+                                BorrarDatosLocalesPage.rutaEliminarCuenta(
+                                  // Una cuenta suspendida también llega acá por «Ir a Configuración».
+                                  cuentaSuspendida:
+                                      ref.read(estadoCuentaProvider).value ==
+                                      EstadoCuenta.suspendida,
+                                ),
+                              ),
                             ),
                           ),
                         ],

@@ -7,7 +7,10 @@ El equipo desarrolla en Linux, sin Xcode. **Todo lo de iOS se verifica en GitHub
 runner macOS (`.github/workflows/ios-build.yml`); en Docker solo corre lo de Dart.
 
 - Mínimo: **iOS 15**, solo iPhone, solo vertical (decisiones del 11/11, #614; 21/10, #385; 07/10, #301).
-- Bundle id: `com.colportores.colportoresMobile` (producción) y `com.colportores.colportoresMobile.staging`.
+- Bundle id: `com.colportores.mobile` (producción) y `com.colportores.mobile.staging` (decisión de
+  Cristian del 01/12, #799; antes `com.colportores.colportoresMobile`).
+- Firebase: dos configuraciones (producción y staging), cada una con su app de iOS y su app Android
+  ([`firebase.md`](firebase.md)). En iOS la configuración sale del secreto del environment.
 - Distribución decidida (30/11, #781): TestFlight → App Store «Unlisted», en **Uruguay y Argentina**.
 - Nombre visible: «Colportores» (decisión del 30/11), el mismo que en Android.
 
@@ -44,9 +47,9 @@ Nada de esto se puede hacer ni decidir desde el repo. Con todo cargado, `ios-rel
 1. **Cuenta de Apple Developer** de la organización (USD 99 al año) y aceptar los acuerdos en App
    Store Connect. De ahí sale el **Team ID** (developer.apple.com → Membership).
 2. **Registrar la app** en App Store Connect (Apps → +) con el bundle id
-   `com.colportores.colportoresMobile`. Para probar staging en TestFlight, otra app con
-   `com.colportores.colportoresMobile.staging` (opcional). La firma automática crea el App ID y activa
-   las capacidades (Push Notifications) sola la primera vez.
+   `com.colportores.mobile`. Para probar staging en TestFlight, otra app con
+   `com.colportores.mobile.staging` (opcional). La firma automática crea el App ID y activa
+   las capacidades (Push Notifications y Background Modes → remote-notification) sola la primera vez.
 3. **API key de App Store Connect** (Usuarios y acceso → Integraciones → App Store Connect API → +),
    con rol **Admin** o **App Manager**. Se baja una sola vez el archivo `AuthKey_<KEY_ID>.p8`; anotar
    el **Key ID** y el **Issuer ID**. Esa key vale para **todas las apps del equipo**, así que va solo
@@ -54,8 +57,10 @@ Nada de esto se puede hacer ni decidir desde el repo. Con todo cargado, `ios-rel
    bajo que alcance para subir builds (al crearla, probar con «Developer» y acceso a certificados; si
    la firma automática no anda con ese rol, subirlo), y antes cerrar el environment `staging`
    (sección 10).
-4. **Firebase** (proyecto `colportores-66b3b`): agregar una app de iOS por bundle id (producción y, si
-   se usa, staging) y bajar el `GoogleService-Info.plist` de cada una.
+4. **Firebase** (proyecto `colportores-66b3b`): las apps de iOS de producción y staging ya están
+   registradas (01/12, #799). El `GoogleService-Info.plist` de cada una se baja con
+   `firebase apps:sdkconfig IOS …` ([`firebase.md`](firebase.md)) y se carga como secreto
+   `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` en su environment.
 5. **Clave de APNs para FCM**: developer.apple.com → Keys → + → «Apple Push Notifications service
    (APNs)»; subir el `.p8` en Firebase → Configuración del proyecto → Cloud Messaging → app de iOS
    (con su Key ID y el Team ID). Esta clave no va en GitHub: solo en Firebase.
@@ -176,9 +181,9 @@ Auditado contra el código de `lib/` y el fuente de cada plugin en las versiones
 | `url_launcher` | abre los términos (https) en el navegador; no llama `canLaunchUrl` | nada (sin `LSApplicationQueriesSchemes`) | |
 | `app_links` + `supabase_flutter` | deep link `io.supabase.colportores://login-callback/` | `CFBundleURLTypes`; `FlutterDeepLinkingEnabled` en `false` | `Info.plist` |
 | `google_sign_in` | autoriza el respaldo en Drive | `GIDClientID` y el esquema URL invertido, solo si el entorno trae el cliente | los suma `configurar_entorno.sh` al compilar |
-| `firebase_core` + `firebase_messaging` | push con el título fijo del servidor; sin handler de fondo | `GoogleService-Info.plist` por entorno; entitlement `aps-environment`. Sin `remote-notification` (no hay push silenciosas) | secreto del environment; `Runner.entitlements` |
+| `firebase_core` + `firebase_messaging` | push con el título fijo del servidor; sin handler de fondo | `GoogleService-Info.plist` por entorno; entitlement `aps-environment`; `UIBackgroundModes` = `remote-notification` (decisión del 01/12, #799) | secreto del environment; `Runner.entitlements`; `Info.plist` |
 | `flutter_local_notifications` | recordatorios programados | el delegado del centro de notificaciones | `AppDelegate.swift` |
-| `workmanager` | una `BGProcessingTask` (respaldo de la noche) | `BGTaskSchedulerPermittedIdentifiers` = `com.colportores.respaldo_nocturno`; `UIBackgroundModes` = `processing`. Sin `fetch` | `Info.plist`; `AppDelegate.swift` |
+| `workmanager` | una `BGProcessingTask` (respaldo de la noche) | `BGTaskSchedulerPermittedIdentifiers` = `com.colportores.respaldo_nocturno`; `UIBackgroundModes` = `processing` (más el `remote-notification` de las push). Sin `fetch` | `Info.plist`; `AppDelegate.swift` |
 | `flutter_secure_storage` | Keychain, `first_unlock_this_device`, sin grupo | nada (sin `keychain-access-groups`) | |
 | `maplibre_gl` | mapa con el estilo en JSON; PMTiles por `file://` o `https://`; sin «mi ubicación» nativa | nada en `Info.plist`; UserDefaults en el manifiesto de privacidad | `PrivacyInfo.xcprivacy` |
 | `sqlite3` (SQLCipher) y `sodium` | base cifrada y llave envuelta | `ITSAppUsesNonExemptEncryption` | `Info.plist` |
@@ -339,10 +344,11 @@ Un `workflow_dispatch` solo se puede lanzar cuando el archivo ya está en la ram
   la app. Va en tres issues: la HU (docs-organizacion#223), la RPC (backend-supabase#330) y la pantalla
   (#791).
 - [ ] **Cifrado:** sección 8. **Privacidad de la app:** sección 7.
-- [ ] **Ícono:** hoy es la marca del inicio de sesión (cuadrado azul sobre crema), generada con
-  `scripts/ios/generar_iconos.py`. Cumple lo que Apple exige (1024×1024, sin transparencia, sin esquinas
-  redondeadas) y quedó aceptado así (decisión del 30/11: gana el canvas). Un ícono diseñado sería un
-  pedido aparte: se reemplazan los PNG de `ios/Runner/Assets.xcassets/AppIcon.appiconset/`.
+- [x] **Ícono y pantalla de lanzamiento:** son los de la marca (logotipo 02g, aprobado el 30/11), generados
+  con `flutter_launcher_icons` y `flutter_native_splash` desde `tool/marca/` (#795). El `AppIcon` sale sin
+  canal alfa (`remove_alpha_ios`) y `verificar_declaraciones.py` lo comprueba. Para regenerar:
+  `scripts/marca/regenerar.sh` (README, «Marca, ícono y pantalla de arranque»). La variante oscura y la
+  tintada del `AppIcon` de iOS 18 no están en el paquete de la marca: hoy no hay.
 
 ### El recorrido de punta a punta (#789)
 
@@ -434,5 +440,5 @@ modo release en el simulador. Con el primer build de TestFlight, en un iPhone re
 | `scripts/ios/verificar_build.py` | inspección de un `.app` compilado (macOS) |
 | `scripts/ios/humo.sh`, `analizar_captura.swift` | prueba de humo en el simulador (macOS) |
 | `scripts/ios/validar_release.sh` y `probar_*.sh` | validación del environment y sus pruebas |
-| `scripts/ios/generar_iconos.py` | ícono y pantalla de lanzamiento a partir de la marca |
+| `scripts/marca/regenerar.sh` | ícono y pantalla de lanzamiento (Android e iOS) a partir de `tool/marca/` |
 | `.github/workflows/ios-build.yml`, `ios-release.yml` | verificación en cada PR; firma y subida a mano |

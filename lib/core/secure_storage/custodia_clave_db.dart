@@ -312,6 +312,9 @@ final class CustodiaClaveDb {
     // El modo ahorro de datos (HU-SYNC-008) es una preferencia del teléfono: recuperar la DB no la
     // apaga.
     ClaveSegura.modoAhorroDatos,
+    // La baja de la cuenta ya salió y falta borrar el teléfono: recuperar los datos no la olvida
+    // (HU-AUTH-013, #806).
+    ClaveSegura.borradoPorTerminar,
   };
 
   /// Los valores de [seConservanAlReconstruir] que se pueden leer. Una clave que el almacén no deja
@@ -433,6 +436,10 @@ final class CustodiaClaveDb {
   static const List<ClaveSegura> quedanFueraDelBorradoDeDatos = [
     ClaveSegura.sesionAuth,
     ClaveSegura.sesionMigrada,
+    // La marca de la baja confirmada la borra «Eliminar mi cuenta» al final, con la sesión ya cerrada
+    // (`EliminarMiCuentaUseCase`): si el borrado de datos la llevara, un corte entre ese paso y el
+    // cierre de la sesión dejaría a la persona sin la pantalla que lo termina (HU-AUTH-013, #806).
+    ClaveSegura.borradoPorTerminar,
   ];
 
   Uint8List _bytesAleatorios(int cantidad) =>

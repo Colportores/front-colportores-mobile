@@ -171,6 +171,7 @@ Future<Mundo791> montar791(
   Mundo791 m, {
   Size tamano = chico791,
   double escala = 1,
+  List<Override> extra = const [],
 }) async {
   await cargarFuentes408(tester);
   tester.view.physicalSize = tamano;
@@ -196,6 +197,7 @@ Future<Mundo791> montar791(
       asignacionCampaniaDataSourceProvider.overrideWithValue(AsignacionCampaniaEnMemoria()),
       estadoCuentaRemoteDataSourceProvider.overrideWithValue(m.estadoCuenta),
       estadoCuentaLocalDataSourceProvider.overrideWithValue(EstadoCuentaLocalEnMemoria()),
+      ...extra,
     ],
   );
   addTearDown(container.dispose);

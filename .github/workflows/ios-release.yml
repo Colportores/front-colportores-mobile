@@ -114,7 +114,7 @@ jobs:
           { echo "nombre=${nombre}"; echo "numero=${numero}"; echo "version=${nombre}+${numero}"; } >> "$GITHUB_OUTPUT"
 
       # Staging: sufijo y nombre propios, para instalarla al lado de producción (como el APK).
-      # Producción: el bundle id y el nombre de siempre (com.colportores.colportoresMobile).
+      # Producción: el bundle id y el nombre de siempre (com.colportores.mobile).
       - name: Identidad de la app (bundle id y nombre)
         id: identidad
         env:
@@ -135,7 +135,7 @@ jobs:
             exit 1
           fi
           { echo "sufijo=${SUFIJO}"; echo "nombre=${NOMBRE}"; } >> "$GITHUB_OUTPUT"
-          echo "bundle id: com.colportores.colportoresMobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
+          echo "bundle id: com.colportores.mobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
 
       - name: Validar variables y secretos (corta acá si falta algo; todavía no se compiló ni firmó nada)
         env:
@@ -291,7 +291,7 @@ jobs:
           FIREBASE: ${{ steps.credenciales.outputs.firebase }}
         run: >-
           python3 scripts/ios/verificar_build.py "$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
-          --bundle-id "com.colportores.colportoresMobile${SUFIJO}"
+          --bundle-id "com.colportores.mobile${SUFIJO}"
           --nombre "${NOMBRE:-Colportores}"
           --numero "$NUMERO"
           --firebase "$FIREBASE"
