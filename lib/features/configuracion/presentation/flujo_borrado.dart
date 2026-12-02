@@ -53,6 +53,22 @@ enum FlujoBorrado {
       ? 'Tenés 1 foto de ticket sin subir. Conectate para que suba antes de seguir.'
       : 'Tenés $n fotos de tickets sin subir. Conectate para que suban antes de seguir.';
 
+  /// Con fotos sin subir también en «Borrar datos locales» (HU-AUTH-010, decisión «Foto sin sub»): la
+  /// misma frase que ya usa «Eliminar mi cuenta».
+  static const leyendaConFotos =
+      '“Continuar” se habilita cuando no quedan operaciones ni fotos sin subir.';
+
+  /// Cuenta suspendida con algo sin subir (seguimiento #806, QA de #807 P1; decisión del orquestador,
+  /// 01/12, por el mapa de decisiones): el push de una cuenta suspendida se rechaza (`CS004`), así que
+  /// «Sincronizar ahora» no podría subir nada. Dice la causa y que lo pendiente se queda en el
+  /// teléfono (HU-AUTH-013: nunca se pierde una venta).
+  static const cuentaSuspendidaConPendientes =
+      'Tu cuenta está suspendida: lo que tenés sin subir queda en este teléfono hasta que te la '
+      'reactiven. No podés eliminarla hasta entonces.';
+
+  /// Lo que se ofrece en el aviso de operaciones rechazadas (QA de #807 P2): la acción a mano.
+  static const irAlEstadoDeSincronizacion = 'Ir al estado de sincronización';
+
   String get leyendaBloqueo => esBaja
       ? '“Continuar” se habilita cuando no quedan operaciones ni fotos sin subir.'
       : TextosBorrado.leyendaBloqueo;

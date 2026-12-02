@@ -46,12 +46,14 @@ import 'features/auth/data/datasources/fakes/auth_data_sources_en_memoria.dart';
 import 'features/auth/data/datasources/registro_enlaces_auth.dart';
 import 'features/auth/data/datasources/reloj_sesion_en_almacen.dart';
 import 'features/auth/data/repositories/bloqueo_reenvio_verificacion_repository_impl.dart';
+import 'features/auth/data/repositories/borrado_por_terminar_repository_impl.dart';
 import 'features/auth/data/repositories/cierre_forzado_repository_impl.dart';
 import 'features/auth/data/repositories/ultimo_correo_repository_impl.dart';
 import 'features/auth/data/repositories/ultimo_envio_recuperacion_repository_impl.dart';
 import 'features/auth/data/repositories/zonas_avisadas_repository_impl.dart';
 import 'features/auth/presentation/providers/auth_providers.dart';
 import 'features/auth/presentation/providers/avisos_zona_providers.dart';
+import 'features/auth/presentation/providers/baja_cuenta_providers.dart';
 import 'features/auth/presentation/providers/sesion_notifier.dart';
 import 'features/cobranzas/presentation/flujo_cobrar_desde_la_casa.dart';
 import 'features/cobranzas/presentation/pages/cobro_efectivo_page.dart';
@@ -207,6 +209,12 @@ Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async
   // El modo ahorro de datos (HU-SYNC-008): el motor lo necesita al armarse, no después.
   final modoAhorroGuardado = ModoAhorroRepositoryImpl(almacenSeguro);
   final modoAhorroInicial = await modoAhorroGuardado.leer();
+  // «Eliminar mi cuenta» (HU-AUTH-013, #806): si la baja ya salió y el teléfono quedó sin terminar de
+  // borrar, la primera pantalla es «Terminar el borrado». Se lee acá, antes de `runApp`, así la raíz no
+  // muestra un login que no sirve ni un instante. No necesita red ni sesión; si el almacén no deja
+  // leer, sigue como siempre.
+  final borradoPorTerminar = BorradoPorTerminarRepositoryImpl(almacenSeguro);
+  await borradoPorTerminar.leer();
 
   final conectividad = MonitorConectividadPlus();
   ComposicionTiles? tiles;
@@ -298,6 +306,8 @@ Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async
       // Al lado del correo, el motivo y la fecha del último cierre que la persona no pidió: el
       // aviso de «Sesión vencida» vale en cada arranque sin sesión hasta que entra.
       cierreForzadoRepositoryProvider.overrideWithValue(CierreForzadoRepositoryImpl(almacenSeguro)),
+      // La marca de la baja confirmada con el teléfono sin terminar de borrar (HU-AUTH-013, #806).
+      borradoPorTerminarRepositoryProvider.overrideWithValue(borradoPorTerminar),
       // La hora del último enlace de recuperación pedido, por teléfono: la espera de 60 s de
       // «Olvidé mi contraseña» no se reinicia al salir y volver a entrar.
       ultimoEnvioRecuperacionRepositoryProvider.overrideWithValue(

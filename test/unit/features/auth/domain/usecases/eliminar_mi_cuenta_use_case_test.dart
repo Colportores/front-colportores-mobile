@@ -1,11 +1,15 @@
 // HU-AUTH-013 — «Eliminar mi cuenta»: el orden es lo que protege las ventas. Primero se cuenta lo
 // que el teléfono tiene sin subir, después el servidor da la baja y, solo con la baja confirmada,
 // se borra el teléfono y se cierra la sesión.
+import 'dart:async';
+
 import 'package:colportores_mobile/core/error/failure.dart';
+import 'package:colportores_mobile/features/auth/domain/entities/borrado_por_terminar.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/resultado_cierre_sesion.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/resumen_datos_locales.dart';
 import 'package:colportores_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:colportores_mobile/features/auth/domain/repositories/baja_cuenta_repository.dart';
+import 'package:colportores_mobile/features/auth/domain/repositories/borrado_por_terminar_repository.dart';
 import 'package:colportores_mobile/features/auth/domain/repositories/datos_locales_repository.dart';
 import 'package:colportores_mobile/features/auth/domain/usecases/borrar_datos_locales_use_case.dart';
 import 'package:colportores_mobile/features/auth/domain/usecases/eliminar_mi_cuenta_use_case.dart';
@@ -66,6 +70,33 @@ final class _BajaFake implements BajaCuentaRepository {
   }
 }
 
+/// La marca «baja confirmada» que el caso de uso deja entre la baja y el borrado (#806). Anota cada
+/// llamada en el mismo registro que los demás, para comprobar el orden.
+final class _PorTerminarFake implements BorradoPorTerminarRepository {
+  _PorTerminarFake(this.llamadas);
+
+  final List<String> llamadas;
+  BorradoPorTerminar? marca;
+
+  @override
+  BorradoPorTerminar? get ultimaConocida => marca;
+
+  @override
+  Future<BorradoPorTerminar?> leer() async => marca;
+
+  @override
+  Future<void> guardar(BorradoPorTerminar borrado) async {
+    llamadas.add('marca');
+    marca = borrado;
+  }
+
+  @override
+  Future<void> borrar() async {
+    llamadas.add('marca-borrada');
+    marca = null;
+  }
+}
+
 ResumenDatosLocales _resumen({int? ops = 0, int fotos = 0}) => ResumenDatosLocales(
   personas: 3,
   visitas: 5,
@@ -79,6 +110,7 @@ void main() {
   late _DatosFake datos;
   late _BajaFake baja;
   late _MockAuth auth;
+  late _PorTerminarFake porTerminar;
   late EliminarMiCuentaUseCase caso;
   late List<PasoBorrado> pasos;
 
@@ -91,7 +123,8 @@ void main() {
       llamadas.add('cerrarSesion');
       return const Right(ResultadoCierreSesion.completo);
     });
-    caso = EliminarMiCuentaUseCase(datos, baja, auth);
+    porTerminar = _PorTerminarFake(llamadas);
+    caso = EliminarMiCuentaUseCase(datos, baja, auth, porTerminar);
     pasos = [];
   });
 
@@ -111,7 +144,7 @@ void main() {
         r,
         const Right<Failure, ResultadoBorradoDatosLocales>(ResultadoBorradoDatosLocales.completo),
       );
-      expect(llamadas, ['resumen', 'baja', 'borrar', 'cerrarSesion']);
+      expect(llamadas, ['resumen', 'baja', 'marca', 'borrar', 'cerrarSesion', 'marca-borrada']);
       expect(baja.avisos, [0], reason: 'le avisa al servidor que no tiene nada sin subir');
       expect(datos.reintentos, [false]);
       expect(pasos, [
@@ -127,7 +160,7 @@ void main() {
       final r = await correr();
 
       expect(r.isRight(), isTrue);
-      expect(llamadas, ['resumen', 'baja', 'borrar', 'cerrarSesion']);
+      expect(llamadas, ['resumen', 'baja', 'marca', 'borrar', 'cerrarSesion', 'marca-borrada']);
     });
   });
 
@@ -213,9 +246,10 @@ void main() {
       final r = await correr();
 
       expect(r.isLeft(), isTrue);
-      expect(llamadas, ['resumen', 'baja', 'borrar']);
+      expect(llamadas, ['resumen', 'baja', 'marca', 'borrar']);
       expect(pasos.last, PasoBorrado.borrandoDatos, reason: 'la baja ya estaba confirmada');
       verifyNever(auth.cerrarSesion);
+      expect(porTerminar.marca, isNotNull, reason: 'falta terminar: la marca sigue puesta');
     });
 
     test(
@@ -224,7 +258,7 @@ void main() {
         final r = await correr(reintento: true, drive: true);
 
         expect(r.isRight(), isTrue);
-        expect(llamadas, ['borrar', 'cerrarSesion']);
+        expect(llamadas, ['marca', 'borrar', 'cerrarSesion', 'marca-borrada']);
         expect(datos.reintentos, [true]);
         expect(baja.avisos, isEmpty);
         expect(pasos, [PasoBorrado.borrandoDatos, PasoBorrado.cerrandoSesion]);
@@ -237,6 +271,12 @@ void main() {
       final r = await correr();
 
       expect(r.isLeft(), isTrue);
+      expect(porTerminar.marca, isNotNull, reason: 'la sesión sigue: falta terminar');
+      expect(
+        llamadas,
+        isNot(contains('marca-borrada')),
+        reason: 'la marca no se borra si no terminó',
+      );
     });
 
     test('la elección del backup en Drive llega al borrado', () async {
@@ -245,4 +285,93 @@ void main() {
       expect(r.isRight(), isTrue);
     });
   });
+
+  group('«Terminar el borrado» (#806): la marca de la baja confirmada', () {
+    test('se deja entre la baja y el borrado, con la elección del backup en Drive', () async {
+      await correr(drive: true);
+
+      expect(llamadas.indexOf('marca'), greaterThan(llamadas.indexOf('baja')));
+      expect(llamadas.indexOf('marca'), lessThan(llamadas.indexOf('borrar')));
+    });
+
+    test('si el proceso se corta entre la baja y el borrado, la marca ya está puesta y dice si '
+        'había que borrar Drive', () async {
+      // El proceso muere con el borrado en vuelo: el borrado nunca contesta.
+      final nuncaTermina = Completer<void>();
+      final cortado = _DatosQueNuncaTerminan(llamadas, nuncaTermina);
+      final casoCortado = EliminarMiCuentaUseCase(cortado, baja, auth, porTerminar);
+
+      unawaited(
+        casoCortado(const EliminarMiCuentaParams(incluirBackupDrive: true)).then<void>((_) {}),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(llamadas, ['resumen', 'baja', 'marca', 'borrar']);
+      expect(porTerminar.marca, const BorradoPorTerminar(incluirBackupDrive: true));
+      verifyNever(auth.cerrarSesion);
+    });
+
+    test('la elección «sin Drive» también queda guardada', () async {
+      datos.borradoRespuesta = const Left(FailureInesperado());
+
+      await correr();
+
+      expect(porTerminar.marca, const BorradoPorTerminar(incluirBackupDrive: false));
+    });
+
+    test('con la baja rechazada no se deja ninguna marca: la cuenta sigue activa', () async {
+      baja.respuesta = const Left(FailureBajaNoConfirmada());
+
+      await correr();
+
+      expect(llamadas, ['resumen', 'baja']);
+      expect(porTerminar.marca, isNull);
+    });
+
+    test('con algo sin subir tampoco: no se pidió nada', () async {
+      datos.resumenRespuesta = Right(_resumen(fotos: 1));
+
+      await correr();
+
+      expect(porTerminar.marca, isNull);
+    });
+
+    test(
+      'la que ya estaba puesta se borra al terminar el reintento, con la sesión cerrada',
+      () async {
+        porTerminar.marca = const BorradoPorTerminar(incluirBackupDrive: true);
+
+        final r = await correr(reintento: true, drive: true);
+
+        expect(r.isRight(), isTrue);
+        expect(porTerminar.marca, isNull);
+        expect(llamadas.indexOf('marca-borrada'), greaterThan(llamadas.indexOf('cerrarSesion')));
+      },
+    );
+  });
+}
+
+/// El borrado del teléfono no contesta nunca: el proceso se cortó.
+final class _DatosQueNuncaTerminan implements DatosLocalesRepository {
+  _DatosQueNuncaTerminan(this.llamadas, this.espera);
+
+  final List<String> llamadas;
+  final Completer<void> espera;
+
+  @override
+  Future<Either<Failure, ResumenDatosLocales>> resumen() async {
+    llamadas.add('resumen');
+    return Right(_resumen());
+  }
+
+  @override
+  Future<Either<Failure, ResultadoBorradoDatosLocales>> borrar({
+    required bool incluirBackupDrive,
+    bool reintento = false,
+  }) async {
+    llamadas.add('borrar');
+    await espera.future;
+    return const Right(ResultadoBorradoDatosLocales.completo);
+  }
 }

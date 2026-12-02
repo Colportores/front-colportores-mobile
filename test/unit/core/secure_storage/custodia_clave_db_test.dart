@@ -692,6 +692,23 @@ void main() {
       await expectLater(custodia.olvidarDatosDelUsuario(), completes);
     });
 
+    test(
+      'la marca de la baja confirmada (HU-AUTH-013, #806) no se borra acá: la borra «Eliminar mi '
+      'cuenta» al final, con la sesión cerrada',
+      () async {
+        await almacen.escribir(ClaveSegura.borradoPorTerminar, 'drive=1');
+        await almacen.escribir(ClaveSegura.sesionAuth, 'sesion');
+
+        await custodia.olvidarDatosDelUsuario();
+
+        expect(almacen.contenido[ClaveSegura.borradoPorTerminar], 'drive=1');
+        expect(
+          CustodiaClaveDb.quedanFueraDelBorradoDeDatos,
+          contains(ClaveSegura.borradoPorTerminar),
+        );
+      },
+    );
+
     test('borra también el correo de la última cuenta (vista 19)', () async {
       await almacen.escribir(ClaveSegura.ultimoCorreo, 'ana@example.com');
       await almacen.escribir(ClaveSegura.sesionAuth, 'sesion');
@@ -951,6 +968,14 @@ void main() {
         ...CustodiaClaveDb.quedanFueraDelBorradoDeDatos,
       ], unorderedEquals(ClaveSegura.values));
     });
+
+    test(
+      'la marca de la baja confirmada (HU-AUTH-013, #806) sobrevive a reconstruir el almacén',
+      () {
+        expect(CustodiaClaveDb.seConservanAlReconstruir, contains(ClaveSegura.borradoPorTerminar));
+        expect(CustodiaClaveDb.seBorranAlOlvidar, isNot(contains(ClaveSegura.borradoPorTerminar)));
+      },
+    );
 
     test('la cuenta de Drive del respaldo (HU-SYNC-004) sobrevive a reconstruir el almacén y se '
         'va con el borrado de datos', () {

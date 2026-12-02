@@ -179,8 +179,13 @@ class _EsperandoAsignacionPageState extends ConsumerState<EsperandoAsignacionPag
 
   void _abrirConfiguracion() => unawaited(Navigator.of(context).push(ConfiguracionPage.ruta()));
 
-  void _abrirEliminarCuenta() =>
-      unawaited(Navigator.of(context).push(BorrarDatosLocalesPage.rutaEliminarCuenta()));
+  void _abrirEliminarCuenta() => unawaited(
+    Navigator.of(context).push(
+      BorrarDatosLocalesPage.rutaEliminarCuenta(
+        cuentaSuspendida: widget.estado == EstadoCuenta.suspendida,
+      ),
+    ),
+  );
 
   void _tocoModulo(PestanaInicio pestana) {
     if (pestana == PestanaInicio.hoy) return; // «Hoy» es esta pantalla.
