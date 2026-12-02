@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -96,6 +97,7 @@ import 'features/sincronizacion/data/repositories/modo_ahorro_repository_impl.da
 import 'features/tickets/data/services/almacen_de_fotos_en_disco.dart';
 import 'features/tickets/data/services/capturador_image_picker.dart';
 import 'features/tickets/data/services/compresor_flutter_image_compress.dart';
+import 'features/tickets/domain/services/captura_de_foto.dart';
 import 'features/tickets/presentation/providers/tickets_providers.dart';
 import 'features/tiles/data/composicion_tiles.dart';
 import 'features/tiles/presentation/providers/mapas_offline_providers.dart';
@@ -145,8 +147,12 @@ void main() {
 ///
 /// Es pública solo para el punto de entrada del recorrido de iOS (`integration_test/recorrido_ios.dart`,
 /// #789), que arranca la app real con otro [seguridadDispositivo] (el bloqueo de
-/// pantalla que un simulador no tiene). `main()` no pasa ninguno.
-Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async {
+/// pantalla que un simulador no tiene) y otro [capturadorDeFoto] (la cámara y la galería corren en otro
+/// proceso y el robot no las opera: #824). `main()` no pasa ninguno.
+Future<Widget> prepararLaApp({
+  SeguridadDispositivo? seguridadDispositivo,
+  CapturadorDeFoto? capturadorDeFoto,
+}) async {
   // Solo vertical (#301): la misma regla que el manifest de Android y el Info.plist de iOS. Si el
   // sistema no contesta, la app abre igual: el manifest y el Info.plist ya la dejan vertical.
   try {
@@ -385,7 +391,7 @@ Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async
       almacenDeFotosDeTicketProvider.overrideWithValue(AlmacenDeFotosEnDisco(carpetaDeLaApp)),
       // La cámara y la galería, y el que achica la foto del ticket (decisión de Cristian del 03/11
       // en #169: `image_picker` + `flutter_image_compress`).
-      capturadorDeFotoProvider.overrideWithValue(CapturadorImagePicker()),
+      capturadorDeFotoProvider.overrideWithValue(capturadorDeFoto ?? CapturadorImagePicker()),
       compresorDeImagenProvider.overrideWithValue(CompresorFlutterImageCompress()),
       // Bloqueo de pantalla y nivel del Keystore: canal nativo propio (MainActivity.kt,
       // AppDelegate.swift).
@@ -393,280 +399,13 @@ Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async
         seguridadDispositivo ?? SeguridadDispositivoCanal(),
       ),
       monitorConectividadProvider.overrideWithValue(conectividad),
-      // Lo que debe cada persona (HU-COB-001): las ventas del teléfono menos sus cobros.
-      saldosDePersonasProvider.overrideWith(
-        (ref) => SaldosDePersonasLocal(ref.watch(cobranzaLocalProvider)),
-      ),
-      // La cuota que toca de cada persona que debe («Debe $ 1.200 · cuota sáb 26/10»): sale de las
-      // citas de cobranza de sus ventas (HU-COB-004).
-      cuotasDePersonasProvider.overrideWith(
-        (ref) => CuotasDePersonasLocal(ref.watch(cobranzaLocalProvider)),
-      ),
-      // La hoja de la casa vuelve a leer lo que debe cada persona cuando cambia una venta, un cobro
-      // o una cuota (HU-COB-005): el saldo y la cuota quedan al día después de cobrar, sin recargar.
-      cambiosDeLoQueSeDebeProvider.overrideWith(
-        (ref) =>
-            () => ref.read(cobranzaLocalProvider).alCambiarLoQueSeDebe(),
-      ),
-      // «Registrar visita» de la hoja de la casa (vista 39, #411): «¿Qué pasó?» y el aviso
-      // «Guardado» con «Deshacer». Se abre sobre el navegador de la app, no sobre la hoja que se
-      // cierra.
-      registrarVisitaDesdeLaCasaProvider.overrideWith(
-        (ref) => (datos) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoRegistrarVisita.abrir(
-            contexto,
-            datos,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-          );
-        },
-      ),
-      // «Cobrar ahora» de «Venta registrada: ¿y ahora?» (vista 27, 27A·14): el cobro en efectivo
-      // (vista 28, #439) con la venta, la casa y el cliente ya resueltos.
-      cobrarDespuesDeLaVentaProvider.overrideWith(
-        (ref) => (cobro) async {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return CobroEfectivoPage.abrir(
-            contexto,
-            ventaId: cobro.ventaId,
-            colportorId: cobro.colportorId,
-            espacioId: cobro.espacioId,
-            espacioPersonaId: cobro.espacioPersonaId,
-          );
-        },
-      ),
-      // Tocar una persona de la pestaña Personas de la hoja de la casa (vista 39 C·02 → vista 32 B,
-      // HU-UBI-009, #650): su ficha, con la persona, el depto y el nombre que la fila ya tiene. La hoja
-      // sigue abierta debajo. Sin navegador o sin sesión lanza: la hoja lo avisa y la fila se habilita.
-      fichaDePersonaDesdeLaCasaProvider.overrideWith(
-        (ref) => (datos) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) throw StateError('No hay navegador donde abrir la ficha');
-          return FlujoFichaDesdeLaCasa.abrir(
-            contexto,
-            datos,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-          );
-        },
-      ),
-      // Tocar una venta en la ficha de la persona (vista 32 B → vista 31, HU-VEN-004): la devolución
-      // de esa venta, con la venta, la casa y la persona ya resueltas. Devuelve `true` si se registró.
-      devolverVentaDesdeLaFichaProvider.overrideWith(
-        (ref) => (datos) {
-          final contexto = navigatorKeyColportores.currentContext;
-          final colportorId = ref.read(sesionProvider).value?.usuarioId;
-          if (contexto == null || colportorId == null || colportorId.trim().isEmpty) return false;
-          return DevolucionPage.abrir(
-            contexto,
-            ventaId: datos.ventaId,
-            colportorId: colportorId,
-            espacioId: datos.espacioId,
-            personaId: datos.personaId,
-          );
-        },
-      ),
-      // «Registrar entrega» y «Entregar» de la ficha de la persona (vista 32, 32B·01 → 27C·03, #429 y
-      // #435): «Marcar entregado» de la venta de la fila o, desde el chip, «¿Qué venta?» si hay más
-      // de una con algo pendiente. Devuelve `true` si se marcó algo.
-      registrarEntregaDesdeLaFichaProvider.overrideWith(
-        (ref) => (datos) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoEntregarDesdeLaFicha.abrir(
-            contexto,
-            personaId: datos.personaId,
-            espacioId: datos.espacioId,
-            ventaId: datos.ventaId,
-            fechaPrevista: datos.fechaPrevista,
-          );
-        },
-      ),
-      // «$ Cobrar» de la hoja de la casa y «Cobranza» de «¿Qué pasó?» (vista 39, C·01 y C·06, #440):
-      // «¿Qué venta?» (C·08, se salta con una sola) y el cobro en efectivo (vista 28). Devuelve
-      // `true` si se cobró (la visita «Cobranza» la guarda `FlujoRegistrarVisita`, no esto),
-      // `CobranzaAnotadaSinCobro` si canceló sin cobrar y contestó «Sí» a «¿María no te pagó?» (esa
-      // visita ya la guardó el flujo, decisión del 03/11) o `false` si no se cobró ni se anotó nada.
-      cobrarDesdeLaCasaProvider.overrideWith(
-        (ref) => (datos) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoCobrarDesdeLaCasa.abrir(
-            contexto,
-            datos,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-          );
-        },
-      ),
-      // «Entrevista dada» de «¿Qué pasó?» (vista 39, R·04 → R·05, #648): «Empezar entrevista» guarda la
-      // entrevista en curso con la hora del toque y abre «Entrevista en curso»; de ahí «¿Hubo venta?»
-      // y la venta. Devuelve `true` si la entrevista quedó guardada o en curso.
-      entrevistaDadaDesdeLaCasaProvider.overrideWith(
-        (ref) => (datos) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoEntrevistaDada.abrir(
-            contexto,
-            datos,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-          );
-        },
-      ),
-      // «Vender» de «¿Qué pasó?» (vista 39, decisión de Cristian del 04/11, #648): la venta (vista 27)
-      // de la casa y la persona de la última entrevista dada. Solo se ofrece si ya hubo una.
-      venderDesdeLaCasaProvider.overrideWith(
-        (ref) => (datos) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoVenderDesdeLaCasa.abrir(
-            contexto,
-            datos,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-          );
-        },
-      ),
-      // «Sumar un libro» de la hoja de la casa y de la ficha (vista 42, 42B·09A a 09D, #693, «Venta
-      // crece»): la venta abierta de la persona («¿A qué venta lo sumás?» con más de una), el libro
-      // nuevo sin otro talonario, su entrega y su cobro. Devuelve `VentaRegistradaEnLaCasa` si se sumó.
-      sumarUnLibroDesdeLaCasaProvider.overrideWith(
-        (ref) => (datos) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoVentaQueCrece.abrir(
-            contexto,
-            datos,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-          );
-        },
-      ),
-      // «Ir a la cobranza» de la baja bloqueada (vista 09·02, #330): el cobro en efectivo (vista 28) de
-      // la venta que se debe. Devuelve `true` si se cobró; la baja se puede volver a intentar.
-      irALaCobranzaDesdeLaBajaProvider.overrideWith(
-        (ref) => (cobranza) {
-          final contexto = navigatorKeyColportores.currentContext;
-          final colportorId = ref.read(sesionProvider).value?.usuarioId;
-          final ventaId = cobranza.ventaId;
-          final espacioId = cobranza.espacioId;
-          if (contexto == null ||
-              ventaId == null ||
-              espacioId == null ||
-              colportorId == null ||
-              colportorId.trim().isEmpty) {
-            return false;
-          }
-          return CobroEfectivoPage.abrir(
-            contexto,
-            ventaId: ventaId,
-            colportorId: colportorId,
-            espacioId: espacioId,
-            espacioPersonaId: cobranza.espacioPersonaId,
-          );
-        },
-      ),
-      // «Editar persona» y «Agregar» teléfono de la ficha (vista 32 B): la edición (vista 32 C, HU-UBI-010)
-      // y, con «Dar de baja y crear nueva», el alta de la persona nueva y la baja de la original
-      // (R6, #405).
-      editarPersonaDesdeLaFichaProvider.overrideWith(
-        (ref) => (datos) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoEditarPersonaDesdeLaFicha.abrir(
-            contexto,
-            datos,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-          );
-        },
-      ),
-      // Un cobro del historial de la ficha (vista 32 B) abre su detalle y «Anular cobro» (vista 30 B,
-      // HU-COB-006, #424).
-      verCobroDesdeLaFichaProvider.overrideWith(
-        (ref) => (cobranzaId) {
-          final contexto = navigatorKeyColportores.currentContext;
-          final colportorId = ref.read(sesionProvider).value?.usuarioId;
-          if (contexto == null || colportorId == null) return false;
-          return DetalleDelCobroPage.abrir(
-            contexto,
-            cobranzaId: cobranzaId,
-            colportorId: colportorId,
-          );
-        },
-      ),
-      // Un cobro del Historial de la casa (vista 39, C·04, #446) abre el mismo detalle y «Anular cobro»
-      // (vista 30 B, decisión de Cristian del 30/10, casilla de #168 en #446).
-      verCobroDesdeLaCasaProvider.overrideWith(
-        (ref) => (cobranzaId) {
-          final contexto = navigatorKeyColportores.currentContext;
-          final colportorId = ref.read(sesionProvider).value?.usuarioId;
-          if (contexto == null || colportorId == null) return false;
-          return DetalleDelCobroPage.abrir(
-            contexto,
-            cobranzaId: cobranzaId,
-            colportorId: colportorId,
-          );
-        },
-      ),
-      // «Programar entrevista» (vista 39, R·02): «Agendar visita» (vista 23 A, #408) con la casa y,
-      // si se sabe, la persona ya resueltas. Vuelve a la hoja de la casa con la casa en amarillo.
-      programarEntrevistaDesdeLaCasaProvider.overrideWith(
-        (ref) => (cita) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoAgendarVisita.abrir(
-            contexto,
-            espacioId: cita.espacioId,
-            espacioPersonaId: cita.espacioPersonaId,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-          );
-        },
-      ),
-      // «+ Agendar» de la pestaña Agenda (vista 23B, #568): elegir la casa en la lista de ubicaciones y,
-      // con ella, «¿Con quién?» y «Agendar visita» (23A·01). Devuelve `true` si se agendó.
-      agendarDesdeLaAgendaProvider.overrideWith(
-        (ref) => () {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoAgendarDesdeLaAgenda.abrir(
-            contexto,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-          );
-        },
-      ),
-      // «+ Agendar» del rótulo de un día futuro (23B·01, #568): lo mismo, con ese día ya puesto.
-      agendarEnUnDiaDesdeLaAgendaProvider.overrideWith(
-        (ref) => (dia) {
-          final contexto = navigatorKeyColportores.currentContext;
-          if (contexto == null) return false;
-          return FlujoAgendarDesdeLaAgenda.abrir(
-            contexto,
-            colportorId: ref.read(sesionProvider).value?.usuarioId,
-            dia: dia,
-          );
-        },
-      ),
-      // El detalle de una agenda (vista 23, 23C·01, #409): lo abren el recordatorio tocado, el aviso
-      // del centro de notificaciones y la fila de la pestaña Agenda.
-      ...FlujoDetalleAgenda.enganches(navigatorKeyColportores),
+      ...enganchesDeLaApp(),
       // HU-NOT-003: tocar el aviso de una push (el de arriba con la app abierta o el del sistema)
       // lo marca como leído y lleva a su destino. Las recibe `firebase_messaging` si Firebase
       // arrancó; si no, `pushRemotasProvider` se queda con el fake que no recibe nada.
       if (pushRemotas != null) pushRemotasProvider.overrideWithValue(pushRemotas),
       // HU-NOT-001 («Token FCM»): al cerrar sesión, el token del teléfono se vacía en el servidor.
       retiroTokenPushProvider.overrideWith(retirarTokenPush),
-      ...EnganchesPushRemotas.enganches(navigatorKeyColportores),
-      // Pestaña Historial de la hoja de la casa (vista 39, C·03 y C·04, #446): las visitas, las ventas
-      // y los cobros del lugar, todos en el teléfono. Un cobro abre su detalle (vista 30 B) por
-      // `verCobroDesdeLaCasaProvider`, enganchado más arriba. «Ver la venta» del detalle de una
-      // venta abre las cuotas de esa venta (vista 30 A, decisión del 10/11, P2 de #446).
-      FlujoVerVentaDesdeLaCasa.enganche(navigatorKeyColportores),
-      pestanaHistorialDeLaCasaProvider.overrideWithValue(
-        (context, contexto) =>
-            PestanaHistorialDeLaCasa(espacioId: contexto.espacioId, direccion: contexto.direccion),
-      ),
-      // Pestaña Notas de la hoja de la casa (vista 39, C·05, #447): las notas del lugar, todas en
-      // el teléfono.
-      // En un depto elegido (C·10) las notas son las del depto y no las del edificio (#290).
-      pestanaNotasDeLaCasaProvider.overrideWithValue(PestanaNotasDeLaCasa.enganche),
       if (tiles != null) ...[
         paquetesTilesRepositoryProvider.overrideWithValue(tiles.repository),
         descargadorPaquetesTilesProvider.overrideWithValue(tiles.descargador),
@@ -737,3 +476,270 @@ Future<ProgramadorDeRespaldoNocturno> _prepararRespaldoNocturno() async {
     return const ProgramadorSinSegundoPlano();
   }
 }
+
+/// Los «enganches» de la app: lo que une las pantallas con los flujos que las abren (la hoja de la casa → cobrar,
+/// vender, la ficha, la agenda…), el saldo de cada persona y las pestañas de la hoja. Son los mismos para la app real
+/// y para el arnés de las visitas del recorrido (`test/helpers/robot_de_pruebas.dart`, #815), que los usa para
+/// que cada toque abra lo que abre en el teléfono. Sin plugins ni plataforma: todo se arma con providers.
+List<Override> enganchesDeLaApp() => [
+  // Lo que debe cada persona (HU-COB-001): las ventas del teléfono menos sus cobros.
+  saldosDePersonasProvider.overrideWith(
+    (ref) => SaldosDePersonasLocal(ref.watch(cobranzaLocalProvider)),
+  ),
+  // La cuota que toca de cada persona que debe («Debe $ 1.200 · cuota sáb 26/10»): sale de las
+  // citas de cobranza de sus ventas (HU-COB-004).
+  cuotasDePersonasProvider.overrideWith(
+    (ref) => CuotasDePersonasLocal(ref.watch(cobranzaLocalProvider)),
+  ),
+  // La hoja de la casa vuelve a leer lo que debe cada persona cuando cambia una venta, un cobro
+  // o una cuota (HU-COB-005): el saldo y la cuota quedan al día después de cobrar, sin recargar.
+  cambiosDeLoQueSeDebeProvider.overrideWith(
+    (ref) =>
+        () => ref.read(cobranzaLocalProvider).alCambiarLoQueSeDebe(),
+  ),
+  // «Registrar visita» de la hoja de la casa (vista 39, #411): «¿Qué pasó?» y el aviso
+  // «Guardado» con «Deshacer». Se abre sobre el navegador de la app, no sobre la hoja que se
+  // cierra.
+  registrarVisitaDesdeLaCasaProvider.overrideWith(
+    (ref) => (datos) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoRegistrarVisita.abrir(
+        contexto,
+        datos,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+      );
+    },
+  ),
+  // «Cobrar ahora» de «Venta registrada: ¿y ahora?» (vista 27, 27A·14): el cobro en efectivo
+  // (vista 28, #439) con la venta, la casa y el cliente ya resueltos.
+  cobrarDespuesDeLaVentaProvider.overrideWith(
+    (ref) => (cobro) async {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return CobroEfectivoPage.abrir(
+        contexto,
+        ventaId: cobro.ventaId,
+        colportorId: cobro.colportorId,
+        espacioId: cobro.espacioId,
+        espacioPersonaId: cobro.espacioPersonaId,
+      );
+    },
+  ),
+  // Tocar una persona de la pestaña Personas de la hoja de la casa (vista 39 C·02 → vista 32 B,
+  // HU-UBI-009, #650): su ficha, con la persona, el depto y el nombre que la fila ya tiene. La hoja
+  // sigue abierta debajo. Sin navegador o sin sesión lanza: la hoja lo avisa y la fila se habilita.
+  fichaDePersonaDesdeLaCasaProvider.overrideWith(
+    (ref) => (datos) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) throw StateError('No hay navegador donde abrir la ficha');
+      return FlujoFichaDesdeLaCasa.abrir(
+        contexto,
+        datos,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+      );
+    },
+  ),
+  // Tocar una venta en la ficha de la persona (vista 32 B → vista 31, HU-VEN-004): la devolución
+  // de esa venta, con la venta, la casa y la persona ya resueltas. Devuelve `true` si se registró.
+  devolverVentaDesdeLaFichaProvider.overrideWith(
+    (ref) => (datos) {
+      final contexto = navigatorKeyColportores.currentContext;
+      final colportorId = ref.read(sesionProvider).value?.usuarioId;
+      if (contexto == null || colportorId == null || colportorId.trim().isEmpty) return false;
+      return DevolucionPage.abrir(
+        contexto,
+        ventaId: datos.ventaId,
+        colportorId: colportorId,
+        espacioId: datos.espacioId,
+        personaId: datos.personaId,
+      );
+    },
+  ),
+  // «Registrar entrega» y «Entregar» de la ficha de la persona (vista 32, 32B·01 → 27C·03, #429 y
+  // #435): «Marcar entregado» de la venta de la fila o, desde el chip, «¿Qué venta?» si hay más
+  // de una con algo pendiente. Devuelve `true` si se marcó algo.
+  registrarEntregaDesdeLaFichaProvider.overrideWith(
+    (ref) => (datos) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoEntregarDesdeLaFicha.abrir(
+        contexto,
+        personaId: datos.personaId,
+        espacioId: datos.espacioId,
+        ventaId: datos.ventaId,
+        fechaPrevista: datos.fechaPrevista,
+      );
+    },
+  ),
+  // «$ Cobrar» de la hoja de la casa y «Cobranza» de «¿Qué pasó?» (vista 39, C·01 y C·06, #440):
+  // «¿Qué venta?» (C·08, se salta con una sola) y el cobro en efectivo (vista 28). Devuelve
+  // `true` si se cobró (la visita «Cobranza» la guarda `FlujoRegistrarVisita`, no esto),
+  // `CobranzaAnotadaSinCobro` si canceló sin cobrar y contestó «Sí» a «¿María no te pagó?» (esa
+  // visita ya la guardó el flujo, decisión del 03/11) o `false` si no se cobró ni se anotó nada.
+  cobrarDesdeLaCasaProvider.overrideWith(
+    (ref) => (datos) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoCobrarDesdeLaCasa.abrir(
+        contexto,
+        datos,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+      );
+    },
+  ),
+  // «Entrevista dada» de «¿Qué pasó?» (vista 39, R·04 → R·05, #648): «Empezar entrevista» guarda la
+  // entrevista en curso con la hora del toque y abre «Entrevista en curso»; de ahí «¿Hubo venta?»
+  // y la venta. Devuelve `true` si la entrevista quedó guardada o en curso.
+  entrevistaDadaDesdeLaCasaProvider.overrideWith(
+    (ref) => (datos) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoEntrevistaDada.abrir(
+        contexto,
+        datos,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+      );
+    },
+  ),
+  // «Vender» de «¿Qué pasó?» (vista 39, decisión de Cristian del 04/11, #648): la venta (vista 27)
+  // de la casa y la persona de la última entrevista dada. Solo se ofrece si ya hubo una.
+  venderDesdeLaCasaProvider.overrideWith(
+    (ref) => (datos) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoVenderDesdeLaCasa.abrir(
+        contexto,
+        datos,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+      );
+    },
+  ),
+  // «Sumar un libro» de la hoja de la casa y de la ficha (vista 42, 42B·09A a 09D, #693, «Venta
+  // crece»): la venta abierta de la persona («¿A qué venta lo sumás?» con más de una), el libro
+  // nuevo sin otro talonario, su entrega y su cobro. Devuelve `VentaRegistradaEnLaCasa` si se sumó.
+  sumarUnLibroDesdeLaCasaProvider.overrideWith(
+    (ref) => (datos) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoVentaQueCrece.abrir(
+        contexto,
+        datos,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+      );
+    },
+  ),
+  // «Ir a la cobranza» de la baja bloqueada (vista 09·02, #330): el cobro en efectivo (vista 28) de
+  // la venta que se debe. Devuelve `true` si se cobró; la baja se puede volver a intentar.
+  irALaCobranzaDesdeLaBajaProvider.overrideWith(
+    (ref) => (cobranza) {
+      final contexto = navigatorKeyColportores.currentContext;
+      final colportorId = ref.read(sesionProvider).value?.usuarioId;
+      final ventaId = cobranza.ventaId;
+      final espacioId = cobranza.espacioId;
+      if (contexto == null ||
+          ventaId == null ||
+          espacioId == null ||
+          colportorId == null ||
+          colportorId.trim().isEmpty) {
+        return false;
+      }
+      return CobroEfectivoPage.abrir(
+        contexto,
+        ventaId: ventaId,
+        colportorId: colportorId,
+        espacioId: espacioId,
+        espacioPersonaId: cobranza.espacioPersonaId,
+      );
+    },
+  ),
+  // «Editar persona» y «Agregar» teléfono de la ficha (vista 32 B): la edición (vista 32 C, HU-UBI-010)
+  // y, con «Dar de baja y crear nueva», el alta de la persona nueva y la baja de la original
+  // (R6, #405).
+  editarPersonaDesdeLaFichaProvider.overrideWith(
+    (ref) => (datos) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoEditarPersonaDesdeLaFicha.abrir(
+        contexto,
+        datos,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+      );
+    },
+  ),
+  // Un cobro del historial de la ficha (vista 32 B) abre su detalle y «Anular cobro» (vista 30 B,
+  // HU-COB-006, #424).
+  verCobroDesdeLaFichaProvider.overrideWith(
+    (ref) => (cobranzaId) {
+      final contexto = navigatorKeyColportores.currentContext;
+      final colportorId = ref.read(sesionProvider).value?.usuarioId;
+      if (contexto == null || colportorId == null) return false;
+      return DetalleDelCobroPage.abrir(contexto, cobranzaId: cobranzaId, colportorId: colportorId);
+    },
+  ),
+  // Un cobro del Historial de la casa (vista 39, C·04, #446) abre el mismo detalle y «Anular cobro»
+  // (vista 30 B, decisión de Cristian del 30/10, casilla de #168 en #446).
+  verCobroDesdeLaCasaProvider.overrideWith(
+    (ref) => (cobranzaId) {
+      final contexto = navigatorKeyColportores.currentContext;
+      final colportorId = ref.read(sesionProvider).value?.usuarioId;
+      if (contexto == null || colportorId == null) return false;
+      return DetalleDelCobroPage.abrir(contexto, cobranzaId: cobranzaId, colportorId: colportorId);
+    },
+  ),
+  // «Programar entrevista» (vista 39, R·02): «Agendar visita» (vista 23 A, #408) con la casa y,
+  // si se sabe, la persona ya resueltas. Vuelve a la hoja de la casa con la casa en amarillo.
+  programarEntrevistaDesdeLaCasaProvider.overrideWith(
+    (ref) => (cita) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoAgendarVisita.abrir(
+        contexto,
+        espacioId: cita.espacioId,
+        espacioPersonaId: cita.espacioPersonaId,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+      );
+    },
+  ),
+  // «+ Agendar» de la pestaña Agenda (vista 23B, #568): elegir la casa en la lista de ubicaciones y,
+  // con ella, «¿Con quién?» y «Agendar visita» (23A·01). Devuelve `true` si se agendó.
+  agendarDesdeLaAgendaProvider.overrideWith(
+    (ref) => () {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoAgendarDesdeLaAgenda.abrir(
+        contexto,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+      );
+    },
+  ),
+  // «+ Agendar» del rótulo de un día futuro (23B·01, #568): lo mismo, con ese día ya puesto.
+  agendarEnUnDiaDesdeLaAgendaProvider.overrideWith(
+    (ref) => (dia) {
+      final contexto = navigatorKeyColportores.currentContext;
+      if (contexto == null) return false;
+      return FlujoAgendarDesdeLaAgenda.abrir(
+        contexto,
+        colportorId: ref.read(sesionProvider).value?.usuarioId,
+        dia: dia,
+      );
+    },
+  ),
+  // El detalle de una agenda (vista 23, 23C·01, #409): lo abren el recordatorio tocado, el aviso
+  // del centro de notificaciones y la fila de la pestaña Agenda.
+  ...FlujoDetalleAgenda.enganches(navigatorKeyColportores),
+  ...EnganchesPushRemotas.enganches(navigatorKeyColportores),
+  // Pestaña Historial de la hoja de la casa (vista 39, C·03 y C·04, #446): las visitas, las ventas
+  // y los cobros del lugar, todos en el teléfono. Un cobro abre su detalle (vista 30 B) por
+  // `verCobroDesdeLaCasaProvider`, enganchado más arriba. «Ver la venta» del detalle de una
+  // venta abre las cuotas de esa venta (vista 30 A, decisión del 10/11, P2 de #446).
+  FlujoVerVentaDesdeLaCasa.enganche(navigatorKeyColportores),
+  pestanaHistorialDeLaCasaProvider.overrideWithValue(
+    (context, contexto) =>
+        PestanaHistorialDeLaCasa(espacioId: contexto.espacioId, direccion: contexto.direccion),
+  ),
+  // Pestaña Notas de la hoja de la casa (vista 39, C·05, #447): las notas del lugar, todas en
+  // el teléfono.
+  // En un depto elegido (C·10) las notas son las del depto y no las del edificio (#290).
+  pestanaNotasDeLaCasaProvider.overrideWithValue(PestanaNotasDeLaCasa.enganche),
+];

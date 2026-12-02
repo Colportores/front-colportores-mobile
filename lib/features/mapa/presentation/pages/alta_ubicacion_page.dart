@@ -20,6 +20,7 @@ import '../widgets/hoja_ciudad.dart';
 import '../widgets/hoja_duplicado_alta.dart';
 import '../widgets/mapa_alta.dart';
 import '../widgets/medida_hoja.dart';
+import '../widgets/medir_alto.dart';
 import '../widgets/piezas_alta.dart';
 
 /// Cómo se cerró el alta de ubicación.
@@ -289,6 +290,10 @@ class _ZonaMapaState extends State<_ZonaMapa> {
   /// mientras hay uno, el pin del centro, la pista y «Volver a mi ubicación» no se dibujan. Sin mapa
   /// no marcan ni mueven nada, y taparían el aviso y su «Reintentar».
   var _avisoDelMapa = AvisoDeCargaMapa.ninguno;
+
+  /// Cuánto baja el chip del GPS desde el borde de arriba (con la letra grande es más alto que la ✕):
+  /// el aviso del mapa queda debajo de los dos y no le tapan el título (#815, M3).
+  var _altoDeLosRotulos = 0.0;
   static const _duracionAviso = Duration(seconds: 2);
 
   @override
@@ -335,6 +340,9 @@ class _ZonaMapaState extends State<_ZonaMapa> {
                     child: MapaAlta(
                       parametros: widget.parametros,
                       estado: estado,
+                      margenDelAviso: EdgeInsets.only(
+                        top: math.max(arriba + 8 + 48, _altoDeLosRotulos) + 8,
+                      ),
                       alMoverCentro: widget.alMover,
                       alTocar: widget.alTocar,
                       alCambiarAviso: (aviso) {
@@ -396,12 +404,19 @@ class _ZonaMapaState extends State<_ZonaMapa> {
               id: _Parte.rotulos,
               child: widget.tecladoAbierto
                   ? const SizedBox.shrink()
-                  : Padding(
-                      padding: EdgeInsets.fromLTRB(72, arriba + 14, 14, 0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        heightFactor: 1,
-                        child: _ChipGps(estado: estado),
+                  : MedirAlto(
+                      alMedir: (alto) {
+                        if (mounted && alto != _altoDeLosRotulos) {
+                          setState(() => _altoDeLosRotulos = alto);
+                        }
+                      },
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(72, arriba + 14, 14, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          heightFactor: 1,
+                          child: _ChipGps(estado: estado),
+                        ),
                       ),
                     ),
             ),
