@@ -30,6 +30,9 @@ import '../../integration_test/recorrido/visitas_c.dart';
 import '../../integration_test/recorrido/visitas_d.dart';
 import '../helpers/robot_de_pruebas.dart';
 
+/// Solo se comprueba la cobertura del inventario cuando se pide (ver el último grupo de `main`).
+const _conCobertura = bool.fromEnvironment('RECORRIDO_COBERTURA');
+
 /// Lo que vio cada visita: las pantallas (`…Page`) que se veían en cada captura, por visita. Lo usa el test de
 /// cobertura del final del archivo (los tests de un archivo corren en orden y en el mismo proceso).
 final _vistoPorVisita = <String, Map<String, List<String>>>{};
@@ -120,8 +123,11 @@ void main() {
   _grupo('C', visitasC);
   _grupo('D', visitasD);
 
-  // Al final: corre cuando ya corrieron todas las visitas (con `--plain-name` de un grupo no corre).
-  group('cobertura del inventario', () {
+  // Al final: necesita que hayan corrido TODAS las visitas en el mismo proceso. CI reparte los tests de cada archivo
+  // entre las tandas (`--total-shards`), así que ahí no puede correr: es opt-in, con
+  //   flutter test test/widget/recorrido_visitas_test.dart --dart-define=RECORRIDO_COBERTURA=true
+  // (sin `--plain-name`). Imprime `COBERTURA|<Page>|<visita>/<captura>` (con «*» la pantalla de arriba de todo).
+  group('cobertura del inventario', skip: !_conCobertura, () {
     test('cada pantalla del inventario de #815 sale en alguna captura', () {
       final dondeSale = <String, List<String>>{};
       _vistoPorVisita.forEach((visita, capturas) {
