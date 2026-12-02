@@ -113,7 +113,8 @@ final class LineaDelPedido extends Equatable {
     this.precioUnitarioCentavos,
     this.cantidadRecibida,
     this.cantidadFirme = false,
-  });
+    this.faltaLlegar = 0,
+  }) : assert(faltaLlegar >= 0, 'lo que falta llegar no es negativo');
 
   final String id;
   final String productoId;
@@ -136,6 +137,11 @@ final class LineaDelPedido extends Equatable {
   /// rechazó. Se deriva de la cola al leer, nunca se guarda ni viaja.
   final bool cantidadFirme;
 
+  /// Lo que sigue sin llegar de la línea en un pedido ya `RECIBIDO` cuya diferencia la coordinadora dejó en
+  /// espera o descontó («Falta llegar: N», #820; decisión de Cristian, 02/12, «Llegó tarde»). `0` = nada por
+  /// llegar. Lo trae el pull del servidor (nombre y columna en backend-supabase#341); sin eso, siempre `0`.
+  final int faltaLlegar;
+
   /// Lo que vale la línea para quien la mira: lo autorizado si el coordinador la redujo. Es también lo que la
   /// casa editora despachó: «Despacharon 4» (37C·03).
   int get cantidadVigente => cantidadAutorizada ?? cantidad;
@@ -149,6 +155,7 @@ final class LineaDelPedido extends Equatable {
     precioUnitarioCentavos,
     cantidadRecibida,
     cantidadFirme,
+    faltaLlegar,
   ];
 }
 
@@ -252,6 +259,22 @@ final class Pedido extends Equatable {
           for (final l in lineas)
             if ((l.cantidadRecibida ?? 0) < l.cantidadVigente) l,
         ];
+
+  /// Las líneas de un pedido recibido a las que todavía les falta llegar algo (#820).
+  List<LineaDelPedido> get lineasPorLlegar => estado == EstadoDelPedido.recibido
+      ? [
+          for (final l in lineas)
+            if (l.faltaLlegar > 0) l,
+        ]
+      : const [];
+
+  /// Cuántas unidades siguen sin llegar de un pedido recibido (#820); `0` si no falta nada.
+  int get faltaLlegar => lineasPorLlegar.fold(0, (s, l) => s + l.faltaLlegar);
+
+  /// La colportora puede confirmar lo que llegó después de un pedido recibido (#820, «Llegó tarde»): hay una
+  /// diferencia que la coordinadora dejó en espera o descontó y todavía falta algo. Es una segunda recepción,
+  /// solo por esa diferencia.
+  bool get sePuedeConfirmarLoQueLlego => lineasPorLlegar.isNotEmpty;
 
   @override
   List<Object?> get props => [

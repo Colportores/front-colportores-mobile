@@ -329,6 +329,33 @@ abstract final class TextosPedidos {
         'con la casa editora.';
   }
 
+  // --- Llegó tarde (HU-STK-009, #820; decisión de Cristian, 02/12) ---
+  // El canvas 37C no dibuja esta pantalla: los textos son de mapa §2 (texto), a revisar con el diseño.
+
+  /// «Falta llegar: N» del pedido recibido al que le falta algo (decisión de Cristian, 02/12).
+  static String faltaLlegar(int n) => 'Falta llegar: $n';
+  static const confirmarLoQueLlego = 'Confirmar lo que llegó';
+  static const tituloLlego = '¿Qué te llegó ahora?';
+  static const subtituloLlego =
+      'Contá solo lo que faltaba. Si llegó menos, bajá la cantidad: lo demás sigue en espera.';
+
+  /// El renglón de una línea al contar lo que llegó tarde.
+  static String faltabaLlegar(int faltaba, int llego) =>
+      'Faltaba llegar $faltaba${llego < faltaba ? ' · siguen faltando ${faltaba - llego}' : ''}';
+
+  /// Lo que se cuenta es menos de lo que faltaba: lo que sigue sin llegar queda como estaba.
+  static String sigueFaltando(List<({int cuantas, String producto})> faltantes, int sumadas) {
+    final partes = [for (final f in faltantes) '${f.cuantas} de ${f.producto}'];
+    final quienes = partes.length == 1
+        ? 'Sigue faltando ${partes.single}.'
+        : 'Siguen faltando ${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}.';
+    return '$quienes Se suman $sumadas a tu stock.';
+  }
+
+  /// El aviso de lo recibido después de confirmar lo que llegó tarde.
+  static String sumamosLoQueLlego(int unidades, int sigueFaltando) =>
+      '${sumamos(unidades)} ${sigueFaltando > 0 ? 'Todavía falta llegar: $sigueFaltando.' : 'Ya llegó todo el pedido.'}';
+
   /// Si no llegó nada no hay qué confirmar: «después no se cambia» (mapa §2: caso límite).
   static const nadaLlego = 'Sumá lo que llegó para poder confirmarlo. Si no llegó nada, esperá.';
 
