@@ -67,7 +67,7 @@ void main() {
       final r = await confirmar({'rec-1-l2': 1});
       expect(r.isRight(), isTrue);
       expect(pedidos.pedidos.single.faltaLlegar, 1);
-      expect(pedidos.pedidos.single.lineas[1].cantidadRecibida, 1);
+      expect(pedidos.pedidos.single.lineas[1].recibidaEnTotal, 1);
     });
 
     test('con todo en cero no se confirma y no escribe nada', () async {
