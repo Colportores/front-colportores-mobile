@@ -7,8 +7,10 @@ import '../../../../core/domain/entities/auditoria.dart';
 import '../../../../core/sync/encolador_sync.dart';
 import '../../../../datos/sync_queue_table.dart';
 import '../../domain/entities/pedido.dart';
+import '../../domain/repositories/llegada_tardia_del_pedido_repository.dart';
 import '../../domain/repositories/recepcion_del_pedido_repository.dart';
 import '../models/pedido_model.dart';
+import 'llegadas_tardias_en_la_cola.dart';
 
 /// La persistencia no dejó cancelar el pedido: no es de quien cancela, ya no está por autorizar o no existe.
 /// El repositorio la traduce a `FailurePedidoNoCancelable`.
@@ -43,6 +45,10 @@ final class RecepcionNoPermitidaException implements Exception {
 /// último `update` quedó `INVALID` se lee como [EstadoDelPedido.noSePudoConfirmar], con la causa del código
 /// (`RC001` a `RC004`, `42501`). La cola no se toca y el stock deja de sumar lo que el servidor no aceptó. Si
 /// el pull trae el pedido en su estado de verdad, manda el servidor.
+///
+/// **Lo que llegó tarde** (#823, «Llegó tarde»): la confirmación de lo que llegó después de la primera
+/// recepción no escribe la línea (es un espejo del servidor); encola el total y la línea se lee con él
+/// ([LlegadasTardiasEnLaCola]) hasta que baja del servidor. Un rechazo deja la línea como la tiene el servidor.
 final class PedidoLocalDataSourceDrift {
   PedidoLocalDataSourceDrift(this._db, {required this._encolador});
 
@@ -278,6 +284,66 @@ final class PedidoLocalDataSourceDrift {
     );
   });
 
+  /// Ver [LlegadaTardiaDelPedidoRepository.confirmar]. Lanza [RecepcionNoPermitidaException] si no se puede.
+  ///
+  /// Todo en **una transacción**: se valida contra lo que hay en la base en este momento (la dueña, el pedido
+  /// recibido, cada línea de 0 a lo que le falta llegar y algo que haya llegado) y se encola, por cada línea
+  /// que llegó, un `update` con el **total** llegado tarde y la hora de este teléfono. El pedido no se vuelve a
+  /// subir. La línea no se escribe: el total y lo que falta se leen de la cola hasta que el servidor los baja,
+  /// y el stock del teléfono suma lo que llegó mientras el job no subió (`RecibidoSinConfirmarDelServidor`).
+  Future<Pedido> confirmarLlegadaTardia(
+    LlegadaTardiaDelPedido llegada, {
+    required DateTime ahora,
+  }) => _db.transaction(() async {
+    final fila = await (_db.select(
+      _db.pedidosCasaEditora,
+    )..where((p) => p.id.equals(llegada.pedidoId) & p.deletedAt.isNull())).getSingleOrNull();
+    if (fila == null || fila.colportorId != llegada.colportorId) {
+      throw const RecepcionNoPermitidaException();
+    }
+    final actual = await _leer(fila);
+    if (actual.estado != EstadoDelPedido.recibido || !actual.sePuedeConfirmarLoQueLlego) {
+      throw const RecepcionNoPermitidaException();
+    }
+    final llego = llegada.llegoPorLinea;
+    final porLlegar = {for (final l in actual.lineasPorLlegar) l.id: l};
+    final valida =
+        llego.length == porLlegar.length &&
+        llego.entries.every((e) {
+          final linea = porLlegar[e.key];
+          return linea != null && e.value >= 0 && e.value <= linea.faltaLlegar;
+        }) &&
+        llego.values.any((n) => n > 0);
+    if (!valida) throw const RecepcionNoPermitidaException();
+
+    final filasDeLineas = await (_db.select(
+      _db.pedidoItems,
+    )..where((l) => l.pedidoId.equals(actual.id) & l.deletedAt.isNull())).get();
+    final porId = {for (final f in filasDeLineas) f.id: f};
+    for (final e in llego.entries) {
+      if (e.value == 0) continue;
+      final f = porId[e.key];
+      if (f == null) throw const RecepcionNoPermitidaException();
+      await _encolador.encolar(
+        'pedido_item',
+        OperacionSync.update,
+        PedidoModel.llegadaTardiaDeLineaAJson(
+          e.key,
+          porLlegar[e.key]!.cantidadRecibidaTarde + e.value,
+          ahora,
+          Auditoria(
+            createdAt: f.createdAt,
+            updatedAt: ahora,
+            createdBy: f.createdBy,
+            deletedAt: f.deletedAt,
+            syncVersion: f.syncVersion,
+          ),
+        ),
+      );
+    }
+    return _leer(fila);
+  });
+
   /// Ver [PedidoRepository.observar].
   Stream<List<Pedido>> observar(String colportorId) {
     final consulta = _db.customSelect(
@@ -309,7 +375,8 @@ final class PedidoLocalDataSourceDrift {
                   p.estado.isNotValue('BORRADOR'),
             ))
             .get();
-    final lineas = await _lineasDe([for (final f in filas) f.id]);
+    final leidas = await _lineasDe([for (final f in filas) f.id]);
+    final lineas = leidas.lineas;
     final ids = [for (final f in filas) f.id];
     final rechazos = await _rechazosDe(ids);
     final noConfirmados = await _confirmacionesRechazadasDe(filas);
@@ -325,6 +392,7 @@ final class PedidoLocalDataSourceDrift {
           rechazos[f.id],
           noConfirmados[f.id],
           lineasRechazadas,
+          leidas.rechazosDeLaLlegada[f.id],
         ),
     ];
     // El más nuevo primero; el que todavía no subió se ordena por la hora de este teléfono.
@@ -336,7 +404,8 @@ final class PedidoLocalDataSourceDrift {
   });
 
   Future<Pedido> _leer(PedidoCasaEditoraFila fila) async {
-    final lineas = await _lineasDe([fila.id]);
+    final leidas = await _lineasDe([fila.id]);
+    final lineas = leidas.lineas;
     final rechazos = await _rechazosDe([fila.id]);
     final noConfirmados = await _confirmacionesRechazadasDe([fila]);
     final lineasRechazadas = await _lineasRechazadasDe([
@@ -348,6 +417,7 @@ final class PedidoLocalDataSourceDrift {
       rechazos[fila.id],
       noConfirmados[fila.id],
       lineasRechazadas,
+      leidas.rechazosDeLaLlegada[fila.id],
     );
   }
 
@@ -418,7 +488,9 @@ final class PedidoLocalDataSourceDrift {
                 (q) =>
                     q.entity.equals('pedido_item') &
                     q.op.equals(OperacionSync.update.name) &
-                    q.rowPk.isIn(ids),
+                    q.rowPk.isIn(ids) &
+                    // Lo que llegó tarde (#823) tiene su propio rechazo: no es el de lo recibido.
+                    q.payload.like('%"${LlegadasTardiasEnLaCola.columna}"%').not(),
               )
               ..orderBy([(q) => OrderingTerm.asc(q.createdAt), (q) => OrderingTerm.asc(q.id)]))
             .get();
@@ -440,15 +512,31 @@ final class PedidoLocalDataSourceDrift {
     }
   }
 
-  Future<Map<String, List<LineaDelPedido>>> _lineasDe(List<String> ids) async {
-    if (ids.isEmpty) return const {};
+  /// Las líneas de los pedidos [ids] y, por pedido, el código del rechazo de lo que llegó tarde si el servidor
+  /// no lo aceptó (#823). Lo que llegó tarde y lo que falta llegar de cada línea sale de lo que bajó del
+  /// servidor y de lo que está en la cola ([LlegadasTardiasEnLaCola]).
+  Future<({Map<String, List<LineaDelPedido>> lineas, Map<String, String> rechazosDeLaLlegada})>
+  _lineasDe(List<String> ids) async {
+    if (ids.isEmpty) {
+      return (
+        lineas: const <String, List<LineaDelPedido>>{},
+        rechazosDeLaLlegada: const <String, String>{},
+      );
+    }
     final filas =
         await (_db.select(_db.pedidoItems)
               ..where((l) => l.pedidoId.isIn(ids) & l.deletedAt.isNull())
               ..orderBy([(l) => OrderingTerm.asc(l.createdAt), (l) => OrderingTerm.asc(l.id)]))
             .get();
+    final trabajos = await LlegadasTardiasEnLaCola.de(_db, [for (final l in filas) l.id]);
     final porPedido = <String, List<LineaDelPedido>>{};
+    final rechazos = <String, String>{};
     for (final l in filas) {
+      final jobs = trabajos[l.id] ?? const <LlegadaTardiaEnLaCola>[];
+      final delServidor = l.cantidadRecibidaTarde ?? 0;
+      final total = LlegadasTardiasEnLaCola.totalVigente(delServidor, jobs);
+      // Lo que falta llegar es lo que dice el servidor menos lo que ya se confirmó acá y todavía no bajó.
+      final falta = (l.faltaLlegar ?? 0) - (total - delServidor);
       (porPedido[l.pedidoId] ??= []).add(
         LineaDelPedido(
           id: l.id,
@@ -457,10 +545,14 @@ final class PedidoLocalDataSourceDrift {
           cantidadAutorizada: l.cantidadAutorizada,
           precioUnitarioCentavos: l.precioUnitario,
           cantidadRecibida: l.cantidadRecibida,
+          cantidadRecibidaTarde: total,
+          faltaLlegar: falta < 0 ? 0 : falta,
         ),
       );
+      final rechazo = LlegadasTardiasEnLaCola.rechazoVigente(delServidor, jobs);
+      if (rechazo != null) rechazos[l.pedidoId] = rechazo.codigo;
     }
-    return porPedido;
+    return (lineas: porPedido, rechazosDeLaLlegada: rechazos);
   }
 
   static Pedido _aPedido(
@@ -469,6 +561,7 @@ final class PedidoLocalDataSourceDrift {
     String? rechazo,
     String? rechazoDeLaConfirmacion,
     Map<String, String> lineasRechazadas,
+    String? rechazoDeLaLlegada,
   ) {
     final estado = EstadoDelPedido.desdeCodigo(f.estado);
     // Solo un pedido que todavía espera su alta y que nunca llegó (sin número) puede no haberse enviado.
@@ -504,6 +597,9 @@ final class PedidoLocalDataSourceDrift {
           : estado,
       noSeEnvio ? CausaDelRechazoAlEnviar.desdeCodigo(rechazo) : null,
       noSePudoConfirmar ? CausaDelRechazoAlConfirmar.desdeCodigo(codigoDeLaConfirmacion!) : null,
+      estado == EstadoDelPedido.recibido && rechazoDeLaLlegada != null
+          ? CausaDelRechazoDeLaLlegada.desdeCodigo(rechazoDeLaLlegada)
+          : null,
     );
   }
 
@@ -513,12 +609,14 @@ final class PedidoLocalDataSourceDrift {
     EstadoDelPedido estado,
     CausaDelRechazoAlEnviar? rechazoAlEnviar,
     CausaDelRechazoAlConfirmar? rechazoAlConfirmar,
+    CausaDelRechazoDeLaLlegada? rechazoDeLaLlegada,
   ) => Pedido(
     id: f.id,
     colportorId: f.colportorId,
     estado: estado,
     rechazoAlEnviar: rechazoAlEnviar,
     rechazoAlConfirmar: rechazoAlConfirmar,
+    rechazoDeLaLlegada: rechazoDeLaLlegada,
     despachadoEn: f.despachadoEn,
     recibidoEn: f.recibidoEn,
     lineas: lineas,

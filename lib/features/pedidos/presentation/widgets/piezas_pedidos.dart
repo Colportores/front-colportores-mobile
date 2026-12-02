@@ -663,6 +663,8 @@ class TarjetaDePedido extends StatelessWidget {
     final estado = TextosPedidos.estado(pedido.estado);
     final productos = pideConfirmar
         ? TextosPedidos.teLlego
+        : pedido.faltaLlegar > 0
+        ? TextosPedidos.productosYFaltaLlegar(pedido.unidades, pedido.faltaLlegar)
         : TextosPedidos.productos(pedido.unidades);
     final primera = pideConfirmar
         ? '$fecha · ${TextosPedidos.enCaminoEnLaFila} · $monto'
@@ -962,7 +964,7 @@ class ResumenDeLoRecibido extends StatelessWidget {
   ) => [
     for (final l in pedido.lineasConFaltante)
       (
-        cuantas: l.cantidadVigente - (l.cantidadRecibida ?? 0),
+        cuantas: l.cantidadVigente - l.recibidaEnTotal,
         producto: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
       ),
   ];
@@ -999,12 +1001,12 @@ class ResumenDeLoRecibido extends StatelessWidget {
                   key: Key('pedido_recibido_${l.productoId}'),
                   rotulo: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
                   valor: l.faltaLlegar > 0
-                      ? '${TextosPedidos.deTotal(l.cantidadRecibida ?? 0, l.cantidadVigente)} · '
+                      ? '${TextosPedidos.deTotal(l.recibidaEnTotal, l.cantidadVigente)} · '
                             '${TextosPedidos.faltaLlegar(l.faltaLlegar)}'
-                      : TextosPedidos.deTotal(l.cantidadRecibida ?? 0, l.cantidadVigente),
+                      : TextosPedidos.deTotal(l.recibidaEnTotal, l.cantidadVigente),
                   mono: false,
-                  enfasis: (l.cantidadRecibida ?? 0) < l.cantidadVigente,
-                  enRojo: (l.cantidadRecibida ?? 0) < l.cantidadVigente,
+                  enfasis: l.recibidaEnTotal < l.cantidadVigente,
+                  enRojo: l.recibidaEnTotal < l.cantidadVigente,
                 ),
             ],
           ),

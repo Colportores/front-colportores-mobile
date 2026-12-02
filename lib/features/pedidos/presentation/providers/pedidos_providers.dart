@@ -8,6 +8,7 @@ import '../../../cuenta/presentation/providers/cuenta_providers.dart';
 import '../../../cuenta/presentation/providers/deuda_casa_providers.dart';
 import '../../data/datasources/armado_del_pedido_local_drift.dart';
 import '../../data/datasources/pedido_local_data_source_drift.dart';
+import '../../data/repositories/llegada_tardia_del_pedido_repository_impl.dart';
 import '../../data/repositories/pedido_repository_impl.dart';
 import '../../data/repositories/recepcion_del_pedido_repository_impl.dart';
 import '../../domain/entities/armado_del_pedido.dart';
@@ -61,12 +62,14 @@ final confirmarRecepcionDelPedidoUseCaseProvider = Provider<ConfirmarRecepcionDe
   return ConfirmarRecepcionDelPedidoUseCase(repositorio, ahora: ref.watch(relojPedidoProvider));
 });
 
-/// Confirmar lo que llegó después de «esperar» o «descontar» (#820, «Llegó tarde»). `null` hasta que
-/// backend-supabase#341 defina lo que sube y lo que baja: entonces el detalle no ofrece el flujo (el pedido
-/// recibido se ve de solo lectura). Los tests lo reemplazan con un falso.
-final llegadaTardiaDelPedidoRepositoryProvider = Provider<LlegadaTardiaDelPedidoRepository?>(
-  (ref) => null,
-);
+/// Confirmar lo que llegó después de «esperar» o «descontar» (#820 y #823, «Llegó tarde»): encola en el teléfono
+/// el total que llegó y sube con el sync, así que anda sin señal (backend-supabase 0217). `null` solo si no hay
+/// base abierta: entonces el detalle no ofrece el flujo (el pedido recibido se ve de solo lectura); los tests
+/// lo reemplazan con un falso.
+final llegadaTardiaDelPedidoRepositoryProvider = Provider<LlegadaTardiaDelPedidoRepository?>((ref) {
+  if (ref.watch(dbLocalProvider) == null) return null;
+  return LlegadaTardiaDelPedidoRepositoryImpl(ref.watch(pedidoLocalProvider));
+});
 
 /// El caso de uso de confirmar lo que llegó después; `null` mientras [llegadaTardiaDelPedidoRepositoryProvider]
 /// no tiene qué usar.

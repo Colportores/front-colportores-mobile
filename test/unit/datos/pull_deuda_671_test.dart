@@ -106,6 +106,8 @@ Map<String, Object?> _linea(
   'cantidad': cantidad,
   'precio_unitario': 1500,
   'cantidad_recibida': null,
+  'cantidad_recibida_tarde': null,
+  'falta_llegar': null,
   'colportor_id': usuario,
   'cantidad_autorizada': autorizada,
   ..._auditoria(),

@@ -81,6 +81,7 @@ Pedido pedidoDe({
   CausaDelRechazoAlConfirmar? rechazoAlConfirmar,
   DateTime? despachadoEn,
   DateTime? recibidoEn,
+  CausaDelRechazoDeLaLlegada? rechazoDeLaLlegada,
 }) {
   final f = fecha ?? ahoraPedidos;
   return Pedido(
@@ -104,6 +105,7 @@ Pedido pedidoDe({
     rechazoAlConfirmar: rechazoAlConfirmar,
     despachadoEn: despachadoEn,
     recibidoEn: recibidoEn,
+    rechazoDeLaLlegada: rechazoDeLaLlegada,
     auditoria: Auditoria(createdAt: f, updatedAt: f, createdBy: 'col-1'),
   );
 }
@@ -284,7 +286,11 @@ final class RecepcionFalsa implements RecepcionDelPedidoRepository {
 /// Un pedido ya recibido al que le falta llegar algo (#820, «Llegó tarde»): 4 de Salud y Hogar (llegaron 4),
 /// 2 de Nuestros Hijos (llegó 1, falta 1) y 20 de Vida Feliz (llegaron 19, falta 1). [faltan] pisa lo que falta
 /// de cada línea, en ese orden.
-Pedido recibidoConFaltaDe({String id = 'rec-1', List<int> faltan = const [0, 1, 1]}) {
+Pedido recibidoConFaltaDe({
+  String id = 'rec-1',
+  List<int> faltan = const [0, 1, 1],
+  CausaDelRechazoDeLaLlegada? rechazoDeLaLlegada,
+}) {
   const cantidades = [4, 2, 20];
   return pedidoDe(
     id: id,
@@ -293,6 +299,7 @@ Pedido recibidoConFaltaDe({String id = 'rec-1', List<int> faltan = const [0, 1, 
     montoAutorizadoCentavos: 1184000,
     numero: 201,
     recibidoEn: DateTime(2026, 11, 20, 14, 40),
+    rechazoDeLaLlegada: rechazoDeLaLlegada,
     lineas: [
       for (var i = 0; i < cantidades.length; i++)
         LineaDelPedido(
@@ -346,7 +353,8 @@ base class LlegadaTardiaFalsa implements LlegadaTardiaDelPedidoRepository {
             cantidad: l.cantidad,
             cantidadAutorizada: l.cantidadAutorizada,
             precioUnitarioCentavos: l.precioUnitarioCentavos,
-            cantidadRecibida: (l.cantidadRecibida ?? 0) + (llegada.llegoPorLinea[l.id] ?? 0),
+            cantidadRecibida: l.cantidadRecibida,
+            cantidadRecibidaTarde: l.cantidadRecibidaTarde + (llegada.llegoPorLinea[l.id] ?? 0),
             faltaLlegar: l.faltaLlegar - (llegada.llegoPorLinea[l.id] ?? 0),
           ),
       ],

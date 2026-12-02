@@ -32,7 +32,9 @@ import 'pedir_pedido_page.dart';
 ///   recibido»; sin él, solo lectura.
 /// - **Recibido** con lo confirmado (37C·06): lo que se sumó al stock y, por línea, recibido de despachado.
 ///   Con una diferencia en espera o descontada que todavía no llegó (#820): «Falta llegar: N» y, si el
-///   teléfono sabe confirmarlo, «Confirmar lo que llegó» (la misma pantalla, solo por esa diferencia).
+///   teléfono sabe confirmarlo, «Confirmar lo que llegó» (la misma pantalla, solo por esa diferencia). Si el
+///   servidor no aceptó lo que llegó (#823, p. ej. `RC005`: la coordinadora todavía no decidió), el aviso dice qué
+///   pasó y la línea queda como la tiene el servidor, para volver a confirmarla.
 /// - Autorizado, despachado, recibido y cancelado: solo lectura (el canvas no los dibuja; con lo autorizado
 ///   cuando el coordinador redujo una línea).
 ///
@@ -210,6 +212,16 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: AvisoDePedido(clase: ClaseDeAviso.error, texto: _falla!.mensaje),
+                  ),
+                // Lo que llegó tarde y el servidor no aceptó (#823): la línea sigue como la tiene el servidor.
+                if (pedido.rechazoDeLaLlegada != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: AvisoDePedido(
+                      key: const Key('pedido_llegada_rechazada'),
+                      clase: ClaseDeAviso.error,
+                      texto: TextosPedidos.noSePudoConfirmarLoQueLlego(pedido.rechazoDeLaLlegada),
+                    ),
                   ),
                 ResumenDeLoRecibido(pedido: pedido, nombres: nombres),
               ],
