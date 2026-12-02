@@ -3,7 +3,7 @@
 
 Corre en macOS (usa `lipo`), después de `flutter build ios`. Uso:
   python3 scripts/ios/verificar_build.py build/ios/iphoneos/Runner.app \
-      --bundle-id com.colportores.colportoresMobile --nombre "Colportores Mobile" --numero 123 \
+      --bundle-id com.colportores.mobile --nombre "Colportores Mobile" --numero 123 \
       [--firebase si|no] [--google <id de cliente>] [--simulador]
 """
 import argparse
@@ -54,7 +54,12 @@ exigir(info.get("UIDeviceFamily") == [1], f"UIDeviceFamily: {info.get('UIDeviceF
 exigir(info.get("MinimumOSVersion") == "15.0", f"MinimumOSVersion: {info.get('MinimumOSVersion')} (15.0)")
 exigir(info.get("UISupportedInterfaceOrientations") == ["UIInterfaceOrientationPortrait"], "orientaciones: solo vertical")
 exigir(info.get("BGTaskSchedulerPermittedIdentifiers") == ["com.colportores.respaldo_nocturno"], "BGTaskSchedulerPermittedIdentifiers")
-exigir(info.get("UIBackgroundModes") == ["processing"], f"UIBackgroundModes: {info.get('UIBackgroundModes')}")
+# processing: el respaldo de la noche (workmanager); remote-notification: push de FCM, decisión de Cristian del
+# 01/12 (#799). Exactamente estos dos: Apple rechaza modos declarados sin uso.
+exigir(
+    info.get("UIBackgroundModes") == ["processing", "remote-notification"],
+    f"UIBackgroundModes: {info.get('UIBackgroundModes')} (se esperaba ['processing', 'remote-notification'])",
+)
 exigir(info.get("ITSAppUsesNonExemptEncryption") is True, "ITSAppUsesNonExemptEncryption")
 exigir(info.get("CFBundleDevelopmentRegion") == "es", "CFBundleDevelopmentRegion: es")
 exigir(info.get("UILaunchStoryboardName") == "LaunchScreen", "UILaunchStoryboardName")

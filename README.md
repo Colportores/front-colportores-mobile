@@ -114,8 +114,10 @@ flutter run --dart-define=SUPABASE_URL=https://xxx.supabase.co --dart-define=SUP
 ### Plataformas mínimas y push remotas (Firebase)
 
 - **Android 10+ e iOS 15+.** iOS subió de 13 a 15 por `firebase_core` 5 / `firebase_messaging` 17 (push remotas, HU-NOT-003, ADR-014): decisión de Cristian del 11/11 en #614. El mínimo de iOS está en `IPHONEOS_DEPLOYMENT_TARGET` de `ios/Runner.xcodeproj` (los plugins de iOS van por Swift Package Manager, ver `docs/ios-deploy.md` § Dependencias nativas); no se bajan versiones de Firebase para sostener iOS viejos.
-- Android: `android/app/google-services.json` (proyecto Firebase `colportores-66b3b`). El plugin de Google Services se aplica solo si el archivo tiene el applicationId del build (`app/build.gradle.kts`); si no, el build avisa y la app arranca sin push. En producción (`exigir-entorno`) `android-build.yml` falla si falta la app.
-- iOS: el `GoogleService-Info.plist` no se versiona; lo arma `ios-release.yml` desde un secreto del environment, por entorno. Sin él (desarrollo, CI) la app compila y abre sin push; uno inválido corta el build. Falta crear la app de iOS y cargar la clave de APNs en Firebase (`docs/ios-deploy.md`).
+- Paquete: `com.colportores.mobile` (Android e iOS) y `com.colportores.mobile.staging` en staging (#799).
+- Firebase (proyecto `colportores-66b3b`): dos configuraciones, producción y staging, cada una con su app Android y su app iOS (`docs/firebase.md`).
+- Android: `android/app/google-services.json` (versionado, con las apps de los dos entornos). El plugin de Google Services se aplica solo si el archivo tiene el applicationId del build (`app/build.gradle.kts`); si no, el build avisa y la app arranca sin push. En producción (`exigir-entorno`) `android-build.yml` falla si falta la app o si no es la de `FIREBASE_ANDROID_APP_ID`.
+- iOS: el `GoogleService-Info.plist` no se versiona; lo arma `ios-release.yml` desde un secreto del environment, por entorno. Sin él (desarrollo, CI) la app compila y abre sin push; uno inválido corta el build. La clave de APNs se carga en Firebase (`docs/ios-deploy.md`).
 - Con la app cerrada o en segundo plano, el sistema muestra el título fijo del servidor en el canal de Android `avisos_campania` («Avisos de tu campaña»); la app arma el texto completo al tocar o al abrir.
 
 ## CI

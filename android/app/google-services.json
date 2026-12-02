@@ -12,7 +12,12 @@
           "package_name": "com.colportores.colportores_mobile.staging"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCSl2zX38zXOPZR98_tTE-h5pDG61Z1SPM"
@@ -20,7 +25,78 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:224402660816:android:68c3f56774102cfbfd6dd5",
+        "android_client_info": {
+          "package_name": "com.colportores.mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "224402660816-v4knel1hdhesj3458e7ienj8hej62jb0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.colportores.mobile",
+            "certificate_hash": "222564622ad83d509ab0837da84b74f6fec1aeee"
+          }
+        },
+        {
+          "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCSl2zX38zXOPZR98_tTE-h5pDG61Z1SPM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:224402660816:android:475f510388c1d973fd6dd5",
+        "android_client_info": {
+          "package_name": "com.colportores.mobile.staging"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCSl2zX38zXOPZR98_tTE-h5pDG61Z1SPM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "224402660816-vbs7h77qs9nag8uqmrhg1j5o3ujtvrfu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

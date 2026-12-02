@@ -113,13 +113,13 @@ fi
 
 # --- Firebase (push) ---------------------------------------------------------------------------
 if [ "${HAY_FIREBASE:-false}" != true ]; then
-  mensaje="falta el secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 (el GoogleService-Info.plist de la app de iOS «com.colportores.colportoresMobile${SUFIJO:-}» del proyecto de Firebase, en base64): $(sec IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64). Sin él la app sale sin push remotas"
+  mensaje="falta el secreto IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 (el GoogleService-Info.plist de la app de iOS «com.colportores.mobile${SUFIJO:-}» del proyecto de Firebase, en base64): $(sec IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64). Sin él la app sale sin push remotas"
   if [ "$entorno" = production ]; then falla "${mensaje}, y producción no puede salir así."; else aviso "${mensaje}."; fi
 fi
 
 # --- Google (respaldo en Drive) ----------------------------------------------------------------
 if [ -z "${GOOGLE_IOS_CLIENT_ID:-}" ]; then
-  mensaje="falta la variable GOOGLE_IOS_CLIENT_ID (cliente OAuth de tipo iOS del proyecto de Google Cloud, para el bundle id «com.colportores.colportoresMobile${SUFIJO:-}»; docs/google-drive-oauth.md paso 5): $(var GOOGLE_IOS_CLIENT_ID). Sin ella el respaldo en Drive no se puede conectar en iOS"
+  mensaje="falta la variable GOOGLE_IOS_CLIENT_ID (cliente OAuth de tipo iOS del proyecto de Google Cloud, para el bundle id «com.colportores.mobile${SUFIJO:-}»; docs/google-drive-oauth.md paso 5): $(var GOOGLE_IOS_CLIENT_ID). Sin ella el respaldo en Drive no se puede conectar en iOS"
   if [ "$entorno" = production ]; then falla "${mensaje}, y producción no puede salir así."; else aviso "${mensaje}."; fi
 elif ! [[ "$GOOGLE_IOS_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]]; then
   falla "GOOGLE_IOS_CLIENT_ID tiene que ser un ID de cliente de Google (<número>-<letras>.apps.googleusercontent.com)."
@@ -151,7 +151,7 @@ if [ "$entorno" = production ]; then
   if [ -n "${SUPABASE_ANON_KEY_DEV:-}" ] && [ "${SUPABASE_ANON_KEY:-}" = "$SUPABASE_ANON_KEY_DEV" ]; then
     falla "${key_nombre} es igual a la SUPABASE_ANON_KEY de nivel repositorio (proyecto dev): producción necesita la clave de su propio proyecto."
   fi
-  [ -z "${SUFIJO:-}" ] || falla "producción se compila sin sufijo en el bundle id (com.colportores.colportoresMobile); el sufijo es de staging."
+  [ -z "${SUFIJO:-}" ] || falla "producción se compila sin sufijo en el bundle id (com.colportores.mobile); el sufijo es de staging."
 fi
 
 if [ "$fallas" -gt 0 ]; then

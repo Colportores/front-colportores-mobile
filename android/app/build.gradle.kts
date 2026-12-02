@@ -30,10 +30,10 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.colportores.colportores_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // Paquete de la app en Play y en Firebase (decisión de Cristian del 30/11–01/12, #799): producción
+        // com.colportores.mobile y staging com.colportores.mobile.staging (con COLPORTORES_APP_ID_SUFFIX). El
+        // `namespace` de arriba (paquete de Kotlin de MainActivity) no cambia: no es la identidad de la app.
+        applicationId = "com.colportores.mobile"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -78,11 +78,11 @@ dependencies {
 
 // Firebase Cloud Messaging (push remotas, HU-NOT-003, ADR-014). El plugin de Google Services convierte
 // google-services.json en los recursos que lee Firebase.initializeApp(), y falla el build si el archivo no
-// tiene un cliente con el applicationId que se compila. Hoy el archivo trae solo la app de staging
-// (com.colportores.colportores_mobile.staging, #694): sin sufijo (desarrollo local, Docker) y en producción,
-// hasta que se registre esa app en Firebase, el build sigue sin el plugin, la app arranca sin push (main.dart
-// deja el fake) y acá se avisa.
-val idDeLaApp = "com.colportores.colportores_mobile$sufijoAppId"
+// tiene un cliente con el applicationId que se compila. El archivo trae las apps com.colportores.mobile y
+// com.colportores.mobile.staging (#799, docs/firebase.md): el cliente que se usa sale del applicationId del
+// build. Si el archivo no tiene la app, el build sigue sin el plugin, la app arranca sin push (main.dart deja
+// el fake) y acá se avisa.
+val idDeLaApp = "com.colportores.mobile$sufijoAppId"
 val archivoFirebase = file("google-services.json")
 val firebaseConoceLaApp: Boolean =
     archivoFirebase.isFile &&
