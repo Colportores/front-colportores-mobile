@@ -177,7 +177,7 @@ void main() {
           await _servidor(tester, () => m.rechazar('q-002', 'RC005'));
 
           expect(find.byKey(const Key('pedido_llegada_rechazada')), findsOneWidget);
-          expect(find.textContaining('tu coordinadora todavía no decidió'), findsOneWidget);
+          expect(find.textContaining('tu coordinador todavía no decidió'), findsOneWidget);
           expect(
             _t('Falta llegar: 2'),
             findsWidgets,
@@ -285,7 +285,7 @@ void main() {
 
   group('avisos del servidor: qué pasó y qué hacer', () {
     for (final (codigo, pistas) in [
-      ('RC005', ['coordinadora todavía no decidió', 'volvé a confirmarlo']),
+      ('RC005', ['coordinador todavía no decidió', 'volvé a confirmarlo']),
       ('RC003', ['contaste más', 'volvé a confirmarlo']),
       ('RC004', ['fecha u hora de tu teléfono', 'volvé a confirmarlo']),
       ('42501', ['Avisale a tu coordinador']),

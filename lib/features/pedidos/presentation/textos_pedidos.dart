@@ -353,7 +353,7 @@ abstract final class TextosPedidos {
   /// backend-supabase#341 P1); el resto dice qué hacer (mapa §2: texto).
   static String noSePudoConfirmarLoQueLlego(CausaDelRechazoDeLaLlegada? causa) => switch (causa) {
     CausaDelRechazoDeLaLlegada.sinDecisionDeLaCoordinadora =>
-      'No se pudo confirmar lo que llegó: tu coordinadora todavía no decidió qué hacer con lo que faltó. '
+      'No se pudo confirmar lo que llegó: tu coordinador todavía no decidió qué hacer con lo que faltó. '
           'Cuando lo decida, volvé a confirmarlo. No perdiste nada.',
     CausaDelRechazoDeLaLlegada.masDeLoQueFaltaba =>
       'No se pudo confirmar lo que llegó: contaste más de lo que faltaba. Revisá lo que te llegó y volvé a '

@@ -339,7 +339,7 @@ void main() {
       (tester, m) async {
         expect(
           _t(
-            'No se pudo confirmar lo que llegó: tu coordinadora todavía no decidió qué hacer con lo que faltó. '
+            'No se pudo confirmar lo que llegó: tu coordinador todavía no decidió qué hacer con lo que faltó. '
             'Cuando lo decida, volvé a confirmarlo. No perdiste nada.',
           ),
           findsOneWidget,
