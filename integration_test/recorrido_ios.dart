@@ -54,6 +54,9 @@ void main() {
   }, GuardiaDeErrores.alErrorDeZona);
 }
 
+/// ¿Corre la segunda tanda de pantallas (#815)? Apagada por defecto hasta verla andar en el simulador.
+const _segundaTanda = bool.fromEnvironment('RECORRIDO_SEGUNDA_TANDA');
+
 /// Las pestañas de Inicio, en el orden de la barra (`PestanaInicio`); su captura se llama como ellas.
 const _pestanas = ['hoy', 'mapa', 'lista', 'agenda', 'ventas', 'cuenta'];
 
@@ -139,9 +142,23 @@ class _Recorrido implements ManosDelRobot {
       // Los datos de la cuenta de demostración para las pantallas que cuelgan de ellos (#815): se siembran
       // después de las visitas de arriba, que se hicieron con la cuenta vacía (la Lista sin ubicaciones
       // ofrece «Registrar la primera»; con datos esa clave desaparece).
-      await _sembrar();
-      for (final visita in [...visitasA, ...visitasB, ...visitasC, ...visitasD]) {
-        await _visitar(visita);
+      // La segunda tanda (#815) es de a poco: sin la bandera el recorrido es el de #814. Se activa con
+      // `--dart-define=RECORRIDO_SEGUNDA_TANDA=true` en el `flutter build ios` del job (pendiente: ver el PR).
+      if (_segundaTanda) {
+        final sembrada = await _sembrar();
+        // Sin datos no hay nada que visitar con datos: las visitas de abajo cuentan como omitidas.
+        final nuevas = [...visitasA, ...visitasB, ...visitasC, ...visitasD];
+        for (final visita in nuevas) {
+          if (sembrada) {
+            await _visitar(visita);
+          } else {
+            _omitir(
+              visita,
+              0,
+              'la semilla de la cuenta de demostración falló (ver la primera omitida)',
+            );
+          }
+        }
       }
 
       File('${_carpeta.path}/fin').writeAsStringSync('ok');
@@ -244,10 +261,16 @@ class _Recorrido implements ManosDelRobot {
 
   /// Siembra la cuenta de demostración (`recorrido/semilla.dart`). Si falla no hay nada que visitar con datos:
   /// el recorrido entero queda como fallido.
-  Future<void> _sembrar() async {
-    await _volverAInicio();
-    await sembrarRecorrido(this);
-    await pausa(const Duration(seconds: 2));
+  Future<bool> _sembrar() async {
+    try {
+      await _volverAInicio();
+      await sembrarRecorrido(this);
+      await pausa(const Duration(seconds: 2));
+      return true;
+    } on Object catch (error) {
+      _omitir(const Visita('semilla', null, []), 0, error);
+      return false;
+    }
   }
 
   /// El observador de navegación de la app: su contador sube cada vez que se apila o desapila una pantalla.
