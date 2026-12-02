@@ -21,13 +21,17 @@
 //   gestos y cámara como la vista nativa). No hay tiles, ni puntos dibujados, ni toque sobre un marcador real
 //   (`FabricaMapaFalsa.tocarPunto`/`tocar` lo simulan desde un `Fn`: `app.mapa`).
 // - Sin GPS: la ubicación del teléfono es la que da el fake de la app (no hay permiso ni posición real).
-// - Sin cámara ni galería, sin notificaciones del sistema (permisos y recordatorios en memoria: `Telefono`),
+// - La cámara y la galería son las del recorrido (`CapturadorDelRecorrido`: contestan con el logo de la app, #824) y
+//   la compresión devuelve esa misma imagen; la de iOS comprime de verdad (`flutter_image_compress`).
+// - Sin notificaciones del sistema (permisos y recordatorios en memoria: `Telefono`),
 //   sin Keystore ni cifrado (la preparación de la base es la del fake `dbLocalYaPreparada`) y sin backend (el
 //   pull no baja nada, como en la cuenta de demostración).
 // - `capturar` no saca imagen: solo anota el nombre (`RobotDePruebas.capturas`).
 // - Fuentes: se cargan las reales del proyecto, pero el motor de texto es el de `flutter_test`: un desborde de
 //   una o dos letras puede no verse igual que en el iPhone.
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:colportores_mobile/app.dart';
 import 'package:colportores_mobile/core/database/app_database.dart';
@@ -38,6 +42,10 @@ import 'package:colportores_mobile/features/auth/presentation/providers/auth_pro
 import 'package:colportores_mobile/features/auth/presentation/providers/db_local_providers.dart';
 import 'package:colportores_mobile/features/auth/presentation/providers/sesion_notifier.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/pantallas_sobre_el_mapa.dart';
+import 'package:colportores_mobile/features/tickets/domain/services/puertos_de_fotos.dart'
+    show CompresorDeImagen;
+import 'package:colportores_mobile/features/tickets/presentation/providers/tickets_providers.dart'
+    show almacenDeFotosDeTicketProvider, capturadorDeFotoProvider, compresorDeImagenProvider;
 import 'package:colportores_mobile/main.dart' show enganchesDeLaApp;
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -46,6 +54,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../integration_test/recorrido/foto_falsa.dart';
 import '../../integration_test/recorrido/pasos.dart';
 import '../../integration_test/recorrido/semilla.dart' show sembrarRecorrido;
 import 'db_local_repository_en_memoria.dart';
@@ -53,6 +62,7 @@ import 'logger_mudo.dart';
 import 'mapa_base_falso.dart';
 import 'notificaciones_arnes.dart' show Telefono;
 import 'qa_ios_789_arnes.dart' show cargarFuentesQa;
+import 'tickets_falsos.dart' show AlmacenDeFotosEnMemoria;
 
 /// El tamaño del teléfono del recorrido (un iPhone: 390 × 844 dp).
 const tamanoDelRecorrido = Size(390, 844);
@@ -80,6 +90,19 @@ final class FallaDeVisita implements Exception {
 }
 
 // ---- La app ----------------------------------------------------------------------------------------------
+
+/// El compresor de Linux: devuelve la imagen tal cual (ya es chica), como si cada paso de la escalera la hubiera
+/// achicado. Con una imagen que no se puede leer en iOS la app dice «foto ilegible»; acá no se prueba.
+final class CompresorQueDevuelveLaMisma implements CompresorDeImagen {
+  const CompresorQueDevuelveLaMisma();
+
+  @override
+  Future<Uint8List?> comprimirComoJpeg(
+    Uint8List original, {
+    required int ladoMaximo,
+    required int calidad,
+  }) async => original;
+}
 
 /// Lo que arma [montarAppDemo].
 final class AppDemo {
@@ -127,6 +150,13 @@ Future<AppDemo> montarAppDemo(WidgetTester tester, {List<Override> extra = const
       ...overridesPestanaMapa(mapa),
       // Los enganches de `main.dart`: la hoja de la casa → cobrar, vender, la ficha, la agenda…
       ...enganchesDeLaApp(),
+      // La foto del ticket (#824): cámara y galería del recorrido, copia local en memoria y una compresión que
+      // devuelve la misma imagen (en Linux no hay `flutter_image_compress`).
+      capturadorDeFotoProvider.overrideWithValue(
+        CapturadorDelRecorrido(leer: () async => File(imagenDelRecorrido).readAsBytesSync()),
+      ),
+      compresorDeImagenProvider.overrideWithValue(const CompresorQueDevuelveLaMisma()),
+      almacenDeFotosDeTicketProvider.overrideWithValue(AlmacenDeFotosEnMemoria()),
       ...extra,
     ],
   );

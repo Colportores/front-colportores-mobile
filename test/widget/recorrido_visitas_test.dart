@@ -16,12 +16,18 @@
 //
 // Los grupos A, B, C y D son los de `integration_test/recorrido/visitas_{a,b,c,d}.dart`; con la lista vacía el grupo
 // no tiene tests. El grupo «arnés» prueba cada tipo de paso con visitas de juguete. Lo que Linux no puede hacer
-// (mapa de MapLibre, GPS, cámara, notificaciones del sistema, Keystore) está en la cabecera de
+// (mapa de MapLibre, GPS, el selector de fotos del sistema —acá lo suple `CapturadorDelRecorrido`—, notificaciones del sistema, Keystore) está en la cabecera de
 // `test/helpers/robot_de_pruebas.dart`.
+import 'dart:io';
+
 import 'package:colportores_mobile/features/auth/presentation/providers/sesion_notifier.dart';
+import 'package:colportores_mobile/features/tickets/domain/services/captura_de_foto.dart';
+import 'package:colportores_mobile/features/tickets/presentation/providers/tickets_providers.dart'
+    show capturadorDeFotoProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../integration_test/recorrido/foto_falsa.dart';
 import '../../integration_test/recorrido/pasos.dart';
 import '../../integration_test/recorrido/semilla.dart';
 import '../../integration_test/recorrido/visitas_a.dart';
@@ -150,6 +156,96 @@ void main() {
         reason: 'pantallas del inventario que ninguna captura de ninguna visita muestra',
       );
     });
+  });
+
+  // La cámara y la galería del recorrido (#824, P1 de #815): la foto del ticket de punta a punta.
+  group('foto del ticket (#824)', () {
+    test(
+      'dado un capturador del recorrido, cuando se pide la cámara o la galería, contesta con la imagen',
+      () async {
+        final imagen = File(imagenDelRecorrido).readAsBytesSync();
+        final capturador = CapturadorDelRecorrido(leer: () async => imagen);
+
+        final camara = await capturador.sacarFoto();
+        final galeria = await capturador.elegirDeLaGaleria();
+        await capturador.abrirLosAjustes();
+
+        expect(camara, isA<FotoCapturada>().having((f) => f.bytes, 'bytes', imagen));
+        expect(galeria, isA<FotoCapturada>().having((f) => f.bytes, 'bytes', imagen));
+        expect((capturador.vecesCamara, capturador.vecesGaleria), (1, 1));
+      },
+    );
+
+    test(
+      'dado que la imagen no se puede leer, cuando se pide la foto, contesta que falló y no lanza',
+      () async {
+        final capturador = CapturadorDelRecorrido(leer: () => throw StateError('sin asset'));
+
+        expect(await capturador.sacarFoto(), isA<CapturaFallida>());
+        expect(await capturador.elegirDeLaGaleria(), isA<CapturaFallida>());
+      },
+    );
+
+    test('la imagen del recorrido es un PNG de la app que viaja en el .app', () {
+      final imagen = File(imagenDelRecorrido).readAsBytesSync();
+
+      expect(imagen.sublist(1, 4), 'PNG'.codeUnits);
+      expect(File('pubspec.yaml').readAsStringSync(), contains('- assets/marca/'));
+    });
+
+    testWidgets('el ticket de tarjeta llega a «Subiendo» con vista previa, galería y datos', (
+      tester,
+    ) async {
+      final visita = visitasC.firstWhere((v) => v.nombre == 'ticket-de-tarjeta-con-foto');
+      final app = await montarAppDemo(tester);
+      final robot = RobotDePruebas(tester);
+      await robot.sembrar();
+
+      await correrVisita(tester, robot, visita);
+
+      expect(robot.capturas, [
+        'ticket-de-tarjeta-vista-previa',
+        'ticket-de-tarjeta-vista-previa-de-la-galeria',
+        'ticket-de-tarjeta-datos-vacios',
+        'ticket-de-tarjeta-con-datos',
+        'ticket-de-tarjeta-subiendo',
+      ]);
+      for (final captura in robot.capturas) {
+        expect(robot.paginasPorCaptura[captura], contains('TicketDeTarjetaPage'), reason: captura);
+      }
+      final capturador = app.contenedor.read(capturadorDeFotoProvider)! as CapturadorDelRecorrido;
+      expect((capturador.vecesCamara, capturador.vecesGaleria), (1, 1));
+      await cerrarAppDemo(tester, app);
+    }, timeout: const Timeout(Duration(minutes: 4)));
+
+    testWidgets('el depósito en el banco con foto elegida de la galería queda registrado', (
+      tester,
+    ) async {
+      final visita = visitasC.firstWhere((v) => v.nombre == 'registrar-deposito-con-ticket');
+      final app = await montarAppDemo(tester);
+      final robot = RobotDePruebas(tester);
+      await robot.sembrar();
+
+      await correrVisita(tester, robot, visita);
+
+      expect(robot.capturas, [
+        'registrar-deposito-con-la-foto',
+        'registrar-deposito-ticket-con-datos',
+        'registrar-deposito-con-ticket-registrado',
+        'mis-tickets-con-el-deposito-con-foto',
+      ]);
+      expect(
+        robot.paginasPorCaptura['registrar-deposito-con-la-foto'],
+        contains('RegistrarDepositoPage'),
+      );
+      expect(
+        robot.paginasPorCaptura['registrar-deposito-ticket-con-datos'],
+        contains('RegistrarDepositoPage'),
+      );
+      final capturador = app.contenedor.read(capturadorDeFotoProvider)! as CapturadorDelRecorrido;
+      expect((capturador.vecesCamara, capturador.vecesGaleria), (0, 1));
+      await cerrarAppDemo(tester, app);
+    }, timeout: const Timeout(Duration(minutes: 4)));
   });
 
   group('arnés', () {

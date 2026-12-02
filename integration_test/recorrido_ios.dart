@@ -32,6 +32,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'recorrido/foto_falsa.dart';
 import 'recorrido/pasos.dart';
 import 'recorrido/semilla.dart';
 import 'recorrido/visitas_a.dart';
@@ -47,7 +48,11 @@ void main() {
     // ignore: riverpod_lint/missing_provider_scope
     runApp(
       ArranqueDeLaApp(
-        preparar: () => prepararLaApp(seguridadDispositivo: SeguridadDispositivoFija()),
+        // La cámara y la galería son de mentira: el selector del sistema corre en otro proceso (#824).
+        preparar: () => prepararLaApp(
+          seguridadDispositivo: SeguridadDispositivoFija(),
+          capturadorDeFoto: CapturadorDelRecorrido(),
+        ),
       ),
     );
     unawaited(_Recorrido().correr());

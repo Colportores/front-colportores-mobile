@@ -97,6 +97,7 @@ import 'features/sincronizacion/data/repositories/modo_ahorro_repository_impl.da
 import 'features/tickets/data/services/almacen_de_fotos_en_disco.dart';
 import 'features/tickets/data/services/capturador_image_picker.dart';
 import 'features/tickets/data/services/compresor_flutter_image_compress.dart';
+import 'features/tickets/domain/services/captura_de_foto.dart';
 import 'features/tickets/presentation/providers/tickets_providers.dart';
 import 'features/tiles/data/composicion_tiles.dart';
 import 'features/tiles/presentation/providers/mapas_offline_providers.dart';
@@ -146,8 +147,12 @@ void main() {
 ///
 /// Es pública solo para el punto de entrada del recorrido de iOS (`integration_test/recorrido_ios.dart`,
 /// #789), que arranca la app real con otro [seguridadDispositivo] (el bloqueo de
-/// pantalla que un simulador no tiene). `main()` no pasa ninguno.
-Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async {
+/// pantalla que un simulador no tiene) y otro [capturadorDeFoto] (la cámara y la galería corren en otro
+/// proceso y el robot no las opera: #824). `main()` no pasa ninguno.
+Future<Widget> prepararLaApp({
+  SeguridadDispositivo? seguridadDispositivo,
+  CapturadorDeFoto? capturadorDeFoto,
+}) async {
   // Solo vertical (#301): la misma regla que el manifest de Android y el Info.plist de iOS. Si el
   // sistema no contesta, la app abre igual: el manifest y el Info.plist ya la dejan vertical.
   try {
@@ -386,7 +391,7 @@ Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async
       almacenDeFotosDeTicketProvider.overrideWithValue(AlmacenDeFotosEnDisco(carpetaDeLaApp)),
       // La cámara y la galería, y el que achica la foto del ticket (decisión de Cristian del 03/11
       // en #169: `image_picker` + `flutter_image_compress`).
-      capturadorDeFotoProvider.overrideWithValue(CapturadorImagePicker()),
+      capturadorDeFotoProvider.overrideWithValue(capturadorDeFoto ?? CapturadorImagePicker()),
       compresorDeImagenProvider.overrideWithValue(CompresorFlutterImageCompress()),
       // Bloqueo de pantalla y nivel del Keystore: canal nativo propio (MainActivity.kt,
       // AppDelegate.swift).

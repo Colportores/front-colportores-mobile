@@ -386,7 +386,12 @@ venta y cobranza (A), ubicaciones, personas y agenda (B), cuenta, pedidos, ticke
 `recorrido.sh` es 4500 s y el job tiene `timeout-minutes: 330`. En Linux, `test/widget/recorrido_visitas_test.dart`
 corre cada visita contra la app real con la base en memoria (`flutter test test/widget/recorrido_visitas_test.dart
 --plain-name 'grupo B'`); con `--dart-define=RECORRIDO_COBERTURA=true` (archivo entero, sin `--plain-name`; CI reparte los tests entre tandas y ahí no corre) un último test comprueba que cada pantalla del inventario aparece en alguna captura. No
-se toca lo que cierra la sesión, borra o necesita la cámara (ver el cuerpo del PR #817).
+se toca lo que cierra la sesión o borra (ver el cuerpo del PR #817). La cámara y la galería del ticket (#824): el selector del
+sistema corre en otro proceso y el robot no lo opera, así que el punto de entrada del recorrido arranca la app con un
+`CapturadorDelRecorrido` (`integration_test/recorrido/foto_falsa.dart`, por `prepararLaApp(capturadorDeFoto:)`) que contesta con
+el logo de la app; el build de tienda sigue con `image_picker`. Con eso el recorrido fotografía la vista previa, los datos y
+«Subiendo» del ticket de tarjeta y el depósito con foto (visitas `ticket-de-tarjeta-con-foto` y `registrar-deposito-con-ticket`,
+al final del grupo C porque registran algo).
 
 ## 12. Prueba en dispositivo (no se puede hacer en CI)
 

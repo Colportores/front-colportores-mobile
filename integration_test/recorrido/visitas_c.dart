@@ -15,13 +15,15 @@
 //      registrar dos depósitos por retiro del coordinador ($ 800 y, para el alquiler, $ 400: la semilla deja
 //      $ 1.700 en mano) y, la última de todas, la jornada: cierra la jornada vieja que abre
 //      `sembrarJornadaVieja` (la «en curso» de antes ya la cierra esa función) y deja la cuenta sin jornada
-//      abierta.
+//      abierta. Antes de esa última, lo que sube una foto de ticket (#824): el ticket de tarjeta de `tk7` y
+//      un depósito de $ 300 en el banco (la semilla deja $ 1.700 en mano: 800 + 400 + 300).
 //
 // Lo que no se alcanza en el simulador, con el porqué:
-//   - La cámara y la galería: el selector del sistema corre en otro proceso y el robot no lo opera. Se
-//     fotografía hasta la hoja «¿De dónde sacás la foto?» y la cámara del ticket de tarjeta sin tocar
-//     «Sacar foto»; sin foto no hay vista previa, datos del ticket ni «Subiendo» (hace falta un capturador
-//     falso en `prepararLaApp`: ver el informe).
+//   - El selector del sistema de la cámara y la galería corre en otro proceso y el robot no lo opera: el punto de
+//     entrada del recorrido pone un capturador de mentira (`CapturadorDelRecorrido`, `foto_falsa.dart`, #824) que
+//     contesta con el logo de la app. Con eso se fotografían, ya al final (lo que registra algo va en la parte
+//     destructiva), la vista previa, los datos y «Subiendo» del ticket de tarjeta y el depósito con foto, ticket
+//     con datos y registrado.
 //   - Sin red, error al guardar y cargando: la red del simulador anda y la base local responde al instante.
 //   - Las campañas de baja del alquiler y las decisiones del coordinador (38C, `alquiler_decision`).
 import 'package:colportores_mobile/core/database/app_database.dart';
@@ -532,6 +534,64 @@ final visitasC = <Visita>[
     Espera(_d('alquiler_por_validar_0')),
     const Pausa(Duration(seconds: 2)),
     const C('alquiler-con-pago-por-validar'),
+  ]),
+
+  // La foto del ticket de un cobro con tarjeta, de punta a punta (29C-01 a 29C-03 y los datos de 38A-01): «Cargar de
+  // nuevo» desde el ticket rechazado (`tk7`), «Sacar foto» con la cámara del recorrido, la vista previa, «Sacar otra»
+  // y «Elegir de la galería» (la misma vista previa por el otro camino), los datos vacíos y llenos, y «Enviar ticket»:
+  // sin servidor de fotos el ticket queda «Subiendo» (la foto sube cuando la fila llega al servidor).
+  _detalleDeTicket('ticket-de-tarjeta-con-foto', IdsDemo.tk7, const [
+    K('ticket_cargar_de_nuevo'),
+    Espera('ticket_sacar_foto'),
+    K('ticket_sacar_foto', navega: false),
+    Espera('ticket_se_lee_bien'),
+    Pausa(Duration(seconds: 1)),
+    C('ticket-de-tarjeta-vista-previa'),
+    K('ticket_sacar_otra', navega: false),
+    Espera('ticket_galeria'),
+    K('ticket_galeria', navega: false),
+    Espera('ticket_se_lee_bien'),
+    Pausa(Duration(seconds: 1)),
+    C('ticket-de-tarjeta-vista-previa-de-la-galeria'),
+    K('ticket_se_lee_bien', navega: false),
+    Espera('ticket_monto'),
+    Pausa(Duration(seconds: 1)),
+    C('ticket-de-tarjeta-datos-vacios'),
+    W('ticket_monto', '1500'),
+    W('ticket_autorizacion', '847213'),
+    Pausa(Duration(milliseconds: 600)),
+    C('ticket-de-tarjeta-con-datos'),
+    K('ticket_enviar', navega: false),
+    Espera('ticket_subiendo', tope: Duration(seconds: 60)),
+    Pausa(Duration(seconds: 1)),
+    C('ticket-de-tarjeta-subiendo'),
+  ]),
+
+  // Un depósito en el banco con la foto de su ticket (38A-01 y 38A-06): «Sacar foto del ticket» → la hoja → «Elegir de
+  // la galería» (la galería del recorrido), el ticket con la foto, la referencia y la tarjeta, el registro con su
+  // antes y después, y «Ver mis tickets» con el depósito nuevo.
+  Visita('registrar-deposito-con-ticket', 'cuenta', [
+    const K('cuenta_registrar_deposito'),
+    const Espera('deposito_pagina'),
+    const W('deposito_monto', '300'),
+    const K('deposito_foto', navega: false),
+    const Espera('deposito_foto_galeria'),
+    const K('deposito_foto_galeria', navega: false),
+    const Espera('deposito_foto_miniatura'),
+    const Pausa(Duration(seconds: 1)),
+    const C('registrar-deposito-con-la-foto'),
+    const W('deposito_referencia', '847213'),
+    K(_d('deposito_tarjeta_0'), navega: false),
+    const Pausa(Duration(milliseconds: 600)),
+    const C('registrar-deposito-ticket-con-datos'),
+    const K('deposito_cta', navega: false),
+    const Espera('deposito_listo', tope: Duration(seconds: 60)),
+    const Pausa(Duration(seconds: 1)),
+    const C('registrar-deposito-con-ticket-registrado'),
+    const K('deposito_ver_mis_tickets'),
+    const Espera('tickets_lista'),
+    const Pausa(Duration(seconds: 2)),
+    const C('mis-tickets-con-el-deposito-con-foto'),
   ]),
 
   // La jornada, lo último de todo: la jornada vieja sin cerrar (la que deja `sembrarJornadaVieja`) por el camino
