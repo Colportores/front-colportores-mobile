@@ -364,6 +364,61 @@ void main() {
       },
     );
   });
+
+  group('arranque (r2): matriz de tamaños, con la demora y con la falla', () {
+    for (final tam in _tamanos) {
+      for (final escala in _escalas) {
+        testWidgets('preparando, con el aviso de demora y con la falla · ${_cuando(tam, escala)}', (
+          tester,
+        ) async {
+          _pantalla(tester, tam);
+          await cargarFuentes205(tester);
+          tester.platformDispatcher.textScaleFactorTestValue = escala;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final intentos = <Completer<Widget>>[];
+          await tester.pumpWidget(
+            ArranqueDeLaApp(
+              avisoDeDemora: const Duration(seconds: 1),
+              preparar: () {
+                final c = Completer<Widget>();
+                intentos.add(c);
+                return c.future;
+              },
+            ),
+          );
+          final simbolo = find.byType(SimboloColportores);
+          expect(tester.getSize(simbolo), const Size(128, 128));
+          // El centro exacto de la pantalla: donde queda el símbolo nativo.
+          expect(tester.getCenter(simbolo), Offset(tam.width / 2, tam.height / 2));
+          expect(tester.takeException(), isNull);
+          await _capturar(tester, 'arranque_${tam.width.toInt()}x${tam.height.toInt()}_${escala}x');
+
+          await tester.pump(const Duration(seconds: 2));
+          expect(find.byKey(const Key('arranque_demora')), findsOneWidget);
+          // La demora no mueve el símbolo.
+          expect(tester.getCenter(simbolo), Offset(tam.width / 2, tam.height / 2));
+          expect(tester.takeException(), isNull);
+          await _capturar(
+            tester,
+            'arranque_demora_${tam.width.toInt()}x${tam.height.toInt()}_${escala}x',
+          );
+
+          intentos.single.completeError(const FallaDeArranque(PasoDeArranque.sesion));
+          await tester.pump();
+          expect(find.byKey(const Key('arranque_reintentar')), findsOneWidget);
+          expect(find.byType(SimboloColportores), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.ensureVisible(find.byKey(const Key('arranque_reintentar')));
+          await _capturar(
+            tester,
+            'arranque_falla_${tam.width.toInt()}x${tam.height.toInt()}_${escala}x',
+          );
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        });
+      }
+    }
+  });
 }
 
 final class _BackupFalso implements DisparadorBackup {
