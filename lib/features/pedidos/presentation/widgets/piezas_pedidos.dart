@@ -839,10 +839,14 @@ class FilaDeRecibido extends StatelessWidget {
     required this.recibido,
     required this.alCambiar,
     this.habilitada = true,
+    this.detalle,
   });
 
   final String lineaId;
   final String nombre;
+
+  /// El renglón de abajo del nombre si no es «Despacharon N» (al contar lo que llegó tarde, #820).
+  final String? detalle;
 
   /// Lo que despachó la casa editora: el tope.
   final int despachado;
@@ -882,7 +886,7 @@ class FilaDeRecibido extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      TextosPedidos.despacharon(despachado, recibido),
+                      detalle ?? TextosPedidos.despacharon(despachado, recibido),
                       key: Key('recibido_detalle_$lineaId'),
                       style: TextStyle(
                         fontSize: 12.5,
@@ -938,10 +942,18 @@ class FilaDeRecibido extends StatelessWidget {
 /// Lo que se recibió de un pedido (37C·06): el aviso de lo que se sumó al stock (con lo que faltó, si faltó)
 /// y, por línea, «recibido de despachado», con lo que faltó en rojo.
 class ResumenDeLoRecibido extends StatelessWidget {
-  const ResumenDeLoRecibido({super.key, required this.pedido, required this.nombres});
+  const ResumenDeLoRecibido({
+    super.key,
+    required this.pedido,
+    required this.nombres,
+    this.sumadasAhora,
+  });
 
   final Pedido pedido;
   final Map<String, String> nombres;
+
+  /// Lo que se acaba de sumar al confirmar lo que llegó tarde (#820); `null` = es la primera recepción.
+  final int? sumadasAhora;
 
   /// Lo que faltó, con el nombre de cada producto.
   static List<({int cuantas, String producto})> faltantesDe(
@@ -967,17 +979,29 @@ class ResumenDeLoRecibido extends StatelessWidget {
         children: [
           AvisoDePedido(
             clase: ClaseDeAviso.exito,
-            texto: faltantes.isEmpty
+            texto: sumadasAhora != null
+                ? TextosPedidos.sumamosLoQueLlego(sumadasAhora!, pedido.faltaLlegar)
+                : faltantes.isEmpty
                 ? TextosPedidos.sumamos(unidades)
                 : TextosPedidos.sumamosConFalta(unidades, faltantes),
           ),
+          // «Falta llegar: N» (#820): lo que la coordinadora dejó en espera o descontó y todavía no llegó.
+          if (pedido.faltaLlegar > 0 && sumadasAhora == null)
+            AvisoDePedido(
+              key: const Key('pedido_falta_llegar'),
+              clase: ClaseDeAviso.info,
+              texto: TextosPedidos.faltaLlegar(pedido.faltaLlegar),
+            ),
           CuadroDeDatos(
             hijos: [
               for (final l in pedido.lineas)
                 FilaDeDato(
                   key: Key('pedido_recibido_${l.productoId}'),
                   rotulo: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
-                  valor: TextosPedidos.deTotal(l.cantidadRecibida ?? 0, l.cantidadVigente),
+                  valor: l.faltaLlegar > 0
+                      ? '${TextosPedidos.deTotal(l.cantidadRecibida ?? 0, l.cantidadVigente)} · '
+                            '${TextosPedidos.faltaLlegar(l.faltaLlegar)}'
+                      : TextosPedidos.deTotal(l.cantidadRecibida ?? 0, l.cantidadVigente),
                   mono: false,
                   enfasis: (l.cantidadRecibida ?? 0) < l.cantidadVigente,
                   enRojo: (l.cantidadRecibida ?? 0) < l.cantidadVigente,

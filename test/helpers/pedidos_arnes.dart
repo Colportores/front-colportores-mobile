@@ -35,6 +35,7 @@ final class ArnesDePedidos {
     int? limitePesos,
     int deudaPesos = 18400,
     this.recepcion,
+    this.llegadaTardia,
     this.verMiStock,
     this.extras = const [],
   }) : armado = armado ?? ArmadoFalso(),
@@ -65,6 +66,9 @@ final class ArnesDePedidos {
   /// El flujo de «Confirmar lo recibido» (#790); `null` = el teléfono todavía no sabe confirmarlo.
   final RecepcionFalsa? recepcion;
 
+  /// El flujo de «Confirmar lo que llegó» (#820); `null` = el teléfono todavía no sabe confirmarlo.
+  final LlegadaTardiaFalsa? llegadaTardia;
+
   /// El destino de «Ver mi stock» (37C·06); `null` = sin destino.
   final void Function(BuildContext)? verMiStock;
 
@@ -90,6 +94,8 @@ final class ArnesDePedidos {
     ...overridesDeDeuda(repoDeDeuda),
     relojPedidoProvider.overrideWithValue(() => ahoraLocal),
     if (recepcion != null) recepcionDelPedidoRepositoryProvider.overrideWithValue(recepcion),
+    if (llegadaTardia != null)
+      llegadaTardiaDelPedidoRepositoryProvider.overrideWithValue(llegadaTardia),
     if (verMiStock != null) verMiStockDesdeLosPedidosProvider.overrideWithValue(verMiStock),
     generadorIdPedidoProvider.overrideWithValue(generarId),
     ...extras,
