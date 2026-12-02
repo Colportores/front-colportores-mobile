@@ -225,12 +225,22 @@ for entrada in contenido["images"]:
 for obligatorio in (("iphone", 120), ("iphone", 180), ("ios-marketing", 1024)):
     exigir(obligatorio in tamanos, f"AppIcon: falta el ícono {obligatorio[0]} de {obligatorio[1]} px.")
 exigir(proyecto.count("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;") == 3, "project.pbxproj: el ícono es AppIcon en las tres configuraciones.")
+# La pantalla de lanzamiento la genera flutter_native_splash (flutter_native_splash.yaml, #795): el fondo
+# es una imagen de 1×1 con el crema de la app (y su variante oscura), no un color del storyboard.
 lanzamiento = texto("ios/Runner/Base.lproj/LaunchScreen.storyboard")
-exigir('image="LaunchImage"' in lanzamiento, "LaunchScreen: la marca (LaunchImage).")
-exigir('red="1" green="1" blue="1"' not in lanzamiento, "LaunchScreen: el fondo es el crema de la app, no blanco.")
-for sufijo, lado in (("", 56), ("@2x", 112), ("@3x", 168)):
-    cab = cabecera_png(RAIZ / f"ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage{sufijo}.png")
-    exigir(cab is not None and cab[0] == cab[1] == lado, f"LaunchImage{sufijo}.png: {lado}×{lado}, la marca; no el 1×1 vacío de la plantilla.")
+exigir('image="LaunchImage"' in lanzamiento, "LaunchScreen: el símbolo de la marca (LaunchImage).")
+exigir('image="LaunchBackground"' in lanzamiento, "LaunchScreen: el fondo (LaunchBackground), no un color suelto.")
+catalogo = RAIZ / "ios/Runner/Assets.xcassets"
+for conjunto, nombres, minimo in (
+    ("LaunchImage", ("LaunchImage.png", "LaunchImage@2x.png", "LaunchImage@3x.png", "LaunchImageDark.png", "LaunchImageDark@2x.png", "LaunchImageDark@3x.png"), 64),
+    ("LaunchBackground", ("background.png", "darkbackground.png"), 1),
+):
+    for nombre in nombres:
+        cab = cabecera_png(catalogo / f"{conjunto}.imageset" / nombre)
+        exigir(cab is not None and cab[0] >= minimo and cab[1] >= minimo, f"{conjunto}.imageset/{nombre}: falta o es la imagen vacía de la plantilla (regenerar con scripts/marca/regenerar.sh).")
+fondo_claro = (catalogo / "LaunchBackground.imageset/background.png").read_bytes()
+fondo_oscuro = (catalogo / "LaunchBackground.imageset/darkbackground.png").read_bytes()
+exigir(fondo_claro != fondo_oscuro, "LaunchBackground: el fondo claro y el oscuro no pueden ser el mismo (la variante oscura de la marca).")
 
 # --- Canales nativos propios: lo que Dart llama existe en Swift ----------------------------------
 for metodo in ("bloqueoPantalla", "nivelAlmacen", "abrirAjustesApp", "abrirEnlace", "marcarTelefono", "abrirAjustesSeguridad", "abrirAjustesAlmacenamiento", "abrirAjustesRed", "googleConfigurado", "bytesLibres", "excluirDeBackup", "estado", "pedir", "abrirAjustes", "alarmasExactas", "abrirAjustesAlarmas", "nivel"):

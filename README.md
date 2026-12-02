@@ -120,6 +120,20 @@ flutter run --dart-define=SUPABASE_URL=https://xxx.supabase.co --dart-define=SUP
 - iOS: el `GoogleService-Info.plist` no se versiona; lo arma `ios-release.yml` desde un secreto del environment, por entorno. Sin él (desarrollo, CI) la app compila y abre sin push; uno inválido corta el build. La clave de APNs se carga en Firebase (`docs/ios-deploy.md`).
 - Con la app cerrada o en segundo plano, el sistema muestra el título fijo del servidor en el canal de Android `avisos_campania` («Avisos de tu campaña»); la app arma el texto completo al tocar o al abrir.
 
+### Marca, ícono y pantalla de arranque
+
+La marca aprobada (logotipo 02g, «pin con libro», 30/11) y su manual están en `docs-organizacion/disenio-vistas/marca/` (`manual-de-marca.md`: zona de respeto, tamaño mínimo, qué no hacer).
+
+- **En la app** (`lib/core/marca/logo_colportores.dart`): `LogoColportores` (el nombre con el pin: inicio de sesión y barras) y `SimboloColportores` (pantalla de arranque). Son PNG transparentes de `assets/marca/`, en su versión para fondo claro y para fondo oscuro; la versión sale de `Theme.brightness`. No bajan de 24 de alto y mantienen su proporción. `PrecargaDeMarca` las deja decodificadas antes del primer cuadro. No se suma `flutter_svg`: los PNG alcanzan.
+- **Ícono** (`flutter_launcher_icons.yaml`) y **pantalla de arranque nativa** (`flutter_native_splash.yaml`), de Android e iOS, claros y oscuros, salen de `tool/marca/` (qué es cada archivo y de dónde viene: `tool/marca/LEEME.md`). Se regeneran con un comando, en Docker:
+
+  ```
+  docker compose -f compose.dev.yml run --rm flutter scripts/marca/regenerar.sh
+  ```
+
+  Las dos librerías reescriben además `AndroidManifest.xml` (le sacan `screenOrientation`), `project.pbxproj` e `Info.plist`: el script los repone. No se editan a mano los `mipmap`, los `drawable` ni el `AppIcon.appiconset`. Ícono con capa monocroma (ícono temático de Android 13) y `AppIcon` de iOS sin canal alfa; los comprueban `test/unit/marca/` y `scripts/ios/verificar_declaraciones.py`.
+- Para actualizar la marca: copiar los archivos nuevos de `docs-organizacion/disenio-vistas/marca/` a `assets/marca/` y `tool/marca/` y regenerar.
+
 ## CI
 
 `ci.yml` (push a `develop`/`staging`/`production`; PR contra esas y contra `feature/**`): `build_runner`, `dart format --set-exit-if-changed`, `dart analyze --fatal-infos` (incluye las reglas de Riverpod del plugin `riverpod_lint`), `flutter test --coverage` con umbrales, y el smoke test de proveedores de Supabase Auth (omitido si no hay variables). No compila el APK: eso (y la validación de que el hook de SQLCipher resuelve los binarios de Android) pasó a `staging.yml`, ver «Despliegue»; para la demo se corre a mano desde `develop`. La versión de Flutter de CI y de `dockerfile.dev` se suben juntas.

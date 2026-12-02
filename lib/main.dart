@@ -22,6 +22,7 @@ import 'core/dispositivo/orientacion_app.dart';
 import 'core/dispositivo/seguridad_dispositivo.dart';
 import 'core/dispositivo/seguridad_dispositivo_canal.dart';
 import 'core/logging/app_logger.dart';
+import 'core/marca/logo_colportores.dart';
 import 'core/notificaciones/canal_avisos_campania.dart';
 import 'core/notificaciones/notificaciones_providers.dart';
 import 'core/notificaciones/permiso_alarmas_exactas.dart';
@@ -106,7 +107,8 @@ import 'features/ventas/presentation/providers/ventas_providers.dart'
 import 'plataforma/identidad_instalacion.dart';
 import 'plataforma/respaldo_nocturno_workmanager.dart';
 
-/// El arranque (#780, «ninguna pantalla en negro»): `main()` no espera nada antes del primer cuadro.
+/// El arranque (#780, «ninguna pantalla en negro»): `main()` no espera la preparación antes del primer
+/// cuadro; solo deja la marca decodificada ([PrecargaDeMarca], tope de 400 ms, #795).
 ///
 /// Monta [ArranqueDeLaApp], que dibuja la marca y «Preparando la app…» mientras [prepararLaApp] corre
 /// detrás; si un paso indispensable falla, muestra el motivo y «Reintentar» en vez de dejar la
@@ -114,17 +116,25 @@ import 'plataforma/respaldo_nocturno_workmanager.dart';
 /// errores del framework y del motor instalados ([GuardiaDeErrores]): un error sin atrapar se
 /// registra y la app sigue.
 void main() {
-  runZonedGuarded(() {
-    WidgetsFlutterBinding.ensureInitialized();
-    GuardiaDeErrores.instalar();
-    // Sin PII en `toString()` (convenciones §7.5, #540): `Equatable` arranca con `stringify` en `true`
-    // en debug y volcaría las `props` (calle, número, coordenadas, nombres) de cualquier entidad a un
-    // log.
-    EquatableConfig.stringify = false;
-    // El `ProviderScope` lo arma `ReiniciadorDeRaiz`, que es lo que devuelve la preparación.
-    // ignore: riverpod_lint/missing_provider_scope
-    runApp(const ArranqueDeLaApp(preparar: prepararLaApp));
-  }, GuardiaDeErrores.alErrorDeZona);
+  // La zona guarda el cuerpo entero: un error que sale del `async` llega a su manejador (la `Future`
+  // sin oyente lo reporta a la zona).
+  unawaited(
+    runZonedGuarded<Future<void>>(() async {
+      WidgetsFlutterBinding.ensureInitialized();
+      GuardiaDeErrores.instalar();
+      // Sin PII en `toString()` (convenciones §7.5, #540): `Equatable` arranca con `stringify` en `true`
+      // en debug y volcaría las `props` (calle, número, coordenadas, nombres) de cualquier entidad a un
+      // log.
+      EquatableConfig.stringify = false;
+      // La marca ya decodificada antes del primer cuadro (#795): la pantalla de arranque del sistema
+      // sigue a la vista mientras tanto, con el mismo fondo y el mismo símbolo. Con tope de 400 ms y
+      // sin lanzar nunca: no es una espera de la preparación.
+      await PrecargaDeMarca.cargar();
+      // El `ProviderScope` lo arma `ReiniciadorDeRaiz`, que es lo que devuelve la preparación.
+      // ignore: riverpod_lint/missing_provider_scope
+      runApp(const ArranqueDeLaApp(preparar: prepararLaApp));
+    }, GuardiaDeErrores.alErrorDeZona),
+  );
 }
 
 /// Prepara todo lo que la raíz necesita ya leído de la plataforma y devuelve la raíz de la app.
