@@ -362,9 +362,6 @@ void main() {
         espera.complete(const SizedBox());
         await tester.pump();
       },
-      // skip: QA #795: el símbolo de arranque de Flutter (96, arriba del centro por la columna con
-      // «Preparando la app…») no coincide con el nativo (128, centrado): salta de tamaño y de lugar.
-      skip: true,
     );
   });
 }

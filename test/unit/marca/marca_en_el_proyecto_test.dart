@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:colportores_mobile/core/arranque/arranque_de_la_app.dart' show ladoDeLaMarca;
 import 'package:colportores_mobile/core/marca/logo_colportores.dart';
 import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -139,6 +140,26 @@ void main() {
         );
         // Nunca el negro del tema `Black` como único fondo: el fondo oscuro es el de la marca.
         expect(_texto('$res/values-night/styles.xml'), contains('@drawable/launch_background'));
+      },
+    );
+
+    test(
+      'el símbolo nativo mide lo mismo que el del primer cuadro de Flutter (4x en Android, 3x en iOS)',
+      () {
+        for (final d in ['drawable-xxxhdpi', 'drawable-night-xxxhdpi']) {
+          expect(
+            _cabecera('android/app/src/main/res/$d/splash.png').ancho / 4,
+            ladoDeLaMarca,
+            reason: d,
+          );
+        }
+        for (final f in ['LaunchImage@3x.png', 'LaunchImageDark@3x.png']) {
+          expect(
+            _cabecera('ios/Runner/Assets.xcassets/LaunchImage.imageset/$f').ancho / 3,
+            ladoDeLaMarca,
+            reason: f,
+          );
+        }
       },
     );
 

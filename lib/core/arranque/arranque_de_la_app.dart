@@ -152,17 +152,21 @@ class _ArranqueDeLaAppState extends State<ArranqueDeLaApp> {
   }
 }
 
+/// Lado del símbolo, el mismo que dibuja la pantalla nativa: su imagen es de 512 px y se pone a 4x
+/// (`tool/marca/splash-simbolo-*.png`, Android `drawable-xxxhdpi`; iOS `LaunchImage@3x` de 384 px).
+const ladoDeLaMarca = 128.0;
+
 /// El símbolo de la marca (#795), más grande: es lo único de la pantalla mientras la app se prepara.
 ///
 /// Es el mismo que dibuja la pantalla de arranque nativa (`flutter_native_splash.yaml`: crema
-/// `#FAFAF7` y el símbolo centrado), así que entre una y otra no hay salto. Mide 96 y deja el aire
-/// de un cuarto de su ancho a cada lado.
+/// `#FAFAF7` y el símbolo centrado), así que entre una y otra no hay salto. Mide [ladoDeLaMarca] y
+/// queda en el centro de la pantalla, donde la deja la nativa.
 class _Marca extends StatelessWidget {
   const _Marca();
 
   @override
   Widget build(BuildContext context) {
-    return const SimboloColportores(key: Key('arranque_marca'));
+    return const SimboloColportores(key: Key('arranque_marca'), lado: ladoDeLaMarca);
   }
 }
 
@@ -174,48 +178,60 @@ class _PantallaPreparando extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // El símbolo va EXACTAMENTE en el centro de la pantalla, del mismo tamaño que el de la pantalla
+    // nativa: arriba y abajo hay dos `Expanded` iguales, y lo demás cuelga debajo (sin `SafeArea`, que
+    // desplazaría el centro: la pantalla nativa se centra sobre la pantalla entera).
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const _Marca(),
-                const SizedBox(height: 28),
-                const ExcludeSemantics(
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    TextosArranque.preparando,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ),
-                if (demorado) ...[
-                  const SizedBox(height: 14),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      TextosArranque.demora,
-                      key: const Key('arranque_demora'),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium,
+      body: Column(
+        children: [
+          const Expanded(child: SizedBox.shrink()),
+          const _Marca(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                24,
+                32,
+                24,
+                24,
+              ), // 32 = un cuarto del símbolo (su aire)
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  children: [
+                    const ExcludeSemantics(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      ),
                     ),
-                  ),
-                ],
-              ],
+                    const SizedBox(height: 14),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        TextosArranque.preparando,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    if (demorado) ...[
+                      const SizedBox(height: 14),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          TextosArranque.demora,
+                          key: const Key('arranque_demora'),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

@@ -58,21 +58,52 @@ void main() {
       await tester.pumpWidget(ArranqueDeLaApp(preparar: preparacion.call));
       final simbolo = find.byType(SimboloColportores);
       expect(simbolo, findsOneWidget);
-      expect(tester.getSize(simbolo), const Size(96, 96));
+      expect(tester.getSize(simbolo), const Size(ladoDeLaMarca, ladoDeLaMarca));
       // El aire del símbolo: un cuarto de su ancho hasta el resto del contenido.
-      final aire = ReglasDeMarca.zonaDeRespetoDelSimbolo(96);
+      final aire = ReglasDeMarca.zonaDeRespetoDelSimbolo(ladoDeLaMarca);
       expect(
         tester.getTopLeft(find.byType(CircularProgressIndicator)).dy -
             tester.getBottomLeft(simbolo).dy,
         greaterThanOrEqualTo(aire),
       );
-      // El mismo lugar: el centro de la pantalla en horizontal, como el símbolo de la pantalla nativa.
-      expect(tester.getCenter(simbolo).dx, tester.getCenter(find.byType(Scaffold)).dx);
+      // El mismo lugar que el de la pantalla nativa: el centro exacto de la pantalla.
+      expect(tester.getCenter(simbolo), tester.getCenter(find.byType(Scaffold)));
 
       preparacion.intentos.single.completeError(const FallaDeArranque(PasoDeArranque.sesion));
       await tester.pump();
       expect(find.byType(SimboloColportores), findsOneWidget);
       expect(find.byKey(const Key('arranque_marca')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'el símbolo queda en el centro exacto y de 128, igual que el de la pantalla nativa, en cualquier '
+    'pantalla y aunque aparezca el aviso de demora (#795)',
+    (tester) async {
+      for (final (tam, escala) in [
+        (const Size(390, 844), 1.0),
+        (const Size(320, 568), 2.0),
+        (const Size(360, 640), 1.3),
+      ]) {
+        await _tamano(tester, tam, escala: escala);
+        final preparacion = _Preparacion();
+        await tester.pumpWidget(
+          ArranqueDeLaApp(
+            key: ValueKey('$tam$escala'),
+            preparar: preparacion.call,
+            avisoDeDemora: const Duration(seconds: 1),
+          ),
+        );
+        final simbolo = find.byKey(const Key('arranque_marca'));
+        final centro = Offset(tam.width / 2, tam.height / 2);
+        expect(tester.getSize(simbolo), const Size(ladoDeLaMarca, ladoDeLaMarca));
+        expect(tester.getCenter(simbolo), centro, reason: '$tam al $escala: antes del aviso');
+
+        await tester.pump(const Duration(seconds: 2));
+        expect(find.byKey(const Key('arranque_demora')), findsOneWidget);
+        expect(tester.getCenter(simbolo), centro, reason: '$tam al $escala: con el aviso');
+        expect(tester.takeException(), isNull);
+      }
     },
   );
 
