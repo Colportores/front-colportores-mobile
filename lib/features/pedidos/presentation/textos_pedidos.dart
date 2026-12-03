@@ -337,7 +337,7 @@ abstract final class TextosPedidos {
   static const confirmarLoQueLlego = 'Confirmar lo que llegó';
   static const tituloLlego = '¿Qué te llegó ahora?';
   static const subtituloLlego =
-      'Contá solo lo que faltaba. Si llegó menos, bajá la cantidad: lo demás sigue en espera.';
+      'Contá solo lo que faltaba. Si llegó menos, bajá la cantidad: lo demás sigue faltando.';
 
   /// El renglón de una línea al contar lo que llegó tarde.
   static String faltabaLlegar(int faltaba, int llego) =>
@@ -349,12 +349,14 @@ abstract final class TextosPedidos {
       '${productos(unidades)} · ${TextosPedidos.faltaLlegar(faltaLlegar)}';
 
   /// El servidor no aceptó lo que llegó tarde (#823). La línea queda como la tiene el servidor: se puede volver a
-  /// confirmar. `RC005` es «todavía no decidió la coordinadora» (si se puede confirmar antes lo decide Cristian,
-  /// backend-supabase#341 P1); el resto dice qué hacer (mapa §2: texto).
+  /// confirmar. `RC005` es «todavía no hay nada que cerrar»: el pedido no terminó de subir o la línea no estaba
+  /// contada. Con backend-supabase#344 ya no es «todavía no decidió la coordinadora» (decisión de Cristian,
+  /// 03/12, «Llegó antes», #830), así que el aviso no la nombra y sirve para las dos causas; el resto dice qué
+  /// hacer (mapa §2: texto, #832).
   static String noSePudoConfirmarLoQueLlego(CausaDelRechazoDeLaLlegada? causa) => switch (causa) {
     CausaDelRechazoDeLaLlegada.sinDecisionDeLaCoordinadora =>
-      'No se pudo confirmar lo que llegó: tu coordinador todavía no decidió qué hacer con lo que faltó. '
-          'Cuando lo decida, volvé a confirmarlo. No perdiste nada.',
+      'Todavía no se pudo confirmar lo que llegó: el pedido no terminó de sincronizar. Esperá a tener señal '
+          'y volvé a confirmarlo. No perdiste nada.',
     CausaDelRechazoDeLaLlegada.masDeLoQueFaltaba =>
       'No se pudo confirmar lo que llegó: contaste más de lo que faltaba. Revisá lo que te llegó y volvé a '
           'confirmarlo.',

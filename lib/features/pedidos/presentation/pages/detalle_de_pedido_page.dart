@@ -31,10 +31,11 @@ import 'pedir_pedido_page.dart';
 /// - **Despachado** (37C·02, #790): con el flujo de recibir disponible, el aviso de qué hacer y «Confirmar lo
 ///   recibido»; sin él, solo lectura.
 /// - **Recibido** con lo confirmado (37C·06): lo que se sumó al stock y, por línea, recibido de despachado.
-///   Con una diferencia en espera o descontada que todavía no llegó (#820): «Falta llegar: N» y, si el
-///   teléfono sabe confirmarlo, «Confirmar lo que llegó» (la misma pantalla, solo por esa diferencia). Si el
-///   servidor no aceptó lo que llegó (#823, p. ej. `RC005`: la coordinadora todavía no decidió), el aviso dice qué
-///   pasó y la línea queda como la tiene el servidor, para volver a confirmarla.
+///   Con una diferencia que todavía no llegó (#820; en espera, descontada o, desde #830, sin que la coordinadora
+///   haya decidido: el teléfono no depende de esa decisión): «Falta llegar: N» y, si el teléfono sabe
+///   confirmarlo, «Confirmar lo que llegó» (la misma pantalla, solo por esa diferencia). Si el servidor no
+///   aceptó lo que llegó (#823, p. ej. `RC005` de un servidor viejo: la coordinadora todavía no decidió), el
+///   aviso dice qué pasó y la línea queda como la tiene el servidor, para volver a confirmarla.
 /// - Autorizado, despachado, recibido y cancelado: solo lectura (el canvas no los dibuja; con lo autorizado
 ///   cuando el coordinador redujo una línea).
 ///

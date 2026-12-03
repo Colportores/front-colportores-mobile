@@ -107,7 +107,10 @@ enum CausaDelRechazoAlConfirmar {
 /// contrato-sync-engine §2 «Pedido a la casa editora», backend-supabase 0217).
 enum CausaDelRechazoDeLaLlegada {
   /// `RC005`: todavía no hay nada que cerrar: el pedido no figura recibido para el servidor, la línea no
-  /// estaba contada o la coordinadora todavía no decidió qué hacer con lo que faltó.
+  /// estaba contada o, en la versión vieja del servidor, la coordinadora todavía no decidió qué hacer con lo
+  /// que faltó. Desde backend-supabase#344 (decisión de Cristian, 03/12, «Llegó antes») el servidor deja de
+  /// pedir esa decisión: lo que llega antes de que decida también se confirma, y la deuda no cambia. El aviso
+  /// no nombra a la coordinadora: sirve para las dos causas.
   sinDecisionDeLaCoordinadora,
 
   /// `RC003`: se contó más de lo que faltaba llegar.
@@ -317,8 +320,9 @@ final class Pedido extends Equatable {
   int get faltaLlegar => lineasPorLlegar.fold(0, (s, l) => s + l.faltaLlegar);
 
   /// La colportora puede confirmar lo que llegó después de un pedido recibido (#820, «Llegó tarde»): hay una
-  /// diferencia que la coordinadora dejó en espera o descontó y todavía falta algo. Es una segunda recepción,
-  /// solo por esa diferencia.
+  /// diferencia y todavía falta algo. Es una segunda recepción, solo por esa diferencia. No depende de que la
+  /// coordinadora haya decidido qué hacer con lo que faltó (#830, «Llegó antes»): si llega antes, se suma al
+  /// stock igual y la deuda no cambia.
   bool get sePuedeConfirmarLoQueLlego => lineasPorLlegar.isNotEmpty;
 
   @override

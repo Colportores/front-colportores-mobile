@@ -241,6 +241,13 @@ void main() {
         expect(_t('Falta llegar: 3'), findsOneWidget);
         await _abrirContar(tester);
         expect(_t('¿Qué te llegó ahora?'), findsOneWidget);
+        // Sin decisión de la coordinadora «en espera» no es de nadie: lo que no llegó «sigue faltando» (#832).
+        expect(
+          _t(
+            'Contá solo lo que faltaba. Si llegó menos, bajá la cantidad: lo demás sigue faltando.',
+          ),
+          findsOneWidget,
+        );
         // Llegó lo de Hijos y 1 de los 2 de Vida.
         await _tocar(tester, find.byKey(const Key('recibido_menos_$_l3')));
         await _tocar(tester, find.text('Confirmar lo que llegó').last);
@@ -334,15 +341,22 @@ void main() {
 
   group('lo que el servidor no aceptó', () {
     _prueba(
-      'RC005: el aviso dice que la coordinadora todavía no decidió, la línea sigue como la tiene el servidor y '
-      'se puede volver a confirmar',
+      'RC005: el aviso dice que el pedido no terminó de sincronizar (sin culpar a la coordinadora), la línea '
+      'sigue como la tiene el servidor y se puede volver a confirmar',
       (tester, m) async {
         expect(
           _t(
-            'No se pudo confirmar lo que llegó: tu coordinador todavía no decidió qué hacer con lo que faltó. '
-            'Cuando lo decida, volvé a confirmarlo. No perdiste nada.',
+            'Todavía no se pudo confirmar lo que llegó: el pedido no terminó de sincronizar. Esperá a tener '
+            'señal y volvé a confirmarlo. No perdiste nada.',
           ),
           findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('pedido_llegada_rechazada')),
+            matching: find.textContaining('coordinador'),
+          ),
+          findsNothing,
         );
         expect(_t('Falta llegar: 3'), findsOneWidget);
         expect(find.byKey(_confirmarDelDetalle), findsOneWidget);
