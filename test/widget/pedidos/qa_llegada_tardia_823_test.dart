@@ -173,11 +173,11 @@ void main() {
           expect(find.byKey(confirmarDelDetalle823), findsNothing, reason: 'ya llegó todo');
           expect(find.byKey(const Key('pedido_llegada_rechazada')), findsNothing);
 
-          // El push sube y el servidor rechaza la línea 3 porque la coordinadora todavía no decidió.
+          // El push sube y el servidor rechaza la línea 3 con RC005 (todavía no hay nada que cerrar).
           await _servidor(tester, () => m.rechazar('q-002', 'RC005'));
 
           expect(find.byKey(const Key('pedido_llegada_rechazada')), findsOneWidget);
-          expect(find.textContaining('tu coordinador todavía no decidió'), findsOneWidget);
+          expect(find.textContaining('el pedido no terminó de sincronizar'), findsOneWidget);
           expect(
             _t('Falta llegar: 2'),
             findsWidgets,
@@ -285,7 +285,7 @@ void main() {
 
   group('avisos del servidor: qué pasó y qué hacer', () {
     for (final (codigo, pistas) in [
-      ('RC005', ['coordinador todavía no decidió', 'volvé a confirmarlo']),
+      ('RC005', ['no terminó de sincronizar', 'Esperá a tener señal', 'volvé a confirmarlo']),
       ('RC003', ['contaste más', 'volvé a confirmarlo']),
       ('RC004', ['fecha u hora de tu teléfono', 'volvé a confirmarlo']),
       ('42501', ['Avisale a tu coordinador']),
@@ -307,7 +307,7 @@ void main() {
             for (final pista in pistas) {
               expect(texto, contains(pista));
             }
-            expect(texto, contains('No se pudo confirmar lo que llegó'));
+            expect(texto, contains(RegExp('[Nn]o se pudo confirmar lo que llegó')));
             for (final jerga in [
               codigo,
               'RC00',

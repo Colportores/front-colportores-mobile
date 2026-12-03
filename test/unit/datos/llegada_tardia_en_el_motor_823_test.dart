@@ -3,7 +3,7 @@
 // «falta llegar» por línea, la colportora confirma lo que llegó SIN señal, el teléfono ya lo muestra sumado a su
 // stock y descontado de lo que falta, y al volver la señal sube un `update` por línea con el TOTAL llegado tarde
 // y la hora de su teléfono (el pedido no se vuelve a subir). Cuando el servidor ya lo sumó, el teléfono deja de
-// sumar para no contarlo dos veces; si lo rechaza (RC005: la coordinadora todavía no decidió), la línea queda
+// sumar para no contarlo dos veces; si lo rechaza (RC005: todavía no hay nada que cerrar), la línea queda
 // como la tiene el servidor y se puede volver a confirmar.
 import 'dart:convert';
 

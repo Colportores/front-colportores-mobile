@@ -33,7 +33,7 @@ final class LlegadaTardiaEnLaCola {
 
 /// Lo que el teléfono sabe de lo que llegó tarde por línea **sin escribir la línea**: la tabla `pedido_item` es
 /// un espejo del servidor (el pull la pisa) y el total que contó la colportora vive en la cola de sync hasta
-/// que baja del servidor. Así un rechazo (`RC005` cuando la coordinadora todavía no decidió, p. ej.) deja la
+/// que baja del servidor. Así un rechazo (`RC005` cuando el pedido todavía no subió, p. ej.) deja la
 /// línea exactamente como la tiene el servidor y se puede volver a confirmar, sin deshacer nada a mano.
 ///
 /// El total vigente de una línea es el mayor entre lo que bajó del servidor y lo que subió o está por subir;

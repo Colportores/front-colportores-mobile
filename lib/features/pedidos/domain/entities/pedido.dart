@@ -109,8 +109,8 @@ enum CausaDelRechazoDeLaLlegada {
   /// `RC005`: todavía no hay nada que cerrar: el pedido no figura recibido para el servidor, la línea no
   /// estaba contada o, en la versión vieja del servidor, la coordinadora todavía no decidió qué hacer con lo
   /// que faltó. Desde backend-supabase#344 (decisión de Cristian, 03/12, «Llegó antes») el servidor deja de
-  /// pedir esa decisión: lo que llega antes de que decida también se confirma, y la deuda no cambia. El código
-  /// y su aviso quedan de respaldo mientras el servidor no se actualice.
+  /// pedir esa decisión: lo que llega antes de que decida también se confirma, y la deuda no cambia. El aviso
+  /// no nombra a la coordinadora: sirve para las dos causas.
   sinDecisionDeLaCoordinadora,
 
   /// `RC003`: se contó más de lo que faltaba llegar.
