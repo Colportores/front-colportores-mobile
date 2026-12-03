@@ -32,7 +32,17 @@ abstract final class TextosCerrarSesion {
             'este teléfono hasta que te la reactiven.';
 
   /// Con una sola, en singular, como en «Borrar datos locales» (HU-AUTH-006, #679).
-  static String advertenciaPendientes(int n) => n == 1
+  ///
+  /// Con la cuenta suspendida ([suspendida]) no se subirán al volver a iniciar sesión: el push se
+  /// rechaza. El aviso dice que quedan guardadas hasta que se la reactiven (decisión del
+  /// orquestador, 03/12, por el mapa de decisiones; #828 P1).
+  static String advertenciaPendientes(int n, {bool suspendida = false}) => suspendida
+      ? (n == 1
+            ? 'Tenés 1 operación sin sincronizar. Tu cuenta está suspendida: queda guardada en este '
+                  'teléfono hasta que te la reactiven.'
+            : 'Tenés $n operaciones sin sincronizar. Tu cuenta está suspendida: quedan guardadas en '
+                  'este teléfono hasta que te la reactiven.')
+      : n == 1
       ? 'Tenés 1 operación sin sincronizar. Si cerrás sesión ahora, se subirá cuando vuelvas a '
             'iniciar sesión.'
       : 'Tenés $n operaciones sin sincronizar. Si cerrás sesión ahora, se subirán cuando vuelvas '
@@ -293,7 +303,10 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
                     key: const Key('configuracion_aviso_pendientes'),
                     color: const Color(0xFF8A6A22),
                     marca: '$pendientes',
-                    texto: TextosCerrarSesion.advertenciaPendientes(pendientes),
+                    texto: TextosCerrarSesion.advertenciaPendientes(
+                      pendientes,
+                      suspendida: widget.cuentaSuspendida,
+                    ),
                   ),
               ] else if (sinRevisar)
                 const _Aviso(
@@ -307,7 +320,10 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
                   key: const Key('configuracion_aviso_pendientes'),
                   color: const Color(0xFF8A6A22),
                   marca: '$pendientes',
-                  texto: TextosCerrarSesion.advertenciaPendientes(pendientes),
+                  texto: TextosCerrarSesion.advertenciaPendientes(
+                    pendientes,
+                    suspendida: widget.cuentaSuspendida,
+                  ),
                 )
               else ...[
                 Text(

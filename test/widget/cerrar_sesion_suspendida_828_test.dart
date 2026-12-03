@@ -138,8 +138,43 @@ void main() {
 
       expect(find.text(_fotos3Suspendida), findsOneWidget);
       expect(k791('configuracion_aviso_pendientes'), findsOneWidget);
+      expect(find.textContaining('cuando vuelvas a iniciar sesión'), findsNothing);
       expect(_esPrincipal(tester, 'configuracion_dialogo_cancelar'), isTrue);
       expect(find.text('Cerrar sesión igual'), findsOneWidget);
+    });
+
+    testWidgets('con solo operaciones sin sincronizar, dice que quedan guardadas hasta que se la '
+        'reactiven (P1, decisión del orquestador 03/12)', (tester) async {
+      final m = _mundo(pendientes: 2);
+      await montar791(tester, m);
+
+      await _abrirHoja(tester, m);
+
+      expect(
+        find.text(
+          'Tenés 2 operaciones sin sincronizar. Tu cuenta está suspendida: quedan guardadas en '
+          'este teléfono hasta que te la reactiven.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('cuando vuelvas a iniciar sesión'), findsNothing);
+      expect(_esPrincipal(tester, 'configuracion_dialogo_cancelar'), isTrue);
+      expect(find.text('Cerrar sesión igual'), findsOneWidget);
+    });
+
+    testWidgets('con una sola operación, el aviso va en singular', (tester) async {
+      final m = _mundo(pendientes: 1);
+      await montar791(tester, m);
+
+      await _abrirHoja(tester, m);
+
+      expect(
+        find.text(
+          'Tenés 1 operación sin sincronizar. Tu cuenta está suspendida: queda guardada en este '
+          'teléfono hasta que te la reactiven.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('datos límite: 4500 fotos', (tester) async {
@@ -195,6 +230,21 @@ void main() {
   });
 
   group('con la cuenta activa la hoja sigue como estaba («Foto sin sub»)', () {
+    testWidgets('con operaciones sin sincronizar, el aviso es el de siempre', (tester) async {
+      final m = _mundo(pendientes: 2, cuenta: EstadoCuenta.activa);
+      await montar791(tester, m);
+
+      await _abrirHoja(tester, m);
+
+      expect(
+        find.text(
+          'Tenés 2 operaciones sin sincronizar. Si cerrás sesión ahora, se subirán cuando vuelvas '
+          'a iniciar sesión.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('con 3 fotos sin subir pide conectarse y no deja cerrar', (tester) async {
       final m = _mundo(fotos: 3, cuenta: EstadoCuenta.activa);
       await montar791(tester, m);
