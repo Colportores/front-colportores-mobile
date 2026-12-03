@@ -49,6 +49,11 @@ final class RecepcionNoPermitidaException implements Exception {
 /// **Lo que llegó tarde** (#823, «Llegó tarde»): la confirmación de lo que llegó después de la primera
 /// recepción no escribe la línea (es un espejo del servidor); encola el total y la línea se lee con él
 /// ([LlegadasTardiasEnLaCola]) hasta que baja del servidor. Un rechazo deja la línea como la tiene el servidor.
+///
+/// **Sin esperar a que suba la primera recepción** (#835): si la línea se contó en este teléfono y el servidor
+/// todavía no devolvió `falta_llegar`, lo que falta llegar se calcula acá igual que lo calcula el servidor
+/// (despachado − recibido − llegado tarde), y la segunda confirmación se encola detrás de la primera: suben en
+/// ese orden (`columnasQueNoSeFunden` de `pedido_item`).
 final class PedidoLocalDataSourceDrift {
   PedidoLocalDataSourceDrift(this._db, {required this._encolador});
 
@@ -270,6 +275,8 @@ final class PedidoLocalDataSourceDrift {
             cantidadAutorizada: l.cantidadAutorizada,
             precioUnitarioCentavos: l.precioUnitarioCentavos,
             cantidadRecibida: cuenta[l.id],
+            // Lo que falta llegar, como lo diría el servidor (#835): lo despachado menos lo contado.
+            faltaLlegar: l.cantidadVigente > cuenta[l.id]! ? l.cantidadVigente - cuenta[l.id]! : 0,
           ),
       ],
       fecha: actual.fecha,
@@ -536,7 +543,7 @@ final class PedidoLocalDataSourceDrift {
       final delServidor = l.cantidadRecibidaTarde ?? 0;
       final total = LlegadasTardiasEnLaCola.totalVigente(delServidor, jobs);
       // Lo que falta llegar es lo que dice el servidor menos lo que ya se confirmó acá y todavía no bajó.
-      final falta = (l.faltaLlegar ?? 0) - (total - delServidor);
+      final falta = _loQueDiceElServidor(l, delServidor) - (total - delServidor);
       (porPedido[l.pedidoId] ??= []).add(
         LineaDelPedido(
           id: l.id,
@@ -553,6 +560,19 @@ final class PedidoLocalDataSourceDrift {
       if (rechazo != null) rechazos[l.pedidoId] = rechazo.codigo;
     }
     return (lineas: porPedido, rechazosDeLaLlegada: rechazos);
+  }
+
+  /// Lo que falta llegar de la línea según el servidor: lo que trae `falta_llegar`. Si todavía no lo trae porque
+  /// la primera recepción de esta línea se contó en este teléfono y no subió (#835), el
+  /// teléfono lo calcula como el servidor (backend-supabase 0217): lo despachado menos lo recibido y menos lo
+  /// que llegó tarde y ya bajó, sin pasar de cero. Una línea sin contar no tiene nada por llegar.
+  static int _loQueDiceElServidor(PedidoItemFila l, int llegadoTardeSegunElServidor) {
+    final delServidor = l.faltaLlegar;
+    if (delServidor != null) return delServidor;
+    final recibida = l.cantidadRecibida;
+    if (recibida == null) return 0;
+    final faltan = (l.cantidadAutorizada ?? l.cantidad) - recibida - llegadoTardeSegunElServidor;
+    return faltan < 0 ? 0 : faltan;
   }
 
   static Pedido _aPedido(

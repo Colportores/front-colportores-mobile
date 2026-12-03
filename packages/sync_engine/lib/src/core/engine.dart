@@ -406,6 +406,13 @@ class SyncEngine {
     ];
     if (deLaFila.isEmpty) return null;
 
+    // Lo que el servidor valida por separado (`columnasQueNoSeFunden`) no se
+    // absorbe: sale en su propio job, detrás del que espera esa fila.
+    final spec = _specs.of(job.entity);
+    if (deLaFila.any((q) => !spec.seFunden(q.job.payload, job.payload))) {
+      return null;
+    }
+
     final destino = deLaFila.first;
     final colgados = _colgadosDe(pk, enEspera, excepto: deLaFila);
     final ahora = job.createdAt;
@@ -465,6 +472,10 @@ class SyncEngine {
     if (destino.state != JobState.pending ||
         destino.job.op == Op.delete ||
         destino.job.op == Op.marcarComoDuplicado) {
+      return null;
+    }
+    // Lo que el servidor valida por separado no se funde: sube aparte, detrás.
+    if (!_specs.of(job.entity).seFunden(destino.job.payload, job.payload)) {
       return null;
     }
     final fundido = {...destino.job.payload, ...job.payload};

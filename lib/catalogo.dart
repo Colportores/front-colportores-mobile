@@ -93,7 +93,19 @@ final specsDeLaApp = <SyncSpec>[
   // teléfono reparte lo pagado entre los pedidos con saldo (#671). El pedido sube antes que sus líneas
   // (el orden de los specs es el del lote, §3: va antes que los `pull`).
   SyncSpec.push('pedido_casa_editora', alsoPull: true),
-  SyncSpec.push('pedido_item', alsoPull: true),
+  //
+  // Una línea sube su primera recepción (`cantidad_recibida`) y, aparte, lo que llegó después
+  // (`cantidad_recibida_tarde`): el servidor rechaza un `update` que cambia las dos a la vez (42501, 0217). Si
+  // la colportora confirma las dos sin señal, no se funden en un solo job: suben en orden, primero la
+  // recepción (#835).
+  SyncSpec.push(
+    'pedido_item',
+    alsoPull: true,
+    columnasQueNoSeFunden: [
+      {'cantidad_recibida'},
+      {'cantidad_recibida_tarde', 'recibido_tarde_en'},
+    ],
+  ),
 
   // push con pull de lo propio (backend-supabase 0207, #313, «Avisos s/red» de Cristian, 24/11): las preferencias
   // de avisos de la persona, una fila por persona (su `id` es el de la persona). Se cambian sin señal: el cambio
