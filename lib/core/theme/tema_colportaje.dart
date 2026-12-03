@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'colores_colportaje.dart';
 
-/// El tema del diseño "Login Colportor": paleta única 1b "Crema sobria" (#121, decisión de
-/// Cristian) — sin tema oscuro ni variante clara/oscura. La propuesta 1a "Navy inmersivo" (tema
-/// oscuro con acento dorado) queda descartada.
+/// El tema del diseño "Login Colportor": paleta 1b "Crema sobria" (#121, decisión de Cristian), que es
+/// el tema claro. Desde el 03/12 (#829) la app también tiene tema oscuro ([temaOscuro]), que se aplica
+/// solo cuando el teléfono está en modo oscuro (`MaterialApp.themeMode` = sistema, sin interruptor).
+/// Sobre el fondo «Texto» `#0E1A2B` de la marca, con el crema `#FAFAF7` como texto; no hay canvas:
+/// lo diseñó el carril, sin revisión de Cristian (precedente del 10/11). Todavía no cubre toda la app
+/// (ver el aviso «Modo oscuro en desarrollo»).
 ///
 /// Ninguna pantalla debería tener un `Color(0x...)` propio: todo sale de `Theme.of(context)`.
 
@@ -28,14 +31,52 @@ ThemeData temaClaro() {
     onSurfaceVariant: _textoSecundario,
     outline: colores.bordeInput,
   );
+  return _construir(colorScheme, colores);
+}
 
+// La paleta oscura. El fondo es el «Texto» de la marca, el mismo de la pantalla de arranque nativa
+// (`flutter_native_splash.yaml`, `color_dark`), así entre una y otra no hay salto. El primario pasa a un
+// azul claro (el navy sobre el fondo oscuro no se ve) y el oro del manual de marca queda para los
+// avisos. Todos los pares texto/fondo y de elementos de interfaz cumplen WCAG AA (lo prueba
+// `test/unit/core/theme/tema_oscuro_829_test.dart`).
+const _fondoOscuro = Color(0xFF0E1A2B);
+const _superficieOscura = Color(0xFF17263B);
+const _textoOscuro = Color(0xFFFAFAF7);
+const _textoSecundarioOscuro = Color(0xFFC4CFE0);
+const _primarioOscuro = Color(0xFF8FB4EA);
+const _secundarioOscuro = Color(0xFFB5CDF2);
+const _errorOscuro = Color(0xFFFF9E97);
+
+/// El tema oscuro: el mismo en componentes que [temaClaro], con la paleta oscura. Se aplica solo
+/// cuando el teléfono está en modo oscuro (`MaterialApp.darkTheme`).
+ThemeData temaOscuro() {
+  const colores = ColoresColportaje.oscura;
+  final colorScheme = ColorScheme.dark(
+    primary: _primarioOscuro,
+    onPrimary: _fondoOscuro,
+    secondary: _secundarioOscuro,
+    onSecondary: _fondoOscuro,
+    surface: _fondoOscuro,
+    onSurface: _textoOscuro,
+    surfaceContainerHighest: _superficieOscura,
+    onSurfaceVariant: _textoSecundarioOscuro,
+    outline: colores.bordeInput,
+    error: _errorOscuro,
+    onError: _fondoOscuro,
+  );
+  return _construir(colorScheme, colores);
+}
+
+/// Los componentes, iguales en las dos paletas: solo cambian los colores que entran.
+ThemeData _construir(ColorScheme colorScheme, ColoresColportaje colores) {
+  final oscuro = colorScheme.brightness == Brightness.dark;
   final textTheme = _textTheme(colorScheme.onSurface);
 
   return ThemeData(
     useMaterial3: true,
-    brightness: Brightness.light,
+    brightness: colorScheme.brightness,
     colorScheme: colorScheme,
-    scaffoldBackgroundColor: _crema,
+    scaffoldBackgroundColor: colorScheme.surface,
     fontFamily: 'Inter',
     textTheme: textTheme,
     dividerTheme: DividerThemeData(color: colores.borde, thickness: 1, space: 1),
@@ -63,6 +104,9 @@ ThemeData temaClaro() {
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
         disabledBackgroundColor: colorScheme.primary.withValues(alpha: .5),
+        // Sobre el primario claro del tema oscuro, el `onSurface` al 38 % de Material (claro) no se
+        // lee: el texto apagado sigue siendo el oscuro de `onPrimary`.
+        disabledForegroundColor: oscuro ? colorScheme.onPrimary.withValues(alpha: .7) : null,
         shape: const StadiumBorder(),
         // El relleno horizontal de Material (24): con la etiqueta en dos renglones (texto al 200 %)
         // la primera letra de cada renglón no cae sobre la curva de la píldora.
@@ -109,20 +153,20 @@ ThemeData temaClaro() {
     // contra la hoja blanca). Van en el `gris` de la paleta (~5,4:1) para cumplir WCAG 1.4.11
     // (decisión del 17/11, P2 del QA de #715). Encendido y deshabilitado, lo de Material.
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(_delApagado),
-      trackOutlineColor: WidgetStateProperty.resolveWith(_delApagado),
+      thumbColor: WidgetStateProperty.resolveWith((e) => _delApagado(e, colores)),
+      trackOutlineColor: WidgetStateProperty.resolveWith((e) => _delApagado(e, colores)),
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
-    extensions: const [colores],
+    extensions: [colores],
   );
 }
 
 /// El borde y el pulgar del interruptor apagado y habilitado: el `gris` de la paleta (`#5B6B82`,
 /// ~5,4:1 contra el blanco y el crema). Encendido o deshabilitado, `null` (lo de Material).
-Color? _delApagado(Set<WidgetState> estados) =>
+Color? _delApagado(Set<WidgetState> estados, ColoresColportaje colores) =>
     estados.contains(WidgetState.selected) || estados.contains(WidgetState.disabled)
     ? null
-    : ColoresColportaje.unica.gris;
+    : colores.gris;
 
 TextTheme _textTheme(Color colorTexto) {
   return TextTheme(
