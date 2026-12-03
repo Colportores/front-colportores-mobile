@@ -1,0 +1,24 @@
+# Ícono de staging (Android e iOS), generado con flutter_launcher_icons como el de producción (#827).
+# El mismo ícono con un engranaje en el cuadrante inferior izquierdo (decisión de Cristian, 03/12, «Ícono
+# stag.»; excepción del manual de marca § 9 solo para staging). Las entradas las dibuja
+# tool/marca/dibujar_staging.py a partir de las de producción.
+#
+# Esta librería trata cada archivo `flutter_launcher_icons-<sabor>.yaml` de la RAÍZ como un «sabor» (y en ese
+# caso ignora flutter_launcher_icons.yaml), así que el archivo vive acá y scripts/marca/regenerar.sh lo copia a
+# la raíz solo mientras corre la generación del sabor `staging`. Salida:
+#   Android  android/app/src/staging/res/   (build.gradle.kts la suma a debug, profile y release solo con
+#                                           COLPORTORES_APP_ID_SUFFIX: encima del ícono de src/main)
+#   iOS      ios/Runner/Assets.xcassets/AppIcon-staging.appiconset   (ASSETCATALOG_COMPILER_APPICON_NAME =
+#                                           $(COLPORTORES_APP_ICON_NAME), ver ios/Flutter/Identidad.xcconfig)
+# No se editan a mano.
+flutter_launcher_icons:
+  image_path: "tool/marca/icono-app-staging-1024.png"
+
+  android: "ic_launcher"
+  adaptive_icon_background: "#0E1A2B"
+  adaptive_icon_foreground: "tool/marca/android-primer-plano-staging.png"
+  adaptive_icon_monochrome: "tool/marca/android-monocromo-staging.png"
+  adaptive_icon_foreground_inset: 0
+
+  ios: true
+  remove_alpha_ios: true

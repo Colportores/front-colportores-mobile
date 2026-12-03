@@ -132,6 +132,7 @@ La marca aprobada (logotipo 02g, «pin con libro», 30/11) y su manual están en
   ```
 
   Las dos librerías reescriben además `AndroidManifest.xml` (le sacan `screenOrientation`), `project.pbxproj` e `Info.plist`: el script los repone. No se editan a mano los `mipmap`, los `drawable` ni el `AppIcon.appiconset`. Ícono con capa monocroma (ícono temático de Android 13) y `AppIcon` de iOS sin canal alfa; los comprueban `test/unit/marca/` y `scripts/ios/verificar_declaraciones.py`.
+- **Ícono de staging** (#827, decisión de Cristian del 03/12): el mismo ícono con un engranaje en el cuadrante inferior izquierdo, solo con la identidad de staging (excepción del manual de marca § 9). Android lo toma de `android/app/src/staging/res` cuando hay `COLPORTORES_APP_ID_SUFFIX`; iOS, del catálogo `AppIcon-staging` cuando `COLPORTORES_APP_ICON_NAME` lo dice (los workflows lo ponen con el sufijo). Lo genera el mismo `scripts/marca/regenerar.sh`; cómo se dibuja, en `tool/marca/LEEME.md`.
 - Para actualizar la marca: copiar los archivos nuevos de `docs-organizacion/disenio-vistas/marca/` a `assets/marca/` y `tool/marca/` y regenerar.
 
 ## CI
