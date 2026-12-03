@@ -35,8 +35,8 @@ abstract final class ReglasDeMarca {
 }
 
 /// ¿Se pinta la versión para fondo oscuro? Sale del tema vigente ([ThemeData.brightness]), no del
-/// sistema: la pantalla sobre la que va el logo es la que decide qué versión tiene contraste. Hoy la
-/// app tiene un solo tema (claro); si se le suma uno oscuro, el logo cambia solo.
+/// sistema: la pantalla sobre la que va el logo es la que decide qué versión tiene contraste. Con el
+/// tema oscuro (#829) el logo cambia solo.
 bool _sobreOscuro(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
 
 /// El logo de Colportores (el nombre con el pin): en el inicio de sesión, el encabezado y las

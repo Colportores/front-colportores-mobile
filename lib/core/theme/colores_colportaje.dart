@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Tokens de color del diseño "Login Colportor" (paleta única 1b "Crema sobria", #121) que
-/// [ColorScheme] no cubre.
+/// Tokens de color del diseño "Login Colportor" (paleta 1b "Crema sobria", #121, y su versión oscura,
+/// #829) que [ColorScheme] no cubre.
 ///
 /// El resto de la paleta (navy, navyHover, tinta, crema, superficie, texto secundario) sí tiene
 /// lugar natural en [ColorScheme] (`primary`, `secondary`, `surface`, `onSurface`,
@@ -38,12 +38,25 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   static const _bordeInput = Color(0xFFCFD6E1);
   static const _rellenoSuave = Color(0xFFF3F1EA);
 
+  /// La paleta clara (la única hasta el tema oscuro, #829): también es el valor por defecto de quien
+  /// lee la extensión y no la encuentra.
   static const unica = ColoresColportaje(
     gris: _gris,
     placeholder: _placeholder,
     borde: _borde,
     bordeInput: _bordeInput,
     rellenoSuave: _rellenoSuave,
+  );
+
+  /// La paleta del tema oscuro (#829), sobre el fondo `#0E1A2B`: `gris` 8,6:1 y sobre la superficie
+  /// `#17263B` 7,5:1; `bordeInput` 3,6:1 contra el fondo (la línea del campo se ve); `rellenoSuave`
+  /// con el texto `gris` encima da 6,5:1.
+  static const oscura = ColoresColportaje(
+    gris: Color(0xFFA9B7CC),
+    placeholder: Color(0xFF8394AD),
+    borde: Color(0xFF2A3B54),
+    bordeInput: Color(0xFF5E7391),
+    rellenoSuave: Color(0xFF1F3049),
   );
 
   @override

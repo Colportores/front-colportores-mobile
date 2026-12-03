@@ -323,6 +323,7 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage>
       pendientes: conteo.operaciones,
       fotosSinSubir: conteo.fotos,
       contarTodo: _contarSinSubir,
+      cuentaSuspendida: ref.read(estadoCuentaProvider).value == EstadoCuenta.suspendida,
       cerrar: () async {
         final Either<Failure, ResultadoCierreSesion> resultado;
         try {
