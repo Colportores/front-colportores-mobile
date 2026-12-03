@@ -162,25 +162,42 @@ void main() {
       expect(find.text('Cerrar sesión igual'), findsOneWidget);
     });
 
-    // QA #828: el texto de operaciones sin sincronizar (literal de la HU) dice «se subirán cuando
-    // vuelvas a iniciar sesión», y con la cuenta suspendida eso no es cierto: el push se rechaza
-    // (CS004) hasta que la reactiven. Con fotos a la vez, la misma hoja dice «quedan guardadas hasta
-    // que te la reactiven» arriba y «se subirán cuando vuelvas a iniciar sesión» abajo. Lo declaró
-    // el implementador como P1 (mapa §2: texto/aviso); la decisión no está tomada.
-    testWidgets(
-      'con la cuenta suspendida el aviso de operaciones no promete que se subirán al volver a entrar',
-      (tester) async {
-        await abrir828(tester, Hoja828(pendientes: 2, fotos: 3));
+    // El aviso de operaciones con la cuenta suspendida (decisión del orquestador, 03/12, #828 P1):
+    // no promete subir al volver a entrar, dice que quedan guardadas hasta la reactivación.
+    testWidgets('con la cuenta suspendida el aviso de operaciones dice que quedan guardadas, en '
+        'singular y plural, y con la activa no cambia', (tester) async {
+      await abrir828(tester, Hoja828(pendientes: 2, fotos: 3));
+      expect(find.textContaining('se subirán cuando vuelvas a iniciar sesión'), findsNothing);
+      expect(
+        find.text(
+          'Tenés 2 operaciones sin sincronizar. Tu cuenta está suspendida: quedan guardadas en '
+          'este teléfono hasta que te la reactiven.',
+        ),
+        findsOneWidget,
+      );
 
-        expect(
-          find.textContaining('se subirán cuando vuelvas a iniciar sesión'),
-          findsNothing,
-          reason: 'cuenta suspendida: nada sube hasta que la reactiven',
-        );
-      },
-      // skip: QA #828 — con la cuenta suspendida el aviso de operaciones dice «se subirán cuando vuelvas a iniciar sesión» (falso hasta la reactivación; P1 §2 del implementador).
-      skip: true,
-    );
+      await tester.tap(k828('configuracion_dialogo_cancelar'));
+      await tester.pumpAndSettle();
+      await abrir828(tester, Hoja828(pendientes: 1));
+      expect(
+        find.text(
+          'Tenés 1 operación sin sincronizar. Tu cuenta está suspendida: queda guardada en este '
+          'teléfono hasta que te la reactiven.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(k828('configuracion_dialogo_cancelar'));
+      await tester.pumpAndSettle();
+      await abrir828(tester, Hoja828(pendientes: 2, suspendida: false));
+      expect(
+        find.text(
+          'Tenés 2 operaciones sin sincronizar. Si cerrás sesión ahora, se subirán cuando vuelvas '
+          'a iniciar sesión.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   group('casos límite', () {
