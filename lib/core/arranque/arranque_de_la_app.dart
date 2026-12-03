@@ -145,6 +145,9 @@ class _ArranqueDeLaAppState extends State<ArranqueDeLaApp> {
       title: 'Colportores',
       debugShowCheckedModeBanner: false,
       theme: temaClaro(),
+      // #829: si el teléfono está en modo oscuro, el arranque ya sale oscuro (el mismo fondo que la
+      // pantalla nativa), sin el salto al crema.
+      darkTheme: temaOscuro(),
       home: falla == null
           ? _PantallaPreparando(demorado: _demorado)
           : _PantallaFalla(paso: falla, alReintentar: () => unawaited(_preparar())),

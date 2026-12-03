@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/conectividad/conectividad_providers.dart';
 import 'core/error/failure.dart';
 import 'core/sync/sync_providers.dart';
+import 'core/theme/aviso_modo_oscuro.dart';
 import 'core/theme/tema_colportaje.dart';
 import 'features/agenda/presentation/providers/recordatorios_providers.dart';
 import 'features/auth/domain/entities/destino_enlace_verificacion_usado.dart';
@@ -126,11 +127,17 @@ class ColportoresApp extends ConsumerWidget {
         navigatorObservers: [routeObserverColportores, ref.read(pantallasSobreElMapaProvider)],
         title: 'Colportores',
         theme: temaClaro(),
+        // #829: el tema oscuro se aplica solo cuando el teléfono está en modo oscuro (`themeMode`
+        // sigue al sistema; no hay interruptor).
+        darkTheme: temaOscuro(),
         // HU-NOT-003 (24C·08): el aviso de una push que llega con la app abierta va arriba de
-        // cualquier pantalla, así que no puede ser parte de una.
-        builder: (context, child) => AvisoPushEnAppHost(
-          activo: sesion.value != null,
-          child: child ?? const SizedBox.shrink(),
+        // cualquier pantalla, así que no puede ser parte de una. Igual el aviso «Modo oscuro en
+        // desarrollo» (#829), que además deja el resto de la app debajo, sin taparla.
+        builder: (context, child) => AvisoModoOscuroHost(
+          child: AvisoPushEnAppHost(
+            activo: sesion.value != null,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
         // Solo la primera lectura de la sesión (arranque) pasa por la pantalla de carga. Un
         // «Entrar» en vuelo vuelve a poner `AsyncLoading`, pero con la sesión (nula) de antes: si
