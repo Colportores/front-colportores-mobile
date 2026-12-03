@@ -11,6 +11,7 @@ plugins {
 // - COLPORTORES_APP_ID_SUFFIX: sufijo del applicationId (".staging"), para instalar staging al lado de producción.
 // - COLPORTORES_APP_NAME: nombre visible de la app en el lanzador. Sin la variable, «Colportores» (decisión de Cristian
 //   del 30/11, «Nombre app»: el mismo en iOS, ios/Flutter/Identidad.xcconfig).
+//   Con sufijo (identidad de staging) el ícono es el de staging, con un engranaje (#827): ver sourceSets más abajo.
 // - ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD: la clave de firma, que el
 //   workflow decodifica desde los secretos del environment a un archivo temporal. Nunca se versiona (.gitignore: *.jks).
 val sufijoAppId: String = System.getenv("COLPORTORES_APP_ID_SUFFIX").orEmpty()
@@ -40,6 +41,17 @@ android {
         versionName = flutter.versionName
         if (sufijoAppId.isNotEmpty()) applicationIdSuffix = sufijoAppId
         manifestPlaceholders["appLabel"] = nombreApp
+    }
+
+    // Ícono de staging (#827): el mismo con un engranaje en el cuadrante inferior izquierdo. Sale de
+    // tool/marca/flutter_launcher_icons-staging.yaml (scripts/marca/regenerar.sh) y vive en src/staging/res. Solo con
+    // la identidad de staging (COLPORTORES_APP_ID_SUFFIX) se suma a los tipos de build: sus recursos tapan a los de
+    // src/main (mismo nombre: ic_launcher, ic_launcher_foreground, ic_launcher_monochrome). Producción, sin sufijo,
+    // no los ve.
+    if (sufijoAppId.isNotEmpty()) {
+        sourceSets.matching { it.name in setOf("debug", "profile", "release") }.configureEach {
+            res.srcDir("src/staging/res")
+        }
     }
 
     signingConfigs {

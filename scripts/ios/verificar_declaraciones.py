@@ -84,8 +84,9 @@ exigir(
     f"project.pbxproj: el bundle id de Runner es com.colportores.mobile + $(COLPORTORES_APP_ID_SUFFIX) en Debug, Release y Profile: {de_la_app}",
 )
 identidad = texto("ios/Flutter/Identidad.xcconfig")
-for variable in ("COLPORTORES_APP_ID_SUFFIX", "COLPORTORES_APP_NAME", "COLPORTORES_GOOGLE_IOS_CLIENT_ID"):
+for variable in ("COLPORTORES_APP_ID_SUFFIX", "COLPORTORES_APP_NAME", "COLPORTORES_APP_ICON_NAME", "COLPORTORES_GOOGLE_IOS_CLIENT_ID"):
     exigir(re.search(rf"^{variable} =", identidad, re.M), f"Identidad.xcconfig: falta el valor por defecto de {variable}.")
+exigir(re.search(r"^COLPORTORES_APP_ICON_NAME = AppIcon$", identidad, re.M), "Identidad.xcconfig: sin entorno el ícono es AppIcon (el de producción).")
 for modo in ("Debug", "Release"):
     exigir('#include "Identidad.xcconfig"' in texto(f"ios/Flutter/{modo}.xcconfig"), f"{modo}.xcconfig: tiene que incluir Identidad.xcconfig.")
 exigir("DEVELOPMENT_TEAM" not in proyecto, "project.pbxproj: el Team ID no se versiona (entra por la variable APPLE_TEAM_ID del environment).")
@@ -206,25 +207,29 @@ def cabecera_png(ruta):
     return ancho, alto, tipo
 
 
-iconos = RAIZ / "ios/Runner/Assets.xcassets/AppIcon.appiconset"
-contenido = json.loads((iconos / "Contents.json").read_text(encoding="utf-8"))
-tamanos = set()
-for entrada in contenido["images"]:
-    lado = round(float(entrada["size"].split("x")[0]) * int(entrada["scale"].rstrip("x")))
-    tamanos.add((entrada["idiom"], lado))
-    ruta = iconos / entrada.get("filename", "")
-    if not ruta.is_file():
-        falla(f"AppIcon: falta {entrada.get('filename')}.")
-        continue
-    cab = cabecera_png(ruta)
-    exigir(cab is not None and cab[0] == cab[1] == lado, f"AppIcon: {ruta.name} tiene que ser un PNG de {lado}×{lado}.")
-    # Tipos de color de PNG con alfa: 4 (gris+alfa) y 6 (RGBA). App Store rechaza el ícono con alfa.
-    exigir(cab is not None and cab[2] in (0, 2, 3), f"AppIcon: {ruta.name} no puede tener canal alfa.")
-    if cab is not None and cab[2] == 3:
-        exigir(b"tRNS" not in ruta.read_bytes(), f"AppIcon: {ruta.name} tiene transparencia en la paleta.")
-for obligatorio in (("iphone", 120), ("iphone", 180), ("ios-marketing", 1024)):
-    exigir(obligatorio in tamanos, f"AppIcon: falta el ícono {obligatorio[0]} de {obligatorio[1]} px.")
-exigir(proyecto.count("ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;") == 3, "project.pbxproj: el ícono es AppIcon en las tres configuraciones.")
+# AppIcon es el de producción; AppIcon-staging, el de staging (el mismo con un engranaje, #827). Los dos
+# catálogos cumplen lo mismo: PNG cuadrados del tamaño que dice su Contents.json, sin alfa.
+for catalogo_de_iconos in ("AppIcon", "AppIcon-staging"):
+    iconos = RAIZ / f"ios/Runner/Assets.xcassets/{catalogo_de_iconos}.appiconset"
+    contenido = json.loads((iconos / "Contents.json").read_text(encoding="utf-8"))
+    tamanos = set()
+    for entrada in contenido["images"]:
+        lado = round(float(entrada["size"].split("x")[0]) * int(entrada["scale"].rstrip("x")))
+        tamanos.add((entrada["idiom"], lado))
+        ruta = iconos / entrada.get("filename", "")
+        if not ruta.is_file():
+            falla(f"{catalogo_de_iconos}: falta {entrada.get('filename')}.")
+            continue
+        cab = cabecera_png(ruta)
+        exigir(cab is not None and cab[0] == cab[1] == lado, f"{catalogo_de_iconos}: {ruta.name} tiene que ser un PNG de {lado}×{lado}.")
+        # Tipos de color de PNG con alfa: 4 (gris+alfa) y 6 (RGBA). App Store rechaza el ícono con alfa.
+        exigir(cab is not None and cab[2] in (0, 2, 3), f"{catalogo_de_iconos}: {ruta.name} no puede tener canal alfa.")
+        if cab is not None and cab[2] == 3:
+            exigir(b"tRNS" not in ruta.read_bytes(), f"{catalogo_de_iconos}: {ruta.name} tiene transparencia en la paleta.")
+    for obligatorio in (("iphone", 120), ("iphone", 180), ("ios-marketing", 1024)):
+        exigir(obligatorio in tamanos, f"{catalogo_de_iconos}: falta el ícono {obligatorio[0]} de {obligatorio[1]} px.")
+# El catálogo sale de una variable (Identidad.xcconfig: AppIcon; staging la pisa con AppIcon-staging).
+exigir(proyecto.count('ASSETCATALOG_COMPILER_APPICON_NAME = "$(COLPORTORES_APP_ICON_NAME)";') == 3, "project.pbxproj: el catálogo del ícono es $(COLPORTORES_APP_ICON_NAME) en Debug, Release y Profile.")
 # La pantalla de lanzamiento la genera flutter_native_splash (flutter_native_splash.yaml, #795): el fondo
 # es una imagen de 1×1 con el crema de la app (y su variante oscura), no un color del storyboard.
 lanzamiento = texto("ios/Runner/Base.lproj/LaunchScreen.storyboard")

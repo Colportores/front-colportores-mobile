@@ -61,6 +61,8 @@ env:
   # Identidad de staging para el build de simulador: prueba el mismo mecanismo que usa ios-release.yml.
   SUFIJO_STAGING: ".staging"
   NOMBRE_STAGING: "Colportores (staging)"
+  # Catálogo del ícono de staging: el mismo con un engranaje (#827). Producción: AppIcon.
+  ICONO_STAGING: "AppIcon-staging"
   # Un cliente de Google de mentira, con la forma de uno real: prueba que el build suma GIDClientID y
   # el esquema invertido. No existe en ningún proyecto.
   CLIENTE_GOOGLE_FALSO: "1234567890-colportoresdeprueba.apps.googleusercontent.com"
@@ -229,6 +231,7 @@ jobs:
         env:
           FLUTTER_XCODE_COLPORTORES_APP_ID_SUFFIX: ${{ env.SUFIJO_STAGING }}
           FLUTTER_XCODE_COLPORTORES_APP_NAME: ${{ env.NOMBRE_STAGING }}
+          FLUTTER_XCODE_COLPORTORES_APP_ICON_NAME: ${{ env.ICONO_STAGING }}
           FLUTTER_XCODE_COLPORTORES_GOOGLE_IOS_CLIENT_ID: ${{ env.CLIENTE_GOOGLE_FALSO }}
         run: >-
           flutter build ios --simulator --debug
@@ -241,6 +244,7 @@ jobs:
           python3 scripts/ios/verificar_build.py build/ios/iphonesimulator/Runner.app
           --bundle-id "com.colportores.mobile${SUFIJO_STAGING}"
           --nombre "$NOMBRE_STAGING"
+          --icono "$ICONO_STAGING"
           --numero ${{ github.run_number }}
           --firebase si
           --google "$CLIENTE_GOOGLE_FALSO"
