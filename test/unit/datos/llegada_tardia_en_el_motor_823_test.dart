@@ -387,6 +387,97 @@ void main() {
     },
   );
 
+  // «Llegó antes» (#830; decisión de Cristian, 03/12): el libro que faltaba llega ANTES de que la coordinadora
+  // elija esperar o descontar. El pedido de esta prueba baja sin decisión (el teléfono ni la conoce), y aun así la
+  // colportora lo confirma: se suma a su stock al momento y la deuda no cambia.
+  group('llegó antes de que la coordinadora decida (#830)', () {
+    test(
+      'sin decisión se ofrece confirmar, sin señal se suma al stock al momento y la deuda no se toca',
+      () async {
+        await motor.syncNow();
+        servidor.offline();
+        final antes = await pedido();
+        expect(antes.sePuedeConfirmarLoQueLlego, isTrue);
+        expect(antes.rechazoDeLaLlegada, isNull);
+
+        final r = await confirmarLo({'l-2': 1, 'l-3': 2});
+
+        expect(r.falla, isNull);
+        final p = await pedido();
+        expect(p.faltaLlegar, 0);
+        expect(
+          p.sePuedeConfirmarLoQueLlego,
+          isFalse,
+          reason: 'llegó todo: no queda nada por confirmar',
+        );
+        expect(await stockDeHoy(), {'p-salud': 4, 'p-hijos': 2, 'p-vida': 20});
+        // La deuda no cambia: ni el monto del pedido ni la cola tienen nada de plata; solo las líneas.
+        expect(p.montoVigenteCentavos, antes.montoVigenteCentavos);
+        expect(p.montoAutorizadoCentavos, antes.montoAutorizadoCentavos);
+        expect(
+          [for (final j in await cola()) (j.entity, j.op)],
+          [('pedido_item', 'update'), ('pedido_item', 'update')],
+        );
+      },
+    );
+
+    test(
+      'al volver la señal el servidor nuevo lo acepta (sin RC005) y lo que siga faltando queda para la '
+      'coordinadora',
+      () async {
+        await motor.syncNow();
+        servidor.offline();
+        // Llega 1 de 2 de «Vida»: lo que sigue faltando queda como estaba.
+        await confirmarLo({'l-2': 1, 'l-3': 1});
+        servidor.online();
+
+        final r = await motor.syncNow();
+
+        expect(r.ok, isTrue, reason: '$r');
+        expect([for (final j in await cola()) j.state], everyElement(EstadoJob.done));
+        expect([for (final j in await cola()) j.code], everyElement(anyOf(isNull, isEmpty)));
+        // El servidor lo sumó a su stock (la deuda no cambia: no toca el pedido) y el teléfono lo recibe.
+        servidor.seed('stock', [
+          _stock('p-hijos', 2, version: 2),
+          _stock('p-vida', 19, version: 2),
+        ]);
+        expect((await motor.syncNow()).ok, isTrue);
+        final p = await pedido();
+        expect(p.rechazoDeLaLlegada, isNull);
+        expect(p.faltaLlegar, 1);
+        expect(p.sePuedeConfirmarLoQueLlego, isTrue, reason: 'queda 1 de «Vida» por llegar');
+        expect(await stockDeHoy(), {'p-salud': 4, 'p-hijos': 2, 'p-vida': 19});
+      },
+    );
+
+    test(
+      'con el servidor viejo (RC005) el aviso de hoy queda de respaldo, no se pierde nada y se vuelve a '
+      'confirmar cuando el servidor lo acepte',
+      () async {
+        await motor.syncNow();
+        servidor.offline();
+        await confirmarLo({'l-2': 1, 'l-3': 0});
+        final job = (await cola()).single;
+        servidor
+          ..online()
+          ..rejectJob(job.clientOpId, 'RC005', 'todavía no hay nada que cerrar');
+
+        expect((await motor.syncNow()).ok, isTrue);
+
+        final p = await pedido();
+        expect(p.rechazoDeLaLlegada, CausaDelRechazoDeLaLlegada.sinDecisionDeLaCoordinadora);
+        expect(p.faltaLlegar, 3);
+        expect(p.sePuedeConfirmarLoQueLlego, isTrue);
+        expect(await stockDeHoy(), {'p-salud': 4, 'p-hijos': 1, 'p-vida': 18});
+        // El servidor ya se actualizó: lo mismo, reconfirmado, sube y el aviso desaparece.
+        expect((await confirmarLo({'l-2': 1, 'l-3': 0})).falla, isNull);
+        expect((await motor.syncNow()).ok, isTrue);
+        expect((await pedido()).rechazoDeLaLlegada, isNull);
+        expect(servidor.batches.last.jobs.single.payload['cantidad_recibida_tarde'], 1);
+      },
+    );
+  });
+
   test('un rechazo viejo no se ve si el servidor ya tiene lo que se mandó', () async {
     await motor.syncNow();
     servidor.offline();

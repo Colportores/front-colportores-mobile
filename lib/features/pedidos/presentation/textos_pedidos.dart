@@ -349,8 +349,9 @@ abstract final class TextosPedidos {
       '${productos(unidades)} · ${TextosPedidos.faltaLlegar(faltaLlegar)}';
 
   /// El servidor no aceptó lo que llegó tarde (#823). La línea queda como la tiene el servidor: se puede volver a
-  /// confirmar. `RC005` es «todavía no decidió la coordinadora» (si se puede confirmar antes lo decide Cristian,
-  /// backend-supabase#341 P1); el resto dice qué hacer (mapa §2: texto).
+  /// confirmar. `RC005` es «todavía no decidió la coordinadora»: respaldo para el servidor viejo, porque con
+  /// backend-supabase#344 lo que llega antes de que decida también se confirma (decisión de Cristian, 03/12,
+  /// «Llegó antes», #830); el resto dice qué hacer (mapa §2: texto).
   static String noSePudoConfirmarLoQueLlego(CausaDelRechazoDeLaLlegada? causa) => switch (causa) {
     CausaDelRechazoDeLaLlegada.sinDecisionDeLaCoordinadora =>
       'No se pudo confirmar lo que llegó: tu coordinador todavía no decidió qué hacer con lo que faltó. '
