@@ -13,15 +13,15 @@
 # Variables:
 #   ANALIZADOR   binario de scripts/ios/analizar_captura.swift (obligatoria): ninguna captura puede
 #                ser un color liso (negro, blanco o el fondo vacío).
-#   TIEMPO       segundos que se espera el recorrido entero (1500: las pestañas y, desde #801, todas las
-#                pantallas que se abren desde ellas).
+#   TIEMPO       segundos que se espera el recorrido entero (4500: las pestañas, las pantallas que se abren
+#                desde ellas (#801) y, desde #815, las ~110 visitas de la segunda tanda con datos).
 # Sale con 0 si el recorrido terminó y ninguna captura es lisa; 1 si no. Deja <NN>-<paso>.png,
 # <NN>-<paso>.json (el análisis) y recorrido.log.
 set -uo pipefail
 
 app="$1"; udid="$2"; salida="$3"
 : "${ANALIZADOR:?falta ANALIZADOR (el binario de analizar_captura.swift)}"
-tiempo="${TIEMPO:-1500}"
+tiempo="${TIEMPO:-4500}"
 mkdir -p "$salida"
 log="$salida/recorrido.log"; : > "$log"
 

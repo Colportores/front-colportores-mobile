@@ -378,7 +378,8 @@ jobs:
     name: recorrido · capturas (iPhone simulado)
     needs: declaraciones
     runs-on: macos-26
-    timeout-minutes: 150
+    # 4 configuraciones × hasta 4500 s (TIEMPO de recorrido.sh) + compilación e instalación (#815: ~110 visitas).
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -399,6 +400,7 @@ jobs:
         run: >-
           flutter build ios --simulator --debug
           -t integration_test/recorrido_ios.dart
+          --dart-define=RECORRIDO_SEGUNDA_TANDA=true
           --build-number=${{ github.run_number }}
 
       - name: Analizador de capturas y montaje

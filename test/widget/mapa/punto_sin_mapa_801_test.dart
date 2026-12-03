@@ -292,15 +292,13 @@ void main() {
         expect(estado.bordeDeLaHoja, isNotNull);
         final bordeHoja = tester.getRect(find.byKey(ClavesAltaMapa.hoja)).top;
         expect(estado.bordeDeLaHoja, closeTo(bordeHoja, 1));
-        // El aviso (la tarjeta que se ve) no pasa de arriba de la hoja. Con el texto al 200 % en 360×640 la
-        // hoja, que llega hasta el 88 % de la pantalla, deja menos de 96 dp de mapa: no queda lugar para la
-        // tarjeta y `MapaBase` la deja en todo el mapa (límite conocido: el alta sigue andando sin mapa).
-        if (escala == 1.0) {
-          final ventana = tester.getRect(
-            find.ancestor(of: _noSeDibuja, matching: find.byType(SingleChildScrollView)).first,
-          );
-          expect(ventana.bottom, lessThanOrEqualTo(bordeHoja + 0.5));
-        }
+        // El aviso (la tarjeta que se ve) no pasa de arriba de la hoja, ni con el texto al 200 % en 360×640:
+        // mientras el mapa no se dibuja la hoja se limita al 55 % y deja lugar (#815, P1 del QA de #814).
+        final ventana = tester.getRect(
+          find.ancestor(of: _noSeDibuja, matching: find.byType(SingleChildScrollView)).first,
+        );
+        expect(ventana.bottom, lessThanOrEqualTo(bordeHoja + 0.5));
+        expect(ventana.height, greaterThanOrEqualTo(96));
         // La hoja de abajo dice de dónde sale el punto, y «Confirmar posición» sigue habilitado.
         expect(_texto(_linea), TextosPuntoSinMapa.gps);
         expect(
@@ -309,14 +307,12 @@ void main() {
         );
 
         // «Reintentar» responde y, al cargar el mapa, la línea se va.
-        if (escala == 1.0) {
-          await tester.ensureVisible(_reintentar);
-          await tester.pump();
-          expect(_reintentar.hitTestable(), findsOneWidget, reason: '«Reintentar» tapado');
-          await tester.tap(_reintentar);
-          await _pasar(tester);
-          expect(m.mapa.reintentosDeCarga, 1);
-        }
+        await tester.ensureVisible(_reintentar);
+        await tester.pump();
+        expect(_reintentar.hitTestable(), findsOneWidget, reason: '«Reintentar» tapado');
+        await tester.tap(_reintentar);
+        await _pasar(tester);
+        expect(m.mapa.reintentosDeCarga, 1);
         m.mapa.avisarCarga(CargaVistaMapa.lista);
         await _pasar(tester);
         await asentarLista(tester, 4);

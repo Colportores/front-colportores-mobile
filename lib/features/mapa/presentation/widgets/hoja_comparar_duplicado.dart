@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -510,6 +511,10 @@ class _OpcionConservar extends StatelessWidget {
   }
 }
 
+/// Alto de la vista previa: 150 dp con la letra normal; con la letra grande suma lo que crece la tarjeta
+/// de «No pudimos mostrar el mapa» (su texto y «Reintentar» pasan de ~110 dp a ~380 con el 200 %).
+double _altoDeLaVistaPrevia(double escala) => 150 + math.max(0.0, escala - 1) * 320;
+
 /// La vista previa del par: A y B en el mapa, con la distancia entre las dos.
 class _MiniMapa extends ConsumerWidget {
   const _MiniMapa({
@@ -533,7 +538,9 @@ class _MiniMapa extends ConsumerWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: SizedBox(
-          height: 150,
+          // Crece con la letra grande: si el mapa no se dibuja, la tarjeta de «No pudimos mostrar el
+          // mapa» (título y «Reintentar») tiene que verse entera y no recortada (#815, M2).
+          height: _altoDeLaVistaPrevia(MediaQuery.textScalerOf(context).scale(1)),
           child: Stack(
             fit: StackFit.expand,
             children: [

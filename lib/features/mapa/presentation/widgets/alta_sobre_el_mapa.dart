@@ -327,6 +327,7 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
             bottom: 0,
             child: _Hoja(
               clave: _claveHoja,
+              mapaSinDibujar: estado.mapaSinDibujar,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -797,18 +798,25 @@ const _estiloSecundario = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size.f
 const _estiloTexto = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size.fromHeight(48)));
 
 /// La hoja blanca de abajo. Sube con el teclado y se desplaza por dentro (41A·06): el mapa no se
-/// recentra. Nunca pasa del 88 % de la pantalla.
+/// recentra. Nunca pasa del 88 % de la pantalla y, mientras el mapa no se dibuja, del 55 %: arriba
+/// queda lugar para «No pudimos mostrar el mapa» con su «Reintentar» (con el texto al 200 % en un
+/// teléfono chico la hoja entera lo tapaba; #815).
 class _Hoja extends StatelessWidget {
-  const _Hoja({required this.clave, required this.child});
+  const _Hoja({required this.clave, required this.child, required this.mapaSinDibujar});
 
   final GlobalKey clave;
   final Widget child;
+  final bool mapaSinDibujar;
+
+  static const _fraccion = 0.88;
+  static const _fraccionSinMapa = 0.55;
 
   @override
   Widget build(BuildContext context) {
     final medidas = MediaQuery.of(context);
     final teclado = medidas.viewInsets.bottom;
-    final alto = math.max(0.0, (medidas.size.height - teclado - medidas.padding.top) * 0.88);
+    final fraccion = mapaSinDibujar ? _fraccionSinMapa : _fraccion;
+    final alto = math.max(0.0, (medidas.size.height - teclado - medidas.padding.top) * fraccion);
     return Padding(
       padding: EdgeInsets.only(bottom: teclado),
       child: ConstrainedBox(
