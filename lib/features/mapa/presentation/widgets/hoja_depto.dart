@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
 import '../../../../core/presentation/mensaje_para.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/espacio.dart';
 import '../../domain/entities/motivo_rechazo_espacio.dart';
 import '../../domain/entities/resultado_baja_espacio.dart';
@@ -94,7 +95,7 @@ Future<SalidaHojaDepto?> mostrarHojaDepto(
   isScrollControlled: true,
   // Sin arrastrar para cerrar: mientras guarda, la hoja no se puede cerrar de costado.
   enableDrag: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -411,7 +412,7 @@ class _HojaDeptoState extends ConsumerState<HojaDepto> {
           FilledButton(
             key: ClavesHojaDepto.confirmarBaja,
             onPressed: () => Navigator.of(contexto).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: ColoresAlta.rojo),
+            style: FilledButton.styleFrom(backgroundColor: context.colores.error),
             child: const Text(TextosEspacios.darDeBajaAccion),
           ),
         ],
@@ -460,7 +461,7 @@ class _HojaDeptoState extends ConsumerState<HojaDepto> {
                     height: 5,
                     margin: const EdgeInsets.only(top: 10, bottom: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF90A0B7),
+                      color: context.colores.placeholder,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -476,11 +477,11 @@ class _HojaDeptoState extends ConsumerState<HojaDepto> {
                         '${FormatoUbicaciones.direccion(widget.ubicacion)} · '
                                 '${FormatoUbicaciones.tipo(tipo)}'
                             .toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 10,
                           letterSpacing: 1.4,
-                          color: ColoresAlta.gris,
+                          color: context.colores.grisFuerte,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -524,7 +525,7 @@ class _HojaDeptoState extends ConsumerState<HojaDepto> {
                         const SizedBox(height: 10),
                         AvisoAlta(
                           key: ClavesHojaDepto.repetido,
-                          color: ColoresAlta.rojo,
+                          color: context.colores.error,
                           glyph: '!',
                           texto: TextosEspacios.repetido(repetido.numero, tipo),
                           acciones: repetido.id.isEmpty
@@ -562,7 +563,7 @@ class _HojaDeptoState extends ConsumerState<HojaDepto> {
                         const SizedBox(height: 12),
                         AvisoAlta(
                           key: ClavesHojaDepto.falla,
-                          color: ColoresAlta.rojo,
+                          color: context.colores.error,
                           glyph: '!',
                           texto: _falla!,
                         ),
@@ -598,8 +599,8 @@ class _HojaDeptoState extends ConsumerState<HojaDepto> {
           onPressed: _enviando ? null : () => unawaited(_guardar(_Accion.agregarYCargarOtro)),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
-            foregroundColor: ColoresAlta.azul,
-            side: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+            foregroundColor: context.colores.azul,
+            side: BorderSide(color: context.colores.bordeInput, width: 1.5),
           ),
           child: Text(
             _enCurso == _Accion.agregarYCargarOtro
@@ -625,7 +626,7 @@ class _HojaDeptoState extends ConsumerState<HojaDepto> {
         key: ClavesHojaDepto.darDeBaja,
         onPressed: _enviando ? null : () => unawaited(_darDeBaja()),
         style: TextButton.styleFrom(
-          foregroundColor: ColoresAlta.rojo,
+          foregroundColor: context.colores.error,
           minimumSize: const Size.fromHeight(48),
           textStyle: const TextStyle(
             fontFamily: 'Inter',
@@ -655,15 +656,15 @@ class _DeptoAgregado extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const InsigniaCirculo(color: ColoresAlta.verde, glyph: '✓', tamano: 20),
+        InsigniaCirculo(color: context.colores.exito, glyph: '✓', tamano: 20),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             texto,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: ColoresAlta.verde,
+              color: context.colores.exito,
             ),
           ),
         ),
@@ -715,7 +716,7 @@ class _CampoDepto extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: color, width: 1.5),
     );
-    final colorBorde = conBorde ? ColoresAlta.rojo : ColoresAlta.grisBorde;
+    final colorBorde = conBorde ? context.colores.error : context.colores.bordeInput;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -743,19 +744,19 @@ class _CampoDepto extends StatelessWidget {
             style: const TextStyle(fontSize: 15),
             decoration: InputDecoration(
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.colores.tarjeta,
               constraints: const BoxConstraints(minHeight: 48),
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               errorText: error,
               errorMaxLines: 6,
-              errorStyle: const TextStyle(color: ColoresAlta.rojo, fontSize: 13),
+              errorStyle: TextStyle(color: context.colores.error, fontSize: 13),
               border: borde(colorBorde),
               enabledBorder: borde(colorBorde),
               focusedBorder: borde(
-                conBorde ? ColoresAlta.rojo : Theme.of(context).colorScheme.primary,
+                conBorde ? context.colores.error : Theme.of(context).colorScheme.primary,
               ),
-              errorBorder: borde(ColoresAlta.rojo),
-              focusedErrorBorder: borde(ColoresAlta.rojo),
+              errorBorder: borde(context.colores.error),
+              focusedErrorBorder: borde(context.colores.error),
               suffixIcon: Semantics(
                 button: true,
                 label: numerico ? TextosEspacios.tecladoALetras : TextosEspacios.tecladoANumeros,
@@ -765,7 +766,7 @@ class _CampoDepto extends StatelessWidget {
                   key: claveAlternar,
                   onPressed: bloqueado ? null : alAlternarTeclado,
                   style: TextButton.styleFrom(
-                    foregroundColor: ColoresAlta.azul,
+                    foregroundColor: context.colores.azul,
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     textStyle: const TextStyle(

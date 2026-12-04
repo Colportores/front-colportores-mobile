@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../formato_fuera_del_area.dart';
 import '../mapa_base/modelo_mapa_base.dart' show ColoresMapa;
-import 'piezas_alta.dart' show ColoresAlta;
 
 /// Las claves de las piezas de «fuera del área» (#713).
 abstract final class ClavesFueraDelArea {
@@ -36,17 +36,17 @@ class EtiquetaFueraDelArea extends StatelessWidget {
         key: ClavesFueraDelArea.etiqueta,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: ColoresMapa.fueraDelArea,
+          color: context.colores.ambarTexto,
           borderRadius: BorderRadius.circular(4),
         ),
-        child: const Text(
+        child: Text(
           TextosFueraDelArea.etiqueta,
           style: TextStyle(
             fontFamily: 'JetBrainsMono',
             fontSize: 10,
             letterSpacing: 1,
             fontWeight: FontWeight.w500,
-            color: Colors.white,
+            color: context.colores.sobreNavy,
           ),
         ),
       ),
@@ -94,7 +94,7 @@ class AvisoFueraDelAreaOcultas extends StatelessWidget {
       onTap: alVer,
       excludeSemantics: true,
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         elevation: 2,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
@@ -112,21 +112,21 @@ class AvisoFueraDelAreaOcultas extends StatelessWidget {
                   Flexible(
                     child: Text(
                       FormatoFueraDelArea.ocultas(cantidad),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13.5,
-                        color: ColoresAlta.tinta,
+                        color: context.colores.tinta,
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Text(
+                  Text(
                     TextosFueraDelArea.ver,
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: ColoresAlta.azul,
+                      color: context.colores.azul,
                     ),
                   ),
                 ],

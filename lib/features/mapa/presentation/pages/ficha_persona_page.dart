@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/tipo_agenda.dart';
 import '../../../agenda/presentation/flujo_agendar_visita.dart';
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
@@ -162,8 +163,8 @@ class _FichaPersonaPageState extends ConsumerState<FichaPersonaPage> {
         SnackBar(
           persist: MediaQuery.accessibleNavigationOf(context),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF0E1A2B),
-          content: Text(texto),
+          backgroundColor: context.colores.avisoOscuro,
+          content: Text(texto, style: TextStyle(color: context.colores.textoDeAviso)),
         ),
       );
   }
@@ -741,7 +742,7 @@ class _Mensaje extends StatelessWidget {
             )
           else
             AvisoAlta(
-              color: ColoresAlta.rojo,
+              color: context.colores.error,
               glyph: '!',
               texto: texto,
               acciones: Align(
@@ -750,7 +751,7 @@ class _Mensaje extends StatelessWidget {
                   onPressed: alReintentar,
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
-                    foregroundColor: ColoresAlta.azul,
+                    foregroundColor: context.colores.azul,
                   ),
                   child: const Text(TextosFicha.reintentar),
                 ),
@@ -1027,7 +1028,7 @@ class _CuerpoDeLaFicha extends StatelessWidget {
                 onPressed: alVerMas,
                 style: TextButton.styleFrom(
                   minimumSize: const Size(48, 48),
-                  foregroundColor: ColoresAlta.azul,
+                  foregroundColor: context.colores.azul,
                   textStyle: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14,
@@ -1137,8 +1138,8 @@ class _AvisoSoloLectura extends StatelessWidget {
     return KeyedSubtree(
       key: ClavesFicha.aviso,
       child: AvisoAlta(
-        color: ColoresAlta.ambarBorde,
-        colorInsignia: ColoresAlta.ambar,
+        color: context.colores.ambarBorde,
+        colorInsignia: context.colores.ambarTexto,
         glyph: '!',
         texto: TextosFicha.avisoSoloLectura(
           ficha.contexto,
@@ -1154,7 +1155,7 @@ class _AvisoSoloLectura extends StatelessWidget {
                   onPressed: ocupado ? null : alTocar,
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
-                    foregroundColor: ColoresAlta.azul,
+                    foregroundColor: context.colores.azul,
                     textStyle: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 14,

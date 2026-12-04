@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
 import '../../../../core/presentation/mensaje_para.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/motivo_baja.dart';
 import '../../domain/entities/pendientes_ubicacion.dart';
 import '../../domain/entities/resultado_baja_ubicacion.dart';
@@ -131,7 +132,7 @@ Future<SalidaHojaBaja?> mostrarHojaBaja(
   // Sin arrastrar para cerrar: mientras la baja se escribe la hoja no se puede cerrar de costado (el
   // arrastre no pasa por el `PopScope`). Las salidas son «Cancelar», el atrás y el toque afuera.
   enableDrag: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -290,7 +291,7 @@ class _HojaBajaUbicacionState extends ConsumerState<HojaBajaUbicacion> {
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(
-              backgroundColor: ColoresAlta.rojo,
+              backgroundColor: context.colores.error,
               minimumSize: const Size(64, 48),
             ),
             child: const Text(TextosBaja.darDeBaja),
@@ -347,7 +348,7 @@ class _HojaBajaUbicacionState extends ConsumerState<HojaBajaUbicacion> {
                     height: 5,
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF90A0B7),
+                      color: context.colores.placeholder,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -391,7 +392,7 @@ class _HojaBajaUbicacionState extends ConsumerState<HojaBajaUbicacion> {
   Widget _cancelar() => TextButton(
     onPressed: _enviando ? null : () => Navigator.of(context).pop(),
     style: TextButton.styleFrom(
-      foregroundColor: ColoresAlta.azul,
+      foregroundColor: context.colores.azul,
       minimumSize: const Size.fromHeight(48),
       textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
     ),
@@ -409,14 +410,14 @@ class _HojaBajaUbicacionState extends ConsumerState<HojaBajaUbicacion> {
       Expanded(
         child: Semantics(
           liveRegion: true,
-          child: const Text(TextosBaja.revisando, style: TextStyle(color: ColoresAlta.tinta)),
+          child: Text(TextosBaja.revisando, style: TextStyle(color: context.colores.tinta)),
         ),
       ),
     ],
   );
 
   Widget _errorRevision() =>
-      const AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: TextosBaja.noPudimosRevisar);
+      AvisoAlta(color: context.colores.error, glyph: '!', texto: TextosBaja.noPudimosRevisar);
 
   // ---------------------------------------------------------------- 09·01
 
@@ -427,16 +428,16 @@ class _HojaBajaUbicacionState extends ConsumerState<HojaBajaUbicacion> {
       children: [
         Text(
           TextosBaja.cuerpo,
-          style: theme.textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta, height: 1.5),
+          style: theme.textTheme.bodyMedium?.copyWith(color: context.colores.tinta, height: 1.5),
         ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           TextosBaja.motivo,
           style: TextStyle(
             fontFamily: 'JetBrainsMono',
             fontSize: 10,
             letterSpacing: 1.4,
-            color: ColoresAlta.gris,
+            color: context.colores.grisFuerte,
           ),
         ),
         const SizedBox(height: 8),
@@ -465,17 +466,17 @@ class _HojaBajaUbicacionState extends ConsumerState<HojaBajaUbicacion> {
               labelText: TextosBaja.otroEtiqueta,
               hintText: TextosBaja.otroPista,
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.colores.tarjeta,
               contentPadding: const EdgeInsets.all(14),
-              border: _borde(ColoresAlta.grisBorde),
-              enabledBorder: _borde(ColoresAlta.grisBorde),
+              border: _borde(context.colores.bordeInput),
+              enabledBorder: _borde(context.colores.bordeInput),
               focusedBorder: _borde(theme.colorScheme.primary),
             ),
           ),
         ],
         if (_falla != null) ...[
           const SizedBox(height: 12),
-          AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: mensajeFallaBaja(_falla!)),
+          AvisoAlta(color: context.colores.error, glyph: '!', texto: mensajeFallaBaja(_falla!)),
         ],
       ],
     );
@@ -490,9 +491,9 @@ class _HojaBajaUbicacionState extends ConsumerState<HojaBajaUbicacion> {
     FilledButton(
       onPressed: _motivo != null && !_enviando ? () => unawaited(_darDeBaja()) : null,
       style: FilledButton.styleFrom(
-        backgroundColor: ColoresAlta.rojo,
-        disabledBackgroundColor: ColoresAlta.grisFondo,
-        disabledForegroundColor: ColoresAlta.gris,
+        backgroundColor: context.colores.error,
+        disabledBackgroundColor: context.colores.borde,
+        disabledForegroundColor: context.colores.grisFuerte,
         minimumSize: const Size.fromHeight(52),
       ),
       child: Text(
@@ -502,12 +503,12 @@ class _HojaBajaUbicacionState extends ConsumerState<HojaBajaUbicacion> {
     ),
     // Lo que falta para poder tocarlo, debajo del botón apagado (como en el alta).
     if (_motivo == null)
-      const Padding(
-        padding: EdgeInsets.only(top: 2, bottom: 2),
+      Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 2),
         child: Text(
           TextosBaja.elegiUnMotivo,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: ColoresAlta.gris),
+          style: TextStyle(fontSize: 12.5, color: context.colores.grisFuerte),
         ),
       ),
     _cancelar(),
@@ -525,7 +526,7 @@ class _HojaBajaUbicacionState extends ConsumerState<HojaBajaUbicacion> {
       final BloqueoPorVentasOVisitasAjenas ajeno => TextosBaja.bloqueoVentasOVisitasAjenas(ajeno),
       null => '',
     };
-    return AvisoAlta(color: ColoresAlta.azul, glyph: '!', texto: texto);
+    return AvisoAlta(color: context.colores.azul, glyph: '!', texto: texto);
   }
 
   List<Widget> _accionesBloqueada() {
@@ -584,9 +585,9 @@ class _ChipMotivo extends StatelessWidget {
       excludeSemantics: true,
       onTap: alTocar,
       child: Material(
-        color: elegido ? navy : Colors.white,
+        color: elegido ? navy : context.colores.tarjeta,
         shape: StadiumBorder(
-          side: BorderSide(color: elegido ? navy : ColoresAlta.grisBorde, width: 1.5),
+          side: BorderSide(color: elegido ? navy : context.colores.bordeInput, width: 1.5),
         ),
         child: InkWell(
           onTap: alTocar,
@@ -602,7 +603,9 @@ class _ChipMotivo extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: elegido ? FontWeight.w600 : FontWeight.w400,
-                    color: elegido ? Colors.white : (activo ? ColoresAlta.tinta : ColoresAlta.gris),
+                    color: elegido
+                        ? context.colores.sobreNavy
+                        : (activo ? context.colores.tinta : context.colores.grisFuerte),
                   ),
                 ),
               ),

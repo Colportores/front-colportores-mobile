@@ -5,7 +5,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/situacion_mapa.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/ciudades_para_alta.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/geocodificador_inverso.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'alta_ubicacion_falsos.dart';
 import 'alta_ubicacion_qa_arnes.dart';
 import 'mapa_base_falso.dart';
+import 'tema_de_prueba.dart';
 
 export 'alta_ubicacion_qa_arnes.dart' show asentar, gpsSinPermiso, situacionSinConexion, tocar;
 
@@ -120,7 +120,7 @@ Future<AltaMontada> abrirAlta(
         situacion: situacion,
       ),
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => RepaintBoundary(
           key: raizCaptura,
           child: ValueListenableBuilder<double>(

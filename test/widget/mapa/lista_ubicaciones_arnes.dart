@@ -2,7 +2,6 @@
 // `lista_ubicaciones_falsos.dart` y deja a mano las búsquedas más usadas.
 import 'dart:async';
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/contexto_de_la_casa.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/ciudades_para_alta.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/lista_ubicaciones_page.dart';
@@ -17,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/alta_ubicacion_falsos.dart';
 import '../../helpers/hoja_casa_falsos.dart';
 import '../../helpers/lista_ubicaciones_falsos.dart';
+import '../../helpers/tema_de_prueba.dart';
 
 /// Deja correr los fotogramas que hacen falta (la base emite en el turno siguiente y las hojas se
 /// animan) sin esperar a los indicadores que giran para siempre.
@@ -70,7 +70,7 @@ Future<void> montarLista(
         ...masOverrides,
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,

@@ -45,6 +45,17 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     required this.avisoOscuro,
     required this.sobreAvisoOscuro,
     required this.esqueleto,
+    required this.grisEstado,
+    required this.bordeSuave,
+    required this.fondoAtencion,
+    required this.exitoFuerte,
+    required this.errorFuerte,
+    required this.errorFondoSuave,
+    required this.errorSuave,
+    required this.sobreNavySuave,
+    required this.accionAvisoOscuro,
+    required this.glifoSobreAmbar,
+    required this.textoDeAviso,
     required this.exitoAviso,
     required this.ambarAviso,
   });
@@ -150,6 +161,40 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   /// Relleno de los esqueletos de carga.
   final Color esqueleto;
 
+  /// El gris «sin respuesta» de los círculos de estado (visita que no contestó): `#6B7688` en el claro, el [gris] en el oscuro.
+  final Color grisEstado;
+
+  /// El filete más suave que [borde] (renglones de datos de la hoja de una visita): `#EEF0F3` en el claro.
+  final Color bordeSuave;
+
+  /// El fondo del aviso de atención de la hoja de la casa: `#FFFDF6` en el claro, la tarjeta en el oscuro.
+  final Color fondoAtencion;
+
+  /// El verde de texto de la píldora de una visita con entrevista o venta: `#154D29` en el claro; en el oscuro es [exito].
+  final Color exitoFuerte;
+
+  /// El rojo de texto de la píldora de una visita rechazada: `#7A241F` en el claro; en el oscuro es [error].
+  final Color errorFuerte;
+
+  /// El fondo de la píldora de una visita rechazada: `#F8E6E4` en el claro; en el oscuro es [errorFondo].
+  final Color errorFondoSuave;
+
+  /// El fondo del aviso de falla de «Posibles duplicados»: `#FDF1F1` en el claro; en el oscuro es [errorFondo].
+  final Color errorSuave;
+
+  /// Lo secundario que se dibuja encima de un relleno [navy] (la cuenta de una opción elegida): `#C9D6EA` en el claro y, en el oscuro, el [sobreNavy] al 80 %.
+  final Color sobreNavySuave;
+
+  /// El color de la acción de un aviso oscuro de «Posibles duplicados» («Deshacer»): `#C9D6EA` en el claro y `#B9D3F2` (6,4:1) en el oscuro.
+  final Color accionAvisoOscuro;
+
+  /// El glifo «◷» de «Programar entrevista» sobre [ambarMarca]: `#0E1A2B` (8,96:1) con las dos paletas.
+  final Color glifoSobreAmbar;
+
+  /// El texto de los avisos de dos líneas sin color propio (el `SnackBar` de «Guardada» y de la ficha): el
+  /// crema `#FAFAF7` que el claro ya daba (`onInverseSurface`) y que también se lee sobre [avisoOscuro].
+  final Color textoDeAviso;
+
   /// El fondo apenas verde del aviso de éxito de «Pedir pedido» (`#F3F8EF` en el claro); en el oscuro
   /// es [exitoFondo].
   final Color exitoAviso;
@@ -197,6 +242,17 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     avisoOscuro: Color(0xFF0E1A2B),
     sobreAvisoOscuro: Color(0xFFFFFFFF),
     esqueleto: Color(0xFFEDEBE4),
+    grisEstado: Color(0xFF6B7688),
+    bordeSuave: Color(0xFFEEF0F3),
+    fondoAtencion: Color(0xFFFFFDF6),
+    exitoFuerte: Color(0xFF154D29),
+    errorFuerte: Color(0xFF7A241F),
+    errorFondoSuave: Color(0xFFF8E6E4),
+    errorSuave: Color(0xFFFDF1F1),
+    sobreNavySuave: Color(0xFFC9D6EA),
+    accionAvisoOscuro: Color(0xFFC9D6EA),
+    glifoSobreAmbar: Color(0xFF0E1A2B),
+    textoDeAviso: Color(0xFFFAFAF7),
     exitoAviso: Color(0xFFF3F8EF),
     ambarAviso: Color(0xFFFFFDF6),
   );
@@ -235,6 +291,17 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     avisoOscuro: Color(0xFF2F4468),
     sobreAvisoOscuro: Color(0xFFFAFAF7),
     esqueleto: Color(0xFF22344D),
+    grisEstado: Color(0xFFA9B7CC),
+    bordeSuave: Color(0xFF2A3B54),
+    fondoAtencion: Color(0xFF17263B),
+    exitoFuerte: Color(0xFF7FD6A0),
+    errorFuerte: Color(0xFFFF9E97),
+    errorFondoSuave: Color(0xFF3B2127),
+    errorSuave: Color(0xFF3B2127),
+    sobreNavySuave: Color(0xFF283951),
+    accionAvisoOscuro: Color(0xFFB9D3F2),
+    glifoSobreAmbar: Color(0xFF0E1A2B),
+    textoDeAviso: Color(0xFFFAFAF7),
     exitoAviso: Color(0xFF173B2B),
     ambarAviso: Color(0xFF3A2F14),
   );
@@ -271,6 +338,17 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     Color? avisoOscuro,
     Color? sobreAvisoOscuro,
     Color? esqueleto,
+    Color? grisEstado,
+    Color? bordeSuave,
+    Color? fondoAtencion,
+    Color? exitoFuerte,
+    Color? errorFuerte,
+    Color? errorFondoSuave,
+    Color? errorSuave,
+    Color? sobreNavySuave,
+    Color? accionAvisoOscuro,
+    Color? glifoSobreAmbar,
+    Color? textoDeAviso,
     Color? exitoAviso,
     Color? ambarAviso,
   }) {
@@ -305,6 +383,17 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       avisoOscuro: avisoOscuro ?? this.avisoOscuro,
       sobreAvisoOscuro: sobreAvisoOscuro ?? this.sobreAvisoOscuro,
       esqueleto: esqueleto ?? this.esqueleto,
+      grisEstado: grisEstado ?? this.grisEstado,
+      bordeSuave: bordeSuave ?? this.bordeSuave,
+      fondoAtencion: fondoAtencion ?? this.fondoAtencion,
+      exitoFuerte: exitoFuerte ?? this.exitoFuerte,
+      errorFuerte: errorFuerte ?? this.errorFuerte,
+      errorFondoSuave: errorFondoSuave ?? this.errorFondoSuave,
+      errorSuave: errorSuave ?? this.errorSuave,
+      sobreNavySuave: sobreNavySuave ?? this.sobreNavySuave,
+      accionAvisoOscuro: accionAvisoOscuro ?? this.accionAvisoOscuro,
+      glifoSobreAmbar: glifoSobreAmbar ?? this.glifoSobreAmbar,
+      textoDeAviso: textoDeAviso ?? this.textoDeAviso,
       exitoAviso: exitoAviso ?? this.exitoAviso,
       ambarAviso: ambarAviso ?? this.ambarAviso,
     );
@@ -344,6 +433,17 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       avisoOscuro: Color.lerp(avisoOscuro, other.avisoOscuro, t)!,
       sobreAvisoOscuro: Color.lerp(sobreAvisoOscuro, other.sobreAvisoOscuro, t)!,
       esqueleto: Color.lerp(esqueleto, other.esqueleto, t)!,
+      grisEstado: Color.lerp(grisEstado, other.grisEstado, t)!,
+      bordeSuave: Color.lerp(bordeSuave, other.bordeSuave, t)!,
+      fondoAtencion: Color.lerp(fondoAtencion, other.fondoAtencion, t)!,
+      exitoFuerte: Color.lerp(exitoFuerte, other.exitoFuerte, t)!,
+      errorFuerte: Color.lerp(errorFuerte, other.errorFuerte, t)!,
+      errorFondoSuave: Color.lerp(errorFondoSuave, other.errorFondoSuave, t)!,
+      errorSuave: Color.lerp(errorSuave, other.errorSuave, t)!,
+      sobreNavySuave: Color.lerp(sobreNavySuave, other.sobreNavySuave, t)!,
+      accionAvisoOscuro: Color.lerp(accionAvisoOscuro, other.accionAvisoOscuro, t)!,
+      glifoSobreAmbar: Color.lerp(glifoSobreAmbar, other.glifoSobreAmbar, t)!,
+      textoDeAviso: Color.lerp(textoDeAviso, other.textoDeAviso, t)!,
       exitoAviso: Color.lerp(exitoAviso, other.exitoAviso, t)!,
       ambarAviso: Color.lerp(ambarAviso, other.ambarAviso, t)!,
     );

@@ -34,7 +34,7 @@ Future<FiltrosLista?> mostrarHojaFiltrosLista(
 }) => mostrarHojaInferior<FiltrosLista>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   barrierColor: _scrim,
   shape: _bordeHoja,
   builder: (_) =>
@@ -49,7 +49,7 @@ Future<OrdenListaUbicaciones?> mostrarHojaOrdenLista(
   required bool hayGps,
 }) => mostrarHojaInferior<OrdenListaUbicaciones>(
   context: context,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   barrierColor: _scrim,
   shape: _bordeHoja,
   builder: (_) => _MarcoHoja(
@@ -150,7 +150,7 @@ class _HojaFiltrosListaState extends ConsumerState<HojaFiltrosLista> {
     final elegida = await mostrarHojaInferior<_EleccionCiudad>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.colores.tarjeta,
       barrierColor: _scrim,
       shape: _bordeHoja,
       builder: (_) => _HojaCiudades(colportorId: widget.colportorId, elegida: _ciudadId),
@@ -161,7 +161,7 @@ class _HojaFiltrosListaState extends ConsumerState<HojaFiltrosLista> {
   Future<void> _elegirProximidad() async {
     final elegida = await mostrarHojaInferior<ProximidadLista>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.colores.tarjeta,
       barrierColor: _scrim,
       shape: _bordeHoja,
       builder: (_) => _MarcoHoja(
@@ -181,7 +181,7 @@ class _HojaFiltrosListaState extends ConsumerState<HojaFiltrosLista> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const colores = ColoresColportaje.unica;
+    final colores = context.colores;
     final previa = ref
         .watch(
           previsualizacionFiltrosProvider((
@@ -263,7 +263,7 @@ class _HojaFiltrosListaState extends ConsumerState<HojaFiltrosLista> {
                       TextButton(
                         onPressed: _limpiar,
                         style: TextButton.styleFrom(
-                          foregroundColor: ColoresLista.azul,
+                          foregroundColor: context.colores.azul,
                           minimumSize: const Size(48, 48),
                           textStyle: const TextStyle(
                             fontFamily: 'Inter',
@@ -377,7 +377,7 @@ class _Asa extends StatelessWidget {
         width: 40,
         height: 4,
         decoration: BoxDecoration(
-          color: ColoresLista.grisBorde,
+          color: context.colores.bordeInput,
           borderRadius: BorderRadius.circular(2),
         ),
       ),
@@ -487,7 +487,7 @@ class _FilaOpcion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const colores = ColoresColportaje.unica;
+    final colores = context.colores;
     final habilitada = alPresionar != null;
     return Semantics(
       button: true,
@@ -564,7 +564,7 @@ class _FichaTipo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final navy = Theme.of(context).colorScheme.primary;
-    const colores = ColoresColportaje.unica;
+    final colores = context.colores;
     return Semantics(
       checked: elegida,
       label: cantidad == null ? texto : '$texto, $cantidad',
@@ -573,7 +573,7 @@ class _FichaTipo extends StatelessWidget {
           color: elegida ? navy : Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: elegida ? navy : ColoresLista.grisBorde, width: 1.5),
+            side: BorderSide(color: elegida ? navy : context.colores.bordeInput, width: 1.5),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
@@ -596,7 +596,7 @@ class _FichaTipo extends StatelessWidget {
                           fontFamily: 'Inter',
                           fontSize: 14,
                           fontWeight: elegida ? FontWeight.w600 : FontWeight.w400,
-                          color: elegida ? Colors.white : ColoresLista.grisTexto,
+                          color: elegida ? context.colores.sobreNavy : context.colores.tinta,
                         ),
                       ),
                       if (cantidad != null)
@@ -605,7 +605,7 @@ class _FichaTipo extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'JetBrainsMono',
                             fontSize: 11.5,
-                            color: elegida ? const Color(0xFFC9D6EA) : colores.gris,
+                            color: elegida ? colores.sobreNavySuave : colores.gris,
                           ),
                         ),
                     ],
@@ -693,14 +693,14 @@ class _CasillaEstado extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final navy = Theme.of(context).colorScheme.primary;
-    const colores = ColoresColportaje.unica;
+    final colores = context.colores;
     final rotulo = FormatoListaUbicaciones.estado(estado);
     return Semantics(
       checked: elegida,
       label: '$rotulo, $cantidad',
       child: ExcludeSemantics(
         child: Material(
-          color: elegida ? ColoresLista.azulFondo : Colors.transparent,
+          color: elegida ? context.colores.azulFondo : Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(color: elegida ? navy : colores.borde, width: 1.5),
@@ -719,16 +719,16 @@ class _CasillaEstado extends StatelessWidget {
                       height: 22,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: elegida ? navy : Colors.white,
+                        color: elegida ? navy : context.colores.tarjeta,
                         borderRadius: BorderRadius.circular(6),
                         border: elegida ? null : Border.all(color: colores.gris, width: 1.5),
                       ),
                       child: elegida
-                          ? const Text(
+                          ? Text(
                               '✓',
                               textScaler: TextScaler.noScaling,
                               style: TextStyle(
-                                color: Colors.white,
+                                color: context.colores.sobreNavy,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -780,7 +780,7 @@ class _CampoSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const colores = ColoresColportaje.unica;
+    final colores = context.colores;
     final habilitado = alPresionar != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -801,10 +801,10 @@ class _CampoSelector extends StatelessWidget {
           label: '$rotulo: $valor',
           child: ExcludeSemantics(
             child: Material(
-              color: habilitado ? Colors.transparent : ColoresLista.filaBaja,
+              color: habilitado ? Colors.transparent : context.colores.rellenoSuave,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: ColoresLista.grisBorde, width: 1.5),
+                side: BorderSide(color: context.colores.bordeInput, width: 1.5),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
@@ -858,7 +858,7 @@ class _HojaCiudades extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lectura = ref.watch(ciudadesListaProvider(colportorId));
-    const colores = ColoresColportaje.unica;
+    final colores = context.colores;
     return _MarcoHoja(
       titulo: 'Ciudad',
       hijo: lectura.when(

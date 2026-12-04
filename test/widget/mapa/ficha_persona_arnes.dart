@@ -3,7 +3,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/visita.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/agenda_providers.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/consulta_agenda_providers.dart';
@@ -36,6 +35,7 @@ import '../../helpers/ficha_persona_falsos.dart';
 import '../../helpers/nota_persona_falsos.dart';
 import '../../helpers/notificaciones_arnes.dart' show Telefono;
 import '../../helpers/persona_falsos.dart';
+import '../../helpers/tema_de_prueba.dart';
 import '../../helpers/ubicacion_alternativa_falsos.dart';
 import 'baja_persona_arnes.dart' show CuentasFalsas;
 
@@ -280,7 +280,7 @@ Future<void> montarFicha(
         ...mundo.extra,
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,

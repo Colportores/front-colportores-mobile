@@ -8,7 +8,6 @@ import '../../../../core/theme/colores_colportaje.dart';
 import '../../../configuracion/presentation/providers/aviso_privacidad_providers.dart';
 import '../textos_personas.dart';
 import 'campos_ubicacion.dart' show EtiquetaCampoUbicacion;
-import 'piezas_alta.dart';
 
 // Las piezas de los formularios de personas, compartidas por el alta (32A) y el paso «¿Con quién?» de la
 // vista 39 (R·04): el candado, el campo y el botón de acción.
@@ -120,7 +119,7 @@ class _AvisoPrivacidadPersonaState extends ConsumerState<AvisoPrivacidadPersona>
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
           decoration: BoxDecoration(
-            color: const Color(0xFFF2F6FB),
+            color: context.colores.seleccion,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: navy.withValues(alpha: .25)),
           ),
@@ -160,10 +159,10 @@ class _AvisoPrivacidadPersonaState extends ConsumerState<AvisoPrivacidadPersona>
           Semantics(
             key: _claveFalla,
             liveRegion: true,
-            child: const Text(
+            child: Text(
               TextosPersonas.noPudimosGuardarElAviso,
               key: ClavesAvisoPrivacidad.falla,
-              style: TextStyle(fontSize: 13, height: 1.4, color: ColoresAlta.rojo),
+              style: TextStyle(fontSize: 13, height: 1.4, color: context.colores.error),
             ),
           ),
       ],
@@ -201,15 +200,15 @@ class _NoVolverAMostrar extends StatelessWidget {
                 width: 18,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.colores.tarjeta,
                   borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: const Color(0xFF5B6B82), width: 2),
+                  border: Border.all(color: context.colores.gris, width: 2),
                 ),
               ),
-              const Flexible(
+              Flexible(
                 child: Text(
                   TextosPersonas.noVolverAMostrar,
-                  style: TextStyle(fontSize: 13, height: 1.3, color: ColoresAlta.tinta),
+                  style: TextStyle(fontSize: 13, height: 1.3, color: context.colores.tinta),
                 ),
               ),
             ],
@@ -229,10 +228,10 @@ class _AvisoEscondido extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       container: true,
-      child: const Text(
+      child: Text(
         TextosPersonas.avisoEscondido,
         key: ClavesAvisoPrivacidad.escondido,
-        style: TextStyle(fontSize: 13, height: 1.4, color: ColoresAlta.gris),
+        style: TextStyle(fontSize: 13, height: 1.4, color: context.colores.grisFuerte),
       ),
     );
   }
@@ -357,7 +356,8 @@ class BotonAccionPersona extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final esquema = Theme.of(context).colorScheme;
-    final gris = Theme.of(context).extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris =
+        Theme.of(context).extension<ColoresColportaje>()?.gris ?? context.colores.grisFuerte;
     // El «apagado» del canvas (#90A0B7) no llega al 4,5:1 con texto blanco: se usa el gris de texto
     // de la app, que sí, como en «Continuar» de la cuenta (#335).
     final estilo = enviando
@@ -366,7 +366,7 @@ class BotonAccionPersona extends StatelessWidget {
             disabledForegroundColor: esquema.onPrimary,
           )
         : aspectoApagado
-        ? FilledButton.styleFrom(backgroundColor: gris, foregroundColor: Colors.white)
+        ? FilledButton.styleFrom(backgroundColor: gris, foregroundColor: context.colores.sobreNavy)
         : null;
     final contenido = enviando
         ? Row(

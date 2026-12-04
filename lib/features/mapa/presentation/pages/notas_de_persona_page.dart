@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
 import '../../domain/entities/nota_persona.dart';
 import '../../domain/services/retencion_notas_borradas.dart';
@@ -351,8 +352,8 @@ class _ListaDeNotas extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             child: AvisoAlta(
-              color: ColoresAlta.ambarBorde,
-              colorInsignia: ColoresAlta.ambar,
+              color: context.colores.ambarBorde,
+              colorInsignia: context.colores.ambarTexto,
               glyph: '!',
               texto: aviso,
             ),
@@ -411,8 +412,8 @@ class _Mensaje extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(20),
       child: AvisoAlta(
-        color: ColoresAlta.ambarBorde,
-        colorInsignia: ColoresAlta.ambar,
+        color: context.colores.ambarBorde,
+        colorInsignia: context.colores.ambarTexto,
         glyph: '!',
         texto: texto,
       ),
@@ -431,7 +432,7 @@ class _ErrorDeLectura extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(20),
       child: AvisoAlta(
-        color: ColoresAlta.rojo,
+        color: context.colores.error,
         glyph: '!',
         texto: TextosNotas.noPudimosLeer(nombre),
         acciones: Align(
