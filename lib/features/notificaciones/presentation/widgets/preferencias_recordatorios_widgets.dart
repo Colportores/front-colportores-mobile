@@ -18,7 +18,7 @@ class TarjetaPreferencia extends StatelessWidget {
       color: theme.colorScheme.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: context.colores.bordeInput),
+        side: BorderSide(color: context.colores.borde),
         borderRadius: BorderRadius.circular(14),
       ),
       child: hijo,

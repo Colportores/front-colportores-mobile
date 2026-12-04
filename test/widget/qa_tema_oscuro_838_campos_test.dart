@@ -50,8 +50,6 @@ void main() {
       await tester.pump();
       _comprobarCampoDeNota(tester);
     },
-    // QA #838: el campo de nota de «Agendar visita» es blanco con letra clara en oscuro (blanco sobre blanco).
-    skip: true,
   );
 
   testWidgets(
@@ -62,7 +60,5 @@ void main() {
       await llegarA409(tester, Estado409.m02Modificar, tamano: telefono838);
       _comprobarCampoDeNota(tester);
     },
-    // QA #838: el campo de nota de «Modificar agenda» es blanco con letra clara en oscuro (blanco sobre blanco).
-    skip: true,
   );
 }
