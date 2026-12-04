@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../formato_entrega_diferida.dart';
 
 // Las piezas de la entrega diferida (vista 27, grupo C). Crecen con el texto (`textScaler` 2.0): nada
 // tiene alto fijo salvo el mínimo táctil de 48.
 
-const _borde = Color(0xFFE3E7EE);
-
-TextStyle _estiloRotulo() => const TextStyle(
+TextStyle _estiloRotulo(BuildContext context) => TextStyle(
   fontFamily: 'JetBrainsMono',
   fontSize: 10.5,
   letterSpacing: 1.6,
-  color: ColoresAgenda.gris,
+  color: context.colores.gris,
 );
 
 /// Una fila de «Qué entregás» de 27C·01: todo lo que se vendió va a esa fecha, así que no se tilda ni
@@ -34,9 +32,9 @@ class FilaDeLoQueSeEntrega extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFF2F6FB),
+            color: context.colores.seleccion,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: ColoresAgenda.navy, width: 2),
+            border: Border.all(color: context.colores.navy, width: 2),
           ),
           child: Row(
             children: [
@@ -49,10 +47,7 @@ class FilaDeLoQueSeEntrega extends StatelessWidget {
                       style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
                     ),
                     if (detalle != null)
-                      Text(
-                        detalle!,
-                        style: const TextStyle(fontSize: 12, color: ColoresAgenda.gris),
-                      ),
+                      Text(detalle!, style: TextStyle(fontSize: 12, color: context.colores.gris)),
                   ],
                 ),
               ),
@@ -62,10 +57,10 @@ class FilaDeLoQueSeEntrega extends StatelessWidget {
                 height: 24,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: ColoresAgenda.navy,
+                  color: context.colores.navy,
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Icon(Icons.check, size: 16, color: Colors.white),
+                child: Icon(Icons.check, size: 16, color: context.colores.sobreNavy),
               ),
             ],
           ),
@@ -103,7 +98,7 @@ class CampoDeFechaDeEntrega extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ExcludeSemantics(child: Text(rotulo, style: _estiloRotulo())),
+        ExcludeSemantics(child: Text(rotulo, style: _estiloRotulo(context))),
         const SizedBox(height: 6),
         Semantics(
           button: true,
@@ -112,11 +107,11 @@ class CampoDeFechaDeEntrega extends StatelessWidget {
           excludeSemantics: true,
           onTap: alTocar,
           child: Material(
-            color: Colors.white,
+            color: context.colores.tarjeta,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(
-                color: error == null ? ColoresAgenda.bordeChip : _rojoError,
+                color: error == null ? context.colores.bordeInput : context.colores.error,
                 width: 1.5,
               ),
             ),
@@ -135,13 +130,16 @@ class CampoDeFechaDeEntrega extends StatelessWidget {
                           valor,
                           style: TextStyle(
                             fontSize: 16,
-                            color: conValor ? ColoresAgenda.tinta : ColoresAgenda.gris,
+                            color: conValor ? context.colores.tinta : context.colores.gris,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const ExcludeSemantics(
-                        child: Text('›', style: TextStyle(fontSize: 22, color: ColoresAgenda.gris)),
+                      ExcludeSemantics(
+                        child: Text(
+                          '›',
+                          style: TextStyle(fontSize: 22, color: context.colores.gris),
+                        ),
                       ),
                     ],
                   ),
@@ -156,7 +154,7 @@ class CampoDeFechaDeEntrega extends StatelessWidget {
             child: Text(
               texto,
               key: const Key('entrega_campo_fecha_error'),
-              style: const TextStyle(fontSize: 13, height: 1.4, color: _rojoError),
+              style: TextStyle(fontSize: 13, height: 1.4, color: context.colores.error),
             ),
           ),
         ],
@@ -164,9 +162,6 @@ class CampoDeFechaDeEntrega extends StatelessWidget {
     );
   }
 }
-
-/// El rojo de un campo con error (el de la Agenda, 23A·03).
-const _rojoError = ColoresAgenda.rojo;
 
 /// El tono de una tarjeta de «Entregas pendientes».
 enum TonoDeEntrega { atrasada, proxima, sinFecha }
@@ -223,7 +218,7 @@ class TarjetaDeEntregaPendiente extends StatelessWidget {
                   height: 38,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: atrasada ? ColoresAgenda.rojo : ColoresAgenda.grisFondo,
+                    color: atrasada ? context.colores.error : context.colores.rellenoSuave,
                     shape: BoxShape.circle,
                   ),
                   child: Text(
@@ -232,7 +227,7 @@ class TarjetaDeEntregaPendiente extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: atrasada ? Colors.white : ColoresAgenda.gris,
+                      color: atrasada ? context.colores.sobreError : context.colores.gris,
                     ),
                   ),
                 ),
@@ -248,22 +243,19 @@ class TarjetaDeEntregaPendiente extends StatelessWidget {
                             fontFamily: 'JetBrainsMono',
                             fontSize: 11,
                             letterSpacing: 1,
-                            color: atrasada ? ColoresAgenda.rojo : ColoresAgenda.gris,
+                            color: atrasada ? context.colores.error : context.colores.gris,
                           ),
                         ),
                       Text(
                         persona,
                         style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
                       ),
-                      Text(
-                        detalle,
-                        style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris),
-                      ),
+                      Text(detalle, style: TextStyle(fontSize: 12.5, color: context.colores.gris)),
                     ],
                   ),
                 ),
                 if (alPonerFecha == null)
-                  const Text('›', style: TextStyle(fontSize: 22, color: ColoresAgenda.gris)),
+                  Text('›', style: TextStyle(fontSize: 22, color: context.colores.gris)),
               ],
             ),
           ),
@@ -278,18 +270,18 @@ class TarjetaDeEntregaPendiente extends StatelessWidget {
               key: const Key('entrega_poner_fecha'),
               onPressed: alPonerFecha,
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: const Text(
+              child: Text(
                 TextosEntregaDiferida.ponerFecha,
-                style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+                style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
               ),
             ),
           );
     return Container(
       constraints: const BoxConstraints(minHeight: 70),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _borde),
+        border: Border.all(color: context.colores.borde),
       ),
       child: apilado
           ? Column(
@@ -318,7 +310,7 @@ class EsqueletoDeEntregas extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresAgenda.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );

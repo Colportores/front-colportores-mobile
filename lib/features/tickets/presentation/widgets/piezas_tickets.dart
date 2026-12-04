@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/presentation/formato_precios.dart' show FormatoPrecios;
-import '../../../cuenta/presentation/widgets/piezas_cuenta.dart' show ColoresCuenta;
 import '../../../ventas/presentation/widgets/piezas_venta.dart' show ChipDeVenta;
 import '../../domain/entities/item_del_historial.dart';
 import '../../domain/services/visor_de_fotos.dart';
@@ -11,25 +11,34 @@ import '../textos_tickets.dart';
 // alto fijo salvo el mínimo táctil de 48.
 
 /// Cómo se ve cada estado: glifo, fondo y tinta (38B·01).
-({String glifo, Color fondo, Color tinta}) _aspecto(EstadoDelItem estado) => switch (estado) {
-  EstadoDelItem.porValidar => (
-    glifo: '◷',
-    fondo: ColoresCuenta.ambarFondo,
-    tinta: ColoresCuenta.ambarTinta,
-  ),
-  EstadoDelItem.validado => (
-    glifo: '✓',
-    fondo: ColoresCuenta.verdeFondo,
-    tinta: ColoresCuenta.verde,
-  ),
-  EstadoDelItem.rechazado => (
-    glifo: '!',
-    fondo: const Color(0xFFFBEDEC),
-    tinta: ColoresCuenta.rojo,
-  ),
-  EstadoDelItem.enCola => (glifo: '⇡', fondo: ColoresCuenta.grisFondo, tinta: ColoresCuenta.gris),
-  EstadoDelItem.devuelto => (glifo: '↩', fondo: ColoresCuenta.grisFondo, tinta: ColoresCuenta.gris),
-};
+({String glifo, Color fondo, Color tinta}) _aspecto(BuildContext context, EstadoDelItem estado) =>
+    switch (estado) {
+      EstadoDelItem.porValidar => (
+        glifo: '◷',
+        fondo: context.colores.ambarFondo,
+        tinta: context.colores.ambar,
+      ),
+      EstadoDelItem.validado => (
+        glifo: '✓',
+        fondo: context.colores.exitoFondo,
+        tinta: context.colores.exito,
+      ),
+      EstadoDelItem.rechazado => (
+        glifo: '!',
+        fondo: context.colores.errorFondo,
+        tinta: context.colores.error,
+      ),
+      EstadoDelItem.enCola => (
+        glifo: '⇡',
+        fondo: context.colores.rellenoSuave,
+        tinta: context.colores.gris,
+      ),
+      EstadoDelItem.devuelto => (
+        glifo: '↩',
+        fondo: context.colores.rellenoSuave,
+        tinta: context.colores.gris,
+      ),
+    };
 
 /// Los filtros de 38B·01: «Todos», «Por validar», «Rechazados» y «Alquiler».
 class FiltrosDeTickets extends StatelessWidget {
@@ -74,7 +83,7 @@ class TarjetaDeTicket extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aspecto = _aspecto(item.estado);
+    final aspecto = _aspecto(context, item.estado);
     final subtitulo = TextosTickets.subtitulo(item);
     return Semantics(
       container: true,
@@ -83,10 +92,10 @@ class TarjetaDeTicket extends StatelessWidget {
       onTap: alAbrir,
       label: TextosTickets.hablada(item, hoy),
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: ColoresCuenta.borde),
+          side: BorderSide(color: context.colores.borde),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -122,30 +131,30 @@ class TarjetaDeTicket extends StatelessWidget {
                     children: [
                       Text(
                         TextosTickets.lineaDeArriba(item, hoy),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 10,
                           letterSpacing: 1.4,
-                          color: ColoresCuenta.gris,
+                          color: context.colores.gris,
                         ),
                       ),
                       Text(
                         FormatoPrecios.monto(item.montoCentavos),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 20,
                           fontWeight: FontWeight.w500,
-                          color: ColoresCuenta.tinta,
+                          color: context.colores.texto,
                         ),
                       ),
                       if (subtitulo.isNotEmpty)
                         Text(
                           subtitulo,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 12.5,
                             height: 1.35,
-                            color: ColoresCuenta.gris,
+                            color: context.colores.gris,
                           ),
                         ),
                       const SizedBox(height: 6),
@@ -154,10 +163,10 @@ class TarjetaDeTicket extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   '›',
                   textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontSize: 22, color: ColoresCuenta.gris),
+                  style: TextStyle(fontSize: 22, color: context.colores.gris),
                 ),
               ],
             ),
@@ -176,7 +185,7 @@ class EtiquetaDeEstado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aspecto = _aspecto(estado);
+    final aspecto = _aspecto(context, estado);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(color: aspecto.fondo, borderRadius: BorderRadius.circular(999)),
@@ -206,10 +215,10 @@ class AvisoDeTicket extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, glifo) = switch (tipo) {
-      TipoDeAviso.error => (ColoresCuenta.rojo, '!'),
-      TipoDeAviso.ok => (ColoresCuenta.verde, '✓'),
-      TipoDeAviso.info => (ColoresCuenta.azul, 'i'),
-      TipoDeAviso.sinConexion => (ColoresCuenta.gris, '✕'),
+      TipoDeAviso.error => (context.colores.error, '!'),
+      TipoDeAviso.ok => (context.colores.exito, '✓'),
+      TipoDeAviso.info => (context.colores.azul, 'i'),
+      TipoDeAviso.sinConexion => (context.colores.gris, '✕'),
     };
     return Semantics(
       liveRegion: true,
@@ -218,7 +227,7 @@ class AvisoDeTicket extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: color, width: 1.5),
         ),
@@ -234,8 +243,8 @@ class AvisoDeTicket extends StatelessWidget {
                 child: Text(
                   glifo,
                   textScaler: TextScaler.noScaling,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.colores.sobreNavy,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     height: 1,
@@ -266,7 +275,7 @@ class EsqueletoDeTickets extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresCuenta.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -309,13 +318,13 @@ class VacioDeTickets extends StatelessWidget {
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: ColoresCuenta.grisFondo,
+                color: context.colores.rellenoSuave,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text(
+              child: Text(
                 '▤',
                 textScaler: TextScaler.noScaling,
-                style: TextStyle(fontSize: 20, color: ColoresCuenta.gris),
+                style: TextStyle(fontSize: 20, color: context.colores.gris),
               ),
             ),
           ),
@@ -323,11 +332,11 @@ class VacioDeTickets extends StatelessWidget {
           Text(
             titulo,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: ColoresCuenta.tinta,
+              color: context.colores.texto,
             ),
           ),
           if (texto != null) ...[
@@ -335,11 +344,11 @@ class VacioDeTickets extends StatelessWidget {
             Text(
               texto!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13.5,
                 height: 1.45,
-                color: ColoresCuenta.gris,
+                color: context.colores.gris,
               ),
             ),
           ],
@@ -368,18 +377,18 @@ class FilaDeDatoDelTicket extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Text(rotulo, style: const TextStyle(fontSize: 14, color: ColoresCuenta.gris)),
+              child: Text(rotulo, style: TextStyle(fontSize: 14, color: context.colores.gris)),
             ),
             const SizedBox(width: 12),
             Flexible(
               child: Text(
                 valor,
                 textAlign: TextAlign.end,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: ColoresCuenta.tinta,
+                  color: context.colores.texto,
                 ),
               ),
             ),
@@ -489,9 +498,9 @@ class _CuadroDeFoto extends StatelessWidget {
         width: double.infinity,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ColoresCuenta.borde, width: 1.5),
+          border: Border.all(color: context.colores.borde, width: 1.5),
         ),
         child: hijo,
       ),
@@ -514,7 +523,7 @@ class _Nota extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
       decoration: BoxDecoration(
-        color: ColoresCuenta.grisFondo,
+        color: context.colores.rellenoSuave,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -522,11 +531,11 @@ class _Nota extends StatelessWidget {
         children: [
           Text(
             texto,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 13.5,
               height: 1.45,
-              color: ColoresCuenta.tinta,
+              color: context.colores.texto,
             ),
           ),
           if (alReintentar != null)
@@ -536,7 +545,7 @@ class _Nota extends StatelessWidget {
                 key: const Key('ticket_foto_reintentar'),
                 onPressed: alReintentar,
                 style: TextButton.styleFrom(
-                  foregroundColor: ColoresCuenta.azul,
+                  foregroundColor: context.colores.azul,
                   minimumSize: const Size(48, 48),
                 ),
                 child: const Text(

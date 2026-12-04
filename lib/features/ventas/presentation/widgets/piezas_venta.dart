@@ -2,20 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show TextInputFormatter, TextEditingValue, TextSelection, TextRange;
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/cliente_de_la_venta.dart';
 import '../formato_venta.dart';
 
 // Las piezas de la vista 27 (Registrar venta). Todas crecen con el texto (`textScaler` 2.0): nada
 // tiene alto fijo salvo el mínimo táctil de 48.
 
-const _borde = Color(0xFFE3E7EE);
-
-TextStyle _estiloRotulo() => const TextStyle(
+TextStyle _estiloRotulo(BuildContext context) => TextStyle(
   fontFamily: 'JetBrainsMono',
   fontSize: 10.5,
   letterSpacing: 1.6,
-  color: ColoresAgenda.gris,
+  color: context.colores.gris,
 );
 
 /// El encabezado: botón de volver (‹ o ✕), «NUEVA VENTA · …», el título y, si hay, la línea de abajo.
@@ -56,7 +54,7 @@ class CabeceraVenta extends StatelessWidget {
               else
                 const SizedBox(width: 48, height: 48),
               Expanded(
-                child: ExcludeSemantics(child: Text(eyebrow, style: _estiloRotulo())),
+                child: ExcludeSemantics(child: Text(eyebrow, style: _estiloRotulo(context))),
               ),
             ],
           ),
@@ -82,7 +80,7 @@ class CabeceraVenta extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       subtitulo!,
-                      style: const TextStyle(fontSize: 13.5, color: ColoresAgenda.gris),
+                      style: TextStyle(fontSize: 13.5, color: context.colores.gris),
                     ),
                   ),
               ],
@@ -111,9 +109,9 @@ class TarjetaDelCliente extends StatelessWidget {
           key: const Key('venta_cliente'),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.colores.tarjeta,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _borde),
+            border: Border.all(color: context.colores.borde),
           ),
           child: Row(
             children: [
@@ -121,12 +119,12 @@ class TarjetaDelCliente extends StatelessWidget {
                 width: 36,
                 height: 36,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(color: ColoresAgenda.navy, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: context.colores.navy, shape: BoxShape.circle),
                 child: Text(
                   iniciales,
                   textScaler: TextScaler.noScaling,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.colores.tarjeta,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -143,7 +141,7 @@ class TarjetaDelCliente extends StatelessWidget {
                     ),
                     Text(
                       cliente.direccion,
-                      style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris),
+                      style: TextStyle(fontSize: 12.5, color: context.colores.gris),
                     ),
                   ],
                 ),
@@ -179,7 +177,7 @@ class RotuloDeSeccion extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Semantics(header: true, child: Text(texto, style: _estiloRotulo())),
+            child: Semantics(header: true, child: Text(texto, style: _estiloRotulo(context))),
           ),
           if (textoAccion != null)
             TextButton(
@@ -188,10 +186,10 @@ class RotuloDeSeccion extends StatelessWidget {
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               child: Text(
                 textoAccion!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 13.5,
-                  color: ColoresAgenda.azul,
+                  color: context.colores.azul,
                 ),
               ),
             ),
@@ -269,7 +267,7 @@ class CampoDeVenta extends StatelessWidget {
         if (rotulo != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: ExcludeSemantics(child: Text(rotulo!, style: _estiloRotulo())),
+            child: ExcludeSemantics(child: Text(rotulo!, style: _estiloRotulo(context))),
           ),
         Semantics(
           label: hint != null ? rotulo : null,
@@ -296,19 +294,24 @@ class CampoDeVenta extends StatelessWidget {
               hintText: hint,
               prefixIcon: icono == null ? null : Icon(icono),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.colores.tarjeta,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: conError ? ColoresAgenda.rojo : _borde),
+                borderSide: BorderSide(
+                  color: conError ? context.colores.error : context.colores.borde,
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: conError ? ColoresAgenda.rojo : _borde, width: 1.5),
+                borderSide: BorderSide(
+                  color: conError ? context.colores.error : context.colores.borde,
+                  width: 1.5,
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(
-                  color: conError ? ColoresAgenda.rojo : ColoresAgenda.azul,
+                  color: conError ? context.colores.error : context.colores.azul,
                   width: 2,
                 ),
               ),
@@ -322,9 +325,9 @@ class CampoDeVenta extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 error!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColoresAgenda.rojo,
+                  color: context.colores.error,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -333,7 +336,7 @@ class CampoDeVenta extends StatelessWidget {
         else if (ayuda != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(ayuda!, style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris)),
+            child: Text(ayuda!, style: TextStyle(fontSize: 12.5, color: context.colores.gris)),
           ),
       ],
     );
@@ -357,7 +360,7 @@ class AvisoDeVenta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = error ? ColoresAgenda.rojo : ColoresAgenda.ambarTinta;
+    final color = error ? context.colores.error : context.colores.ambar;
     return Semantics(
       liveRegion: true,
       container: true,
@@ -365,7 +368,7 @@ class AvisoDeVenta extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
         decoration: BoxDecoration(
-          color: error ? Colors.white : ColoresAgenda.ambarFondo,
+          color: error ? context.colores.tarjeta : context.colores.ambarFondo,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: color, width: 1.5),
         ),
@@ -377,7 +380,7 @@ class AvisoDeVenta extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13.5,
                 height: 1.35,
-                color: error ? ColoresAgenda.tinta : color,
+                color: error ? context.colores.tinta : color,
               ),
             ),
             if (textoAccion != null)
@@ -432,10 +435,10 @@ class ChipDeVenta extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 38),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
-                  color: elegido ? ColoresAgenda.navy : Colors.white,
+                  color: elegido ? context.colores.navy : context.colores.tarjeta,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: elegido ? ColoresAgenda.navy : ColoresAgenda.bordeChip,
+                    color: elegido ? context.colores.navy : context.colores.bordeInput,
                     width: 1.5,
                   ),
                 ),
@@ -446,7 +449,7 @@ class ChipDeVenta extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: elegido ? Colors.white : ColoresAgenda.tinta,
+                      color: elegido ? context.colores.sobreNavy : context.colores.tinta,
                     ),
                   ),
                 ),
@@ -493,10 +496,10 @@ class FilaElegible extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             decoration: BoxDecoration(
-              color: elegida ? ColoresAgenda.azulFondo : Colors.white,
+              color: elegida ? context.colores.azulFondo : context.colores.tarjeta,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: elegida ? ColoresAgenda.azul : _borde,
+                color: elegida ? context.colores.azul : context.colores.borde,
                 width: elegida ? 2 : 1,
               ),
             ),
@@ -511,10 +514,7 @@ class FilaElegible extends StatelessWidget {
                         style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
                       ),
                       if (detalle != null)
-                        Text(
-                          detalle!,
-                          style: const TextStyle(fontSize: 12, color: ColoresAgenda.gris),
-                        ),
+                        Text(detalle!, style: TextStyle(fontSize: 12, color: context.colores.gris)),
                     ],
                   ),
                 ),
@@ -531,9 +531,9 @@ class FilaElegible extends StatelessWidget {
                     ),
                   ),
                 if (elegida)
-                  const Padding(
-                    padding: EdgeInsets.only(left: 8),
-                    child: Icon(Icons.check_circle, color: ColoresAgenda.azul, size: 22),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Icon(Icons.check_circle, color: context.colores.azul, size: 22),
                   ),
               ],
             ),
@@ -578,9 +578,12 @@ class TarjetaDeLibro extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(
-        color: fijo ? ColoresAgenda.grisFondo : Colors.white,
+        color: fijo ? context.colores.rellenoSuave : context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: vacia ? ColoresAgenda.bordeChip : _borde, width: vacia ? 1.5 : 1),
+        border: Border.all(
+          color: vacia ? context.colores.bordeInput : context.colores.borde,
+          width: vacia ? 1.5 : 1,
+        ),
       ),
       child: Row(
         children: [
@@ -589,7 +592,7 @@ class TarjetaDeLibro extends StatelessWidget {
             height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: fijo || vacia ? ColoresAgenda.grisFondo : ColoresAgenda.navy,
+              color: fijo || vacia ? context.colores.rellenoSuave : context.colores.navy,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -598,7 +601,7 @@ class TarjetaDeLibro extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: fijo || vacia ? ColoresAgenda.gris : Colors.white,
+                color: fijo || vacia ? context.colores.gris : context.colores.sobreNavy,
               ),
             ),
           ),
@@ -607,17 +610,17 @@ class TarjetaDeLibro extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (rotulo != null) Text(rotulo!, style: _estiloRotulo()),
+                if (rotulo != null) Text(rotulo!, style: _estiloRotulo(context)),
                 Text(
                   titulo,
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: vacia ? ColoresAgenda.azul : null,
+                    color: vacia ? context.colores.azul : null,
                   ),
                 ),
                 if (detalle != null)
-                  Text(detalle!, style: const TextStyle(fontSize: 12, color: ColoresAgenda.gris)),
+                  Text(detalle!, style: TextStyle(fontSize: 12, color: context.colores.gris)),
               ],
             ),
           ),
@@ -629,7 +632,7 @@ class TarjetaDeLibro extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  color: fijo ? ColoresAgenda.gris : ColoresAgenda.azul,
+                  color: fijo ? context.colores.gris : context.colores.azul,
                 ),
               ),
             ),
@@ -659,11 +662,8 @@ class TarjetaDeLibro extends StatelessWidget {
 }
 
 /// El fondo de lo ya vendido (42B·09C, `#F3F4F1`).
-const _fondoYaVendido = Color(0xFFF3F4F1);
 
 /// La pastilla «Nuevo» (42B·09C): verde sobre verde claro (`#1F6E3A` sobre `#DDE8D3`, más de 5:1).
-const _fondoNuevo = Color(0xFFDDE8D3);
-const _tintaNuevo = Color(0xFF1F6E3A);
 
 /// Una fila de «EN LA VENTA»: la colección o el producto, su precio y la acción de quitarla. Al sumar
 /// a una venta abierta (42B·09C), lo nuevo lleva [etiqueta] y lo ya vendido va con [yaVendido].
@@ -714,9 +714,9 @@ class TarjetaDeRenglon extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 56),
       padding: EdgeInsets.fromLTRB(12, 8, yaVendido ? 12 : 4, 8),
       decoration: BoxDecoration(
-        color: yaVendido ? _fondoYaVendido : Colors.white,
+        color: yaVendido ? context.colores.rellenoSuave : context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _borde),
+        border: Border.all(color: context.colores.borde),
       ),
       child: Row(
         children: [
@@ -726,17 +726,17 @@ class TarjetaDeRenglon extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: yaVendido
-                  ? ColoresAgenda.gris
+                  ? context.colores.gris
                   : nuevo
-                  ? _fondoNuevo
-                  : ColoresAgenda.navy,
+                  ? context.colores.exitoFondo
+                  : context.colores.navy,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               glifo,
               textScaler: TextScaler.noScaling,
               style: TextStyle(
-                color: nuevo && !yaVendido ? _tintaNuevo : Colors.white,
+                color: nuevo && !yaVendido ? context.colores.exito : context.colores.sobreNavy,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
@@ -747,7 +747,7 @@ class TarjetaDeRenglon extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (rotulo != null) Text(rotulo!, style: _estiloRotulo()),
+                if (rotulo != null) Text(rotulo!, style: _estiloRotulo(context)),
                 Wrap(
                   spacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -760,22 +760,22 @@ class TarjetaDeRenglon extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                         decoration: BoxDecoration(
-                          color: _fondoNuevo,
+                          color: context.colores.exitoFondo,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           etiqueta!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: _tintaNuevo,
+                            color: context.colores.exito,
                           ),
                         ),
                       ),
                   ],
                 ),
                 if (detalle != null)
-                  Text(detalle!, style: const TextStyle(fontSize: 12, color: ColoresAgenda.gris)),
+                  Text(detalle!, style: TextStyle(fontSize: 12, color: context.colores.gris)),
                 if (apilado) precioEnFila,
               ],
             ),
@@ -785,7 +785,7 @@ class TarjetaDeRenglon extends StatelessWidget {
             IconButton(
               tooltip: TextosVenta.quitar,
               onPressed: alQuitar,
-              icon: const Icon(Icons.close, size: 20, color: ColoresAgenda.gris),
+              icon: Icon(Icons.close, size: 20, color: context.colores.gris),
             ),
         ],
       ),
@@ -812,8 +812,8 @@ class FilaDeCantidad extends StatelessWidget {
     required this.alCambiar,
     this.precio,
     this.etiqueta,
-    this.tintaEtiqueta = ColoresAgenda.ambarTinta,
-    this.fondoEtiqueta = ColoresAgenda.ambarFondo,
+    this.tintaEtiqueta,
+    this.fondoEtiqueta,
     this.maximo = 999,
   });
 
@@ -824,8 +824,10 @@ class FilaDeCantidad extends StatelessWidget {
   final int cantidad;
   final ValueChanged<int> alCambiar;
   final String? etiqueta;
-  final Color tintaEtiqueta;
-  final Color fondoEtiqueta;
+
+  /// Los colores de la etiqueta; sin ellos, el ámbar del tema.
+  final Color? tintaEtiqueta;
+  final Color? fondoEtiqueta;
   final int maximo;
 
   @override
@@ -841,22 +843,26 @@ class FilaDeCantidad extends StatelessWidget {
             if (precio case final precio?)
               Text(
                 precio,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 12.5,
-                  color: ColoresAgenda.gris,
+                  color: context.colores.gris,
                 ),
               ),
             if (etiqueta != null)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: fondoEtiqueta,
+                  color: fondoEtiqueta ?? context.colores.ambarFondo,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   etiqueta!,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tintaEtiqueta),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: tintaEtiqueta ?? context.colores.ambar,
+                  ),
                 ),
               ),
           ],
@@ -897,10 +903,10 @@ class FilaDeCantidad extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 64),
         padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: cantidad > 0 ? ColoresAgenda.azul : _borde,
+            color: cantidad > 0 ? context.colores.azul : context.colores.borde,
             width: cantidad > 0 ? 2 : 1,
           ),
         ),
@@ -962,7 +968,7 @@ class BotonDeVenta extends StatelessWidget {
             child: Text(
               nota!,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris),
+              style: TextStyle(fontSize: 12.5, color: context.colores.gris),
             ),
           ),
         FilledButton(
@@ -970,14 +976,16 @@ class BotonDeVenta extends StatelessWidget {
           onPressed: ocupado ? null : alPresionar,
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(56),
-            backgroundColor: peligro ? ColoresAgenda.rojo : ColoresAgenda.navy,
+            backgroundColor: peligro ? context.colores.error : context.colores.navy,
             // Un botón apagado de Material pinta el rótulo con `onSurface` al 38 %: ilegible sobre
             // azul. Ocupado («Registrando…») se ve lleno, como en el canvas; apagado por falta de
             // datos queda más claro, pero con el rótulo blanco.
             disabledBackgroundColor: ocupado
-                ? (peligro ? ColoresAgenda.rojo : ColoresAgenda.navy)
-                : ColoresAgenda.navy.withValues(alpha: .6),
-            disabledForegroundColor: Colors.white,
+                ? (peligro ? context.colores.error : context.colores.navy)
+                : context.colores.navy.withValues(alpha: .6),
+            disabledForegroundColor: peligro
+                ? context.colores.sobreError
+                : context.colores.sobreNavy,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
           child: ocupado
@@ -989,7 +997,7 @@ class BotonDeVenta extends StatelessWidget {
                       height: 22,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        color: Colors.white,
+                        color: peligro ? context.colores.sobreError : context.colores.sobreNavy,
                         // Sin texto al lado, la ruedita es todo lo que hay: el lector dice qué pasa.
                         // Con texto al lado, ese texto ya lo dice: no se lee dos veces.
                         semanticsLabel: textoOcupado == null ? TextosVenta.guardando : null,
@@ -1022,7 +1030,7 @@ class EsqueletoDeVenta extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresAgenda.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );

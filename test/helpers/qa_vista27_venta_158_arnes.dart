@@ -7,7 +7,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/catalogo/domain/entities/ciudad_consultable.dart';
 import 'package:colportores_mobile/features/ventas/domain/entities/nueva_venta.dart';
 import 'package:colportores_mobile/features/ventas/domain/entities/precios_de_la_venta.dart';
@@ -19,6 +18,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'qa_vista23_408_arnes.dart' show cargarFuentes408, conCapturas408;
+import 'tema_de_prueba.dart';
 import 'venta_falsos.dart';
 import 'venta_ui_falsos.dart';
 
@@ -202,7 +202,7 @@ Future<void> _montarRegistrada(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: temaClaro(),
+      theme: temaDeLasPruebas(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
         child: child!,

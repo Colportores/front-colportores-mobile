@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/tipo_agenda.dart';
 import '../../../agenda/presentation/flujo_agendar_visita.dart';
 import '../../../agenda/presentation/formato_agendar_visita.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
 import '../../../mapa/domain/entities/persona_del_espacio.dart';
 import '../../../mapa/presentation/providers/personas_providers.dart';
 import '../../../mapa/presentation/textos_personas.dart' show FormatoPersonas;
@@ -658,7 +658,7 @@ class _CobroEfectivoPageState extends ConsumerState<CobroEfectivoPage> {
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           child: Text(
             conPlan ? TextosCuotas.verLasCuotas : TextosCuotas.pagarEnCuotas,
-            style: const TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+            style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
           ),
         ),
       ),
@@ -922,9 +922,9 @@ class _CobroEfectivoPageState extends ConsumerState<CobroEfectivoPage> {
         key: const Key('cobro_listo'),
         onPressed: () => _cerrar(SalidaDelCobro.cobrado),
         style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-        child: const Text(
+        child: Text(
           TextosCobro.listo,
-          style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+          style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
         ),
       ),
     ],

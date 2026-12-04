@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/franja_horaria.dart';
 import '../../../agenda/presentation/formato_agendar_visita.dart';
 import '../../../agenda/presentation/textos_agendar_visita.dart';
@@ -258,7 +259,7 @@ class _Cargando extends StatelessWidget {
     Widget bloque() => Container(
       height: 56,
       decoration: BoxDecoration(
-        color: const Color(0xFFEDEBE4),
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -470,9 +471,9 @@ class _FormularioState extends ConsumerState<_Formulario> {
                   alTocar: ocupado ? null : () => unawaited(_elegirFecha(fecha)),
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   TextosEntregaDiferida.agendamosLaVisita,
-                  style: TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF5B6B82)),
+                  style: TextStyle(fontSize: 13, height: 1.4, color: context.colores.gris),
                 ),
               ],
             ),

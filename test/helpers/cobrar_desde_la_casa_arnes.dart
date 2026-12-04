@@ -5,7 +5,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/repositories/agenda_repository.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/agenda_providers.dart';
 import 'package:colportores_mobile/features/cobranzas/domain/entities/cobranza.dart';
@@ -29,6 +28,7 @@ import 'agendar_visita_arnes.dart';
 import 'cobro_arnes.dart';
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
+import 'tema_de_prueba.dart';
 
 /// La venta 0038 del canvas de C·08: «Venta 0038 · 12/10», «Colección de 1 libro», saldo $ 1.200.
 VentaConSaldo ventaDelCanvas38({int saldo = 120000}) => VentaConSaldo(
@@ -130,7 +130,7 @@ Future<ResultadoQueVenta> montarQueVenta(
     ProviderScope(
       overrides: [cobranzaRepositoryProvider.overrideWithValue(repo)],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         navigatorObservers: [resultado.rutas],
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
@@ -244,7 +244,7 @@ Future<ArnesCobrarDesdeLaCasa> montarCobrarDesdeLaCasa(
         espacioRepositoryProvider.overrideWithValue(EspacioRepositorioParaPersonas(casaMataojo())),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         navigatorObservers: [arnes.rutas],
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(

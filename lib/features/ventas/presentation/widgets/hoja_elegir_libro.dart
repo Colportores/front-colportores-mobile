@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/domain/entities/item_de_precio.dart';
 import '../../../catalogo/domain/services/resolvedor_de_precios.dart';
 import '../formato_venta.dart';
@@ -100,7 +100,7 @@ class _HojaElegirLibroState extends State<HojaElegirLibro> {
                           : TextosVenta.sinResultados,
                       key: const Key('venta_hoja_libro_vacia'),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 14, color: ColoresAgenda.gris),
+                      style: TextStyle(fontSize: 14, color: context.colores.gris),
                     ),
                   )
                 : ListView.separated(

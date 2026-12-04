@@ -6,6 +6,12 @@ import 'package:flutter/material.dart';
 /// El resto de la paleta (navy, navyHover, tinta, crema, superficie, texto secundario) sí tiene
 /// lugar natural en [ColorScheme] (`primary`, `secondary`, `surface`, `onSurface`,
 /// `surfaceContainerHighest`, `onSurfaceVariant`) y se define ahí, en `tema_colportaje.dart`.
+///
+/// Desde #837 también lleva los tokens semánticos que usan las pantallas en lugar de un `Color(0x…)`
+/// propio: [tarjeta], [texto], [tinta], [navy], [azul], [exito], [error], [ambar] y sus fondos y
+/// «sobre» (lo que se dibuja encima de un relleno). Cada uno tiene su versión clara (el color de
+/// siempre) y su versión oscura, con contraste AA contra lo que lo rodea (lo prueba
+/// `tokens_semanticos_837_test.dart`). Las pantallas los leen con `context.colores`.
 @immutable
 class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   const ColoresColportaje({
@@ -14,6 +20,25 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     required this.borde,
     required this.bordeInput,
     required this.rellenoSuave,
+    required this.tarjeta,
+    required this.texto,
+    required this.tinta,
+    required this.navy,
+    required this.sobreNavy,
+    required this.azul,
+    required this.azulFondo,
+    required this.seleccion,
+    required this.exito,
+    required this.exitoFondo,
+    required this.sobreExito,
+    required this.error,
+    required this.errorFondo,
+    required this.sobreError,
+    required this.ambar,
+    required this.ambarFondo,
+    required this.ambarMarca,
+    required this.sobreAmbarMarca,
+    required this.esqueleto,
   });
 
   /// Texto atenuado / labels de campo.
@@ -32,6 +57,66 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   /// la cuenta regresiva «Reenviar en Ns» (canvas 12-A03). El texto `gris` sobre él da 4,8:1.
   final Color rellenoSuave;
 
+  /// La tarjeta, la hoja y el diálogo: lo que va sobre el fondo de la pantalla (blanco en el claro,
+  /// la superficie `#17263B` en el oscuro). Es el `surfaceContainerHighest` del tema.
+  final Color tarjeta;
+
+  /// El texto principal sobre el fondo y sobre la tarjeta (`#0E1A2B` en el claro, el crema en el oscuro).
+  final Color texto;
+
+  /// El texto fuerte de segundo nivel (etiquetas de chips, nombres de filas): `onSurfaceVariant`.
+  final Color tinta;
+
+  /// El acento de la marca: el relleno de lo elegido (chip, punto del selector, casilla) y el texto o
+  /// borde de lo seleccionado. En el oscuro es el azul claro del primario (el navy no se ve).
+  final Color navy;
+
+  /// Lo que se dibuja encima de un relleno [navy] (tilde, punto, texto del chip elegido).
+  final Color sobreNavy;
+
+  /// El azul de glifo y de enlace (`#13407A` en el claro); su fondo suave es [azulFondo].
+  final Color azul;
+
+  /// Fondo suave del azul: la fila elegida con borde azul, el círculo del glifo.
+  final Color azulFondo;
+
+  /// Fondo de una opción elegida dentro de una hoja o lista (apenas azulada sobre la tarjeta).
+  final Color seleccion;
+
+  /// El verde de éxito: texto, tilde, borde y relleno de lo que salió bien.
+  final Color exito;
+
+  /// Fondo suave del aviso o círculo de éxito.
+  final Color exitoFondo;
+
+  /// Lo que se dibuja encima de un relleno [exito] (la estrella, el tilde).
+  final Color sobreExito;
+
+  /// El rojo de error: texto, borde y relleno de lo que falló o venció.
+  final Color error;
+
+  /// Fondo suave del aviso de error.
+  final Color errorFondo;
+
+  /// Lo que se dibuja encima de un relleno [error] (el signo de exclamación de la cuota vencida).
+  final Color sobreError;
+
+  /// El ámbar de aviso: texto sobre [ambarFondo].
+  final Color ambar;
+
+  /// Fondo suave del aviso ámbar y de la etiqueta «Parcial».
+  final Color ambarFondo;
+
+  /// El ámbar de relleno (el círculo de la cuota con pago parcial); lo que va encima es [navy]
+  /// del claro, por eso en el oscuro conserva el mismo tono.
+  final Color ambarMarca;
+
+  /// Lo que se dibuja encima de [ambarMarca] (el reloj de la cuota con pago parcial): 7:1 en las dos.
+  final Color sobreAmbarMarca;
+
+  /// Relleno de los esqueletos de carga.
+  final Color esqueleto;
+
   static const _gris = Color(0xFF5B6B82);
   static const _placeholder = Color(0xFF90A0B7);
   static const _borde = Color(0xFFE3E7EE);
@@ -46,6 +131,25 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     borde: _borde,
     bordeInput: _bordeInput,
     rellenoSuave: _rellenoSuave,
+    tarjeta: Color(0xFFFFFFFF),
+    texto: Color(0xFF0E1A2B),
+    tinta: Color(0xFF2A3A52),
+    navy: Color(0xFF002856),
+    sobreNavy: Color(0xFFFFFFFF),
+    azul: Color(0xFF13407A),
+    azulFondo: Color(0xFFE6EEF8),
+    seleccion: Color(0xFFF2F6FB),
+    exito: Color(0xFF1F6E3A),
+    exitoFondo: Color(0xFFDDE8D3),
+    sobreExito: Color(0xFFFFFFFF),
+    error: Color(0xFFA8312A),
+    errorFondo: Color(0xFFFBEDEC),
+    sobreError: Color(0xFFFFFFFF),
+    ambar: Color(0xFF6E5212),
+    ambarFondo: Color(0xFFFBF1DA),
+    ambarMarca: Color(0xFFE0B43C),
+    sobreAmbarMarca: Color(0xFF002856),
+    esqueleto: Color(0xFFEDEBE4),
   );
 
   /// La paleta del tema oscuro (#829), sobre el fondo `#0E1A2B`: `gris` 8,6:1 y sobre la superficie
@@ -57,6 +161,25 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     borde: Color(0xFF2A3B54),
     bordeInput: Color(0xFF5E7391),
     rellenoSuave: Color(0xFF1F3049),
+    tarjeta: Color(0xFF17263B),
+    texto: Color(0xFFFAFAF7),
+    tinta: Color(0xFFC4CFE0),
+    navy: Color(0xFF8FB4EA),
+    sobreNavy: Color(0xFF0E1A2B),
+    azul: Color(0xFFB5CDF2),
+    azulFondo: Color(0xFF1D3556),
+    seleccion: Color(0xFF1B2F4D),
+    exito: Color(0xFF7FD6A0),
+    exitoFondo: Color(0xFF173B2B),
+    sobreExito: Color(0xFF0E1A2B),
+    error: Color(0xFFFF9E97),
+    errorFondo: Color(0xFF3B2127),
+    sobreError: Color(0xFF0E1A2B),
+    ambar: Color(0xFFF2D07D),
+    ambarFondo: Color(0xFF3A2F14),
+    ambarMarca: Color(0xFFE0B43C),
+    sobreAmbarMarca: Color(0xFF0E1A2B),
+    esqueleto: Color(0xFF22344D),
   );
 
   @override
@@ -66,6 +189,25 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     Color? borde,
     Color? bordeInput,
     Color? rellenoSuave,
+    Color? tarjeta,
+    Color? texto,
+    Color? tinta,
+    Color? navy,
+    Color? sobreNavy,
+    Color? azul,
+    Color? azulFondo,
+    Color? seleccion,
+    Color? exito,
+    Color? exitoFondo,
+    Color? sobreExito,
+    Color? error,
+    Color? errorFondo,
+    Color? sobreError,
+    Color? ambar,
+    Color? ambarFondo,
+    Color? ambarMarca,
+    Color? sobreAmbarMarca,
+    Color? esqueleto,
   }) {
     return ColoresColportaje(
       gris: gris ?? this.gris,
@@ -73,6 +215,25 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       borde: borde ?? this.borde,
       bordeInput: bordeInput ?? this.bordeInput,
       rellenoSuave: rellenoSuave ?? this.rellenoSuave,
+      tarjeta: tarjeta ?? this.tarjeta,
+      texto: texto ?? this.texto,
+      tinta: tinta ?? this.tinta,
+      navy: navy ?? this.navy,
+      sobreNavy: sobreNavy ?? this.sobreNavy,
+      azul: azul ?? this.azul,
+      azulFondo: azulFondo ?? this.azulFondo,
+      seleccion: seleccion ?? this.seleccion,
+      exito: exito ?? this.exito,
+      exitoFondo: exitoFondo ?? this.exitoFondo,
+      sobreExito: sobreExito ?? this.sobreExito,
+      error: error ?? this.error,
+      errorFondo: errorFondo ?? this.errorFondo,
+      sobreError: sobreError ?? this.sobreError,
+      ambar: ambar ?? this.ambar,
+      ambarFondo: ambarFondo ?? this.ambarFondo,
+      ambarMarca: ambarMarca ?? this.ambarMarca,
+      sobreAmbarMarca: sobreAmbarMarca ?? this.sobreAmbarMarca,
+      esqueleto: esqueleto ?? this.esqueleto,
     );
   }
 
@@ -85,6 +246,32 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       borde: Color.lerp(borde, other.borde, t)!,
       bordeInput: Color.lerp(bordeInput, other.bordeInput, t)!,
       rellenoSuave: Color.lerp(rellenoSuave, other.rellenoSuave, t)!,
+      tarjeta: Color.lerp(tarjeta, other.tarjeta, t)!,
+      texto: Color.lerp(texto, other.texto, t)!,
+      tinta: Color.lerp(tinta, other.tinta, t)!,
+      navy: Color.lerp(navy, other.navy, t)!,
+      sobreNavy: Color.lerp(sobreNavy, other.sobreNavy, t)!,
+      azul: Color.lerp(azul, other.azul, t)!,
+      azulFondo: Color.lerp(azulFondo, other.azulFondo, t)!,
+      seleccion: Color.lerp(seleccion, other.seleccion, t)!,
+      exito: Color.lerp(exito, other.exito, t)!,
+      exitoFondo: Color.lerp(exitoFondo, other.exitoFondo, t)!,
+      sobreExito: Color.lerp(sobreExito, other.sobreExito, t)!,
+      error: Color.lerp(error, other.error, t)!,
+      errorFondo: Color.lerp(errorFondo, other.errorFondo, t)!,
+      sobreError: Color.lerp(sobreError, other.sobreError, t)!,
+      ambar: Color.lerp(ambar, other.ambar, t)!,
+      ambarFondo: Color.lerp(ambarFondo, other.ambarFondo, t)!,
+      ambarMarca: Color.lerp(ambarMarca, other.ambarMarca, t)!,
+      sobreAmbarMarca: Color.lerp(sobreAmbarMarca, other.sobreAmbarMarca, t)!,
+      esqueleto: Color.lerp(esqueleto, other.esqueleto, t)!,
     );
   }
+}
+
+/// Los tokens de color del tema en uso: `context.colores`. Sin la extensión en el tema (un `MaterialApp`
+/// suelto) devuelve la paleta clara, la misma de antes del tema oscuro.
+extension ColoresDelTema on BuildContext {
+  ColoresColportaje get colores =>
+      Theme.of(this).extension<ColoresColportaje>() ?? ColoresColportaje.unica;
 }

@@ -6,7 +6,6 @@ import 'dart:async';
 
 import 'package:colportores_mobile/core/domain/entities/auditoria.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cobranzas/domain/entities/cobranza.dart';
 import 'package:colportores_mobile/features/cobranzas/domain/entities/detalle_del_cobro.dart';
 import 'package:colportores_mobile/features/cobranzas/domain/entities/venta_con_saldo.dart';
@@ -20,6 +19,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'agendar_visita_arnes.dart' show asentarAgendar;
+import 'tema_de_prueba.dart';
 
 /// El «ahora» del canvas: viernes 23/10/2026, 15:00 en Montevideo (18:00 UTC).
 final ahoraDeLaAnulacion = DateTime.utc(2026, 10, 23, 18);
@@ -199,7 +199,7 @@ Future<ArnesAnular> montarDetalleDelCobro(
         ...overrides,
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

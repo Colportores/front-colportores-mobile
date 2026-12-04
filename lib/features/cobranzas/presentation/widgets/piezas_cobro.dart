@@ -1,23 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/presentation/formato_agendar_visita.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
 import '../../../ventas/presentation/formato_venta.dart' show FormatoVenta;
 import '../textos_cobro.dart';
 
 // Las piezas de la vista 28 (Cobro en efectivo). Todas crecen con el texto (`textScaler` 2.0): nada
 // tiene alto fijo salvo el mínimo táctil de 48.
 
-const _borde = Color(0xFFE3E7EE);
-const _verdeFondo = Color(0xFFDDE8D3);
-const _verdeTinta = Color(0xFF1F6E3A);
-
-const _estiloRotulo = TextStyle(
+TextStyle _estiloRotulo(BuildContext context) => TextStyle(
   fontFamily: 'JetBrainsMono',
   fontSize: 10.5,
   letterSpacing: 1.6,
-  color: ColoresAgenda.gris,
+  color: context.colores.gris,
 );
 
 /// El resumen de la venta que se cobra: «Venta 0042 · 12/10», lo pagado y el saldo.
@@ -42,9 +38,9 @@ class ResumenDeLaVenta extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _borde),
+        border: Border.all(color: context.colores.borde),
       ),
       child: Column(
         children: [
@@ -96,7 +92,7 @@ class _Fila extends StatelessWidget {
                   rotulo,
                   style: TextStyle(
                     fontSize: 14,
-                    color: fuerte ? ColoresAgenda.tinta : ColoresAgenda.gris,
+                    color: fuerte ? context.colores.tinta : context.colores.gris,
                     fontWeight: fuerte ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
@@ -135,9 +131,9 @@ class CampoDeFechaDelCobro extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(bottom: 4),
-          child: ExcludeSemantics(child: Text(TextosCobro.fecha, style: _estiloRotulo)),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: ExcludeSemantics(child: Text(TextosCobro.fecha, style: _estiloRotulo(context))),
         ),
         Semantics(
           button: true,
@@ -153,9 +149,12 @@ class CampoDeFechaDelCobro extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 52),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.colores.tarjeta,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: conError ? ColoresAgenda.rojo : _borde, width: 1.5),
+                border: Border.all(
+                  color: conError ? context.colores.error : context.colores.borde,
+                  width: 1.5,
+                ),
               ),
               child: Row(
                 children: [
@@ -166,7 +165,7 @@ class CampoDeFechaDelCobro extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: alCambiar == null ? ColoresAgenda.gris : ColoresAgenda.azul,
+                      color: alCambiar == null ? context.colores.gris : context.colores.azul,
                     ),
                   ),
                 ],
@@ -182,9 +181,9 @@ class CampoDeFechaDelCobro extends StatelessWidget {
               child: Text(
                 error!,
                 key: const Key('cobro_fecha_error'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColoresAgenda.rojo,
+                  color: context.colores.error,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -211,13 +210,13 @@ class AvisoDeCobroHecho extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: _verdeFondo,
+          color: context.colores.exitoFondo,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _verdeTinta, width: 1.5),
+          border: Border.all(color: context.colores.exito, width: 1.5),
         ),
         child: Text(
           texto,
-          style: const TextStyle(fontSize: 13.5, height: 1.35, color: _verdeTinta),
+          style: TextStyle(fontSize: 13.5, height: 1.35, color: context.colores.exito),
         ),
       ),
     );
@@ -246,8 +245,8 @@ class MarcaDeVentaPagada extends StatelessWidget {
                 width: 64,
                 height: 64,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(color: _verdeTinta, shape: BoxShape.circle),
-                child: const Text('★', style: TextStyle(fontSize: 28, color: Colors.white)),
+                decoration: BoxDecoration(color: context.colores.exito, shape: BoxShape.circle),
+                child: Text('★', style: TextStyle(fontSize: 28, color: context.colores.sobreExito)),
               ),
             ),
             const SizedBox(height: 14),
@@ -264,7 +263,7 @@ class MarcaDeVentaPagada extends StatelessWidget {
             Text(
               texto,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, height: 1.4, color: ColoresAgenda.gris),
+              style: TextStyle(fontSize: 14, height: 1.4, color: context.colores.gris),
             ),
           ],
         ),
@@ -285,7 +284,7 @@ class EsqueletoDelCobro extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresAgenda.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -325,7 +324,7 @@ Future<DateTime?> mostrarHojaFechaDelCobro(
 }) => mostrarHojaInferior<DateTime>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaHoja,
   builder: (_) => HojaFechaDelCobro(
     hoy: hoy,
@@ -409,10 +408,10 @@ class _HojaFechaDelCobroState extends State<HojaFechaDelCobro> {
           label: Text(texto),
           selected: elegido,
           showCheckmark: false,
-          selectedColor: ColoresAgenda.navy,
-          backgroundColor: Colors.white,
-          side: BorderSide(color: elegido ? ColoresAgenda.navy : ColoresAgenda.bordeChip),
-          labelStyle: TextStyle(color: elegido ? Colors.white : ColoresAgenda.tinta),
+          selectedColor: context.colores.navy,
+          backgroundColor: context.colores.tarjeta,
+          side: BorderSide(color: elegido ? context.colores.navy : context.colores.bordeInput),
+          labelStyle: TextStyle(color: elegido ? context.colores.sobreNavy : context.colores.tinta),
           materialTapTargetSize: MaterialTapTargetSize.padded,
           onSelected: (_) => setState(() => _dia = dia),
         ),
@@ -455,8 +454,8 @@ class _HojaFechaDelCobroState extends State<HojaFechaDelCobro> {
                   ActionChip(
                     key: const Key('cobro_otro_dia'),
                     label: const Text(TextosCobro.otroDia),
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: ColoresAgenda.bordeChip),
+                    backgroundColor: context.colores.tarjeta,
+                    side: BorderSide(color: context.colores.bordeInput),
                     materialTapTargetSize: MaterialTapTargetSize.padded,
                     onPressed: _otroDia,
                   ),
@@ -467,7 +466,7 @@ class _HojaFechaDelCobroState extends State<HojaFechaDelCobro> {
               widget.pista ??
                   TextosCobro.fechaFueraDeRango(FormatoAgendarVisita.diaYMes(widget.diaDeLaVenta)),
               key: const Key('cobro_rango'),
-              style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris),
+              style: TextStyle(fontSize: 12.5, color: context.colores.gris),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -475,7 +474,7 @@ class _HojaFechaDelCobroState extends State<HojaFechaDelCobro> {
               onPressed: () => Navigator.of(context).pop(_dia),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                backgroundColor: ColoresAgenda.navy,
+                backgroundColor: context.colores.navy,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               child: const Text(

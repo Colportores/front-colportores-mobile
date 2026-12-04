@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/nueva_venta.dart';
 import '../formato_venta.dart';
 import '../textos_venta_que_crece.dart';
@@ -204,9 +204,9 @@ class _VentaRegistradaPageState extends State<VentaRegistradaPage> {
                   key: const Key('venta_terminar'),
                   onPressed: _terminar,
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text(
+                  child: Text(
                     TextosVenta.terminarSinNada,
-                    style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
                   ),
                 ),
               ],

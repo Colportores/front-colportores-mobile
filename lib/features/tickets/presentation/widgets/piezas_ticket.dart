@@ -3,13 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../textos_ticket.dart';
 
 // Las piezas de la vista 29 C (foto del ticket de tarjeta). Todas crecen con el texto (`textScaler`
 // 2.0): nada tiene alto fijo salvo el mínimo táctil de 48 y el marco de la foto.
-
-const _borde = Color(0xFFE3E7EE);
 
 /// El marco donde se encuadra el ticket (29C-01): oscuro, con borde blanco y la indicación.
 class MarcoDeEncuadre extends StatelessWidget {
@@ -27,6 +25,8 @@ class MarcoDeEncuadre extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 360),
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
+            // El visor de la cámara es oscuro con cualquier tema (como el de la cámara del teléfono):
+            // los colores fijos de este marco, con su texto blanco (17:1), no cambian con el tema.
             color: const Color(0xFF1B2430),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white, width: 2),
@@ -67,9 +67,9 @@ class FotoDelTicket extends StatelessWidget {
       height: alto,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: ColoresAgenda.bordeChip, width: 1.5),
+        border: Border.all(color: context.colores.bordeInput, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: Image.memory(
@@ -118,9 +118,9 @@ class MensajeDeResultado extends StatelessWidget {
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(color: Color(0xFFDDE8D3), shape: BoxShape.circle),
-            child: const ExcludeSemantics(
-              child: Icon(Icons.check, size: 32, color: Color(0xFF1F6E3A)),
+            decoration: BoxDecoration(color: context.colores.exitoFondo, shape: BoxShape.circle),
+            child: ExcludeSemantics(
+              child: Icon(Icons.check, size: 32, color: context.colores.exito),
             ),
           ),
           const SizedBox(height: 16),
@@ -137,7 +137,7 @@ class MensajeDeResultado extends StatelessWidget {
             Text(
               texto!,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13.5, color: ColoresAgenda.gris, height: 1.4),
+              style: TextStyle(fontSize: 13.5, color: context.colores.gris, height: 1.4),
             ),
           ],
         ],
@@ -174,9 +174,9 @@ class TarjetaDeTicket extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _borde, width: 1.5),
+        border: Border.all(color: context.colores.borde, width: 1.5),
       ),
       child: Row(
         children: [
@@ -184,7 +184,7 @@ class TarjetaDeTicket extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: ColoresAgenda.grisFondo,
+              color: context.colores.rellenoSuave,
               borderRadius: BorderRadius.circular(10),
             ),
             child: const ExcludeSemantics(child: Icon(Icons.receipt_long, size: 22)),
@@ -195,7 +195,7 @@ class TarjetaDeTicket extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(titulo, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                Text(detalle, style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris)),
+                Text(detalle, style: TextStyle(fontSize: 12.5, color: context.colores.gris)),
               ],
             ),
           ),
@@ -204,15 +204,15 @@ class TarjetaDeTicket extends StatelessWidget {
               margin: const EdgeInsets.only(left: 8),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: ColoresAgenda.ambarFondo,
+                color: context.colores.ambarFondo,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 etiqueta!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: ColoresAgenda.ambarTinta,
+                  color: context.colores.ambar,
                 ),
               ),
             ),
@@ -225,7 +225,7 @@ class TarjetaDeTicket extends StatelessWidget {
                 accion!,
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: alAccion == null ? ColoresAgenda.gris : ColoresAgenda.rojo,
+                  color: alAccion == null ? context.colores.gris : context.colores.error,
                 ),
               ),
             ),
@@ -254,7 +254,7 @@ class BotonSecundarioDeTicket extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           fontWeight: FontWeight.w600,
-          color: alPresionar == null ? ColoresAgenda.gris : ColoresAgenda.azul,
+          color: alPresionar == null ? context.colores.gris : context.colores.azul,
         ),
       ),
     );
@@ -270,7 +270,7 @@ const _formaHoja = RoundedRectangleBorder(
 Future<bool?> mostrarHojaBorrarCopia(BuildContext context) => mostrarHojaInferior<bool>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaHoja,
   builder: (_) => const HojaBorrarCopia(),
 );
@@ -309,9 +309,9 @@ class _HojaBorrarCopiaState extends State<HojaBorrarCopia> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               TextosTicket.borrarCopiaTexto,
-              style: TextStyle(fontSize: 14, color: ColoresAgenda.gris, height: 1.4),
+              style: TextStyle(fontSize: 14, color: context.colores.gris, height: 1.4),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -319,7 +319,7 @@ class _HojaBorrarCopiaState extends State<HojaBorrarCopia> {
               onPressed: () => _responder(true),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                backgroundColor: ColoresAgenda.rojo,
+                backgroundColor: context.colores.error,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               child: const Text(
@@ -331,9 +331,9 @@ class _HojaBorrarCopiaState extends State<HojaBorrarCopia> {
               key: const Key('ticket_cancelar_borrar'),
               onPressed: () => _responder(false),
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: const Text(
+              child: Text(
                 TextosTicket.cancelar,
-                style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+                style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
               ),
             ),
           ],
@@ -362,7 +362,7 @@ class CargandoDelTicket extends StatelessWidget {
             children: [
               const CircularProgressIndicator(),
               const SizedBox(height: 16),
-              Text(texto, style: const TextStyle(color: ColoresAgenda.gris)),
+              Text(texto, style: TextStyle(color: context.colores.gris)),
             ],
           ),
         ),

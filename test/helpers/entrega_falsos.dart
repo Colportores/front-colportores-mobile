@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/color_house_status.dart';
 import 'package:colportores_mobile/features/ventas/domain/entities/componente_vendido.dart';
 import 'package:colportores_mobile/features/ventas/domain/entities/entrega.dart';
@@ -23,6 +22,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'campo_falsos.dart' show auditoriaDe, t0;
+import 'tema_de_prueba.dart';
 import 'venta_falsos.dart';
 import 'venta_ui_falsos.dart' show asentar;
 
@@ -328,7 +328,7 @@ Future<SalidaDeEntrega> montarEntrega(
     ProviderScope(
       overrides: e.overrides,
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,
