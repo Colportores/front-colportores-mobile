@@ -200,8 +200,8 @@ class PinAlta extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: colocado ? navy : Colors.white,
-                  border: colocado ? Border.all(color: Colors.white, width: 3) : null,
+                  color: colocado ? navy : context.colores.tarjeta,
+                  border: colocado ? Border.all(color: context.colores.tarjeta, width: 3) : null,
                   borderRadius: _radioGota,
                   boxShadow: const [
                     BoxShadow(color: Color(0x4D000000), blurRadius: 10, offset: Offset(0, 4)),
@@ -209,7 +209,7 @@ class PinAlta extends StatelessWidget {
                 ),
                 child: colocado
                     ? null
-                    : const CustomPaint(painter: BordePunteadoGota(color: ColoresAlta.gris)),
+                    : CustomPaint(painter: BordePunteadoGota(color: context.colores.grisFuerte)),
               ),
             ),
           ],
@@ -272,7 +272,7 @@ class BotonRedondoMapa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.colores.tarjeta,
       elevation: 3,
       shape: const CircleBorder(),
       child: IconButton(

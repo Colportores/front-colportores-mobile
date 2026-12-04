@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/presentation/providers/estado_cuenta_providers.dart';
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
 import '../../domain/entities/espacio.dart';
@@ -24,7 +25,6 @@ import 'hoja_depto.dart';
 import 'hoja_reactivar.dart' show TextosReactivar;
 import 'piezas_alta.dart';
 import 'piezas_espacios_baja.dart';
-import 'piezas_lista_ubicaciones.dart';
 
 /// Las claves de la hoja de una ubicación (vista 11·01).
 abstract final class ClavesHojaUbicacion {
@@ -196,7 +196,7 @@ class _HojaUbicacionState extends ConsumerState<HojaUbicacion> {
         _controlador = controlador;
         return Material(
           key: ClavesHojaUbicacion.hoja,
-          color: Colors.white,
+          color: context.colores.tarjeta,
           elevation: 8,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           clipBehavior: Clip.antiAlias,
@@ -271,7 +271,7 @@ class _HojaUbicacionState extends ConsumerState<HojaUbicacion> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: AvisoAlta(
             key: ClavesHojaUbicacion.aviso,
-            color: ColoresAlta.rojo,
+            color: context.colores.error,
             glyph: '!',
             texto: aviso,
           ),
@@ -297,15 +297,15 @@ class _HojaUbicacionState extends ConsumerState<HojaUbicacion> {
                 // El tema del botón con borde no tiene relleno horizontal (está pensado para botones de
                 // ancho completo): sin él el texto toca el borde (QA #211). El mismo 24 que «+ Departamento».
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                foregroundColor: ColoresAlta.azul,
-                side: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+                foregroundColor: context.colores.azul,
+                side: BorderSide(color: context.colores.bordeInput, width: 1.5),
               ),
               child: Text(TextosEspacios.editarUbicacion(u.tipo)),
             ),
           ],
         ),
       ),
-      const Divider(height: 1, color: ColoresLista.grisBorde),
+      Divider(height: 1, color: context.colores.bordeInput),
     ];
 
     if (esCasa) {
@@ -769,7 +769,7 @@ class _CuerpoSlivers extends StatelessWidget {
                     height: 5,
                     margin: const EdgeInsets.only(top: 10, bottom: 6),
                     decoration: BoxDecoration(
-                      color: ColoresLista.chevron,
+                      color: context.colores.placeholder,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -822,11 +822,11 @@ class _Encabezado extends StatelessWidget {
                       children: [
                         Text(
                           rotulo,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'JetBrainsMono',
                             fontSize: 10,
                             letterSpacing: 1.4,
-                            color: ColoresAlta.gris,
+                            color: context.colores.grisFuerte,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -848,7 +848,7 @@ class _Encabezado extends StatelessWidget {
                             child: Text(
                               cantidad!,
                               key: ClavesHojaUbicacion.cantidad,
-                              style: const TextStyle(fontSize: 13, color: ColoresLista.grisTexto),
+                              style: TextStyle(fontSize: 13, color: context.colores.tinta),
                             ),
                           ),
                       ],
@@ -883,29 +883,29 @@ class _CabeceraGrupo extends StatelessWidget {
       child: Container(
         key: ClavesHojaUbicacion.grupo(grupo.piso),
         width: double.infinity,
-        color: ColoresLista.filaBaja,
+        color: context.colores.rellenoSuave,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Row(
           children: [
             Expanded(
               child: Text(
                 nombre,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 10,
                   letterSpacing: 1.4,
-                  color: ColoresAlta.gris,
+                  color: context.colores.grisFuerte,
                 ),
               ),
             ),
             const SizedBox(width: 8),
             Text(
               '${grupo.espacios.length}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 10,
                 letterSpacing: 1.4,
-                color: ColoresAlta.gris,
+                color: context.colores.grisFuerte,
               ),
             ),
           ],
@@ -936,15 +936,15 @@ class _FilaDepto extends StatelessWidget {
       excludeSemantics: true,
       onTap: alTocar,
       child: Material(
-        color: resaltado ? ColoresLista.azulFondo : Colors.white,
+        color: resaltado ? context.colores.azulFondo : context.colores.tarjeta,
         child: InkWell(
           key: ClavesHojaUbicacion.fila(espacio.id),
           onTap: alTocar,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
             child: Container(
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: ColoresLista.grisBorde)),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: context.colores.bordeInput)),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
@@ -955,13 +955,13 @@ class _FilaDepto extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: sinNumero ? ColoresLista.grisTexto : ColoresLista.tinta,
+                        color: sinNumero ? context.colores.tinta : context.colores.texto,
                         fontStyle: sinNumero ? FontStyle.italic : FontStyle.normal,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Text('›', style: TextStyle(fontSize: 22, color: ColoresLista.chevron)),
+                  Text('›', style: TextStyle(fontSize: 22, color: context.colores.placeholder)),
                 ],
               ),
             ),
@@ -1007,10 +1007,10 @@ class _VacioEspacios extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           TextosEspacios.vacioCuerpo,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: ColoresLista.grisTexto),
+          style: TextStyle(fontSize: 14, color: context.colores.tinta),
         ),
       ],
     ),
@@ -1030,7 +1030,7 @@ class _ErrorLectura extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: texto),
+        AvisoAlta(color: context.colores.error, glyph: '!', texto: texto),
         const SizedBox(height: 8),
         OutlinedButton(
           key: ClavesHojaUbicacion.reintentar,

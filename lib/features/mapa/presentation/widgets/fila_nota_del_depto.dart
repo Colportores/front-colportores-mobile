@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
 import '../../domain/entities/nota_ubicacion.dart';
 import '../../domain/usecases/notas_ubicacion_use_cases.dart' show RestaurarNotaUbicacionUseCase;
@@ -10,8 +11,7 @@ import '../formato_hoja_casa.dart' show TextosDeptosDeLaCasa;
 import '../pages/nota_ubicacion_form_page.dart';
 import '../providers/notas_ubicacion_providers.dart';
 import '../textos_notas.dart';
-import 'piezas_alta.dart' show AvisoAlta, ColoresAlta, EnlaceAlta;
-import 'piezas_lista_ubicaciones.dart' show ColoresLista;
+import 'piezas_alta.dart' show AvisoAlta, EnlaceAlta;
 import 'piezas_notas.dart' show mostrarAvisoDeNota;
 
 /// Las claves con que los tests (y el QA) encuentran lo que dibuja la fila de la nota del depto.
@@ -123,7 +123,7 @@ class _FilaNotaDelDeptoState extends ConsumerState<FilaNotaDelDepto> {
     if (notas.hasError) {
       return AvisoAlta(
         key: ClavesNotaDelDepto.error,
-        color: ColoresAlta.rojo,
+        color: context.colores.error,
         glyph: '!',
         texto: TextosNotas.noPudimosLeerDelDepto,
         acciones: Align(
@@ -151,9 +151,9 @@ class _FilaNotaDelDeptoState extends ConsumerState<FilaNotaDelDepto> {
 }
 
 /// El borde y el fondo de la fila (canvas, `Bloques` · card): blanco, borde de 1 dp y radio 14.
-BoxDecoration _decoracion() => BoxDecoration(
-  color: Colors.white,
-  border: Border.all(color: const Color(0xFFE3E7EE)),
+BoxDecoration _decoracion(BuildContext context) => BoxDecoration(
+  color: context.colores.tarjeta,
+  border: Border.all(color: context.colores.borde),
   borderRadius: BorderRadius.circular(14),
 );
 
@@ -168,12 +168,12 @@ class _Lapiz extends StatelessWidget {
       height: 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFFF2F6FB),
+        color: context.colores.seleccion,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: const Text(
+      child: Text(
         TextosDeptosDeLaCasa.lapizDeLaNota,
-        style: TextStyle(fontSize: 14, color: ColoresLista.tinta, height: 1),
+        style: TextStyle(fontSize: 14, color: context.colores.texto, height: 1),
       ),
     );
   }
@@ -195,10 +195,10 @@ class _SinNota extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         key: ClavesNotaDelDepto.fila,
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFFE3E7EE)),
+          side: BorderSide(color: context.colores.borde),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -206,12 +206,12 @@ class _SinNota extends StatelessWidget {
           onTap: alTocar,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 60),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
                 children: [
-                  _Lapiz(),
-                  SizedBox(width: 12),
+                  const _Lapiz(),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,7 +223,7 @@ class _SinNota extends StatelessWidget {
                             fontFamily: 'Inter',
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: ColoresAlta.azul,
+                            color: context.colores.azul,
                           ),
                         ),
                         Text(
@@ -232,7 +232,7 @@ class _SinNota extends StatelessWidget {
                             fontFamily: 'Inter',
                             fontSize: 13,
                             height: 1.35,
-                            color: ColoresLista.grisTexto,
+                            color: context.colores.tinta,
                           ),
                         ),
                       ],
@@ -265,13 +265,13 @@ class _ConNota extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text(
+        Text(
           TextosDeptosDeLaCasa.notaDelDepto,
           style: TextStyle(
             fontFamily: 'JetBrainsMono',
             fontSize: 11,
             letterSpacing: .44,
-            color: ColoresAlta.gris,
+            color: context.colores.grisFuerte,
           ),
         ),
         Text(
@@ -279,11 +279,11 @@ class _ConNota extends StatelessWidget {
           key: ClavesNotaDelDepto.texto,
           maxLines: _maximoDeRenglones,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: ColoresLista.tinta,
+            color: context.colores.texto,
           ),
         ),
       ],
@@ -292,7 +292,7 @@ class _ConNota extends StatelessWidget {
       key: ClavesNotaDelDepto.fila,
       constraints: const BoxConstraints(minHeight: 60),
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: _decoracion(),
+      decoration: _decoracion(context),
       child: Row(
         children: [
           const _Lapiz(),
@@ -312,7 +312,7 @@ class _ConNota extends StatelessWidget {
               key: ClavesNotaDelDepto.editar,
               onPressed: alEditar,
               style: TextButton.styleFrom(
-                foregroundColor: ColoresAlta.azul,
+                foregroundColor: context.colores.azul,
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 textStyle: const TextStyle(

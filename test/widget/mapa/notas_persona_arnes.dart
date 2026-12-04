@@ -1,7 +1,6 @@
 // Arnés de los tests de las pantallas de notas de una persona (HU-UBI-012, vista 32E): monta una
 // pantalla de arranque con un botón que abre la que se prueba, con los dobles de
 // `nota_persona_falsos.dart`.
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/nota_persona.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/nota_persona_form_page.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/notas_de_persona_page.dart';
@@ -14,6 +13,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/nota_persona_falsos.dart';
+import '../../helpers/tema_de_prueba.dart';
 
 /// «Hoy» de los tests: el 22/10/2026 a las 15:00, hora local.
 final ahoraDePrueba = DateTime(2026, 10, 22, 15);
@@ -181,7 +181,7 @@ class _App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    theme: temaClaro(),
+    theme: temaDeLasPruebas(),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(
         context,

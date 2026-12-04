@@ -132,9 +132,9 @@ class MostrarBajasDePersonas extends StatelessWidget {
         value: valor,
         onChanged: alCambiar,
         contentPadding: EdgeInsets.symmetric(horizontal: margen),
-        title: const Text(
+        title: Text(
           TextosBajaPersona.mostrarBajas,
-          style: TextStyle(fontSize: 14, color: ColoresAlta.tinta),
+          style: TextStyle(fontSize: 14, color: context.colores.tinta),
         ),
       ),
     );
@@ -185,14 +185,17 @@ class FilaBajaDePersona extends StatelessWidget {
               width: 36,
               height: 36,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: Color(0xFFF3F1EA), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: context.colores.rellenoSuave,
+                shape: BoxShape.circle,
+              ),
               child: Text(
                 FormatoPersonas.iniciales(persona),
                 textScaler: TextScaler.noScaling,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: ColoresAlta.gris,
+                  color: context.colores.grisFuerte,
                 ),
               ),
             ),
@@ -206,14 +209,17 @@ class FilaBajaDePersona extends StatelessWidget {
                   nombre,
                   maxLines: lineasDelNombreDePersona(context),
                   overflow: desbordeDelNombreDePersona(context),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: ColoresAlta.gris,
+                    color: context.colores.grisFuerte,
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(detalle, style: theme.textTheme.bodySmall?.copyWith(color: ColoresAlta.gris)),
+                Text(
+                  detalle,
+                  style: theme.textTheme.bodySmall?.copyWith(color: context.colores.grisFuerte),
+                ),
               ],
             ),
           ),
@@ -228,7 +234,7 @@ class FilaBajaDePersona extends StatelessWidget {
             key: ClavesBajasDePersonas.reactivar(persona.id),
             onPressed: alReactivar,
             style: TextButton.styleFrom(
-              foregroundColor: ColoresAlta.azul,
+              foregroundColor: context.colores.azul,
               minimumSize: const Size(48, 48),
               textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
@@ -240,7 +246,7 @@ class FilaBajaDePersona extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: theme.extension<ColoresColportaje>()?.borde ?? ColoresAlta.grisFondo,
+            color: theme.extension<ColoresColportaje>()?.borde ?? context.colores.borde,
           ),
         ),
       ),
@@ -294,7 +300,7 @@ class ErrorBajasDePersonas extends StatelessWidget {
       key: ClavesBajasDePersonas.error,
       padding: EdgeInsets.fromLTRB(margen, 12, margen, 0),
       child: AvisoAlta(
-        color: ColoresAlta.rojo,
+        color: context.colores.error,
         glyph: '!',
         texto: TextosBajaPersona.noPudimosLeerBajas,
         acciones: Align(

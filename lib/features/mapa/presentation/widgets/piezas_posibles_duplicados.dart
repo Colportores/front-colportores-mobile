@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/estado_casa.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../formato_lista_ubicaciones.dart';
 import '../formato_ubicaciones.dart';
-import 'piezas_alta.dart' show ColoresAlta, InsigniaCirculo;
+import 'piezas_alta.dart' show InsigniaCirculo;
 import 'piezas_lista_ubicaciones.dart';
 import 'textos_posibles_duplicados.dart';
 
@@ -22,18 +23,18 @@ class LetraPar extends StatelessWidget {
         height: 22,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: ColoresLista.tinta,
+          color: context.colores.texto,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           letra,
           // El cuadrado no crece con el texto: la letra se lee igual con la fuente grande.
           textScaler: TextScaler.noScaling,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'JetBrainsMono',
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: Colors.white,
+            color: context.colores.sobreNavy,
             height: 1,
           ),
         ),
@@ -45,7 +46,6 @@ class LetraPar extends StatelessWidget {
 /// El gris del texto secundario de la fila («Casa · 2 espacios»): el `#5B6B82` del canvas 10·02, que
 /// llega a 4,6:1 también sobre el azul claro de la opción elegida (`ColoresLista.grisEstado`, que
 /// usa la Lista, da 3,9:1 ahí). Es solo de esta vista: el token compartido no se toca.
-const _grisSecundario = Color(0xFF5B6B82);
 
 /// Una ubicación del par: su letra, el estado de la casa si se sabe, la dirección y «Casa · 2
 /// espacios» (canvas 10·01 y 10·02). Para el lector de pantalla es un solo renglón.
@@ -124,10 +124,10 @@ class FilaUbicacionPar extends StatelessWidget {
                 ),
                 Text(
                   resumen,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 12.5,
-                    color: _grisSecundario,
+                    color: context.colores.gris,
                   ),
                 ),
               ],
@@ -157,23 +157,23 @@ class AvisoUnionRechazada extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         decoration: BoxDecoration(
-          color: const Color(0xFFFDF1F1),
+          color: context.colores.errorFondo,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: ColoresAlta.rojo, width: 1.5),
+          border: Border.all(color: context.colores.error, width: 1.5),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const InsigniaCirculo(color: ColoresAlta.rojo, glyph: '!'),
+            InsigniaCirculo(color: context.colores.error, glyph: '!'),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 texto,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13.5,
                   height: 1.35,
-                  color: ColoresAlta.tinta,
+                  color: context.colores.tinta,
                 ),
               ),
             ),
@@ -202,16 +202,16 @@ class EncabezadoMotivoPar extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
           decoration: BoxDecoration(
-            color: const Color(0xFFFBF1DA),
+            color: context.colores.ambarFondo,
             borderRadius: BorderRadius.circular(99),
           ),
           child: Text(
             motivo,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF6E5212),
+              color: context.colores.ambar,
             ),
           ),
         ),

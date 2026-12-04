@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'piezas_alta.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 
 /// La medida de la hoja inferior de las vistas 03 («Alta de ubicación») y 07 («Modificar ubicación»),
 /// compartida por las dos (#324, seguimiento de #320 y #307).
@@ -220,7 +220,7 @@ class _HojaInferiorState extends State<HojaInferior> {
             tecladoAbierto: widget.tecladoAbierto,
             informar: _informar,
             child: Material(
-              color: Colors.white,
+              color: context.colores.tarjeta,
               elevation: 8,
               shadowColor: const Color(0x1F0E1A2B),
               shape: const RoundedRectangleBorder(
@@ -240,7 +240,7 @@ class _HojaInferiorState extends State<HojaInferior> {
                           height: 4,
                           margin: const EdgeInsets.only(bottom: 12),
                           decoration: BoxDecoration(
-                            color: ColoresAlta.grisBorde,
+                            color: context.colores.bordeInput,
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),

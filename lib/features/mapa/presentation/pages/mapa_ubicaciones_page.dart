@@ -7,6 +7,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/tipo_agenda.dart';
 import '../../../agenda/domain/services/armador_agenda.dart' show VentanaAgenda;
 import '../../../agenda/domain/services/armador_agendados.dart';
@@ -1676,7 +1677,7 @@ class _PinDelAltaState extends State<_PinDelAlta> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF0E1A2B),
+              color: context.colores.texto,
               borderRadius: BorderRadius.circular(99),
             ),
             child: Text(
@@ -1684,8 +1685,8 @@ class _PinDelAltaState extends State<_PinDelAlta> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textScaler: TextScaler.noScaling,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: context.colores.sobreNavy,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),

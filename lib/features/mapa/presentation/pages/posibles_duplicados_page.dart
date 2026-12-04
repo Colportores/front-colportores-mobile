@@ -8,9 +8,9 @@ import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
 import '../../domain/usecases/duplicados_ubicacion_use_cases.dart';
 import '../providers/duplicados_providers.dart';
 import '../providers/uniones_pendientes_notifier.dart';
+import '../widgets/aviso_con_deshacer.dart' show ColoresAvisoDeshacer;
 import '../widgets/hoja_comparar_duplicado.dart';
-import '../widgets/piezas_alta.dart' show AvisoAlta, ColoresAlta, EnlaceAlta, InsigniaCirculo;
-import '../widgets/piezas_lista_ubicaciones.dart' show ColoresLista;
+import '../widgets/piezas_alta.dart' show AvisoAlta, EnlaceAlta, InsigniaCirculo;
 import '../widgets/piezas_posibles_duplicados.dart';
 import '../widgets/textos_posibles_duplicados.dart';
 
@@ -109,11 +109,11 @@ class _PosiblesDuplicadosPageState extends ConsumerState<PosiblesDuplicadosPage>
       union.esperaElCierre
           ? TextosPosiblesDuplicados.unenAlCerrar(union.direccion)
           : TextosPosiblesDuplicados.unidas(union.direccion),
-      style: const TextStyle(fontSize: 13.5, color: Colors.white),
+      style: TextStyle(fontSize: 13.5, color: context.colores.sobreAvisoOscuro),
     );
     final deshacer = SnackBarAction(
       label: TextosPosiblesDuplicados.deshacer,
-      textColor: const Color(0xFFC9D6EA),
+      textColor: ColoresAvisoDeshacer.accion,
       onPressed: () {
         if (mounted) notificador.deshacer();
       },
@@ -130,7 +130,7 @@ class _PosiblesDuplicadosPageState extends ConsumerState<PosiblesDuplicadosPage>
         persist: union.esperaElCierre,
         // Sin arrastrar para cerrarlo: «Deshacer» es lo único que sale de ahí antes de los 8 s.
         dismissDirection: DismissDirection.none,
-        backgroundColor: ColoresLista.tinta,
+        backgroundColor: context.colores.avisoOscuro,
         // El texto no pasa del 200 %, como el del aviso rojo (#362): a 300 % en un teléfono chico el
         // aviso ocupaba más de la mitad de la pantalla y, con el aviso rojo, no dejaba ver la lista.
         content: _EscalaAcotada(
@@ -267,7 +267,7 @@ class _PosiblesDuplicadosPageState extends ConsumerState<PosiblesDuplicadosPage>
           ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAF7),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, restricciones) => Column(
@@ -332,7 +332,7 @@ class _Barra extends StatelessWidget {
             key: const Key('duplicados_volver'),
             tooltip: TextosPosiblesDuplicados.volver,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: const Icon(Icons.chevron_left, size: 28, color: ColoresAlta.tinta),
+            icon: Icon(Icons.chevron_left, size: 28, color: context.colores.tinta),
             onPressed: () => unawaited(Navigator.of(context).maybePop()),
           ),
           const SizedBox(width: 4),
@@ -341,14 +341,14 @@ class _Barra extends StatelessWidget {
               header: true,
               label: TextosPosiblesDuplicados.titulo,
               excludeSemantics: true,
-              child: const Text(
+              child: Text(
                 TextosPosiblesDuplicados.etiquetaBarra,
                 style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 10,
                   letterSpacing: 2,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF002856),
+                  color: context.colores.navy,
                 ),
               ),
             ),
@@ -390,7 +390,7 @@ class _Encabezado extends StatelessWidget {
             TextosPosiblesDuplicados.subtitulo,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta, height: 1.45),
+            ).textTheme.bodyMedium?.copyWith(color: context.colores.tinta, height: 1.45),
           ),
         ],
       ),
@@ -413,8 +413,8 @@ class _TarjetaPar extends StatelessWidget {
       key: Key('par_${par.clave}'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE3E7EE)),
+        color: context.colores.tarjeta,
+        border: Border.all(color: context.colores.borde),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -452,8 +452,8 @@ class _TarjetaPar extends StatelessWidget {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
               shape: const StadiumBorder(),
-              backgroundColor: const Color(0xFF002856),
-              foregroundColor: Colors.white,
+              backgroundColor: context.colores.navy,
+              foregroundColor: context.colores.sobreNavy,
               textStyle: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 14.5,
@@ -542,7 +542,7 @@ class _AvisoFallaState extends ConsumerState<_AvisoFalla> {
                 )
               : AvisoAlta(
                   key: const Key('duplicados_falla_union'),
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   glyph: '!',
                   texto: texto,
                   conRegionViva: false,
@@ -658,9 +658,9 @@ class _FallaCompacta extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ColoresAlta.rojo, width: 1.5),
+        border: Border.all(color: context.colores.error, width: 1.5),
       ),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -682,7 +682,7 @@ class _FallaCompacta extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const InsigniaCirculo(color: ColoresAlta.rojo, glyph: '!'),
+                      InsigniaCirculo(color: context.colores.error, glyph: '!'),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -693,7 +693,7 @@ class _FallaCompacta extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 2),
-                      const Icon(Icons.expand_more, size: 20, color: ColoresAlta.tinta),
+                      Icon(Icons.expand_more, size: 20, color: context.colores.tinta),
                     ],
                   ),
                 ),
@@ -778,11 +778,7 @@ class _SinLista extends StatelessWidget {
             child: Text(
               TextosPosiblesDuplicados.cargando,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                color: ColoresColportaje.unica.gris,
-              ),
+              style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.gris),
             ),
           ),
         ],

@@ -119,7 +119,7 @@ class ModificarPersonaPage extends ConsumerWidget {
       loading: () => const _Marco(cuerpo: _Cargando()),
       error: (_, _) => _Marco(
         cuerpo: _Aviso(
-          color: ColoresAlta.rojo,
+          color: context.colores.error,
           texto: TextosPersonas.noPudimosLeerPersona,
           etiquetaAccion: TextosPersonas.reintentar,
           alAccion: () => ref.invalidate(contextoEdicionPersonaProvider(personaId)),
@@ -129,8 +129,8 @@ class ModificarPersonaPage extends ConsumerWidget {
         if (contexto == null) {
           return _Marco(
             cuerpo: _Aviso(
-              color: ColoresAlta.ambarBorde,
-              colorInsignia: ColoresAlta.ambar,
+              color: context.colores.ambarBorde,
+              colorInsignia: context.colores.ambarTexto,
               texto: TextosPersonas.personaNoEncontrada,
               etiquetaAccion: TextosPersonas.volver,
               alAccion: () => Navigator.of(context).maybePop(),
@@ -140,8 +140,8 @@ class ModificarPersonaPage extends ConsumerWidget {
         if (contexto.soloLectura) {
           return _Marco(
             cuerpo: _Aviso(
-              color: ColoresAlta.ambarBorde,
-              colorInsignia: ColoresAlta.ambar,
+              color: context.colores.ambarBorde,
+              colorInsignia: context.colores.ambarTexto,
               texto: _textoSoloLectura(contexto, ref),
               etiquetaAccion: TextosPersonas.volver,
               alAccion: () => Navigator.of(context).maybePop(),
@@ -234,13 +234,13 @@ class _Titulo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           TextosPersonas.editarRotulo,
           style: TextStyle(
             fontFamily: 'JetBrainsMono',
             fontSize: 10,
             letterSpacing: 1.6,
-            color: ColoresAlta.gris,
+            color: context.colores.grisFuerte,
           ),
         ),
         const SizedBox(height: 6),
@@ -655,7 +655,7 @@ class _FormularioState extends ConsumerState<_Formulario> {
                         const SizedBox(height: 16),
                         AvisoAlta(
                           key: _claveAvisoFalla,
-                          color: ColoresAlta.rojo,
+                          color: context.colores.error,
                           glyph: '!',
                           texto: _textoFalla,
                         ),
@@ -705,8 +705,8 @@ class _FormularioState extends ConsumerState<_Formulario> {
                         const SizedBox(height: 20),
                         AvisoAlta(
                           key: _claveAvisoOtraPersona,
-                          color: ColoresAlta.ambarBorde,
-                          colorInsignia: ColoresAlta.ambar,
+                          color: context.colores.ambarBorde,
+                          colorInsignia: context.colores.ambarTexto,
                           glyph: '!',
                           texto: TextosPersonas.otraPersona(
                             campos: _camposCambiados,

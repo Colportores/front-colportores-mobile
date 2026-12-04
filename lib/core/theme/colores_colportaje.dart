@@ -38,6 +38,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     required this.ambarFondo,
     required this.ambarMarca,
     required this.sobreAmbarMarca,
+    required this.ambarBorde,
+    required this.ambarTexto,
+    required this.grisFuerte,
+    required this.exitoSuave,
+    required this.avisoOscuro,
+    required this.sobreAvisoOscuro,
     required this.esqueleto,
   });
 
@@ -114,6 +120,31 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   /// Lo que se dibuja encima de [ambarMarca] (el reloj de la cuota con pago parcial): 7:1 en las dos.
   final Color sobreAmbarMarca;
 
+  /// El borde y el círculo de los avisos ámbar del mapa (#840): un ámbar más oscuro que [ambarMarca] en
+  /// el claro (`#A98330`, 3,3:1 sobre blanco) y el mismo ámbar de relleno en el oscuro.
+  final Color ambarBorde;
+
+  /// El texto ámbar de los avisos del alta y del mapa (`#7A5A12` en el claro, 6:1 sobre blanco): un
+  /// ámbar más oscuro que [ambar], que el claro ya usaba ahí. En el oscuro es el mismo [ambar].
+  final Color ambarTexto;
+
+  /// El gris de lo que dice qué es un dato o un paso («CIUDAD · OBLIGATORIA»): `#4A5A72` en el claro,
+  /// más oscuro que [gris] porque va sobre fondos con color. En el oscuro es el mismo [gris].
+  final Color grisFuerte;
+
+  /// El fondo apenas verde de los avisos de éxito del alta (`#E3F0E6` en el claro) y el del
+  /// aviso «Guardado» del depto; en el oscuro es [exitoFondo].
+  final Color exitoSuave;
+
+  /// El fondo de los avisos y las píldoras que flotan oscuras sobre el mapa («Guardado» con
+  /// «Deshacer», el rótulo del modo de seguimiento, el aviso de la casa fuera del área; #840): el
+  /// azul casi negro de siempre en el claro y un azul más alto que el fondo en el oscuro, para que se
+  /// vea contra él.
+  final Color avisoOscuro;
+
+  /// El texto y los símbolos que van encima de [avisoOscuro].
+  final Color sobreAvisoOscuro;
+
   /// Relleno de los esqueletos de carga.
   final Color esqueleto;
 
@@ -149,6 +180,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     ambarFondo: Color(0xFFFBF1DA),
     ambarMarca: Color(0xFFE0B43C),
     sobreAmbarMarca: Color(0xFF002856),
+    ambarBorde: Color(0xFFA98330),
+    ambarTexto: Color(0xFF7A5A12),
+    grisFuerte: Color(0xFF4A5A72),
+    exitoSuave: Color(0xFFE3F0E6),
+    avisoOscuro: Color(0xFF0E1A2B),
+    sobreAvisoOscuro: Color(0xFFFFFFFF),
     esqueleto: Color(0xFFEDEBE4),
   );
 
@@ -179,6 +216,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     ambarFondo: Color(0xFF3A2F14),
     ambarMarca: Color(0xFFE0B43C),
     sobreAmbarMarca: Color(0xFF0E1A2B),
+    ambarBorde: Color(0xFFE0B43C),
+    ambarTexto: Color(0xFFF2D07D),
+    grisFuerte: Color(0xFFA9B7CC),
+    exitoSuave: Color(0xFF173B2B),
+    avisoOscuro: Color(0xFF2F4468),
+    sobreAvisoOscuro: Color(0xFFFAFAF7),
     esqueleto: Color(0xFF22344D),
   );
 
@@ -207,6 +250,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     Color? ambarFondo,
     Color? ambarMarca,
     Color? sobreAmbarMarca,
+    Color? ambarBorde,
+    Color? ambarTexto,
+    Color? grisFuerte,
+    Color? exitoSuave,
+    Color? avisoOscuro,
+    Color? sobreAvisoOscuro,
     Color? esqueleto,
   }) {
     return ColoresColportaje(
@@ -233,6 +282,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       ambarFondo: ambarFondo ?? this.ambarFondo,
       ambarMarca: ambarMarca ?? this.ambarMarca,
       sobreAmbarMarca: sobreAmbarMarca ?? this.sobreAmbarMarca,
+      ambarBorde: ambarBorde ?? this.ambarBorde,
+      ambarTexto: ambarTexto ?? this.ambarTexto,
+      grisFuerte: grisFuerte ?? this.grisFuerte,
+      exitoSuave: exitoSuave ?? this.exitoSuave,
+      avisoOscuro: avisoOscuro ?? this.avisoOscuro,
+      sobreAvisoOscuro: sobreAvisoOscuro ?? this.sobreAvisoOscuro,
       esqueleto: esqueleto ?? this.esqueleto,
     );
   }
@@ -264,6 +319,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       ambarFondo: Color.lerp(ambarFondo, other.ambarFondo, t)!,
       ambarMarca: Color.lerp(ambarMarca, other.ambarMarca, t)!,
       sobreAmbarMarca: Color.lerp(sobreAmbarMarca, other.sobreAmbarMarca, t)!,
+      ambarBorde: Color.lerp(ambarBorde, other.ambarBorde, t)!,
+      ambarTexto: Color.lerp(ambarTexto, other.ambarTexto, t)!,
+      grisFuerte: Color.lerp(grisFuerte, other.grisFuerte, t)!,
+      exitoSuave: Color.lerp(exitoSuave, other.exitoSuave, t)!,
+      avisoOscuro: Color.lerp(avisoOscuro, other.avisoOscuro, t)!,
+      sobreAvisoOscuro: Color.lerp(sobreAvisoOscuro, other.sobreAvisoOscuro, t)!,
       esqueleto: Color.lerp(esqueleto, other.esqueleto, t)!,
     );
   }

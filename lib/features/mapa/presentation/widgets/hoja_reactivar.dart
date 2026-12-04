@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
 import '../../../../core/presentation/mensaje_para.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/lista_ubicaciones.dart';
 import '../../domain/entities/motivo_baja.dart';
 import '../../domain/entities/ubicacion.dart';
@@ -99,7 +100,7 @@ Future<SalidaHojaReactivar?> mostrarHojaReactivar(
   isScrollControlled: true,
   // Sin arrastrar para cerrar: mientras reactiva, la hoja no se puede cerrar de costado.
   enableDrag: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -209,7 +210,7 @@ class _HojaReactivarUbicacionState extends ConsumerState<HojaReactivarUbicacion>
                     height: 5,
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF90A0B7),
+                      color: context.colores.placeholder,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -267,7 +268,7 @@ class _HojaReactivarUbicacionState extends ConsumerState<HojaReactivarUbicacion>
                     subtitulo,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontSize: 13.5,
-                      color: ColoresAlta.gris,
+                      color: context.colores.grisFuerte,
                     ),
                   ),
                 ],
@@ -288,7 +289,11 @@ class _HojaReactivarUbicacionState extends ConsumerState<HojaReactivarUbicacion>
         ],
         if (_falla != null) ...[
           const SizedBox(height: 12),
-          AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: mensajeFallaReactivar(_falla!)),
+          AvisoAlta(
+            color: context.colores.error,
+            glyph: '!',
+            texto: mensajeFallaReactivar(_falla!),
+          ),
         ],
       ],
     );
@@ -317,7 +322,7 @@ class _HojaReactivarUbicacionState extends ConsumerState<HojaReactivarUbicacion>
         child: const Text(TextosReactivar.noSePuede, style: _estiloTitulo),
       ),
       const SizedBox(height: 14),
-      AvisoAlta(color: ColoresAlta.azul, glyph: '!', texto: mensaje),
+      AvisoAlta(color: context.colores.azul, glyph: '!', texto: mensaje),
     ],
   );
 
@@ -345,7 +350,7 @@ class _HojaReactivarUbicacionState extends ConsumerState<HojaReactivarUbicacion>
   Widget _cancelar() => TextButton(
     onPressed: _enviando ? null : () => Navigator.of(context).pop(),
     style: TextButton.styleFrom(
-      foregroundColor: ColoresAlta.azul,
+      foregroundColor: context.colores.azul,
       minimumSize: const Size.fromHeight(48),
       textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
     ),
@@ -370,7 +375,7 @@ class _Renglon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final apilado = textoGrande(context);
-    const estiloEtiqueta = TextStyle(fontSize: 13.5, color: ColoresAlta.gris);
+    final estiloEtiqueta = TextStyle(fontSize: 13.5, color: context.colores.grisFuerte);
     const estiloValor = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600);
     return Semantics(
       container: true,
@@ -380,7 +385,7 @@ class _Renglon extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ColoresAlta.grisFondo),
+          border: Border.all(color: context.colores.borde),
         ),
         child: apilado
             ? Column(

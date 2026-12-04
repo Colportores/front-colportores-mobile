@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/estado_casa.dart';
 import '../../domain/value_objects/modo_seguimiento.dart';
 import '../formato_fuera_del_area.dart';
@@ -15,7 +16,7 @@ import '../mapa_base/marcador_estado.dart' show MarcadorEstado, VarianteMarcador
 import '../mapa_base/modelo_mapa_base.dart' show ColoresMapa;
 import '../providers/fuera_del_area_providers.dart';
 import '../providers/lista_ubicaciones_state.dart' show EstadoGpsLista;
-import 'piezas_alta.dart' show ColoresAlta, PinAlta;
+import 'piezas_alta.dart' show PinAlta;
 import 'piezas_fuera_del_area.dart';
 import 'piezas_lista_ubicaciones.dart';
 
@@ -74,11 +75,20 @@ extension PresentacionModoSeguimiento on ModoSeguimiento {
   /// se distingue por el símbolo y no solo por el color (41E·03B).
   bool get botonLleno => sigue;
 
-  /// El fondo del botón (canvas: blanco en «Mapa libre», el azul `#002856` siguiendo).
+  /// El fondo del botón en el tema claro (canvas: blanco en «Mapa libre», el azul `#002856` siguiendo).
   Color get fondoDelBoton => botonLleno ? ColoresMapa.aroSeleccion : Colors.white;
 
-  /// El color del símbolo (canvas: el azul sobre blanco y el blanco sobre azul, 14:1 los dos).
+  /// El color del símbolo en el tema claro (canvas: el azul sobre blanco y el blanco sobre azul, 14:1
+  /// los dos).
   Color get tintaDelBoton => botonLleno ? Colors.white : ColoresMapa.aroSeleccion;
+
+  /// El fondo del botón con la paleta del tema en uso (#840): igual que [fondoDelBoton] en el claro.
+  Color fondoEn(BuildContext context) =>
+      botonLleno ? context.colores.navy : context.colores.tarjeta;
+
+  /// El color del símbolo con la paleta del tema en uso (#840): igual que [tintaDelBoton] en el claro.
+  Color tintaEn(BuildContext context) =>
+      botonLleno ? context.colores.sobreNavy : context.colores.navy;
 }
 
 /// Las medidas del botón de ubicación y de lo que lo acompaña (canvas 41E·03).
@@ -97,7 +107,6 @@ abstract final class MedidasBotonUbicacion {
 }
 
 /// El borde gris de los controles redondos del mapa (canvas: `0 0 0 1px #E3E7EE`).
-const _bordeControl = Color(0xFFE3E7EE);
 
 /// El símbolo del [modo], dibujado (no un glifo de fuente, que en algunos Android no está): ◎ para
 /// «Mapa libre», ◉ para «Seguir mi ubicación» y ▲ para «Seguir y girar con el teléfono» (41E·03,
@@ -214,9 +223,11 @@ class BotonMiUbicacion extends StatelessWidget {
       onTap: alPresionar,
       child: ExcludeSemantics(
         child: Material(
-          color: lleno ? modo.fondoDelBoton : Colors.white,
+          color: lleno ? modo.fondoEn(context) : context.colores.tarjeta,
           elevation: 3,
-          shape: CircleBorder(side: BorderSide(color: lleno ? modo.fondoDelBoton : _bordeControl)),
+          shape: CircleBorder(
+            side: BorderSide(color: lleno ? modo.fondoEn(context) : context.colores.borde),
+          ),
           child: InkResponse(
             customBorder: const CircleBorder(),
             onTap: alPresionar,
@@ -225,7 +236,7 @@ class BotonMiUbicacion extends StatelessWidget {
               child: Center(
                 child: SimboloModoSeguimiento(
                   modo: modo,
-                  color: habilitado ? modo.tintaDelBoton : ColoresLista.chevron,
+                  color: habilitado ? modo.tintaEn(context) : context.colores.placeholder,
                 ),
               ),
             ),
@@ -251,7 +262,7 @@ class RotuloModoSeguimiento extends StatelessWidget {
       child: ExcludeSemantics(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: ColoresMapa.tintaOscura,
+            color: context.colores.texto,
             borderRadius: BorderRadius.circular(14),
             boxShadow: const [
               BoxShadow(color: Color(0x400E1A2B), blurRadius: 6, offset: Offset(0, 2)),
@@ -267,12 +278,12 @@ class RotuloModoSeguimiento extends StatelessWidget {
                 child: Text(
                   modo.texto,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     height: 1.2,
-                    color: Colors.white,
+                    color: context.colores.sobreNavy,
                   ),
                 ),
               ),
@@ -299,13 +310,13 @@ class BrujulaMapa extends StatelessWidget {
       onTap: alPresionar,
       child: ExcludeSemantics(
         child: Material(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           elevation: 3,
-          shape: const CircleBorder(side: BorderSide(color: _bordeControl)),
+          shape: CircleBorder(side: BorderSide(color: context.colores.borde)),
           child: InkResponse(
             customBorder: const CircleBorder(),
             onTap: alPresionar,
-            child: const SizedBox.square(
+            child: SizedBox.square(
               dimension: MedidasBotonUbicacion.lado,
               child: Center(
                 // La «N» no crece con el texto: es un símbolo dentro de un botón de tamaño fijo, y
@@ -318,7 +329,7 @@ class BrujulaMapa extends StatelessWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     height: 1,
-                    color: ColoresMapa.aroSeleccion,
+                    color: context.colores.navy,
                   ),
                 ),
               ),
@@ -424,20 +435,23 @@ class BotonNuevaUbicacion extends StatelessWidget {
             onTap: alPresionar,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52, minWidth: 52),
-              child: const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 20, 0),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 20, 0),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('+', style: TextStyle(color: Colors.white, fontSize: 22, height: 1)),
-                    SizedBox(width: 8),
+                    Text(
+                      '+',
+                      style: TextStyle(color: context.colores.sobreNavy, fontSize: 22, height: 1),
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       TextosMapaUbicaciones.nueva,
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                        color: context.colores.sobreNavy,
                       ),
                     ),
                   ],
@@ -469,9 +483,9 @@ class BotonPinCasaNueva extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final boton = Material(
-      color: Colors.white,
+      color: context.colores.tarjeta,
       elevation: 6,
-      shape: const CircleBorder(side: BorderSide(color: ColoresAlta.grisBorde)),
+      shape: CircleBorder(side: BorderSide(color: context.colores.bordeInput)),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: alTocar,
@@ -537,7 +551,7 @@ class ChipReferencias extends StatelessWidget {
       onTap: alPresionar,
       child: ExcludeSemantics(
         child: Material(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           elevation: 2,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
@@ -545,20 +559,20 @@ class ChipReferencias extends StatelessWidget {
             onTap: alPresionar,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.layers_outlined, size: 18, color: ColoresAlta.azul),
-                    SizedBox(width: 7),
+                    Icon(Icons.layers_outlined, size: 18, color: context.colores.azul),
+                    const SizedBox(width: 7),
                     Text(
                       TextosMapaUbicaciones.referencias,
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
-                        color: ColoresAlta.azul,
+                        color: context.colores.azul,
                       ),
                     ),
                   ],
@@ -579,7 +593,7 @@ Future<void> mostrarReferenciasMapa(BuildContext context, {String? colportorId})
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.colores.tarjeta,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -658,7 +672,7 @@ class HojaReferenciasMapa extends StatelessWidget {
                 key: ClavesMapaUbicaciones.cerrarReferencias,
                 onPressed: () => Navigator.of(context).maybePop(),
                 style: TextButton.styleFrom(
-                  foregroundColor: ColoresAlta.azul,
+                  foregroundColor: context.colores.azul,
                   minimumSize: const Size(48, 48),
                   textStyle: const TextStyle(
                     fontFamily: 'Inter',
@@ -727,14 +741,14 @@ class _FueraDelAreaEnReferencias extends ConsumerWidget {
       key: ClavesFueraDelArea.interruptor,
       contentPadding: EdgeInsets.zero,
       value: fuera.ver,
-      activeTrackColor: ColoresAlta.azul,
+      activeTrackColor: context.colores.azul,
       title: Text(
         TextosFueraDelArea.mostrar,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       subtitle: Text(
         FormatoFueraDelArea.detalleInterruptor(fuera.cantidad),
-        style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: ColoresAlta.gris),
+        style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.grisFuerte),
       ),
       onChanged: (ver) {
         ref.read(verFueraDelAreaProvider.notifier).elegir(valor: ver);

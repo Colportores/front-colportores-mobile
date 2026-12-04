@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../../../core/error/failure.dart' show MotivoSinGps;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/duplicado_ubicacion.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../../domain/value_objects/coordenadas.dart';
@@ -365,13 +366,13 @@ class _ZonaMapaState extends State<_ZonaMapa> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
-                                color: const Color(0xD10E1A2B),
+                                color: context.colores.texto.withValues(alpha: .82),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
                                 pista,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                                style: TextStyle(color: context.colores.sobreNavy, fontSize: 12.5),
                               ),
                             ),
                           ),
@@ -527,7 +528,7 @@ class _AvisoSinGps extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AvisoAlta(
-        color: ColoresAlta.gris,
+        color: context.colores.grisFuerte,
         glyph: '!',
         texto: conBoton
             ? TextosAlta.sinGpsAviso
@@ -565,13 +566,13 @@ class _ChipGps extends StatelessWidget {
         );
         texto = TextosAlta.buscandoGps;
       case EstadoGps.sinGps:
-        insignia = const InsigniaCirculo(color: ColoresAlta.gris, glyph: '✕', tamano: 20);
+        insignia = InsigniaCirculo(color: context.colores.grisFuerte, glyph: '✕', tamano: 20);
         texto = 'Sin GPS';
       case EstadoGps.conLectura:
         final precision = estado.lectura!.precisionMetros;
         final impreciso = !(precision >= 0 && precision <= 50);
         insignia = InsigniaCirculo(
-          color: impreciso ? ColoresAlta.ambar : ColoresAlta.verde,
+          color: impreciso ? context.colores.ambarTexto : context.colores.exito,
           glyph: impreciso ? '!' : '✓',
           tamano: 20,
         );
@@ -583,7 +584,7 @@ class _ChipGps extends StatelessWidget {
       label: texto,
       excludeSemantics: true,
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         elevation: 2,
         shape: const StadiumBorder(),
         child: ConstrainedBox(

@@ -84,9 +84,6 @@ abstract final class ClavesEstadosHojaCasa {
   static Key filaDelPunto(String ubicacionId) => Key('hoja_casa_punto_$ubicacionId');
 }
 
-const _fondoEsqueleto = Color(0xFFEDEBE4);
-const _fondoAvisoAtencion = Color(0xFFFFFDF6);
-
 /// E·01 · «Cargando la casa»: tres barras grises en el lugar del contenido de la hoja (la persona, la
 /// nota y el botón). Es quieta a propósito (sin brillo que se mueve: no depende de «reducir
 /// movimientos»); lo que la hace un estado y no un hueco es su rótulo, que el lector de pantalla dice
@@ -114,7 +111,7 @@ class CargandoHojaCasa extends StatelessWidget {
               Container(
                 height: _alturas[i],
                 decoration: BoxDecoration(
-                  color: _fondoEsqueleto,
+                  color: context.colores.esqueleto,
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
@@ -130,19 +127,27 @@ class CargandoHojaCasa extends StatelessWidget {
 /// banner `err`, `warn` e `info`).
 enum TonoAvisoHojaCasa {
   /// Rojo, «!»: algo falló y hay qué hacer.
-  error(ColoresAlta.rojo, '!', Colors.white),
+  error('!'),
 
   /// Ámbar, «!»: se puede mirar, pero no hacer.
-  atencion(ColoresAlta.ambarBorde, '!', _fondoAvisoAtencion),
+  atencion('!'),
 
   /// Gris oscuro, «i»: se informa y se sigue.
-  informacion(ColoresAlta.tinta, 'i', Colors.white);
+  informacion('i');
 
-  const TonoAvisoHojaCasa(this.color, this.glifo, this.fondo);
+  const TonoAvisoHojaCasa(this.glifo);
 
-  final Color color;
   final String glifo;
-  final Color fondo;
+
+  /// El borde y la insignia: rojo, ámbar o la tinta, de la paleta del tema.
+  Color color(BuildContext context) => switch (this) {
+    error => context.colores.error,
+    atencion => context.colores.ambarBorde,
+    informacion => context.colores.tinta,
+  };
+
+  /// El fondo del cuadro: la tarjeta del tema.
+  Color fondo(BuildContext context) => context.colores.tarjeta;
 }
 
 /// El cuadro de aviso de la hoja de la casa (vista 39, E·02, E·04 y E·05): insignia, texto y, si hay
@@ -264,11 +269,11 @@ class _AvisoHojaCasaState extends State<AvisoHojaCasa> {
     final etiqueta = widget.etiquetaDeLaAccion;
     final texto = Text(
       widget.texto,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Inter',
         fontSize: 13.5,
         height: 1.45,
-        color: Color(0xFF0E1A2B),
+        color: context.colores.texto,
       ),
     );
     final accion = etiqueta == null
@@ -277,7 +282,7 @@ class _AvisoHojaCasaState extends State<AvisoHojaCasa> {
             key: ClavesEstadosHojaCasa.accionDelAviso,
             onPressed: _enCurso ? null : _accionar,
             style: TextButton.styleFrom(
-              foregroundColor: ColoresAlta.azul,
+              foregroundColor: context.colores.azul,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 4),
               tapTargetSize: MaterialTapTargetSize.padded,
@@ -296,15 +301,15 @@ class _AvisoHojaCasaState extends State<AvisoHojaCasa> {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
         decoration: BoxDecoration(
-          color: tono.fondo,
+          color: tono.fondo(context),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: tono.color, width: 1.5),
+          border: Border.all(color: tono.color(context), width: 1.5),
         ),
         child: widget.accionAlLado && accion != null && !textoGrande(context)
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  InsigniaCirculo(color: tono.color, glyph: tono.glifo),
+                  InsigniaCirculo(color: tono.color(context), glyph: tono.glifo),
                   const SizedBox(width: 12),
                   Expanded(child: texto),
                   const SizedBox(width: 4),
@@ -314,7 +319,7 @@ class _AvisoHojaCasaState extends State<AvisoHojaCasa> {
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  InsigniaCirculo(color: tono.color, glyph: tono.glifo),
+                  InsigniaCirculo(color: tono.color(context), glyph: tono.glifo),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -393,7 +398,7 @@ class _ElegirUbicacionDelPuntoState extends State<ElegirUbicacionDelPunto> {
         const SizedBox(height: 2),
         Text(
           TextosEstadosHojaCasa.elegiCual,
-          style: theme.textTheme.bodyMedium?.copyWith(color: const Color(0xFF5B6B82)),
+          style: theme.textTheme.bodyMedium?.copyWith(color: context.colores.gris),
         ),
         const SizedBox(height: 12),
       ],
@@ -461,10 +466,10 @@ class _FilaDelPunto extends StatelessWidget {
       onTap: enCurso ? null : alTocar,
       child: ExcludeSemantics(
         child: Material(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: ColoresColportaje.unica.borde),
+            side: BorderSide(color: context.colores.borde),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -489,17 +494,17 @@ class _FilaDelPunto extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             _meta,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 12.5,
-                              color: Color(0xFF5B6B82),
+                              color: context.colores.gris,
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Text('›', style: TextStyle(color: ColoresLista.chevron, fontSize: 18)),
+                    Text('›', style: TextStyle(color: context.colores.placeholder, fontSize: 18)),
                   ],
                 ),
               ),

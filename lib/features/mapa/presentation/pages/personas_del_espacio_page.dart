@@ -151,8 +151,11 @@ class _PersonasDelEspacioPageState extends ConsumerState<PersonasDelEspacioPage>
         ..showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFF0E1A2B),
-            content: Text(TextosPersonas.guardada(guardada.persona.nombre)),
+            backgroundColor: context.colores.avisoOscuro,
+            content: Text(
+              TextosPersonas.guardada(guardada.persona.nombre),
+              style: TextStyle(color: context.colores.sobreAvisoOscuro),
+            ),
           ),
         );
     } finally {
@@ -174,8 +177,8 @@ class _PersonasDelEspacioPageState extends ConsumerState<PersonasDelEspacioPage>
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF0E1A2B),
-          content: Text(texto),
+          backgroundColor: context.colores.avisoOscuro,
+          content: Text(texto, style: TextStyle(color: context.colores.sobreAvisoOscuro)),
         ),
       );
   }
@@ -241,6 +244,7 @@ class _PersonasDelEspacioPageState extends ConsumerState<PersonasDelEspacioPage>
       cuerpo = [() => const _Cargando()];
     } else {
       cuerpo = _itemsDeClientes(
+        context: context,
         clientes: personas.requireValue,
         deBaja: deBaja,
         bajas: piezasDeBajas(
@@ -374,7 +378,7 @@ class _Cabecera extends StatelessWidget {
                 onPressed: alEditar,
                 style: TextButton.styleFrom(
                   minimumSize: const Size(48, 48),
-                  foregroundColor: ColoresAlta.azul,
+                  foregroundColor: context.colores.azul,
                   textStyle: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14,
@@ -451,11 +455,11 @@ class _EncabezadoClientes extends StatelessWidget {
               header: true,
               child: Text(
                 cantidad == null ? 'CLIENTES' : TextosPersonas.clientes(cantidad!),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 10,
                   letterSpacing: 1.4,
-                  color: ColoresAlta.gris,
+                  color: context.colores.grisFuerte,
                 ),
               ),
             ),
@@ -466,7 +470,7 @@ class _EncabezadoClientes extends StatelessWidget {
                 onPressed: alAgregar,
                 style: TextButton.styleFrom(
                   minimumSize: const Size(48, 48),
-                  foregroundColor: ColoresAlta.azul,
+                  foregroundColor: context.colores.azul,
                   textStyle: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14,
@@ -486,16 +490,17 @@ class _EncabezadoClientes extends StatelessWidget {
 /// dado de baja, los clientes (o «Todavía no hay clientes»), «Mostrar bajas» con las bajas y su error
 /// ([bajas], las piezas compartidas de `bajas_de_personas.dart`) y la nota de privacidad.
 List<Widget Function()> _itemsDeClientes({
+  required BuildContext context,
   required List<PersonaDelEspacio> clientes,
   required bool deBaja,
   required List<Widget Function()> bajas,
 }) {
   final avisoBaja = deBaja
-      ? const Padding(
-          padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: AvisoAlta(
-            color: ColoresAlta.ambarBorde,
-            colorInsignia: ColoresAlta.ambar,
+            color: context.colores.ambarBorde,
+            colorInsignia: context.colores.ambarTexto,
             glyph: '!',
             texto: TextosPersonas.espacioDeBaja,
           ),
@@ -520,7 +525,7 @@ class _FilaCliente extends StatelessWidget {
     final theme = Theme.of(context);
     final persona = cliente.persona;
     final nombre = FormatoPersonas.nombreCompleto(persona);
-    final gris = theme.extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris = theme.extension<ColoresColportaje>()?.gris ?? context.colores.grisFuerte;
     return Semantics(
       container: true,
       excludeSemantics: true,
@@ -531,7 +536,7 @@ class _FilaCliente extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: theme.extension<ColoresColportaje>()?.borde ?? ColoresAlta.grisFondo,
+              color: theme.extension<ColoresColportaje>()?.borde ?? context.colores.borde,
             ),
           ),
         ),
@@ -542,10 +547,7 @@ class _FilaCliente extends StatelessWidget {
                 width: 36,
                 height: 36,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: ColoresAlta.azulFondo,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: context.colores.azulFondo, shape: BoxShape.circle),
                 child: Text(
                   FormatoPersonas.iniciales(persona),
                   textScaler: TextScaler.noScaling,
@@ -623,7 +625,7 @@ class _NotaDePrivacidad extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFFF3F1EA),
+          color: context.colores.rellenoSuave,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -634,18 +636,18 @@ class _NotaDePrivacidad extends StatelessWidget {
               height: 22,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFF0E1A2B),
+                color: context.colores.texto,
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const ExcludeSemantics(
-                child: Icon(Icons.lock_outline, size: 14, color: Colors.white),
+              child: ExcludeSemantics(
+                child: Icon(Icons.lock_outline, size: 14, color: context.colores.sobreNavy),
               ),
             ),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Text(
                 TextosPersonas.notaDePrivacidad,
-                style: TextStyle(fontSize: 12.5, height: 1.4, color: ColoresAlta.tinta),
+                style: TextStyle(fontSize: 12.5, height: 1.4, color: context.colores.tinta),
               ),
             ),
           ],
@@ -675,8 +677,8 @@ class _Cargando extends StatelessWidget {
                     Container(
                       width: 36,
                       height: 36,
-                      decoration: const BoxDecoration(
-                        color: ColoresAlta.grisFondo,
+                      decoration: BoxDecoration(
+                        color: context.colores.borde,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -685,7 +687,7 @@ class _Cargando extends StatelessWidget {
                       child: Container(
                         height: 14,
                         decoration: BoxDecoration(
-                          color: ColoresAlta.grisFondo,
+                          color: context.colores.borde,
                           borderRadius: BorderRadius.circular(7),
                         ),
                       ),
@@ -710,8 +712,8 @@ class _Mensaje extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(20),
       child: AvisoAlta(
-        color: ColoresAlta.ambarBorde,
-        colorInsignia: ColoresAlta.ambar,
+        color: context.colores.ambarBorde,
+        colorInsignia: context.colores.ambarTexto,
         glyph: '!',
         texto: texto,
       ),
@@ -729,7 +731,7 @@ class _ErrorDeLectura extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(20),
       child: AvisoAlta(
-        color: ColoresAlta.rojo,
+        color: context.colores.error,
         glyph: '!',
         texto: TextosPersonas.noPudimosLeer,
         acciones: Align(

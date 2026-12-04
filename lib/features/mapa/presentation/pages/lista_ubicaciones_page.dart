@@ -27,7 +27,7 @@ import '../widgets/aviso_con_deshacer.dart';
 import '../widgets/hoja_filtros_lista.dart';
 import '../widgets/hoja_reactivar.dart';
 import '../widgets/mostrar_hoja_casa.dart';
-import '../widgets/piezas_alta.dart' show AvisoAlta, ColoresAlta, EnlaceAlta;
+import '../widgets/piezas_alta.dart' show AvisoAlta, EnlaceAlta;
 import '../widgets/piezas_lista_ubicaciones.dart';
 import '../widgets/textos_posibles_duplicados.dart';
 import 'alta_ubicacion_page.dart';
@@ -596,11 +596,11 @@ class _ChipGps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const estilo = TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: ColoresLista.grisTexto);
+    final estilo = TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: context.colores.tinta);
     final lectura = estado.lectura;
     switch (estado.gps) {
       case EstadoGpsLista.buscando when lectura == null:
-        return const Text('◎ Buscando GPS…', style: estilo);
+        return Text('◎ Buscando GPS…', style: estilo);
       // Todavía nadie pidió el GPS (el mapa no se abrió): se ofrece activarlo, igual que el alta.
       case EstadoGpsLista.sinPedir:
       case EstadoGpsLista.sinGps:
@@ -625,7 +625,7 @@ class _ChipGps extends StatelessWidget {
               child: TextButton(
                 onPressed: alActivar,
                 style: TextButton.styleFrom(
-                  foregroundColor: ColoresLista.azul,
+                  foregroundColor: context.colores.azul,
                   minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   textStyle: estilo.copyWith(fontWeight: FontWeight.w600),
@@ -657,14 +657,14 @@ class _CampoBusqueda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const colores = ColoresColportaje.unica;
+    final colores = context.colores;
     final theme = Theme.of(context);
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.only(left: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: ColoresLista.grisBorde, width: 1.5),
+        color: context.colores.tarjeta,
+        border: Border.all(color: context.colores.bordeInput, width: 1.5),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -802,7 +802,7 @@ class _FilaContador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const colores = ColoresColportaje.unica;
+    final colores = context.colores;
     final orden = lista.ordenAplicado == OrdenListaUbicaciones.cercania
         ? TextosFiltrosLista.ordenCercania
         : TextosFiltrosLista.ordenRecientes;
@@ -839,11 +839,11 @@ class _FilaContador extends StatelessWidget {
                     widthFactor: 1,
                     child: Text(
                       '$orden ▾',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: ColoresLista.azul,
+                        color: context.colores.azul,
                       ),
                     ),
                   ),
@@ -928,11 +928,7 @@ class _Cuerpo extends StatelessWidget {
               child: Text(
                 TextosListaUbicaciones.cargando,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: ColoresColportaje.unica.gris,
-                ),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.gris),
               ),
             ),
           ],
@@ -1133,11 +1129,7 @@ class _PieCargandoMasState extends State<_PieCargandoMas> {
             Flexible(
               child: Text(
                 TextosListaUbicaciones.cargandoMas,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: ColoresColportaje.unica.gris,
-                ),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.gris),
               ),
             ),
           ],
@@ -1156,7 +1148,7 @@ class _AvisoLectura extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AvisoAlta(
-      color: ColoresAlta.rojo,
+      color: context.colores.error,
       glyph: '!',
       texto: TextosListaUbicaciones.errorLectura,
       acciones: Align(
@@ -1202,23 +1194,23 @@ class _AvisoDuplicados extends ConsumerWidget {
   static const _rellenoVertical = 8.0;
   static const _alturaTocable = 48.0;
 
-  static const _estiloTexto = TextStyle(
-    fontFamily: 'Inter',
-    fontSize: 13.5,
-    color: Color(0xFF6E5212),
-  );
-  static const _estiloRevisar = TextStyle(fontWeight: FontWeight.w700, color: ColoresLista.azul);
+  static TextStyle _estiloTexto(BuildContext context) =>
+      TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: context.colores.ambar);
+  static TextStyle _estiloRevisar(BuildContext context) =>
+      TextStyle(fontWeight: FontWeight.w700, color: context.colores.azul);
 
   /// Lo que mide la franja de [fallas] en un ancho de [ancho] dp con el texto de la persona: el margen
   /// de arriba más el cuadro (el texto en sus renglones o 48 dp, lo que sea más).
   static double alturaDeLaFranja(BuildContext context, double ancho, List<FallaUnion> fallas) {
-    final base = (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).merge(_estiloTexto);
+    final base = (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).merge(
+      _estiloTexto(context),
+    );
     final pintor = TextPainter(
       text: TextSpan(
         style: base,
         children: [
           TextSpan(text: '${_textoDeFallas(fallas)} · '),
-          const TextSpan(text: TextosPosiblesDuplicados.revisar, style: _estiloRevisar),
+          TextSpan(text: TextosPosiblesDuplicados.revisar, style: _estiloRevisar(context)),
         ],
       ),
       textDirection: Directionality.of(context),
@@ -1261,7 +1253,7 @@ class _AvisoDuplicados extends ConsumerWidget {
         onTap: alRevisar,
         child: ExcludeSemantics(
           child: Material(
-            color: const Color(0xFFFBF1DA),
+            color: context.colores.ambarFondo,
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               key: Key(hayFallas ? 'lista_aviso_union_fallida' : 'lista_aviso_duplicados'),
@@ -1278,13 +1270,13 @@ class _AvisoDuplicados extends ConsumerWidget {
                     TextSpan(
                       children: [
                         TextSpan(text: '$texto · '),
-                        const TextSpan(
+                        TextSpan(
                           text: TextosPosiblesDuplicados.revisar,
-                          style: _estiloRevisar,
+                          style: _estiloRevisar(context),
                         ),
                       ],
                     ),
-                    style: _estiloTexto,
+                    style: _estiloTexto(context),
                   ),
                 ),
               ),
@@ -1319,20 +1311,23 @@ class _BotonNueva extends StatelessWidget {
             onTap: alPresionar,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
-              child: const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 20, 0),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 20, 0),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('+', style: TextStyle(color: Colors.white, fontSize: 22, height: 1)),
-                    SizedBox(width: 8),
+                    Text(
+                      '+',
+                      style: TextStyle(color: context.colores.sobreNavy, fontSize: 22, height: 1),
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       TextosListaUbicaciones.nueva,
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                        color: context.colores.sobreNavy,
                       ),
                     ),
                   ],
