@@ -10,6 +10,7 @@ import '../../../mapa/domain/entities/ubicacion.dart';
 import '../../../mapa/domain/repositories/espacio_repository.dart';
 import '../../../mapa/presentation/formato_ubicaciones.dart';
 import '../../../mapa/presentation/providers/personas_providers.dart';
+import '../../../mapa/presentation/providers/ubicacion_alternativa_providers.dart';
 import '../../../mapa/presentation/textos_personas.dart';
 import '../../../mapa/presentation/widgets/piezas_alta.dart';
 import '../../../mapa/presentation/widgets/piezas_persona.dart';
@@ -29,7 +30,9 @@ import '../providers/agenda_providers.dart';
 import '../providers/entrevistas_cercanas_providers.dart';
 import '../providers/recordatorios_providers.dart';
 import '../textos_agendar_visita.dart';
+import '../textos_cobranza_alternativa.dart';
 import '../widgets/piezas_agendar_visita.dart';
+import '../widgets/piezas_donde_cobrar.dart';
 
 /// Lo que devuelve [AgendarVisitaPage] al guardar: la agenda y el aviso que corresponde mostrar
 /// (23A·05: «Agendada. La casa queda como «Entrevista agendada».»).
@@ -46,6 +49,11 @@ typedef AgendaGuardada = ({VisitaAgendada visita, String aviso});
 /// - **Agendando** (23A·04): el botón no admite otro toque y la pantalla no se cierra. Los ids se
 ///   generan una vez por formulario: un doble toque o un «Reintentar» no crean dos agendas.
 /// - **Error al guardar** (23A·06): el formulario conserva lo escrito y el botón pasa a «Reintentar».
+/// - **Cobranza a una persona** (vista 22, grupo B, HU-VIS-006): aparece la tarjeta «DÓNDE». Si la
+///   persona tiene una ubicación alternativa vigente, se propone ella («SUGERIDA», 22B·01) y «Cambiar»
+///   abre la hoja para volver a su casa (22B·02); sin alternativa se propone la casa (22B·03); con la
+///   alternativa dada de baja, un aviso y la casa (22B·04). El recordatorio lleva la dirección de donde
+///   se cobra (22B·05).
 /// - **Sin permiso de notificaciones** (23A·07): la visita se agenda igual; el aviso lo dice y ofrece
 ///   activarlas.
 /// - **Sin conexión** (23A·08): no hay estado propio. Todo es local.
@@ -129,6 +137,9 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
 
   /// Hay un guardado en curso: no admite otro toque, no deja salir y bloquea los campos.
   var _enviando = false;
+
+  /// Dónde cobrar, si la persona lo eligió con «Cambiar» en la tarjeta «DÓNDE»; `null` = lo sugerido.
+  LugarDeCobranza? _eleccionDeDonde;
 
   /// La última falla al guardar (23A·06); `null` si no hay.
   Failure? _falla;
@@ -269,6 +280,31 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
     });
   }
 
+  /// Dónde se cobra, solo si es una cobranza de una persona (la alternativa es de la persona,
+  /// HU-UBI-013); `null` en cualquier otro caso. Con [escuchar] (en `build`) se suscribe a lo que lee;
+  /// al guardar se lee sin suscribirse: así lo que se guarda es lo que la persona está viendo.
+  DondeCobrar? _dondeCobrar({required bool escuchar}) {
+    final vinculoId = widget.espacioPersonaId;
+    if (_tipo != TipoAgenda.cobranza || vinculoId == null) return null;
+    final personasProvider = personasDelEspacioProvider(widget.espacioId);
+    final personas = escuchar ? ref.watch(personasProvider) : ref.read(personasProvider);
+    final lista = personas.asData?.value;
+    if (lista == null) {
+      // Leyendo las personas se espera; si fallan, no hay con quién vincular la alternativa.
+      return personas.isLoading
+          ? DondeCobrar(estado: const AsyncLoading(), eleccion: _eleccionDeDonde)
+          : null;
+    }
+    final persona = lista.where((p) => p.vinculo.id == vinculoId).firstOrNull;
+    if (persona == null) return null;
+    final clave = (personaId: persona.persona.id, espacioId: widget.espacioId);
+    final alternativaProvider = ubicacionAlternativaProvider(clave);
+    return DondeCobrar(
+      estado: escuchar ? ref.watch(alternativaProvider) : ref.read(alternativaProvider),
+      eleccion: _eleccionDeDonde,
+    );
+  }
+
   void _cambiarTipo(TipoAgenda tipo) {
     setState(() => _tipo = tipo);
     _aplicarSugerencia();
@@ -365,6 +401,9 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
       final casoDeUso = ref.read(agendarVisitaUseCaseProvider);
       final ids = _ids ??= casoDeUso.nuevosIds();
       final contexto = ref.read(contextoEspacioProvider(widget.espacioId)).asData?.value;
+      // Dónde se cobra se lee al guardar: si la alternativa cambió mientras tanto, va la de ahora.
+      final donde = _dondeCobrar(escuchar: false);
+      final enLaAlternativa = donde?.ubicacionAltId;
       final respuesta = await casoDeUso(
         AgendarVisitaParams(
           ids: ids,
@@ -377,7 +416,11 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
           franja: _estricta ? null : _franja,
           esEstricta: _estricta,
           nota: _nota.text,
-          direccion: contexto == null ? '' : _direccionDelAviso(contexto),
+          // Con la alternativa, el recordatorio lleva su dirección y no la de la casa (HU-VIS-006).
+          direccion: enLaAlternativa != null
+              ? donde!.direccionDelAviso
+              : (contexto == null ? '' : _direccionDelAviso(contexto)),
+          ubicacionAltId: enLaAlternativa,
           confirmoHoraPasada: confirmoHoraPasada || _horaConfirmada == _cuando,
         ),
       );
@@ -459,7 +502,7 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
   String get _textoFalla {
     final f = _falla;
     if (f is FailureValidacion) {
-      final texto = f.campos['espacio'] ?? f.campos['persona'];
+      final texto = f.campos['espacio'] ?? f.campos['persona'] ?? f.campos['ubicacionAlternativa'];
       if (texto != null) return texto;
     }
     return TextosAgendarVisita.noPudimosGuardar;
@@ -551,6 +594,9 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
     final bloqueadas =
         ref.watch(notificacionesProvider).value?.permiso == EstadoPermisoNotificaciones.bloqueadas;
     final textoRecordatorio = _textoRecordatorio;
+    final donde = _dondeCobrar(escuchar: true);
+    // Mientras se lee dónde se cobra no se guarda: la cobranza iría a la casa aunque haya alternativa.
+    final esperaElDestino = donde?.cargando ?? false;
 
     return PopScope(
       // Mientras se guarda no se sale: el resultado se perdería.
@@ -662,6 +708,16 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
                         ),
                       ],
                       const SizedBox(height: 16),
+                      if (donde != null) ...[
+                        SeccionDondeCobrar(
+                          donde: donde,
+                          casa: _dondeVive(contexto),
+                          bloqueado: _enviando,
+                          alElegir: (lugar) => setState(() => _eleccionDeDonde = lugar),
+                          alReintentar: _reintentarDonde,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       ..._fecha(),
                       CampoPersona(
                         etiqueta: TextosAgendarVisita.etiquetaNota,
@@ -692,7 +748,9 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
                 // Con la casa ausente no hay nada que agendar: el botón se apaga y el lector de
                 // pantalla dice por qué.
                 child: Semantics(
-                  hint: casaAusente ? TextosAgendarVisita.casaNoEstaMas : null,
+                  hint: casaAusente
+                      ? TextosAgendarVisita.casaNoEstaMas
+                      : (esperaElDestino ? TextosCobranzaAlternativa.buscando : null),
                   child: BotonAccionPersona(
                     key: ClavesAgendarVisita.botonAgendar,
                     etiqueta: conFalla
@@ -700,7 +758,7 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
                         : TextosAgendarVisita.agendar,
                     etiquetaEnviando: TextosAgendarVisita.agendando,
                     aspectoApagado: false,
-                    habilitado: !casaAusente,
+                    habilitado: !casaAusente && !esperaElDestino,
                     enviando: _enviando,
                     alTocar: () => unawaited(_agendar()),
                   ),
@@ -710,6 +768,23 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
           ),
         ),
       ),
+    );
+  }
+
+  /// «Mataojo 2044 · Depto 3B»: dónde vive la persona, para la opción «Su casa» de la tarjeta «DÓNDE».
+  String _dondeVive(AsyncValue<EspacioConUbicacion?> contexto) {
+    final lugar = contexto.asData?.value;
+    return lugar == null ? '' : FormatoPersonas.dondeEstaElEspacio(lugar.espacio, lugar.ubicacion);
+  }
+
+  /// «Reintentar» de la lectura de dónde se cobra: se vuelve a leer a la persona.
+  void _reintentarDonde() {
+    final vinculoId = widget.espacioPersonaId;
+    final lista = ref.read(personasDelEspacioProvider(widget.espacioId)).asData?.value;
+    final persona = lista?.where((p) => p.vinculo.id == vinculoId).firstOrNull;
+    if (persona == null) return;
+    ref.invalidate(
+      ubicacionAlternativaProvider((personaId: persona.persona.id, espacioId: widget.espacioId)),
     );
   }
 

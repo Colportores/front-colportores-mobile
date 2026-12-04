@@ -91,11 +91,11 @@ void main() {
 
       guardadaSinAgenda(r, MotivoAgendaIgnorada.cerrada);
       expect(await agendaComoEstaba('age-1'), antes);
-      expect(
-        encolador.encolados.skip(cola).map((c) => '${c.entidad}:${c.operacion.name}'),
-        ['visita:insert', 'agenda:insert', 'house_status:update'],
-        reason: 'la cancelada no se vuelve a encolar: solo nace la agenda cumplida de la visita',
-      );
+      expect(encolador.encolados.skip(cola).map((c) => '${c.entidad}:${c.operacion.name}'), [
+        'visita:insert',
+        'agenda:insert',
+        'house_status:update',
+      ], reason: 'la cancelada no se vuelve a encolar: solo nace la agenda cumplida de la visita');
       final nueva = (await db.select(db.agendas).get()).singleWhere((a) => a.id != 'age-1');
       expect([nueva.estado, nueva.visitaId], ['CUMPLIDA', 'vis-1']);
       expect((await db.select(db.houseStatuses).getSingle()).color, 'RECHAZO');

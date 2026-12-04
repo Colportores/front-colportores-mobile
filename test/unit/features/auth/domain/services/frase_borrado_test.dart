@@ -27,6 +27,33 @@ void main() {
     });
   });
 
+  group('FraseBorrado.para con el prefijo de la baja (HU-AUTH-013)', () {
+    test('«Lucía Silva» → ELIMINAR-CUENTA-LUCIA-SILVA', () {
+      expect(
+        FraseBorrado.para('Lucía Silva', prefijo: FraseBorrado.prefijoBaja),
+        'ELIMINAR-CUENTA-LUCIA-SILVA',
+      );
+    });
+
+    test('mismas reglas que la de borrar datos: sin tildes, ñ → N, guiones', () {
+      expect(
+        FraseBorrado.para("Ñandú O'Brien-Pérez", prefijo: FraseBorrado.prefijoBaja),
+        'ELIMINAR-CUENTA-NANDU-OBRIEN-PEREZ',
+      );
+    });
+
+    test('sin nombre no hay frase', () {
+      expect(FraseBorrado.para(null, prefijo: FraseBorrado.prefijoBaja), isNull);
+    });
+
+    test('la frase de borrar datos no coincide con la de la baja', () {
+      expect(
+        FraseBorrado.coincide('BORRAR-DATOS-LUCIA-SILVA', 'ELIMINAR-CUENTA-LUCIA-SILVA'),
+        isFalse,
+      );
+    });
+  });
+
   group('FraseBorrado.coincide', () {
     const esperada = 'BORRAR-DATOS-LUCIA-SILVA';
 

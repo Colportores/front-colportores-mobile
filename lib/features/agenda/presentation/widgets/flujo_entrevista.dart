@@ -1119,10 +1119,8 @@ abstract final class FlujoEntrevista {
   static Future<CitasDeLaVenta> _citasDe(ProviderContainer ref, String ventaId) async {
     const sinSaber = (cobranzaAgendada: false);
     try {
-      return (await ref.read(ventaQueCreceRepositoryProvider).citasDe(ventaId)).fold(
-        (_) => sinSaber,
-        (citas) => citas,
-      );
+      return (await ref.read(ventaQueCreceRepositoryProvider).citasDe(ventaId))
+          .fold<CitasDeLaVenta>((_) => sinSaber, (citas) => citas);
     } on Object {
       return sinSaber;
     }
@@ -1132,7 +1130,7 @@ abstract final class FlujoEntrevista {
   /// no se ofrece.
   static Future<bool> _conCuotasAbiertas(ProviderContainer ref, String ventaId) async {
     try {
-      return (await ref.read(planDeCuotasRepositoryProvider).leer(ventaId)).fold(
+      return (await ref.read(planDeCuotasRepositoryProvider).leer(ventaId)).fold<bool>(
         (_) => false,
         (plan) => plan?.tieneCuotasAbiertas ?? false,
       );

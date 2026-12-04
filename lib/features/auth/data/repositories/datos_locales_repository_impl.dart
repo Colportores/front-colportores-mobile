@@ -64,6 +64,7 @@ final class DatosLocalesRepositoryImpl implements DatosLocalesRepository {
           visitas: 0,
           operacionesSinSincronizar: await _contarSinSincronizar(),
           hayBackupEnDrive: await _hayBackup(),
+          fotosDeTicketsSinSubir: await _contarFotosSinSubir(),
         ),
       );
     } on Object catch (e, st) {
@@ -94,6 +95,23 @@ final class DatosLocalesRepositoryImpl implements DatosLocalesRepository {
       return pendientes == null
           ? const Left(FailureDatosLocalesIlegibles())
           : Left(FailureBorradoConPendientes(pendientes: pendientes));
+    }
+    // Las fotos de tickets sin subir también frenan el borrado (decisión de Cristian «Foto sin sub»,
+    // 03/11; seguimiento #806): sin la foto la coordinadora rechaza el ticket. Mismo criterio que las
+    // operaciones: sin poder contarlas no se sabe si se pierde algo.
+    if (!saltaConteo) {
+      final fotos = await _contarFotos();
+      if (fotos != 0) {
+        _log.warn(
+          LogModulo.db,
+          'WIPE_RECHAZADO',
+          'hay fotos de tickets sin subir: no se borró nada',
+          {'fotos': fotos},
+        );
+        return fotos == null
+            ? const Left(FailureDatosLocalesIlegibles())
+            : Left(FailureBorradoConPendientes(pendientes: fotos));
+      }
     }
 
     // 1. Lo local. Cada paso tolera que lo suyo ya no esté, así que reintentar tras una falla a
@@ -156,6 +174,38 @@ final class DatosLocalesRepositoryImpl implements DatosLocalesRepository {
       _log.warn(LogModulo.backup, 'WIPE_PERMISO_DRIVE', 'no se pudo retirar el permiso de Drive', {
         'error': e.runtimeType.toString(),
       });
+    }
+  }
+
+  /// Fotos de tickets que todavía no subieron (`ticket_foto_local` en `PENDIENTE`; la cola de fotos
+  /// las sube sola con conexión). Las rechazadas para siempre no cuentan: no hay cómo subirlas.
+  /// Sin la DB abierta no hay nada que contar acá (de eso ya avisa el conteo de operaciones).
+  Future<int> _contarFotosSinSubir() async {
+    final db = _dbAbierta();
+    if (db == null) return 0;
+    final fila = await db
+        .customSelect(
+          'SELECT COUNT(*) AS n FROM ticket_foto_local WHERE estado = ?',
+          variables: [Variable.withString('PENDIENTE')],
+        )
+        .getSingle();
+    return fila.read<int>('n');
+  }
+
+  /// Como [_contarFotosSinSubir], pero `null` si contar falló (no se sabe si se pierde algo).
+  Future<int?> _contarFotos() async {
+    try {
+      return await _contarFotosSinSubir();
+    } on Object catch (e, st) {
+      _log.error(
+        LogModulo.db,
+        'CONTEO_FOTOS_FAIL',
+        'no se pudo contar las fotos sin subir',
+        const {},
+        e,
+        st,
+      );
+      return null;
     }
   }
 

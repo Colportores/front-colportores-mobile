@@ -27,6 +27,7 @@ import 'package:colportores_mobile/features/agenda/presentation/providers/entrev
 import 'package:colportores_mobile/features/mapa/domain/entities/persona_del_espacio.dart';
 import 'package:colportores_mobile/features/mapa/domain/repositories/espacio_repository.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/personas_providers.dart';
+import 'package:colportores_mobile/features/mapa/presentation/providers/ubicacion_alternativa_providers.dart';
 import 'package:colportores_mobile/features/notificaciones/data/repositories/preferencias_recordatorios_repository_impl.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
@@ -36,6 +37,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../widget/mapa/hoja_con_quien_arnes.dart' show ObservadorDeRutas;
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
+import 'ubicacion_alternativa_falsos.dart';
 
 /// Un `agendar` que le llegó al repositorio.
 typedef AgendaRecibida = ({Agenda agenda, NotaDeCampo? nota});
@@ -208,6 +210,7 @@ Future<ArnesAgendar> montarAgendar(
   bool abrir = true,
   EntrevistasCercanasRepository? cercanas,
   AppLogger? logger,
+  UbicacionAlternativaRepositorioFalso? alternativas,
 }) async {
   final arnes = ArnesAgendar(
     repo: repo ?? AgendaRepositorioQueAgenda(),
@@ -231,6 +234,10 @@ Future<ArnesAgendar> montarAgendar(
         if (cercanas != null) entrevistasCercanasRepositoryProvider.overrideWithValue(cercanas),
         if (logger != null) entrevistasCercanasLoggerProvider.overrideWithValue(logger),
         personaRepositoryProvider.overrideWithValue(personasRepo),
+        // Dónde se le cobra a la persona (vista 22): sin alternativa salvo que el test la ponga.
+        ubicacionAlternativaRepositoryProvider.overrideWithValue(
+          alternativas ?? UbicacionAlternativaRepositorioFalso(),
+        ),
         espacioRepositoryProvider.overrideWithValue(
           casaDemorada != null
               ? EspacioRepositorioLento(lugar, casaDemorada)

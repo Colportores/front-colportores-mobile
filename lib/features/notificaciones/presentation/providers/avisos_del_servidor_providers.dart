@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
-import '../../../../core/config/config_supabase.dart';
+import '../../../../core/database/database_providers.dart';
 import '../../../../core/logging/app_logger.dart';
+import '../../../../core/sync/sync_providers.dart';
+import '../../../auth/presentation/providers/sesion_notifier.dart';
+import '../../data/datasources/preferencias_de_avisos_local_data_source_drift.dart';
 import '../../data/repositories/avisos_del_servidor_repository_impl.dart';
 import '../../domain/entities/avisos_del_servidor.dart';
 import '../../domain/repositories/avisos_del_servidor_repository.dart';
@@ -13,30 +15,29 @@ import 'preferencias_recordatorios_providers.dart';
 
 // Cableado de los avisos del servidor (HU-NOT-004, vista 24 grupo B, sección AVISOS; #516).
 
-/// Dónde viven los avisos que manda el servidor: `usuario.notif_preferences`, con la sesión de la
-/// app. Sin Supabase (tests, demo) no hay servidor: un repositorio en memoria que recuerda lo que se
-/// le dice mientras la app está abierta.
-final avisosDelServidorRepositoryProvider = Provider<AvisosDelServidorRepository>(
-  (ref) => ConfigSupabase.configurada
-      ? AvisosDelServidorSupabase.conCliente(Supabase.instance.client)
-      : AvisosDelServidorEnMemoria(),
-);
+/// Dónde viven los avisos que manda el servidor: `preferencia_de_avisos`, la fila de la persona en la base del
+/// teléfono, que baja y sube con la sincronización (backend-supabase 0207, «Avisos s/red»): cambiarlos no
+/// necesita conexión. Sin base abierta (tests, demo) un repositorio en memoria que recuerda lo que se le dice
+/// mientras la app está abierta.
+final avisosDelServidorRepositoryProvider = Provider<AvisosDelServidorRepository>((ref) {
+  final db = ref.watch(dbLocalProvider);
+  if (db == null) return AvisosDelServidorEnMemoria();
+  return AvisosDelServidorLocal(
+    PreferenciasDeAvisosLocalDataSourceDrift(
+      db,
+      encolador: ref.watch(encoladorSyncProvider),
+      // Al momento de leer o guardar, no al armar el repositorio: la sesión puede cambiar sin rearmarlo.
+      usuarioId: () => ref.read(sesionProvider).value?.usuarioId,
+    ),
+  );
+});
 
 /// Sin reintento automático: si no se pueden leer los avisos, la pantalla ofrece «Reintentar».
 Duration? _sinReintentos(int intento, Object error) => null;
 
-/// Por qué no se pudo guardar el último cambio.
-enum FalloDeAvisos {
-  /// No había conexión.
-  sinConexion,
-
-  /// El servidor no pudo guardarlo.
-  servidor,
-}
-
 /// Lo que ve la sección AVISOS.
 final class EstadoAvisosDelServidor extends Equatable {
-  const EstadoAvisosDelServidor({required this.avisos, this.falla, this.fallo});
+  const EstadoAvisosDelServidor({required this.avisos, this.falla});
 
   /// Lo que se muestra: el cambio se ve apenas se pide, aunque todavía no esté guardado (si no se
   /// puede guardar, vuelve a como estaba).
@@ -45,11 +46,8 @@ final class EstadoAvisosDelServidor extends Equatable {
   /// Lo último que se quiso dejar y no se pudo guardar (24B·06), para «Reintentar».
   final AvisosDelServidor? falla;
 
-  /// Por qué no se pudo; `null` si no hubo falla.
-  final FalloDeAvisos? fallo;
-
   @override
-  List<Object?> get props => [avisos, falla, fallo];
+  List<Object?> get props => [avisos, falla];
 }
 
 /// Los avisos del servidor de la colportora: leerlos, cambiarlos y guardarlos.
@@ -60,8 +58,11 @@ final class EstadoAvisosDelServidor extends Equatable {
 /// - **Dos cambios seguidos** no se pisan ni se pierden: se guardan de a uno, en orden, y si llega uno
 ///   nuevo mientras otro se guarda, se guarda también lo último (el servidor recibe siempre el objeto
 ///   entero).
-/// - Nunca se guarda sin haber leído antes: sin lo que hay en el servidor, reescribir el objeto
-///   borraría lo que no se ve.
+/// - Nunca se guarda sin haber leído antes, y se vuelve a leer antes de cada guardado: sin lo que hay en el
+///   teléfono ahora, reescribir el objeto borraría lo que no se ve.
+/// - Sin la fila del servidor todavía (la primera sincronización no terminó) el cambio se guarda igual, a la
+///   espera, y la pantalla lo muestra como lo dejó la persona: no hay error ni «Reintentar» (decisión de
+///   Cristian, 30/11, «Avisos antes»; #783).
 /// - «Recordatorios de agenda» vive en el teléfono (funciona sin conexión); el servidor guarda una
 ///   copia para no mandar «Mañana tenés visitas» con los recordatorios apagados. Esa copia se
 ///   sincroniza en silencio: al abrir la pantalla, si difiere, y al cambiar el interruptor. Si no hay
@@ -81,6 +82,9 @@ class AvisosDelServidorNotifier extends AsyncNotifier<EstadoAvisosDelServidor> {
 
   /// El guardado en curso (si lo hay): un cambio nuevo lo comparte.
   Future<bool>? _enCurso;
+
+  /// Lo guardado cuando falló el último guardado: la base de lo que pidió la persona (para «Reintentar»).
+  AvisosDelServidor? _baseDeLaFalla;
 
   @override
   Future<EstadoAvisosDelServidor> build() async {
@@ -155,7 +159,10 @@ class AvisosDelServidorNotifier extends AsyncNotifier<EstadoAvisosDelServidor> {
   Future<bool> reintentar() {
     final intento = state.value?.falla;
     if (intento == null) return Future.value(false);
-    return _pedir((_) => intento);
+    // Solo lo que la persona había cambiado, sobre lo que haya ahora: el objeto entero de entonces pudo
+    // armarse sobre una lectura vieja.
+    final base = _baseDeLaFalla ?? _guardados;
+    return _pedir((actuales) => intento.cambiosSobre(base: base, sobre: actuales));
   }
 
   Future<bool> _pedir(AvisosDelServidor Function(AvisosDelServidor) cambio) {
@@ -176,15 +183,21 @@ class AvisosDelServidorNotifier extends AsyncNotifier<EstadoAvisosDelServidor> {
     var guardo = false;
     try {
       while (ref.mounted && _deseados != _guardados) {
-        final objetivo = _deseados;
+        final base = _guardados;
+        final pedido0 = _deseados;
+        var objetivo = pedido0;
         final repositorio = ref.read(avisosDelServidorRepositoryProvider);
-        FalloDeAvisos? fallo;
+        var fallo = false;
         try {
-          await repositorio.guardar(objetivo);
-        } on AvisosSinConexionException {
-          fallo = FalloDeAvisos.sinConexion;
+          // Nunca se guarda sobre una lectura que pudo quedar vieja (la fila pudo bajar con el pull mientras la
+          // pantalla estaba abierta, con valores del servidor que la persona no tocó): se vuelve a leer, que es
+          // local, y se aplica solo lo que la persona cambió.
+          final actuales = await repositorio.leer();
+          objetivo = objetivo.cambiosSobre(base: base, sobre: actuales);
+          _guardados = actuales;
+          if (objetivo != _guardados) await repositorio.guardar(objetivo);
         } on Object catch (e) {
-          fallo = FalloDeAvisos.servidor;
+          fallo = true;
           AppLogger.instance.warn(
             LogModulo.push,
             'AVISOS_GUARDAR',
@@ -193,21 +206,28 @@ class AvisosDelServidorNotifier extends AsyncNotifier<EstadoAvisosDelServidor> {
           );
         }
         if (!ref.mounted) return false;
-        if (fallo == null) {
+        if (!fallo) {
           _guardados = objetivo;
+          // Lo que la persona cambió mientras tanto se conserva; lo demás pasa a lo que se guardó.
+          final deseados = _deseados.cambiosSobre(base: pedido0, sobre: objetivo);
+          _deseados = deseados;
+          if (state.value?.avisos != deseados) {
+            state = AsyncData(EstadoAvisosDelServidor(avisos: deseados));
+          }
           guardo = true;
           continue;
         }
         // «Reintentar» repite lo último que se pidió (con todos los cambios que se juntaron mientras
         // tanto), no solo el que estaba guardándose.
         final pedido = _deseados;
+        _baseDeLaFalla = base;
         _deseados = _guardados;
         // Si lo único que no se guardó es la copia de «Recordatorios de agenda», no hay nada que decir.
         final soloLaCopiaDeAgenda = pedido == _guardados.copyWith(agenda: pedido.agenda);
         state = AsyncData(
           soloLaCopiaDeAgenda
               ? EstadoAvisosDelServidor(avisos: _guardados)
-              : EstadoAvisosDelServidor(avisos: _guardados, falla: pedido, fallo: fallo),
+              : EstadoAvisosDelServidor(avisos: _guardados, falla: pedido),
         );
         return false;
       }

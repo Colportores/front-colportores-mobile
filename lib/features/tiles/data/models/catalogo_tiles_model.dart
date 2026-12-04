@@ -6,8 +6,9 @@ import '../../domain/entities/paquete_tiles.dart';
 /// catálogo) como lista de [PaqueteTiles].
 ///
 /// Lee solo lo que la app usa: `id`, `nivel`, `ambito_id`, `nombre`, `version` y de cada parte
-/// `archivo`, `tamano_bytes` y `sha256`. Lo demás (`bbox`, `zoom_*`, `fuente_build`, `retirados`,
-/// `estilo`) lo ignora: `retirados` es del publicador, y el estilo y los recursos del mapa viajan
+/// `archivo`, `tamano_bytes` y `sha256`, más el `bbox` del paquete (`[oeste, sur, este, norte]`; el
+/// mapa limita la cámara a él, y uno ausente o inválido solo deja el mapa sin límites). Lo demás
+/// (`zoom_*`, `fuente_build`, `retirados`, `estilo`) lo ignora: `retirados` es del publicador, y el estilo y los recursos del mapa viajan
 /// dentro de la app.
 ///
 /// El catálogo es público y lo escribe otro sistema: un paquete que no cumple el contrato (sin
@@ -81,6 +82,7 @@ abstract final class CatalogoTilesModel {
         for (final parte in partes)
           _parte(parte is Map<String, dynamic> ? parte : const <String, dynamic>{}, base),
       ],
+      bbox: BboxPaquete.desdeLista(json['bbox']),
     );
   }
 

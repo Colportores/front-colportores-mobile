@@ -176,11 +176,11 @@ void main() {
 
       expect(r, creada);
       expect(repo.consentimiento, isTrue);
-      expect(
-        repo.llamadas.sublist(4, 7),
-        ['descartar', 'consentimiento', 'crearDek'],
-        reason: 'se registra después de limpiar, para que la limpieza no se lo lleve',
-      );
+      expect(repo.llamadas.sublist(4, 7), [
+        'descartar',
+        'consentimiento',
+        'crearDek',
+      ], reason: 'se registra después de limpiar, para que la limpieza no se lo lleve');
     });
 
     test('dado un Keystore por hardware, no pregunta ni registra nada', () async {

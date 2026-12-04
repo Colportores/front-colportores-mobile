@@ -8,9 +8,11 @@ import '../../../../core/logging/app_logger.dart';
 import '../../../../core/sync/sync_providers.dart';
 import '../../../respaldo/domain/entities/estado_respaldo_drive.dart';
 import '../../../respaldo/presentation/providers/respaldo_drive_providers.dart';
+import '../../data/repositories/confirmaciones_superadas_repository_impl.dart';
 import '../../data/repositories/uniones_deshechas_repository_impl.dart';
 import '../../data/services/servicio_sincronizacion_motor.dart';
 import '../../domain/entities/estado_sincronizacion.dart';
+import '../../domain/repositories/confirmaciones_superadas_repository.dart';
 import '../../domain/repositories/uniones_deshechas_repository.dart';
 import '../../domain/services/servicio_sincronizacion.dart';
 
@@ -19,7 +21,11 @@ import '../../domain/services/servicio_sincronizacion.dart';
 final servicioSincronizacionProvider = Provider<ServicioSincronizacion>((ref) {
   final motor = ref.watch(motorSyncProvider);
   if (motor == null) return const ServicioSincronizacionSinMotor();
-  return ServicioSincronizacionMotor(motor, ref.watch(unionesDeshechasProvider));
+  return ServicioSincronizacionMotor(
+    motor,
+    ref.watch(unionesDeshechasProvider),
+    ref.watch(confirmacionesSuperadasProvider),
+  );
 });
 
 /// Qué trabajos rechazados son de una unión de duplicados ya deshecha en el teléfono: «Reintentar» no
@@ -27,6 +33,15 @@ final servicioSincronizacionProvider = Provider<ServicioSincronizacion>((ref) {
 final unionesDeshechasProvider = Provider<UnionesDeshechasRepository>((ref) {
   final db = ref.watch(dbLocalProvider);
   return db == null ? const SinUnionesDeshechas() : UnionesDeshechasRepositoryImpl(db);
+});
+
+/// Qué trabajos rechazados son de una confirmación de lo recibido que la colportora ya reemplazó con
+/// «Volver a confirmar» (#812): «Reintentar» no los vuelve a mandar. Sin DB local, no hay nada que cuidar.
+final confirmacionesSuperadasProvider = Provider<ConfirmacionesSuperadasRepository>((ref) {
+  final db = ref.watch(dbLocalProvider);
+  return db == null
+      ? const SinConfirmacionesSuperadas()
+      : ConfirmacionesSuperadasRepositoryImpl(db);
 });
 
 /// La hora de ahora, para decir «hace 3 min». Los tests la fijan.

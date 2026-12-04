@@ -68,6 +68,22 @@ final class AvisosDelServidor extends Equatable {
     horaAgenda: 'hora_agenda',
   );
 
+  /// Si [valor] es lo que puede valer la clave [clave]: un booleano para un interruptor y una hora `"HH:MM"` para
+  /// una hora. Una clave que esta versión no conoce no es un cambio de la persona (nunca se guarda a la espera).
+  static bool esCambioValido(String clave, Object? valor) {
+    if (clave == claves.horaCuota || clave == claves.horaAgenda) {
+      return HoraDelAviso.interpretar(valor) != null;
+    }
+    final interruptores = {
+      claves.pedidos,
+      claves.tickets,
+      claves.cuotas,
+      claves.asignaciones,
+      claves.agenda,
+    };
+    return interruptores.contains(clave) && valor is bool;
+  }
+
   /// Lee lo que contestó el servidor. `null` o algo que no es un objeto son los valores de siempre;
   /// un interruptor que no es booleano cuenta como prendido, y una hora ilegible como la de siempre.
   factory AvisosDelServidor.desdeJson(Object? json) {
@@ -140,6 +156,23 @@ final class AvisosDelServidor extends Equatable {
     horaCuota: horaCuota ?? this.horaCuota,
     horaAgenda: horaAgenda ?? this.horaAgenda,
     otras: otras,
+  );
+
+  /// Lo que esta versión cambió respecto de [base], aplicado sobre [sobre]: de cada interruptor y cada hora,
+  /// si difiere de [base] manda esta versión; si no, queda lo que tiene [sobre] (y sus claves desconocidas).
+  /// Sirve para guardar un cambio sobre lo que hay ahora sin pisar lo que la persona no tocó.
+  AvisosDelServidor cambiosSobre({
+    required AvisosDelServidor base,
+    required AvisosDelServidor sobre,
+  }) => AvisosDelServidor(
+    pedidos: pedidos != base.pedidos ? pedidos : sobre.pedidos,
+    tickets: tickets != base.tickets ? tickets : sobre.tickets,
+    cuotas: cuotas != base.cuotas ? cuotas : sobre.cuotas,
+    asignaciones: asignaciones != base.asignaciones ? asignaciones : sobre.asignaciones,
+    agenda: agenda != base.agenda ? agenda : sobre.agenda,
+    horaCuota: horaCuota != base.horaCuota ? horaCuota : sobre.horaCuota,
+    horaAgenda: horaAgenda != base.horaAgenda ? horaAgenda : sobre.horaAgenda,
+    otras: sobre.otras,
   );
 
   /// El objeto entero que recibe el servidor.

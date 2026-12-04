@@ -9,7 +9,7 @@ App móvil del colportor: mapa offline, registro de visitas, ventas, cobranzas y
 Parte del sistema [Colportaje App](https://github.com/Colportores). La arquitectura, los flujos y las decisiones viven en la [documentación de la organización](https://github.com/Colportores/docs-organizacion).
 
 - Habla con su BFF ([bff-colportores](https://github.com/Colportores/bff-colportores)) para lectura y escritura ([ADR-016](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-016-bff-por-aplicacion.md)). Mantiene camino directo a Supabase Realtime, a Google Drive (backup) y a Storage (PMTiles).
-- Stack: Flutter 3.44 + Riverpod 3.x (codegen) + Drift/SQLCipher + MapLibre (`maplibre_gl`: mapa nativo con PMTiles propios, online y offline; desde el 06/10, #286) ([ADR-007](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-007-stack-flutter.md); el ADR dice Riverpod 2.x y `sqlcipher_flutter_libs` — ver notas en `pubspec.yaml`).
+- Stack: Flutter 3.47 + Riverpod 3.x (codegen) + Drift/SQLCipher + MapLibre (`maplibre_gl`: mapa nativo con PMTiles propios, online y offline; desde el 06/10, #286) ([ADR-007](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-007-stack-flutter.md); el ADR dice Riverpod 2.x y `sqlcipher_flutter_libs` — ver notas en `pubspec.yaml`).
 - Arquitectura interna: Clean Architecture, `presentation → domain → data → infrastructure` ([ADR-009](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-009-clean-architecture.md)). El dominio es Dart puro — y un test lo verifica (`test/unit/arquitectura/`).
 - Toda escritura que va al cloud pasa primero por `sync_queue` ([ADR-006](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-006-arquitectura-sync.md), [ADR-013](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-013-sync-robusto.md)); el motor vive en `packages/sync_engine` ([ADR-017](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-017-sync-engine-paquete.md), dueño `@BrunoFCapri`).
 
@@ -87,8 +87,8 @@ docker compose -f compose.dev.yml run --rm flutter flutter build apk --debug
   `docker run --rm -v front-colportores-mobile_build_out:/b -v "$PWD":/out alpine cp /b/app/outputs/flutter-apk/app-debug.apk /out/`
 - `*.g.dart` **no se commitea**: se genera con `build_runner` (CI lo hace en cada corrida).
 - **SQLCipher** lo empaqueta `package:sqlite3` con [hooks](https://pub.dev/documentation/sqlite3/latest/topics/hook-topic.html) (`hooks.user_defines.sqlite3.source: sqlcipher` en `pubspec.yaml`): en el primer build o `flutter test` baja el binario precompilado de la plataforma desde los releases de GitHub del paquete (verificado por sha256) a `.dart_tool/hooks_runner/`. Hace falta red esa primera vez; no hay nada que instalar en el host ni en la imagen (en Linux linkea el `libcrypto.so.3` que Ubuntu ya trae). Los tests de `core/database` corren contra ese SQLCipher real, no contra un fake.
-- **`drift_dev`** está instalado (2.34.0, el techo con Flutter 3.44 — ver nota en `pubspec.yaml`) y corre con `build_runner`. `AppDatabase` sigue siendo un `GeneratedDatabase` escrito a mano hasta que entre la primera tabla (#70).
-- **Análisis: `dart analyze --fatal-infos`, no `flutter analyze`.** Las reglas de Riverpod vienen de `riverpod_lint` como plugin nativo del analyzer (`analysis_options.yaml` → `plugins`), y `flutter analyze` no muestra diagnósticos de plugins. En Dart 3.12 el plugin pasa por el envoltorio `tool/riverpod_lint_plugin`, que fija `analysis_server_plugin` 0.3.15 (con la 0.3.16+ `dart analyze` se cuelga); se borra al subir a Dart ≥ 3.13 (#87). La primera corrida compila el plugin (~45 s extra).
+- **`drift_dev`** está instalado (2.35.x desde Flutter 3.47, que destraba `analyzer` 13; antes fijo en 2.34.0 con Flutter 3.44 — ver nota en `pubspec.yaml`) y corre con `build_runner`. `AppDatabase` sigue siendo un `GeneratedDatabase` escrito a mano hasta que entre la primera tabla (#70).
+- **Análisis: `dart analyze --fatal-infos`, no `flutter analyze`.** Las reglas de Riverpod vienen de `riverpod_lint` como plugin nativo del analyzer (`analysis_options.yaml` → `plugins`), y `flutter analyze` no muestra diagnósticos de plugins. Desde Dart 3.13 (Flutter 3.47) el plugin se declara directo (`riverpod_lint: ^3.1.9`); antes pasaba por un envoltorio local que fijaba `analysis_server_plugin` (#87, #792). La primera corrida compila el plugin (~45 s extra).
 - `dart format` usa 100 columnas (`formatter.page_width` en `analysis_options.yaml`).
 - Para correr en un teléfono o emulador se usa `flutter run` desde el host: el contenedor no ve USB ni emuladores de Windows. Sin Supabase configurado la app usa fakes en memoria: cuenta demo `demo@colportores.app` / `demo1234`.
 
@@ -104,7 +104,7 @@ flutter run --dart-define=SUPABASE_URL=https://xxx.supabase.co --dart-define=SUP
 ```
 
 - «Contactar a soporte» (vista 13) abre el WhatsApp de soporte, +54 3751 530020 (`https://wa.me/5493751530020`). El número es configuración (`lib/core/config/config_soporte.dart`): se cambia en compilación con `--dart-define=SOPORTE_WHATSAPP=<código de país y número, sin +>` (en Argentina los celulares llevan el 9: `549…`) y `--dart-define=SOPORTE_WHATSAPP_VISIBLE="+54 …"`.
-- La app entra solo con correo y contraseña (decisión del 02/10: no hay inicio de sesión con Google ni con otro proveedor). El respaldo en Google Drive es otro flujo y sigue (HU-SYNC-004). Los enlaces del correo (verificación y recuperación) vuelven por el deep link `io.supabase.colportores://login-callback/` (intent-filter en `AndroidManifest.xml`); esa URL tiene que estar allowlisteada en Supabase → Authentication → URL Configuration → Redirect URLs. **Al apagar el proveedor Google en Supabase (Authentication → Providers) NO se saca esa URL del allowlist**: el reenvío de la verificación sigue usándola (`ConfigSupabase.redirectBase`).
+- La app entra solo con correo y contraseña (decisión del 02/10: no hay inicio de sesión con Google ni con otro proveedor). El respaldo en Google Drive es otro flujo y sigue (HU-SYNC-004). Los enlaces del correo (verificación y recuperación) vuelven por el deep link `io.supabase.colportores://login-callback/` (intent-filter en `AndroidManifest.xml`); el de recuperación puede traer `?code=` (lo canjea `supabase_flutter`) o `?token_hash=<código>&type=recovery` (la plantilla nueva, backend-supabase#313: lo canjea la app con `verifyOTP`, `RegistroEnlacesAuth` + `AuthRemoteDataSourceSupabase.enlacesRecuperacion`); esa URL tiene que estar allowlisteada en Supabase → Authentication → URL Configuration → Redirect URLs. **Al apagar el proveedor Google en Supabase (Authentication → Providers) NO se saca esa URL del allowlist**: el reenvío de la verificación sigue usándola (`ConfigSupabase.redirectBase`).
 - El respaldo en Google Drive (HU-SYNC-004, Configuración → «Respaldo» → «Cuenta Drive») usa `google_sign_in` solo para autorizar el permiso `drive.appdata`. Sin `--dart-define=GOOGLE_SERVER_CLIENT_ID=…` (y `GOOGLE_IOS_CLIENT_ID` en iOS) la app corre igual pero no se puede conectar: registro y pasos en `docs/google-drive-oauth.md`.
 - La verificación de email (HU-AUTH-002) vuelve por un deep link propio, mismo scheme/host, path distinto: `io.supabase.colportores://login-callback/verificado` (issue #84). **Pendiente de sumar** esa URL —o un comodín `io.supabase.colportores://login-callback/**`— en el mismo lugar que la de arriba; sin eso Supabase rechaza el `emailRedirectTo` del registro y el correo de verificación no vuelve a la app.
 - `scripts/check_auth_providers.sh` verifica contra `/auth/v1/settings` que el proyecto tenga email activo y Apple apagado (si Google sigue activo, solo avisa: la app ya no lo usa); en CI lee las variables de repo `SUPABASE_URL` / `SUPABASE_ANON_KEY` (`gh variable set …`), que son también las que usa `staging.yml` si el environment `staging` no define las suyas.
@@ -113,10 +113,27 @@ flutter run --dart-define=SUPABASE_URL=https://xxx.supabase.co --dart-define=SUP
 
 ### Plataformas mínimas y push remotas (Firebase)
 
-- **Android 10+ e iOS 15+.** iOS subió de 13 a 15 por `firebase_core` 5 / `firebase_messaging` 17 (push remotas, HU-NOT-003, ADR-014): decisión de Cristian del 11/11 en #614. El mínimo de iOS está en `IPHONEOS_DEPLOYMENT_TARGET` de `ios/Runner.xcodeproj` (no hay Podfile: los plugins van por Swift Package Manager); no se bajan versiones de Firebase para sostener iOS viejos.
-- Android: `android/app/google-services.json` (proyecto Firebase `colportores-66b3b`). El plugin de Google Services se aplica solo si el archivo tiene el applicationId del build (`app/build.gradle.kts`); si no, el build avisa y la app arranca sin push. En producción (`exigir-entorno`) `android-build.yml` falla si falta la app.
-- iOS: falta `GoogleService-Info.plist` y la clave de APNs en Firebase; sin el plist, Firebase no arranca y la app sigue sin push.
+- **Android 10+ e iOS 15+.** iOS subió de 13 a 15 por `firebase_core` 5 / `firebase_messaging` 17 (push remotas, HU-NOT-003, ADR-014): decisión de Cristian del 11/11 en #614. El mínimo de iOS está en `IPHONEOS_DEPLOYMENT_TARGET` de `ios/Runner.xcodeproj` (los plugins de iOS van por Swift Package Manager, ver `docs/ios-deploy.md` § Dependencias nativas); no se bajan versiones de Firebase para sostener iOS viejos.
+- Paquete: `com.colportores.mobile` (Android e iOS) y `com.colportores.mobile.staging` en staging (#799).
+- Firebase (proyecto `colportores-66b3b`): dos configuraciones, producción y staging, cada una con su app Android y su app iOS (`docs/firebase.md`).
+- Android: `android/app/google-services.json` (versionado, con las apps de los dos entornos). El plugin de Google Services se aplica solo si el archivo tiene el applicationId del build (`app/build.gradle.kts`); si no, el build avisa y la app arranca sin push. En producción (`exigir-entorno`) `android-build.yml` falla si falta la app o si no es la de `FIREBASE_ANDROID_APP_ID`.
+- iOS: el `GoogleService-Info.plist` no se versiona; lo arma `ios-release.yml` desde un secreto del environment, por entorno. Sin él (desarrollo, CI) la app compila y abre sin push; uno inválido corta el build. La clave de APNs se carga en Firebase (`docs/ios-deploy.md`).
 - Con la app cerrada o en segundo plano, el sistema muestra el título fijo del servidor en el canal de Android `avisos_campania` («Avisos de tu campaña»); la app arma el texto completo al tocar o al abrir.
+
+### Marca, ícono y pantalla de arranque
+
+La marca aprobada (logotipo 02g, «pin con libro», 30/11) y su manual están en `docs-organizacion/disenio-vistas/marca/` (`manual-de-marca.md`: zona de respeto, tamaño mínimo, qué no hacer).
+
+- **En la app** (`lib/core/marca/logo_colportores.dart`): `LogoColportores` (el nombre con el pin: inicio de sesión y barras) y `SimboloColportores` (pantalla de arranque). Son PNG transparentes de `assets/marca/`, en su versión para fondo claro y para fondo oscuro; la versión sale de `Theme.brightness`. No bajan de 24 de alto y mantienen su proporción. `PrecargaDeMarca` las deja decodificadas antes del primer cuadro. No se suma `flutter_svg`: los PNG alcanzan.
+- **Ícono** (`flutter_launcher_icons.yaml`) y **pantalla de arranque nativa** (`flutter_native_splash.yaml`), de Android e iOS, claros y oscuros, salen de `tool/marca/` (qué es cada archivo y de dónde viene: `tool/marca/LEEME.md`). Se regeneran con un comando, en Docker:
+
+  ```
+  docker compose -f compose.dev.yml run --rm flutter scripts/marca/regenerar.sh
+  ```
+
+  Las dos librerías reescriben además `AndroidManifest.xml` (le sacan `screenOrientation`), `project.pbxproj` e `Info.plist`: el script los repone. No se editan a mano los `mipmap`, los `drawable` ni el `AppIcon.appiconset`. Ícono con capa monocroma (ícono temático de Android 13) y `AppIcon` de iOS sin canal alfa; los comprueban `test/unit/marca/` y `scripts/ios/verificar_declaraciones.py`.
+- **Ícono de staging** (#827, decisión de Cristian del 03/12): el mismo ícono con un engranaje en el cuadrante inferior izquierdo, solo con la identidad de staging (excepción del manual de marca § 9). Android lo toma de `android/app/src/staging/res` cuando hay `COLPORTORES_APP_ID_SUFFIX`; iOS, del catálogo `AppIcon-staging` cuando `COLPORTORES_APP_ICON_NAME` lo dice (los workflows lo ponen con el sufijo). Lo genera el mismo `scripts/marca/regenerar.sh`; cómo se dibuja, en `tool/marca/LEEME.md`.
+- Para actualizar la marca: copiar los archivos nuevos de `docs-organizacion/disenio-vistas/marca/` a `assets/marca/` y `tool/marca/` y regenerar.
 
 ## CI
 
@@ -130,12 +147,25 @@ Ramas `develop → staging → production`. Los compilados de despliegue no corr
 |---|---|---|---|
 | `staging.yml` | push a `staging` | APK release, `applicationId` con sufijo `.staging` y nombre «Colportores (staging)», variables de **dev** | pre-release `staging-<n>` en GitHub Releases |
 | `staging.yml` | a mano (`gh workflow run staging.yml --ref develop`) | por defecto el `app-debug.apk` de la demo (debug, sin sufijo, Supabase dev) | artefacto de Actions; pre-release solo si se pide y desde `staging`/`develop` |
-| `production.yml` | push a `production` | AAB release firmado, variables de **producción** (exige `APP_ENV=production` y rechaza el proyecto dev) | Google Play (track `PLAY_TRACK`, por defecto `internal`, en borrador) |
+| `production.yml` | push a `production`: release-please abre el Release PR; al mergearlo crea el tag `vX.Y.Z` y el GitHub Release y despliega en la misma corrida. A mano: ensayo (`dry_run`) o redespliegue de un tag | AAB + APK release firmados desde el tag, variables de **producción** (exige `APP_ENV=production` y rechaza el proyecto dev) | Google Play (track `PLAY_TRACK`, por defecto `internal`, en borrador), adjuntos al GitHub Release, y `ios-release.yml` (TestFlight) si existe |
+
+Versionado automático (SemVer desde los commits, Conventional Commits en el título del PR), cómo se corta un release, hotfix y rollback: [`docs/releases.md`](docs/releases.md).
 
 - Variables (`vars`, no secretas): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `APP_ENV` y opcionales (`GOOGLE_SERVER_CLIENT_ID`, `SOPORTE_WHATSAPP`, `SOPORTE_WHATSAPP_VISIBLE`, `LOG_LEVEL`). En `staging`, si el environment no las define, valen las del repo (proyecto dev).
 - Secretos del environment: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (obligatorios en producción; en staging, sin ellos el release se firma con la clave de debug del runner y para actualizarlo hay que desinstalar) y `PLAY_SERVICE_ACCOUNT_JSON` (producción).
 - `android/app/build.gradle.kts` lee del entorno el sufijo (`COLPORTORES_APP_ID_SUFFIX`), el nombre (`COLPORTORES_APP_NAME`) y la keystore (`ANDROID_KEYSTORE_PATH` y compañía). Sin esas variables (local, Docker) el build es el de siempre.
 - El repo es público: ningún paso imprime valores, la keystore se decodifica a un archivo temporal que se borra al final y los `dart-define` van por archivo (`--dart-define-from-file`), no por la línea de comandos.
+
+### iOS
+
+Guía completa en [`docs/ios-deploy.md`](docs/ios-deploy.md): qué falta cargar, cómo publicar, qué declara cada dependencia y la prueba en un iPhone.
+
+| Workflow | Cuándo | Qué hace |
+|---|---|---|
+| `ios-build.yml` | cada PR que toca `ios/`, `lib/`, `pubspec.*` o `scripts/ios/` | en un runner macOS (dependencias nativas por Swift Package Manager): análisis, `flutter build ios --release --no-codesign`, build de simulador y **prueba de humo** (abre la app en un iPhone simulado y comprueba por captura que se ve el inicio de sesión). No firma ni publica |
+| `ios-release.yml` | lo lanza `production.yml` al publicar un release (`tag`, `numero-build`, `dry_run`), o a mano | compila el tag, firma con la API key de App Store Connect y, si no es un ensayo, sube a TestFlight. Sin las variables y secretos del environment corta en el primer paso con la lista de lo que falta |
+
+En Linux no hay Xcode: todo lo de iOS se verifica en `ios-build.yml`. `python3 scripts/ios/verificar_declaraciones.py` sí corre en cualquier lado y contrasta `Info.plist`, entitlements, privacidad e íconos con lo que el código usa.
 
 ## Privacidad
 

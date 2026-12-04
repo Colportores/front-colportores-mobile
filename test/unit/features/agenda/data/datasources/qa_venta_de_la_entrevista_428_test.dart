@@ -74,11 +74,9 @@ void main() {
       'dado que la visita no se puede guardar, no queda ni la venta ni nada en la cola',
       () async {
         await expectLater(
-          ventas.registrar(
-            ventaDe('v-1', visitaId: 'vis-1'),
-            [itemDe('i-1', 'v-1')],
-            antesDeGuardar: () => throw const VisitaDeLaVentaNoGuardada(FailureInesperado()),
-          ),
+          ventas.registrar(ventaDe('v-1', visitaId: 'vis-1'), [
+            itemDe('i-1', 'v-1'),
+          ], antesDeGuardar: () => throw const VisitaDeLaVentaNoGuardada(FailureInesperado())),
           throwsA(isA<VisitaDeLaVentaNoGuardada>()),
         );
 

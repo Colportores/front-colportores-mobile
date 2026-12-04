@@ -144,7 +144,10 @@ void main() {
       expect(find.text('¿Olvidaste tu clave?'), findsNothing);
       expect(find.text('Entrar'), findsOneWidget);
       // El aviso queda arriba de la marca.
-      expect(tester.getTopLeft(_aviso).dy, lessThan(tester.getTopLeft(find.text('COLPORTAJE')).dy));
+      expect(
+        tester.getTopLeft(_aviso).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key('login_logo'))).dy),
+      );
     });
 
     testWidgets('17-A01 con nombre (cuando #243 lo ponga en la sesión): «Hola de nuevo, Lucía»', (
@@ -246,7 +249,10 @@ void main() {
       expect(tester.widget<FilledButton>(_entrar).onPressed, isNotNull);
       expect(find.text(_ayudaSinConexion), findsOneWidget);
       // El aviso queda arriba de la marca y la ayuda debajo del botón.
-      expect(tester.getTopLeft(_aviso).dy, lessThan(tester.getTopLeft(find.text('COLPORTAJE')).dy));
+      expect(
+        tester.getTopLeft(_aviso).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key('login_logo'))).dy),
+      );
       expect(tester.getTopLeft(_entrar).dy, lessThan(tester.getTopLeft(_ayuda).dy));
     });
   });

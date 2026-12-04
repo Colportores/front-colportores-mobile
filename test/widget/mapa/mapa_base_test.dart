@@ -163,30 +163,31 @@ void main() {
       expect(avisos.movidas, isEmpty, reason: 'nadie tocó el mapa');
     });
 
-    testWidgets('con un ajuste arranca en la cámara que deja a todos los puntos a la vista', (
-      tester,
-    ) async {
-      const puntos = [_italia, _otro];
-      await tester.pumpWidget(
-        _app(
-          fabrica,
-          avisos,
-          camaraInicial: null,
-          ajuste: const AjusteMapa(puntos: puntos, margen: 40),
-          alto: 150,
-        ),
-      );
-      await _asentar(tester);
+    testWidgets(
+      'con un ajuste arranca en la cámara que deja a todos los puntos a la vista',
+      (tester) async {
+        const puntos = [_italia, _otro];
+        await tester.pumpWidget(
+          _app(
+            fabrica,
+            avisos,
+            camaraInicial: null,
+            ajuste: const AjusteMapa(puntos: puntos, margen: 40),
+            alto: 150,
+          ),
+        );
+        await _asentar(tester);
 
-      final esperada = ProyeccionMercator.camaraQueAjusta(
-        puntos,
-        ancho: 300,
-        alto: 150,
-        margen: 40,
-      );
-      expect(fabrica.config!.camaraInicial, esperada);
-      expect(avisos.controlador!.camara, esperada);
-    });
+        final esperada = ProyeccionMercator.camaraQueAjusta(
+          puntos,
+          ancho: 300,
+          alto: 150,
+          margen: 40,
+        );
+        expect(fabrica.config!.camaraInicial, esperada);
+        expect(avisos.controlador!.camara, esperada);
+      },
+    );
 
     testWidgets('cambiar el ajuste mueve la cámara, sin contarlo como un gesto', (tester) async {
       Widget montar(List<Coordenadas> puntos) => _app(

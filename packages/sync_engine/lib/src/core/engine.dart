@@ -406,6 +406,13 @@ class SyncEngine {
     ];
     if (deLaFila.isEmpty) return null;
 
+    // Lo que el servidor valida por separado (`columnasQueNoSeFunden`) no se
+    // absorbe: sale en su propio job, detrás del que espera esa fila.
+    final spec = _specs.of(job.entity);
+    if (deLaFila.any((q) => !spec.seFunden(q.job.payload, job.payload))) {
+      return null;
+    }
+
     final destino = deLaFila.first;
     final colgados = _colgadosDe(pk, enEspera, excepto: deLaFila);
     final ahora = job.createdAt;
@@ -465,6 +472,10 @@ class SyncEngine {
     if (destino.state != JobState.pending ||
         destino.job.op == Op.delete ||
         destino.job.op == Op.marcarComoDuplicado) {
+      return null;
+    }
+    // Lo que el servidor valida por separado no se funde: sube aparte, detrás.
+    if (!_specs.of(job.entity).seFunden(destino.job.payload, job.payload)) {
       return null;
     }
     final fundido = {...destino.job.payload, ...job.payload};
@@ -1424,7 +1435,21 @@ class SyncEngine {
             switch (r.outcome) {
               case JobOutcome.accepted:
               case JobOutcome.duplicate:
+              case JobOutcome.merged:
                 final job = jobPorId[id]!;
+                // §2.3, «Venta tarde»: el servidor juntó la fila con la que ya estaba. Lo local
+                // que la nombraba pasa a nombrar a la que quedó, **antes** de cerrar el job: si
+                // reapuntar falla, el job vuelve a PENDING y el reintento da `merged` otra vez
+                // (idempotente); cerrado primero, una venta quedaría nombrando un vínculo que el
+                // servidor no tiene. Sin `merged_into` (un servidor que no lo manda) no hay a
+                // quién reapuntar.
+                if (r.outcome == JobOutcome.merged) {
+                  final de = job.rowPk;
+                  final a = r.mergedInto;
+                  if (de != null && a != null && de != a) {
+                    await _store.reapuntar(job.entity, de: de, a: a);
+                  }
+                }
                 // También la de un `delete`: la baja de esta app es lógica (`deleted_at`), la
                 // fila sigue en el teléfono y, si se reactiva, su próximo `update` tiene que
                 // salir con la versión que dejó la baja. Si la fila ya no está (baja física),

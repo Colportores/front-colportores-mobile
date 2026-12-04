@@ -198,6 +198,15 @@ enum JobOutcome {
   /// **Es un éxito idempotente, no un error** (§7): también → `DONE`.
   duplicate,
 
+  /// El servidor lo juntó con otro trabajo idéntico que ya tenía (§2.3, «Venta
+  /// tarde», migración 0064): un vínculo `espacio_persona` que llega tarde al
+  /// espacio fundido donde esa persona ya tiene el suyo. No se insertó una fila
+  /// más, pero el servidor **ya lo aplicó**, y lo que lo nombra (visitas, agendas
+  /// y ventas) queda en el que sobrevivió ([JobResult.mergedInto]). **Es un
+  /// éxito, no un error**: también → `DONE`. Tratarlo como [invalid] mandaba a
+  /// la cola de error un trabajo que el servidor ya tenía.
+  merged,
+
   /// Con [JobResult.serverRow]: el servidor tiene una `sync_version` más
   /// nueva. El motor resuelve por LWW (§5.4) y el job no queda `INVALID`.
   ///
@@ -227,6 +236,7 @@ class JobResult {
     this.message = '',
     this.constraint = '',
     this.dependsOn,
+    this.mergedInto,
   });
 
   final String clientOpId;
@@ -251,6 +261,11 @@ class JobResult {
   /// En el [JobOutcome.conflict] con `code` `ESPERA_ALTA_EN_CONFLICTO` (§6.1):
   /// el id de la fila en espera de la que cuelga este job. Sin [serverRow].
   final String? dependsOn;
+
+  /// Solo en [JobOutcome.merged] (§6.1): el id de la fila que quedó en el
+  /// servidor, la que absorbió a la de este job. Aditivo: un servidor que no lo
+  /// manda lo deja en `null`.
+  final String? mergedInto;
 
   @override
   String toString() => '$clientOpId → ${outcome.name}'
@@ -278,7 +293,9 @@ class PushResult {
   /// Los que el motor puede marcar `DONE` (§5.1).
   Iterable<String> get settled => results
       .where((r) =>
-          r.outcome == JobOutcome.accepted || r.outcome == JobOutcome.duplicate)
+          r.outcome == JobOutcome.accepted ||
+          r.outcome == JobOutcome.duplicate ||
+          r.outcome == JobOutcome.merged)
       .map((r) => r.clientOpId);
 }
 
@@ -326,6 +343,15 @@ class PullDelta {
   /// (decisión de Cristian, 02/10, backend-supabase#37).
   final Set<String> areaReset;
 }
+
+/// Las entidades cuyo `out_of_area` es **la lista completa de hoy** y no solo lo que salió desde el
+/// último pull (contrato §2.1, backend 0200, backend-supabase#249): el servidor manda la clave en cada
+/// pull, también vacía, con todas las filas que hoy no cuentan. Lo que figura se marca (sin borrar nada)
+/// y lo que **ya no figura** se desmarca: es el coordinador que recupera el rol y vuelve a la lista
+/// «¿Quién te acompaña?» aunque su fila no haya cambiado. Con las demás entidades (las ubicaciones)
+/// el aviso es incremental y una marca solo se levanta cuando la fila vuelve a bajar. Sin la clave, no
+/// cambia nada.
+const entidadesConAvisoCompleto = {'campania_coordinador'};
 
 /// Lo que acompaña a las filas de una página del pull, para que el store lleve
 /// la cuenta de qué quedó fuera del área (§2.1).

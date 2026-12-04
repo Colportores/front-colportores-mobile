@@ -12,6 +12,7 @@ import '../providers/alta_ubicacion_notifier.dart' show CampoDireccion, FuenteCa
 import '../providers/alta_ubicacion_providers.dart';
 import '../providers/modificar_ubicacion_notifier.dart';
 import 'aviso_mapa.dart';
+import 'aviso_punto_sin_mapa.dart';
 import 'campos_ubicacion.dart';
 import 'hoja_alta.dart' show TextosAlta;
 import 'medida_hoja.dart';
@@ -133,10 +134,14 @@ class HojaModificarDatos extends ConsumerStatefulWidget {
     required this.alElegirCiudad,
     this.alDarDeBaja,
     this.tecladoAbierto = false,
+    this.avisoDelPunto,
   });
 
   final ParametrosModificar parametros;
   final VoidCallback alGuardar;
+
+  /// De dónde sale el punto que se guarda cuando el mapa no se dibuja (#801); `null`: no hay línea.
+  final String? avisoDelPunto;
 
   /// Abre la lista de ciudades de la campaña («Cambiar»).
   final VoidCallback alElegirCiudad;
@@ -155,6 +160,7 @@ class HojaModificarDatos extends ConsumerStatefulWidget {
 class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
   late final TextEditingController _calle;
   late final TextEditingController _numero;
+  late final TextEditingController _nombre;
 
   /// El aviso de falla: cuando aparece se lleva a la vista, arriba del botón fijo.
   final _claveFalla = GlobalKey();
@@ -181,6 +187,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
     final estado = ref.read(modificarUbicacionProvider(widget.parametros));
     _calle = TextEditingController(text: estado.calle);
     _numero = TextEditingController(text: estado.numero);
+    _nombre = TextEditingController(text: estado.nombre);
     // Al volver de «Mover el punto» la hoja se arma de nuevo con el aviso de tipo (bloqueo por
     // espacios o depto sin número) ya en pantalla: `ref.listen` solo ve cambios, no lo que ya estaba.
     // Se lo lleva a la vista, arriba del botón fijo, y no queda abajo del borde.
@@ -238,6 +245,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
   void dispose() {
     _calle.dispose();
     _numero.dispose();
+    _nombre.dispose();
     super.dispose();
   }
 
@@ -269,6 +277,9 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
     });
     ref.listen(proveedor.select((s) => s.numero), (_, n) {
       if (n != _numero.text) _numero.text = n;
+    });
+    ref.listen(proveedor.select((s) => s.nombre), (_, n) {
+      if (n != _nombre.text) _nombre.text = n;
     });
     ref.listen(proveedor.select((s) => s.falla), (anterior, nueva) {
       if (nueva == null || nueva == anterior) return;
@@ -330,6 +341,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
               children: [
                 _Encabezado(original: original, espacios: estado.espacios),
                 const SizedBox(height: 14),
+                if (widget.avisoDelPunto case final aviso?) AvisoPuntoSinMapa(texto: aviso),
                 SelectorTipoUbicacion(tipo: estado.tipo, alElegir: _notificador.elegirTipo),
                 if (bloqueo != null) ...[
                   const SizedBox(height: 10),
@@ -388,12 +400,19 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
                         controlador: _numero,
                         alCambiar: _notificador.editarNumero,
                         limite: 20,
-                        accion: TextInputAction.done,
+                        accion: TextInputAction.next,
                         bloqueado: estado.guardando,
                         claveCampo: _claveCampo,
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 14),
+                CampoNombreUbicacion(
+                  controlador: _nombre,
+                  alCambiar: _notificador.editarNombre,
+                  accion: TextInputAction.done,
+                  bloqueado: estado.guardando,
                 ),
                 if (mostrarFalla) ...[
                   const SizedBox(height: 14),

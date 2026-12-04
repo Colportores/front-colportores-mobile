@@ -66,7 +66,9 @@ final class ConsultaAgendaRepositoryDrift implements ConsultaAgendaRepository {
       colportorId,
       (agendas) =>
           agendas.estado.equals(EstadoAgenda.programada.codigo) &
-          agendas.espacioId.isInQuery(deLaCasa),
+          // Las de la casa y, desde la vista 22D, las cobranzas de otra casa que se cobran acá, en la
+          // ubicación alternativa de la persona (HU-VIS-006).
+          (agendas.espacioId.isInQuery(deLaCasa) | agendas.ubicacionAltId.equals(ubicacionId)),
       ascendente: true,
     );
   }
@@ -236,6 +238,7 @@ final class ConsultaAgendaRepositoryDrift implements ConsultaAgendaRepository {
               agenda: _aAgenda(fila.readTable(agendas)),
               personaNombre: persona?.nombre,
               personaApellido: persona?.apellido,
+              personaId: persona?.id,
               casa: casa == null ? null : _aDireccion(casa),
               numeroDepto: espacio?.numeroDepto,
               alternativa: alternativa == null ? null : _aDireccion(alternativa),
@@ -252,6 +255,7 @@ final class ConsultaAgendaRepositoryDrift implements ConsultaAgendaRepository {
     numero: fila.numero,
     deBaja: fila.deletedAt != null,
     coordenadas: Coordenadas(lat: fila.lat, lon: fila.lon),
+    nombre: fila.nombre,
   );
 
   static Agenda _aAgenda(AgendaFila fila) => Agenda(

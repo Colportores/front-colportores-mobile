@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../agenda/domain/entities/item_agenda.dart' show ItemAgenda;
 import '../../../agenda/presentation/formato_agenda.dart' show TextosAgenda;
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart'
     show frenaPorCuentaRestringida;
@@ -32,6 +33,7 @@ import '../textos_registrar_visita.dart';
 import 'bajas_de_personas.dart';
 import 'deptos_de_la_casa.dart';
 import 'estados_hoja_casa.dart';
+import 'fila_nota_del_depto.dart';
 import 'hoja_con_quien.dart' show mostrarHojaConQuienParaProgramar;
 import 'hoja_depto.dart' show SalidaHojaDepto, VerDeptoElegido, mostrarHojaDepto;
 import 'hoja_ubicacion.dart' show abridorEdicionUbicacionProvider;
@@ -374,6 +376,8 @@ class _HojaCasaState extends ConsumerState<HojaCasa> with BajasDePersonasDelEspa
               alRegistrarVisita: _registrarVisita(datos.espacioId),
               alAgendar: _agendar(datos),
               alCobrar: _cobrar(datos),
+              alCobrarDeOtraCasa: _cobrarDeOtraCasa(),
+              alVolverAlMapa: _volverAlMapa,
               alAbrirFicha: _abrirFicha(datos),
               alAgregarPersona: _agregarPersona(datos),
               bajas: _bajas(datos.espacioId!),
@@ -397,6 +401,8 @@ class _HojaCasaState extends ConsumerState<HojaCasa> with BajasDePersonasDelEspa
               alRegistrarVisita: _registrarVisita(datos.espacioId),
               alAgendar: _agendar(datos),
               alCobrar: _cobrar(datos),
+              alCobrarDeOtraCasa: _cobrarDeOtraCasa(),
+              alVolverAlMapa: _volverAlMapa,
               alSumar: _sumarUnLibro(datos),
               alAbrirFicha: _abrirFicha(datos),
               alAgregarPersona: _agregarPersona(datos),
@@ -416,6 +422,8 @@ class _HojaCasaState extends ConsumerState<HojaCasa> with BajasDePersonasDelEspa
               alRegistrarVisita: _registrarVisita(datos.espacioId),
               alAgendar: _agendar(datos),
               alCobrar: _cobrar(datos),
+              alCobrarDeOtraCasa: _cobrarDeOtraCasa(),
+              alVolverAlMapa: _volverAlMapa,
               alSumar: _sumarUnLibro(datos),
             ),
       error: (_, _) => AvisoHojaCasa.errorAlLeer(
@@ -484,6 +492,17 @@ class _HojaCasaState extends ConsumerState<HojaCasa> with BajasDePersonasDelEspa
           if (lejos && distancia != null) AvisoHojaCasa.lejos(metros: distancia),
           if (_falla != null)
             AvisoAlta(key: _claveFalla, color: ColoresAlta.rojo, glyph: '!', texto: _falla!),
+          // Las cobranzas de otra casa que se cobran en esta ubicación (su alternativa, vista 22D·01): no
+          // son de ningún depto, así que se ven acá, en la lista, y no solo al abrir uno.
+          if (widget.colportorId != null && !item.esBaja && paso == PasoDeptos.existente)
+            VisitasAgendadasDeLaCasa(
+              colportorId: widget.colportorId!,
+              ubicacionId: ubicacion.id,
+              ahora: widget.ahora,
+              guarda: _guarda,
+              soloDeOtrasCasas: true,
+              alCobrarDeOtraCasa: _cobrarDeOtraCasa(),
+            ),
           DeptosDeLaCasa(
             espacios: [for (final grupo in AgrupadorEspacios.porPiso(todos)) ...grupo.espacios],
             resumenes: resumenes.hasError ? null : resumenes.value,
@@ -740,6 +759,25 @@ class _HojaCasaState extends ConsumerState<HojaCasa> with BajasDePersonasDelEspa
     };
   }
 
+  /// Lo que hace «$ Cobrar» de una cobranza de otra casa que se cobra en esta ubicación (su alternativa,
+  /// vista 22D·01): abre el cobro de esa persona en **su** casa, no en esta. `null` si no se ofrece.
+  VoidCallback? Function(ItemAgenda item) _cobrarDeOtraCasa() {
+    final destino = ref.watch(cobrarDesdeLaCasaProvider);
+    return (item) {
+      final personaId = item.personaId;
+      final casa = item.casa;
+      if (destino == null || widget.item.esBaja || personaId == null || casa == null) return null;
+      return () => _correr(() async {
+        final cobrado = await destino((
+          ubicacionId: casa.ubicacionId,
+          espacioId: item.agenda.espacioId,
+          personaId: personaId,
+        ));
+        if ((cobrado == true || cobrado is CobranzaAnotadaSinCobro) && mounted) _volverAlMapa();
+      }, TextosHojaCasa.noPudimosAbrirCobro);
+    };
+  }
+
   /// Lo que hace «$ Cobrar» de la persona [personaId], o `null` si no se ofrece.
   VoidCallback? Function(String personaId) _cobrar(ContextoDeLaCasa contexto) {
     final destino = ref.watch(cobrarDesdeLaCasaProvider);
@@ -921,6 +959,8 @@ class _Resumen extends ConsumerWidget {
     required this.alRegistrarVisita,
     required this.alAgendar,
     required this.alCobrar,
+    required this.alCobrarDeOtraCasa,
+    required this.alVolverAlMapa,
     required this.alSumar,
   });
 
@@ -936,6 +976,12 @@ class _Resumen extends ConsumerWidget {
   final VoidCallback? alRegistrarVisita;
   final VoidCallback? alAgendar;
   final VoidCallback? Function(String personaId) alCobrar;
+
+  /// «$ Cobrar» de una cobranza de otra casa que se cobra en esta ubicación (vista 22D·01).
+  final VoidCallback? Function(ItemAgenda item) alCobrarDeOtraCasa;
+
+  /// Cierra la hoja y deja el mapa libre (22C·03).
+  final VoidCallback alVolverAlMapa;
 
   /// «Sumar un libro» (42B·09A) de la persona; `null` = no se ofrece.
   final VoidCallback? Function(String personaId) alSumar;
@@ -983,6 +1029,8 @@ class _Resumen extends ConsumerWidget {
             ubicacionId: item.ubicacion.id,
             ahora: ahora,
             guarda: guarda,
+            alCobrarDeOtraCasa: alCobrarDeOtraCasa,
+            alVolverAlMapa: alVolverAlMapa,
           ),
         if (falla != null)
           AvisoAlta(key: claveFalla, color: ColoresAlta.rojo, glyph: '!', texto: falla!),
@@ -1012,6 +1060,8 @@ class _Arriba extends ConsumerWidget {
     required this.alRegistrarVisita,
     required this.alAgendar,
     required this.alCobrar,
+    required this.alCobrarDeOtraCasa,
+    required this.alVolverAlMapa,
     required this.alAbrirFicha,
     required this.alAgregarPersona,
     required this.bajas,
@@ -1036,6 +1086,12 @@ class _Arriba extends ConsumerWidget {
   final VoidCallback? alRegistrarVisita;
   final VoidCallback? alAgendar;
   final VoidCallback? Function(String personaId) alCobrar;
+
+  /// «$ Cobrar» de una cobranza de otra casa que se cobra en esta ubicación (vista 22D·01).
+  final VoidCallback? Function(ItemAgenda item) alCobrarDeOtraCasa;
+
+  /// Cierra la hoja y deja el mapa libre (22C·03).
+  final VoidCallback alVolverAlMapa;
   final VoidCallback? Function(Persona persona) alAbrirFicha;
   final VoidCallback? alAgregarPersona;
 
@@ -1062,6 +1118,7 @@ class _Arriba extends ConsumerWidget {
       direccion: FormatoUbicaciones.direccion(item.ubicacion),
       colportorId: colportorId,
       esBaja: item.esBaja,
+      esDepto: agendasDelEspacio != null,
     );
     final nota = contexto.nota;
     return Column(
@@ -1083,6 +1140,8 @@ class _Arriba extends ConsumerWidget {
             ubicacionId: item.ubicacion.id,
             ahora: ahora,
             guarda: guarda,
+            alCobrarDeOtraCasa: alCobrarDeOtraCasa,
+            alVolverAlMapa: alVolverAlMapa,
             espacioId: agendasDelEspacio,
           ),
         if (alRegistrarVisita != null)
@@ -1125,7 +1184,8 @@ class _Arriba extends ConsumerWidget {
 /// El depto como una casa (C·10 «Depto: como una casa»): los avisos que correspondan, «Registrar
 /// visita», «PERSONAS» con todas las personas del depto («$ Cobrar» en la que debe, «+ Agregar
 /// persona»), «Sumar un libro» de la que tiene una venta abierta, las visitas agendadas del depto y
-/// «+ Agendar». La nota del depto («NOTA DEL DEPTO» con «Editar») llega con #290.
+/// «+ Agendar». Arriba de las personas, la nota del depto («NOTA DEL DEPTO» con «Editar», o «+ Agregar una
+/// nota»; vista 11, 11N, #290).
 class _ResumenDelDepto extends ConsumerWidget {
   const _ResumenDelDepto({
     required this.item,
@@ -1141,6 +1201,8 @@ class _ResumenDelDepto extends ConsumerWidget {
     required this.alRegistrarVisita,
     required this.alAgendar,
     required this.alCobrar,
+    required this.alCobrarDeOtraCasa,
+    required this.alVolverAlMapa,
     required this.alSumar,
     required this.alAbrirFicha,
     required this.alAgregarPersona,
@@ -1164,6 +1226,12 @@ class _ResumenDelDepto extends ConsumerWidget {
   final VoidCallback? alRegistrarVisita;
   final VoidCallback? alAgendar;
   final VoidCallback? Function(String personaId) alCobrar;
+
+  /// «$ Cobrar» de una cobranza de otra casa que se cobra en esta ubicación (vista 22D·01).
+  final VoidCallback? Function(ItemAgenda item) alCobrarDeOtraCasa;
+
+  /// Cierra la hoja y deja el mapa libre (22C·03).
+  final VoidCallback alVolverAlMapa;
   final VoidCallback? Function(String personaId) alSumar;
   final VoidCallback? Function(Persona persona) alAbrirFicha;
   final VoidCallback? alAgregarPersona;
@@ -1188,6 +1256,11 @@ class _ResumenDelDepto extends ConsumerWidget {
           AvisoAlta(key: claveFalla, color: ColoresAlta.rojo, glyph: '!', texto: falla!),
         if (alRegistrarVisita != null)
           BotonRegistrarVisita(alPresionar: alRegistrarVisita!, ocupado: ocupado),
+        FilaNotaDelDepto(
+          espacioId: agendasDelEspacio,
+          colportorId: colportorId,
+          soloLectura: item.esBaja,
+        ),
         Semantics(
           header: true,
           child: const Text(
@@ -1239,6 +1312,8 @@ class _ResumenDelDepto extends ConsumerWidget {
             ubicacionId: item.ubicacion.id,
             ahora: ahora,
             guarda: guarda,
+            alCobrarDeOtraCasa: alCobrarDeOtraCasa,
+            alVolverAlMapa: alVolverAlMapa,
             espacioId: agendasDelEspacio,
           ),
         if (alAgendar != null) BotonAgendarDeLaCasa(alPresionar: alAgendar!, ocupado: ocupado),

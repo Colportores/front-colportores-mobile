@@ -162,9 +162,27 @@ abstract final class TextosTickets {
 
   /// 38B·02: «Tu coordinador lo rechazó: «La foto no se lee». No se acreditó.» Sin motivo se dice solo lo que
   /// pasó.
-  static String rechazado(String? motivo) => motivo == null
-      ? 'Tu coordinador lo rechazó. No se acreditó.'
-      : 'Tu coordinador lo rechazó: «$motivo». No se acreditó.';
+  ///
+  /// [sinCobro]: el ticket rechazado de un cobro con tarjeta que hoy no tiene cobro vivo ligado: no hay
+  /// «Cargar de nuevo» (decisión §2 de #728) y el aviso dice por qué. [cobroAnulado] (el cobro se anuló o
+  /// se dio de baja) es lo único que permite decir «se anuló»; sin él, el cobro puede estar vivo con un
+  /// ticket nuevo o el ticket nunca tuvo cobro, y se dice solo lo que se sabe ([ticketSinCobro]).
+  static String rechazado(String? motivo, {bool sinCobro = false, bool cobroAnulado = false}) {
+    final base = motivo == null
+        ? 'Tu coordinador lo rechazó. No se acreditó.'
+        : 'Tu coordinador lo rechazó: «$motivo». No se acreditó.';
+    if (cobroAnulado) return '$base $cobroAnuladoSinNadaQueCargar';
+    return sinCobro ? '$base $ticketSinCobro' : base;
+  }
+
+  static const cobroAnuladoSinNadaQueCargar =
+      'El cobro de este ticket se anuló, así que no hay nada que volver a cargar.';
+
+  /// El cobro ya no tiene este ticket ligado (por ejemplo, porque se cargó uno nuevo): no dice que el cobro
+  /// se anuló, que sería falso. Guía: dónde ver el ticket nuevo y que no hay nada más que hacer.
+  static const ticketSinCobro =
+      'Este ticket ya no está ligado a ningún cobro. Si cargaste uno nuevo, lo ves en esta lista; '
+      'no hay nada que volver a cargar.';
 
   /// 38B·03: «Validado por Marta Pérez el 16/10. Se acreditó al alquiler.» El teléfono no tiene el
   /// nombre del coordinador (no baja con el sync): dice la fecha (el nombre va en el seguimiento #728).

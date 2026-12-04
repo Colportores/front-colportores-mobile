@@ -6,13 +6,15 @@ Actions, por **environment**. No hay valores secretos en el repo (es público): 
 - **Staging** (`staging.yml`, push a `staging` o corrida manual): usa el environment `staging`. Todo es opcional: sin
   nada cargado sigue andando con los valores de siempre (Supabase dev vía las variables del repo, sufijo `.staging`,
   nombre «Colportores (staging)», firma de debug, pre-release de GitHub con el APK).
-- **Production** (`production.yml`, push a `production`): usa el environment `production`. Nada es opcional salvo lo
+- **Production** (`production.yml`, cuando release-please crea el Release `vX.Y.Z` en `production`, o a mano con
+  dry run; versionado y pasos en `docs/releases.md`): usa el environment `production`. Nada es opcional salvo lo
   que dice la tabla; si falta algo el workflow **falla con un mensaje que dice qué variable falta y dónde cargarla**.
   Nunca cae a las variables de dev del repo: lee sus propios nombres `PRODUCTION_SUPABASE_*`, que no existen a nivel
   repositorio (las `SUPABASE_URL` / `SUPABASE_ANON_KEY` del repo son las del proyecto dev, y `vars.*` mezcla environment
   y repo, así que con los mismos nombres un olvido en el environment compilaría con la clave de dev).
 - Ningún paso lee secretos en un PR ni en un fork: los workflows solo disparan por push a `staging` / `production` o a
-  mano, y el evento `pull_request` de esos archivos no tiene jobs (solo registra el workflow).
+  mano, y el evento `pull_request` de esos archivos no tiene jobs (solo registra el workflow). `titulo-pr.yml` corre en
+  los PR pero solo lee el título, sin checkout ni secretos.
 
 Cómo cargar: Settings → Environments → `<entorno>` → Variables / Secrets, o por consola
 (`gh variable set NOMBRE --env production --body valor`, `gh secret set NOMBRE --env production < archivo`).
@@ -39,8 +41,10 @@ Un environment pisa a las variables del repo (Settings → Secrets and variables
 | `ANDROID_KEYSTORE_PASSWORD` | secreto | staging, production | Contraseña de la keystore | con la keystore | (secreto) |
 | `ANDROID_KEY_ALIAS` | secreto | staging, production | Alias de la clave | con la keystore | (secreto) |
 | `ANDROID_KEY_PASSWORD` | secreto | staging, production | Contraseña de la clave | con la keystore | (secreto) |
-| `PLAY_PACKAGE_NAME` | variable | production | `applicationId` de la app en Google Play | production: sí | `com.colportores.colportores_mobile` |
+| `PLAY_PACKAGE_NAME` | variable | production | `applicationId` de la app en Google Play; tiene que ser el que se compila | production: sí | `com.colportores.mobile` |
+| `FIREBASE_ANDROID_APP_ID` | variable | staging, production | App ID de Firebase de la app Android del entorno: `android-build.yml` verifica que el cliente del `applicationId` en `google-services.json` sea esa app (`docs/firebase.md`) | no (si falta, solo se verifica que el archivo tenga la app) | `1:224402660816:android:…` |
 | `PLAY_TRACK` | variable | production | Pista de Play: `internal`, `alpha`, `beta` o `production` | no (`internal`) | `internal` |
+| `VERSION_CODE_BASE` | variable (de repositorio) | production | Piso del `versionCode`: `VERSION_CODE_BASE + github.run_number` (ver `docs/releases.md`) | no (`100`) | `100` |
 | `PLAY_RELEASE_STATUS` | variable | production | `draft` (queda en borrador en la consola) o `completed` | no (`draft`) | `draft` |
 | `PLAY_SERVICE_ACCOUNT_JSON` | secreto | production | JSON de la cuenta de servicio con permiso de publicar en la app | production: sí | (secreto) |
 
@@ -58,10 +62,11 @@ una lista; el workflow no pide nada más y ninguna implica una cuenta o un costo
 - **p2, firma y sufijo de staging.** Sufijo y nombre: `COLPORTORES_APP_ID_SUFFIX` y `COLPORTORES_APP_NAME` (ya andan con
   sus defaults). Firma: cargar los cuatro `ANDROID_KEY*` como secretos del environment `staging` con una keystore de
   prueba; así el APK se actualiza sin desinstalar. Si se quiere respaldo en Drive en staging, el cliente OAuth Android
-  se crea para `…colportores_mobile.staging` con el SHA-1 de esa keystore (`docs/google-drive-oauth.md`).
+  se crea para `com.colportores.mobile.staging` con el SHA-1 de esa keystore (`docs/google-drive-oauth.md`).
 - **p3, producción en Google Play.** Con el environment `production` cargado (`APP_ENV`, `PRODUCTION_SUPABASE_*`, firma,
-  `PLAY_PACKAGE_NAME`, `PLAY_SERVICE_ACCOUNT_JSON`) cada merge a `production` compila el AAB y lo sube a la pista
-  `PLAY_TRACK` (interno) en borrador. La cuenta de Play, la keystore de subida y la cuenta de servicio las crea Cristian;
-  la primera versión de la app se sube a mano desde Play Console. Para un canal interno en vez de Play basta no cargar
+  `PLAY_PACKAGE_NAME`, `PLAY_SERVICE_ACCOUNT_JSON`) cada release `vX.Y.Z` (Release PR de release-please mergeado en
+  `production`) compila el AAB y lo sube a la pista `PLAY_TRACK` (interno) en borrador; el AAB y el APK quedan adjuntos
+  al GitHub Release. La cuenta de Play, la keystore de subida y la cuenta de servicio las crea Cristian;
+  la primera versión de la app se sube a mano desde Play Console (con el AAB del ensayo, `docs/releases.md`). Para un canal interno en vez de Play basta no cargar
   `PLAY_SERVICE_ACCOUNT_JSON` y bajar el AAB/APK del artefacto del workflow.
 - **p4**, hosting del panel de producción: es del repo `front-coordinadores-web` (`docs/ci-variables.md` de ese repo).

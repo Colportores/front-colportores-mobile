@@ -17,8 +17,12 @@ import 'package:colportores_mobile/features/mapa/domain/services/geocodificador_
 import 'package:colportores_mobile/features/mapa/domain/value_objects/camara_mapa.dart';
 import 'package:colportores_mobile/features/mapa/domain/value_objects/coordenadas.dart';
 import 'package:colportores_mobile/features/mapa/presentation/mapa_base/mapa_base.dart';
+import 'package:colportores_mobile/features/mapa/presentation/mapa_base/modelo_mapa_base.dart'
+    show CargaVistaMapa;
 import 'package:colportores_mobile/features/mapa/presentation/pages/alta_ubicacion_page.dart';
+import 'package:colportores_mobile/features/mapa/presentation/widgets/aviso_mapa.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/hoja_alta.dart';
+import 'package:colportores_mobile/features/mapa/presentation/widgets/piezas_alta.dart';
 import 'package:dartz/dartz.dart' show Right;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -341,6 +345,61 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 2));
 
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('#789 · «No pudimos mostrar el mapa» no se pisa con lo que el alta pone encima', () {
+    Finder aviso() => find.byKey(ClavesAvisoMapa.noSeDibuja);
+    Finder pin() => find.byType(PinAlta);
+    Finder volver() => find.widgetWithIcon(BotonRedondoMapa, Icons.my_location);
+
+    for (final escala in const [1.0, 2.0]) {
+      testWidgets(
+        'con el mapa sin dibujar, a 320×568 y texto al ${(escala * 100).toInt()} %: el pin, '
+        'la pista y «Volver a mi ubicación» se apartan y «Reintentar» responde',
+        (tester) async {
+          final m = await _montar(tester, escala: escala, tamano: const Size(320, 568));
+          expect(pin(), findsOneWidget);
+          expect(volver(), findsOneWidget);
+
+          m.mapa.avisarCarga(CargaVistaMapa.falloAlPreparar);
+          await tester.pump();
+          await tester.pump();
+
+          expect(aviso(), findsOneWidget);
+          expect(pin(), findsNothing);
+          expect(volver(), findsNothing);
+          expect(find.text(TextosAlta.mover), findsNothing);
+          expect(tester.takeException(), isNull);
+
+          // El aviso se queda dentro del mapa y «Reintentar» se alcanza.
+          final reintentar = find.widgetWithText(FilledButton, 'Reintentar');
+          await tester.ensureVisible(reintentar);
+          await tester.pump();
+          await tester.tap(reintentar);
+          await tester.pump();
+          expect(m.mapa.reintentosDeCarga, 1);
+
+          // El mapa carga: vuelven el pin y «Volver a mi ubicación».
+          m.mapa.avisarCarga(CargaVistaMapa.lista);
+          await tester.pump();
+          await tester.pump();
+          expect(aviso(), findsNothing);
+          expect(pin(), findsOneWidget);
+          expect(volver(), findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets('«Cargando el mapa…» tampoco lleva el pin encima', (tester) async {
+      final m = await _montar(tester);
+
+      m.mapa.avisarCarga(CargaVistaMapa.preparando);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(ClavesAvisoMapa.cargando), findsOneWidget);
+      expect(pin(), findsNothing);
     });
   });
 }

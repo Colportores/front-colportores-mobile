@@ -129,6 +129,7 @@ final class AltaUbicacionState extends Equatable {
     this.origenCiudad = OrigenCiudad.buscando,
     this.calle = const CampoDireccion(),
     this.numero = const CampoDireccion(),
+    this.nombre = '',
     this.propuesta,
     this.avisosCalle = 0,
     this.movimientosCamara = 0,
@@ -138,6 +139,8 @@ final class AltaUbicacionState extends Equatable {
     this.candidatas = const [],
     this.resaltada,
     this.calleActualizada = false,
+    this.bordeDeLaHoja,
+    this.mapaSinDibujar = false,
   });
 
   final EstadoGps gps;
@@ -168,6 +171,10 @@ final class AltaUbicacionState extends Equatable {
   final CampoDireccion calle;
   final CampoDireccion numero;
 
+  /// El nombre opcional del lugar («Farmacia Italia»): lo escribe la persona, hasta
+  /// [Ubicacion.largoMaximoDelNombre] caracteres.
+  final String nombre;
+
   /// La dirección que el mapa conoce del punto actual (para «El punto está en … Usar …»).
   final DireccionDelPunto? propuesta;
 
@@ -196,6 +203,15 @@ final class AltaUbicacionState extends Equatable {
   /// La calle se actualizó sola al mover el pin («✓ Calle actualizada», 41A·05). Se apaga cuando la
   /// colportora la escribe.
   final bool calleActualizada;
+
+  /// El borde de arriba de la hoja del alta sobre el mapa (vista 41), en coordenadas globales: la hoja
+  /// lo publica al dibujarse y la pestaña Mapa lo suma al margen del aviso «No pudimos mostrar el mapa»
+  /// para que la hoja no lo tape (#801). `null` mientras no hay hoja dibujada.
+  final double? bordeDeLaHoja;
+
+  /// El mapa que está detrás no se dibuja («No pudimos mostrar el mapa»): lo publica la pestaña Mapa y
+  /// la hoja suma la línea que dice de dónde sale el punto que se guarda (#801).
+  final bool mapaSinDibujar;
 
   /// Se puede ofrecer «Crear igual»: todas las candidatas lo admiten (HU-UBI-001, D1). Con una de la
   /// misma dirección a menos de 100 m solo queda «Abrir la existente» (41B·04).
@@ -235,6 +251,7 @@ final class AltaUbicacionState extends Equatable {
     OrigenCiudad? origenCiudad,
     CampoDireccion? calle,
     CampoDireccion? numero,
+    String? nombre,
     DireccionDelPunto? propuesta,
     bool borrarPropuesta = false,
     int? avisosCalle,
@@ -247,6 +264,9 @@ final class AltaUbicacionState extends Equatable {
     String? resaltada,
     bool borrarResaltada = false,
     bool? calleActualizada,
+    double? bordeDeLaHoja,
+    bool borrarBordeDeLaHoja = false,
+    bool? mapaSinDibujar,
   }) => AltaUbicacionState(
     gps: gps ?? this.gps,
     motivoSinGps: borrarMotivo ? null : (motivoSinGps ?? this.motivoSinGps),
@@ -259,6 +279,7 @@ final class AltaUbicacionState extends Equatable {
     origenCiudad: origenCiudad ?? this.origenCiudad,
     calle: calle ?? this.calle,
     numero: numero ?? this.numero,
+    nombre: nombre ?? this.nombre,
     propuesta: borrarPropuesta ? null : (propuesta ?? this.propuesta),
     avisosCalle: avisosCalle ?? this.avisosCalle,
     movimientosCamara: movimientosCamara ?? this.movimientosCamara,
@@ -268,6 +289,8 @@ final class AltaUbicacionState extends Equatable {
     candidatas: candidatas ?? this.candidatas,
     resaltada: borrarResaltada ? null : (resaltada ?? this.resaltada),
     calleActualizada: calleActualizada ?? this.calleActualizada,
+    bordeDeLaHoja: borrarBordeDeLaHoja ? null : (bordeDeLaHoja ?? this.bordeDeLaHoja),
+    mapaSinDibujar: mapaSinDibujar ?? this.mapaSinDibujar,
   );
 
   @override
@@ -283,6 +306,7 @@ final class AltaUbicacionState extends Equatable {
     origenCiudad,
     calle,
     numero,
+    nombre,
     propuesta,
     avisosCalle,
     movimientosCamara,
@@ -292,6 +316,8 @@ final class AltaUbicacionState extends Equatable {
     candidatas,
     resaltada,
     calleActualizada,
+    bordeDeLaHoja,
+    mapaSinDibujar,
   ];
 }
 
@@ -462,6 +488,24 @@ final class AltaUbicacionNotifier extends Notifier<AltaUbicacionState> {
   /// ignora.
   int _secuenciaVolver = 0;
 
+  /// La hoja del alta sobre el mapa dice dónde queda su borde de arriba (`null`: ya no hay hoja). Un
+  /// cambio de menos de medio dp no cuenta: así la hoja puede publicar en cada cuadro sin armar otro.
+  void publicarBordeDeLaHoja(double? borde) {
+    final actual = state.bordeDeLaHoja;
+    if (borde == null) {
+      if (actual != null) state = state.copyWith(borrarBordeDeLaHoja: true);
+      return;
+    }
+    if (actual != null && (actual - borde).abs() < 0.5) return;
+    state = state.copyWith(bordeDeLaHoja: borde);
+  }
+
+  /// La pestaña Mapa avisa si el mapa de detrás no se dibuja.
+  void publicarMapaSinDibujar({required bool sinDibujar}) {
+    if (state.mapaSinDibujar == sinDibujar) return;
+    state = state.copyWith(mapaSinDibujar: sinDibujar);
+  }
+
   /// «Ajustar manualmente» y «Continuar» del aviso de baja precisión: los dos dejan registrar; el
   /// primero además invita a mover el mapa (el texto «Mové el mapa para ajustar el punto»).
   void decidirPrecision() => state = state.copyWith(precisionDecidida: true);
@@ -501,6 +545,8 @@ final class AltaUbicacionNotifier extends Notifier<AltaUbicacionState> {
     numero: CampoDireccion(texto, texto.trim().isEmpty ? FuenteCampo.vacio : FuenteCampo.editado),
     borrarFalla: true,
   );
+
+  void editarNombre(String texto) => state = state.copyWith(nombre: texto, borrarFalla: true);
 
   /// «Usar 1250»: toma el valor del mapa para la calle.
   void usarCalleDelMapa() {
@@ -757,6 +803,7 @@ final class AltaUbicacionNotifier extends Notifier<AltaUbicacionState> {
           ciudadId: ciudad.id,
           calle: state.calle.texto,
           numero: state.numero.texto,
+          nombre: state.nombre,
           confirmaBajaPrecision: state.precisionDecidida,
           justificacionDuplicado: justificacion,
         ),

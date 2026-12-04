@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../../agenda/domain/entities/tipo_agenda.dart';
 import '../../../agenda/domain/services/armador_agenda.dart' show VentanaAgenda;
 import '../../../agenda/domain/services/armador_agendados.dart';
@@ -24,6 +25,7 @@ import '../../domain/services/ubicaciones_en_el_punto.dart';
 import '../../domain/value_objects/area_mapa.dart';
 import '../../domain/value_objects/camara_mapa.dart';
 import '../../domain/value_objects/coordenadas.dart';
+import '../../domain/value_objects/limites_camara.dart';
 import '../../domain/value_objects/modo_seguimiento.dart';
 import '../formato_fuera_del_area.dart';
 import '../formato_mapa_ubicaciones.dart';
@@ -47,6 +49,7 @@ import '../widgets/alta_sobre_el_mapa.dart';
 import '../widgets/aviso_mapa.dart';
 import '../widgets/hoja_mapa_ubicaciones.dart';
 import '../widgets/mapa_alta.dart';
+import '../widgets/medir_alto.dart';
 import '../widgets/piezas_alta.dart' show PinAlta;
 import '../widgets/piezas_fuera_del_area.dart';
 import '../widgets/piezas_mapa_ubicaciones.dart';
@@ -120,6 +123,17 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
   /// La cámara de ahora, también durante un gesto: el pin del alta y las etiquetas la siguen.
   final _camaraViva = ValueNotifier<CamaraMapa?>(null);
 
+  /// El aviso que el mapa tiene encima, «Cargando el mapa…» o «No pudimos mostrar el mapa» (#789).
+  /// Sin mapa dibujado no hay a qué señalar ni qué mover: mientras dice «No pudimos mostrar el
+  /// mapa», el chip «Referencias», la brújula, el aviso de las casas ocultas, el cono, el pin del
+  /// alta y el aviso de conexión («tus ubicaciones se siguen viendo» no sería verdad) no se
+  /// dibujan. Queda lo que no depende del mapa: el aviso de la entrevista, los botones y la hoja.
+  var _avisoDelMapa = AvisoDeCargaMapa.ninguno;
+
+  /// Lo que mide de alto el aviso fijo de la entrevista (arriba de todo, #450): el aviso del mapa
+  /// se acomoda debajo.
+  final _altoDeLaEntrevista = ValueNotifier<double>(0);
+
   /// Cuántas altas se abrieron: cada una arranca de cero ([ParametrosAlta.apertura]).
   var _aperturasAlta = 0;
 
@@ -129,6 +143,10 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
   Size _tamano = Size.zero;
   var _altura = AlturaHoja.minimizada;
   var _encuadre = _Encuadre.ninguno;
+
+  /// Hasta dónde llega la cámara (el paquete de mapa de la ciudad), si ya se sabe; la pone `build`.
+  /// Sin ellos el mapa no tiene límites.
+  LimitesCamara? _limites;
 
   /// Una intención del shell (`irALaCasa`, `volverAlMapa`) ya movió la cámara: el encuadre automático
   /// de la primera vez (el GPS, o todas las ubicaciones) no se la vuelve a sacar.
@@ -251,6 +269,7 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     final mapa = _mapa;
     if (mapa != null) _mapaPrincipal.soltar(mapa);
     _camaraViva.dispose();
+    _altoDeLaEntrevista.dispose();
     _atrasDeLaHoja.dispose();
     _relojRotulo?.cancel();
     // El mapa deja de estar a la vista: el seguimiento no sigue gastando batería sin pantalla. Fuera
@@ -421,7 +440,9 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     // Con un alta abierta el mapa no se mueve solo (vista 41).
     if (_altaEnCurso != null) return;
     final lectura = estado.lectura;
-    if (lectura != null) {
+    // Con el GPS afuera del mapa descargado no hay a dónde ir: se encuadran las ubicaciones, como
+    // sin GPS (el aviso sale solo si la colportora toca «Mi ubicación»).
+    if (lectura != null && !_fueraDelMapa(lectura.coordenadas)) {
       if (_encuadre == _Encuadre.gps) return;
       _encuadre = _Encuadre.gps;
       // El punto azul queda en la parte que la hoja deja libre, no detrás de ella.
@@ -447,6 +468,12 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
       zoomMaximo: MapaAlta.zoomCalle,
     );
     unawaited(mapa.moverCamara(camara));
+  }
+
+  /// ¿[punto] cae fuera del mapa descargado? Sin límites conocidos, nunca.
+  bool _fueraDelMapa(Coordenadas punto) {
+    final limites = _limites;
+    return limites != null && !limites.contiene(punto);
   }
 
   /// Lo que ocupan los botones flotantes («Mi ubicación» y el pin, con 10 entre ellos y 14 de margen
@@ -495,6 +522,12 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     if (!gps.modo.sigue || lectura == null) return;
     // Con una hoja de alta abierta el seguimiento se pausa: la cámara no se mueve sola (41E·03C).
     if (_altaEnCurso != null) return;
+    // Afuera del mapa descargado la cámara se queda donde está (sin pantalla vacía); al entrar al
+    // modo, que es lo que toca la colportora, se le dice por qué.
+    if (_fueraDelMapa(lectura.coordenadas)) {
+      if (alEntrar) _avisarFueraDelMapa();
+      return;
+    }
     final rumbo = gps.modo.gira ? lectura.rumboGrados ?? _mapa?.camara.rumbo ?? 0 : 0.0;
     _centrarEn(
       lectura.coordenadas,
@@ -578,17 +611,39 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     return rumbo > .5 && rumbo < 359.5;
   }
 
+  /// «Mi ubicación» con la colportora fuera del mapa descargado: se dice dónde está el problema y qué
+  /// hacer. Un solo aviso a la vez (no se apilan si toca dos veces).
+  void _avisarFueraDelMapa() {
+    final mensajero = ScaffoldMessenger.maybeOf(context);
+    if (mensajero == null) return;
+    mensajero
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(TextosMapaUbicaciones.fueraDelMapaDescargado(_limites?.nombre))),
+      );
+  }
+
   /// El seguimiento se cortó solo: se dice qué pasó y qué hacer (con «Activar GPS» a mano si el
   /// permiso o la ubicación están apagados).
   void _avisarCorteDelSeguimiento(UbicacionColportorState gps) {
     final mensajero = ScaffoldMessenger.maybeOf(context);
     if (mensajero == null) return;
-    final sinGps = gps.gps == EstadoGpsLista.sinGps;
+    // iOS con la Localización apagada: sin «Activar GPS» (no tiene a dónde llevar) y el aviso dice dónde
+    // está el ajuste (#801).
+    final conBoton = seOfreceActivarElGps(
+      gps.motivoSinGps,
+      puedeAbrirAjustes: ref.read(puedeAbrirAjustesDelSistemaProvider),
+    );
+    final sinGps = gps.gps == EstadoGpsLista.sinGps && conBoton;
     mensajero
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: const Text(TextosMapaUbicaciones.seguimientoCortado),
+          content: Text(
+            gps.gps == EstadoGpsLista.sinGps && !conBoton
+                ? '${TextosMapaUbicaciones.seguimientoCortado} ${RutasDeAjustesEnIos.localizacion}'
+                : TextosMapaUbicaciones.seguimientoCortado,
+          ),
           action: sinGps
               ? SnackBarAction(
                   label: TextosMapaUbicaciones.activarGps,
@@ -1024,6 +1079,8 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     final parametrosAlta = modoMapa is ColocandoPin ? modoMapa.alta : null;
     final alta = parametrosAlta == null ? null : ref.watch(altaUbicacionProvider(parametrosAlta));
     final ambito = ref.watch(ambitoMapaUbicacionesProvider(widget.colportorId));
+    final limites = ref.watch(limitesMapaProvider(ambito)).value;
+    _limites = limites;
     final ahora = ref.watch(relojListaUbicacionesProvider)();
     final avisoVisible = ref.watch(avisoMapaVisibleProvider(ambito));
     final zonas = ref.watch(zonasParaElMapaProvider(widget.colportorId));
@@ -1034,6 +1091,17 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
       if (intencion != null) _atenderIntencion();
     });
     ref.listen(ubicacionColportorProvider, _alCambiarElGps);
+    // Los límites se leen del paquete y pueden llegar después de que el GPS ya mandó la cámara: si
+    // la colportora resulta estar afuera del mapa descargado, el mapa se encuadra como sin GPS
+    // (no se queda en el borde del paquete mirando un recuadro vacío).
+    ref.listen(limitesMapaProvider(ambito), (_, nuevo) {
+      _limites = nuevo.value;
+      final lectura = ref.read(_proveedor).lectura;
+      if (_encuadre == _Encuadre.gps && lectura != null && _fueraDelMapa(lectura.coordenadas)) {
+        _encuadre = _Encuadre.ninguno;
+      }
+      _encuadrarSiHaceFalta(ref.read(_proveedor));
+    });
     ref.listen(_proveedor, (anterior, nuevo) {
       // La hoja de la recién registrada se cerró o se eligió otra: la próxima vez es una más. Se mira el
       // id elegido y no la ubicación: la lista con la nueva puede llegar después de elegirla (Drift).
@@ -1088,6 +1156,16 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     );
   }
 
+  /// Cuánto tapa la hoja del alta (vista 41) del mapa, de abajo hacia arriba. `0` mientras la hoja no
+  /// publicó su borde o el mapa todavía no se dibujó.
+  double _solapeDeLaHojaDelAlta(AltaUbicacionState? alta) {
+    final borde = alta?.bordeDeLaHoja;
+    final caja = _claveMapa.currentContext?.findRenderObject();
+    if (borde == null || caja is! RenderBox || !caja.attached || !caja.hasSize) return 0;
+    final fondoDelMapa = caja.localToGlobal(Offset(0, caja.size.height)).dy;
+    return math.max(0.0, fondoDelMapa - borde);
+  }
+
   Widget _contenido(
     BuildContext context,
     MapaUbicacionesState estado,
@@ -1108,6 +1186,16 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
     final enAlta = parametrosAlta != null && alta != null;
     // 06C·03: con «Agendados» el mapa atenúa lo que no está agendado. Mientras se lee, o si no se pudo
     // leer, no atenúa nada (no se sabe qué está agendado).
+    // «No pudimos mostrar el mapa»: las capas que dependen del mapa dibujado se apartan (#789).
+    final mapaSinDibujar = _avisoDelMapa == AvisoDeCargaMapa.noSeDibuja;
+    // La hoja del alta (otra ruta) es la que dice de dónde sale el punto cuando el mapa no se dibuja:
+    // se entera por el estado del alta (#801).
+    if (parametrosAlta != null && alta != null && alta.mapaSinDibujar != mapaSinDibujar) {
+      final notificadorAlta = ref.read(altaUbicacionProvider(parametrosAlta).notifier);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) notificadorAlta.publicarMapaSinDibujar(sinDibujar: mapaSinDibujar);
+      });
+    }
     final agendadas = hojaDelMapa.enAgendados && !enAlta && !agendados.hasError
         ? agendados.value?.ubicaciones
         : null;
@@ -1133,60 +1221,75 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                   ?FormatoFueraDelArea.paraElLector(fuera.cantidad, ver: fuera.ver),
                 ].join('. '),
                 container: true,
-                child: MapaBase(
-                  fuente: ref.watch(fuenteMapaProvider(ambito)),
-                  camaraInicial: CamaraMapa(
-                    centro: MapaAlta.centroPorDefecto,
-                    zoom: MapaAlta.zoomPais,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _altoDeLaEntrevista,
+                  builder: (context, altoEntrevista, _) => MapaBase(
+                    fuente: ref.watch(fuenteMapaProvider(ambito)),
+                    camaraInicial: CamaraMapa(
+                      centro: MapaAlta.centroPorDefecto,
+                      zoom: MapaAlta.zoomPais,
+                    ),
+                    zoomMinimo: MapaAlta.zoomMinimo,
+                    zoomMaximo: MapaAlta.zoomMaximo,
+                    limites: _limites,
+                    agruparPuntos: true,
+                    puntos: _puntos(
+                      estado,
+                      cuadrados: cuadrados,
+                      fuera: fuera,
+                      alta: alta,
+                      agendadas: agendadas,
+                    ),
+                    zonas: zonas.dibujo,
+                    precision: lectura != null
+                        ? CirculoPrecision(
+                            centro: lectura.coordenadas,
+                            radioMetros: lectura.precisionMetros.isFinite
+                                ? lectura.precisionMetros
+                                : 0,
+                          )
+                        : null,
+                    cercania: lectura != null
+                        ? CirculoCercania(
+                            centro: lectura.coordenadas,
+                            radioMetros: MapaUbicacionesState.radioCercaMetros,
+                          )
+                        : null,
+                    reservaInferior: hoja,
+                    // Lo que no se mueve: el aviso de la entrevista arriba y los botones sobre la hoja.
+                    // Con el alta abierta no hay aviso de entrevista (se quita con el resto de la
+                    // columna: su último alto medido ya no cuenta) y la hoja del alta, que es otra
+                    // ruta encima, tapa la parte de abajo del mapa: se le suma su alto (#801).
+                    margenDelAviso: EdgeInsets.only(
+                      top: enAlta ? 0 : altoEntrevista,
+                      bottom: enAlta ? _solapeDeLaHojaDelAlta(alta) : _altoBotones(),
+                    ),
+                    alCambiarAviso: (aviso) {
+                      if (mounted && aviso != _avisoDelMapa) setState(() => _avisoDelMapa = aviso);
+                    },
+                    // Siguiendo, un pellizco acerca o aleja sin soltar a la colportora (como en Maps).
+                    zoomSobreCentro: modo.sigue,
+                    alCrearse: _alCrearseElMapa,
+                    alMoverCamara: (camara) {
+                      _camaraViva.value = camara;
+                      _alMoverElMapa();
+                    },
+                    alQuedarQuieto: _alQuedarQuieto,
+                    alTocar: _alTocarElMapa,
+                    alTocarLargo: _alTocarLargo,
+                    // Con el alta abierta, tocar una casa no abre su hoja: el pin es lo que se mueve.
+                    alTocarPunto: (id) {
+                      if (_altaEnCurso == null) _alTocarPunto(id);
+                    },
                   ),
-                  zoomMinimo: MapaAlta.zoomMinimo,
-                  zoomMaximo: MapaAlta.zoomMaximo,
-                  agruparPuntos: true,
-                  puntos: _puntos(
-                    estado,
-                    cuadrados: cuadrados,
-                    fuera: fuera,
-                    alta: alta,
-                    agendadas: agendadas,
-                  ),
-                  zonas: zonas.dibujo,
-                  precision: lectura != null
-                      ? CirculoPrecision(
-                          centro: lectura.coordenadas,
-                          radioMetros: lectura.precisionMetros.isFinite
-                              ? lectura.precisionMetros
-                              : 0,
-                        )
-                      : null,
-                  cercania: lectura != null
-                      ? CirculoCercania(
-                          centro: lectura.coordenadas,
-                          radioMetros: MapaUbicacionesState.radioCercaMetros,
-                        )
-                      : null,
-                  reservaInferior: hoja,
-                  // Siguiendo, un pellizco acerca o aleja sin soltar a la colportora (como en Maps).
-                  zoomSobreCentro: modo.sigue,
-                  alCrearse: _alCrearseElMapa,
-                  alMoverCamara: (camara) {
-                    _camaraViva.value = camara;
-                    _alMoverElMapa();
-                  },
-                  alQuedarQuieto: _alQuedarQuieto,
-                  alTocar: _alTocarElMapa,
-                  alTocarLargo: _alTocarLargo,
-                  // Con el alta abierta, tocar una casa no abre su hoja: el pin es lo que se mueve.
-                  alTocarPunto: (id) {
-                    if (_altaEnCurso == null) _alTocarPunto(id);
-                  },
                 ),
               ),
             ),
-            if (modo.gira && _conRumbo && lectura != null && !enAlta)
+            if (modo.gira && _conRumbo && lectura != null && !enAlta && !mapaSinDibujar)
               Positioned.fill(
                 child: _ConoSobreElMapa(camara: _camaraViva, punto: lectura.coordenadas),
               ),
-            if (enAlta)
+            if (enAlta && !_avisoDelMapa.hay)
               Positioned.fill(
                 child: _PinDelAlta(
                   camara: _camaraViva,
@@ -1208,7 +1311,11 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _AvisoDeLaEntrevista(colportorId: widget.colportorId, alturaMaxima: libre),
+                    _AvisoDeLaEntrevista(
+                      colportorId: widget.colportorId,
+                      alturaMaxima: libre,
+                      alMedirAlto: (alto) => _altoDeLaEntrevista.value = alto,
+                    ),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, restricciones) => Stack(
@@ -1223,7 +1330,7 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                             // «Ver»: con el texto grande se parte en renglones, hasta el borde
                             // izquierdo (solo él tiene tope de ancho: el chip y la brújula miden
                             // lo suyo, como siempre).
-                            if (!avisoVisible)
+                            if (!avisoVisible && !mapaSinDibujar)
                               Positioned(
                                 top: 8,
                                 right: 14,
@@ -1264,13 +1371,14 @@ class _MapaUbicacionesPageState extends ConsumerState<MapaUbicacionesPage>
                                   ],
                                 ),
                               ),
-                            Positioned.fill(
-                              child: AvisoMapaConectado(
-                                ambito: ambito,
-                                modo: AvisoMapaModo.flotante,
-                                altoLibre: restricciones.maxHeight,
+                            if (!mapaSinDibujar)
+                              Positioned.fill(
+                                child: AvisoMapaConectado(
+                                  ambito: ambito,
+                                  modo: AvisoMapaModo.flotante,
+                                  altoLibre: restricciones.maxHeight,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -1402,9 +1510,16 @@ class _ConoSobreElMapa extends StatelessWidget {
 /// El aviso fijo de la entrevista en curso arriba del mapa, con un margen. Sin entrevista no ocupa
 /// nada.
 class _AvisoDeLaEntrevista extends ConsumerWidget {
-  const _AvisoDeLaEntrevista({required this.colportorId, required this.alturaMaxima});
+  const _AvisoDeLaEntrevista({
+    required this.colportorId,
+    required this.alturaMaxima,
+    required this.alMedirAlto,
+  });
 
   final String colportorId;
+
+  /// Cuánto mide de alto lo que se dibuja (`0` sin entrevista): el aviso del mapa se acomoda debajo.
+  final ValueChanged<double> alMedirAlto;
 
   /// Lo que queda libre arriba: el aviso no pasa de ahí menos el lugar de «Referencias» (con el
   /// texto grande se desplaza).
@@ -1413,18 +1528,21 @@ class _AvisoDeLaEntrevista extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hay = ref.watch(entrevistaEnCursoProvider(colportorId).select((e) => e.hayEntrevista));
-    if (!hay) return const SizedBox.shrink();
+    if (!hay) return MedirAlto(alMedir: alMedirAlto, child: const SizedBox.shrink());
     // Le deja a «Referencias» su lugar debajo (8 + 48 dp) más el margen: el aviso se desplaza dentro
     // de lo que sobra y, si no sobra casi nada, conserva una fila (QA de #450).
     const lugarDeReferencias = 64.0;
     final tope = math.max(alturaMaxima - lugarDeReferencias, math.min(alturaMaxima, 56.0));
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: tope),
-      child: SingleChildScrollView(
-        primary: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-          child: AvisoEntrevistaEnCurso(colportorId: colportorId),
+    return MedirAlto(
+      alMedir: alMedirAlto,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: tope),
+        child: SingleChildScrollView(
+          primary: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+            child: AvisoEntrevistaEnCurso(colportorId: colportorId),
+          ),
         ),
       ),
     );

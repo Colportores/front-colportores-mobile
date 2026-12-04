@@ -89,7 +89,11 @@ final _avisoError = find.byKey(const Key('corregir_jornada_error'));
 final _botonElegir = find.byKey(const Key('corregir_jornada_elegir_hora'));
 final _flecha = find.byKey(const Key('corregir_jornada_atras'));
 final _botonCerrar = find.byKey(const Key('corregir_jornada_cerrar'));
-final _finalizarHoy = find.byKey(const Key('jornada_finalizar'));
+
+/// «Finalizar jornada» de Hoy abre la pantalla de antes de cerrar (21J, #146); el botón de esa pantalla es el que
+/// cierra, y es el que estas pruebas llaman «finalizar».
+final _abrirElFin = find.byKey(const Key('jornada_finalizar'));
+final _finalizarHoy = find.byKey(const Key('finalizar_cerrar'));
 
 const _textoMismaHora18 =
     'Esta jornada y la siguiente empezaron a la misma hora (18:00), así que no hay una hora para '
@@ -183,7 +187,16 @@ Future<void Function(DateTime)> _hoyConHoraVieja(
   return (DateTime nuevo) => reloj = nuevo;
 }
 
+/// Deja abierta la pantalla «Finalizar jornada» (sin cerrar nada).
+Future<void> _abrirFinalizar(WidgetTester tester) async {
+  if (_finalizarHoy.evaluate().isNotEmpty) return;
+  await tester.ensureVisible(_abrirElFin);
+  await tester.tap(_abrirElFin);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _tocarFinalizar(WidgetTester tester) async {
+  await _abrirFinalizar(tester);
   await tester.ensureVisible(_finalizarHoy);
   await tester.tap(_finalizarHoy);
   await tester.pumpAndSettle();
@@ -489,6 +502,7 @@ void main() {
       final moverReloj = await _hoyConHoraVieja(tester, ds);
       moverReloj(_despuesDeMedianoche);
 
+      await _abrirFinalizar(tester);
       await tester.ensureVisible(_finalizarHoy);
       await tester.tap(_finalizarHoy);
       await tester.pump(const Duration(milliseconds: 100));
@@ -578,7 +592,7 @@ void main() {
 
       expect(find.byKey(const Key('hoja_hora_valor')), findsNothing);
       expect(find.byType(CorregirJornadaPage), findsNothing);
-      expect(_botonFinalizar(tester).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(_abrirElFin).onPressed, isNotNull);
     });
 
     testWidgets('«Cambiar ›» sin acción se ve apagado, como «Elegir la hora» de la corrección '

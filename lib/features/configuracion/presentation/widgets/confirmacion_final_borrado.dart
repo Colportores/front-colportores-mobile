@@ -11,6 +11,7 @@ import '../../../auth/domain/services/frase_borrado.dart';
 import '../../../auth/domain/usecases/verificar_password_borrado_use_case.dart';
 import '../../../auth/presentation/providers/borrado_providers.dart';
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
+import '../flujo_borrado.dart';
 import '../pages/borrar_datos_locales_page.dart' show TextosBorrado;
 import '../providers/nombre_cuenta_provider.dart';
 
@@ -18,6 +19,10 @@ import '../providers/nombre_cuenta_provider.dart';
 /// pantalla completa, sin la barra inferior. Pide la frase `BORRAR-DATOS-<NOMBRE>-<APELLIDO>` y
 /// **siempre** la contraseña (se valida en el teléfono, sin red). Con la frase que no coincide, el
 /// botón queda apagado; el error de la contraseña y el de la frase pueden verse a la vez (05b).
+///
+/// En «Eliminar mi cuenta» (HU-AUTH-013) la frase es `ELIMINAR-CUENTA-<NOMBRE>-<APELLIDO>` y, como
+/// la baja la da el servidor, **sin conexión no sigue**: el botón queda apagado y el aviso dice por
+/// qué.
 ///
 /// Con backup en Drive, también elige si se borra. Sin conexión esa opción queda deshabilitada
 /// ("requiere conexión") y el resto sigue: los datos se borran igual.
@@ -27,15 +32,19 @@ class ConfirmacionFinalBorrado extends ConsumerStatefulWidget {
     required this.resumen,
     required this.onCancelar,
     required this.onConfirmado,
+    this.flujo = FlujoBorrado.datosLocales,
   });
+
+  final FlujoBorrado flujo;
 
   final ResumenDatosLocales resumen;
 
   /// "Cancelar": no se borra nada y se vuelve a Configuración.
   final VoidCallback onCancelar;
 
-  /// Frase y contraseña correctas: pasa a borrar, con la elección del backup en Drive.
-  final void Function({required bool incluirBackupDrive}) onConfirmado;
+  /// Frase y contraseña correctas: pasa a borrar, con la elección del backup en Drive y la
+  /// contraseña que se acaba de confirmar (la baja la usa para renovar una sesión revocada).
+  final void Function({required bool incluirBackupDrive, required String password}) onConfirmado;
 
   @override
   ConsumerState<ConfirmacionFinalBorrado> createState() => _ConfirmacionFinalBorradoState();
@@ -146,6 +155,8 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
   Future<void> _confirmar(String esperada) async {
     // Doble toque: mientras Argon2id corre (1 a 2 s) no se entra de nuevo.
     if (_verificando) return;
+    // El «Listo» del teclado también llega acá: sin conexión no se da de baja nada.
+    if (widget.flujo.esBaja && _sinConexion) return;
     final requisitos = _requisitos;
     if (requisitos == null) return;
 
@@ -166,7 +177,7 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
     if (!mounted) return;
     if (r.isRight()) {
       // Sigue "verificando" hasta que la pantalla cambia: ningún segundo toque entra.
-      widget.onConfirmado(incluirBackupDrive: _incluirDrive);
+      widget.onConfirmado(incluirBackupDrive: _incluirDrive, password: _password.text);
       return;
     }
     final falla = r.swap().getOrElse(() => const FailureInesperado());
@@ -203,7 +214,10 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final esperada = FraseBorrado.para(ref.watch(nombreCuentaProvider));
+    final esperada = FraseBorrado.para(
+      ref.watch(nombreCuentaProvider),
+      prefijo: widget.flujo.prefijoFrase,
+    );
     final requisitos = _requisitos;
 
     final Widget cuerpo;
@@ -238,7 +252,7 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
       key: const Key('borrar_datos_confirmacion'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(TextosBorrado.subtituloConfirmacion, style: theme.textTheme.bodyMedium),
+        Text(widget.flujo.subtituloConfirmacion, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 20),
         cuerpo,
         const SizedBox(height: 12),
@@ -256,6 +270,8 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
     final coincide = _frase.text.isNotEmpty && FraseBorrado.coincide(_frase.text, esperada);
     final enEspera = _enEspera;
     final errorFrase = _errorFrase(esperada);
+    // Eliminar la cuenta la da el servidor: sin conexión no sigue. Borrar los datos locales sí.
+    final bloqueadoPorRed = widget.flujo.esBaja && _sinConexion;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -331,11 +347,11 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
         ),
         if (_sinConexion) ...[
           const SizedBox(height: 12),
-          const _Aviso(
-            key: Key('borrar_datos_sin_conexion'),
+          _Aviso(
+            key: const Key('borrar_datos_sin_conexion'),
             anuncia: true,
             icono: Icons.cloud_off_outlined,
-            texto: TextosBorrado.sinConexion,
+            texto: widget.flujo.esBaja ? FlujoBorrado.sinConexionBaja : TextosBorrado.sinConexion,
           ),
         ],
         if (_falloGeneral != null) ...[
@@ -355,7 +371,9 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
             foregroundColor: theme.colorScheme.onError,
             minimumSize: const Size.fromHeight(48),
           ),
-          onPressed: _verificando || enEspera || !coincide ? null : () => _confirmar(esperada),
+          onPressed: _verificando || enEspera || !coincide || bloqueadoPorRed
+              ? null
+              : () => _confirmar(esperada),
           child: _verificando
               ? SizedBox.square(
                   dimension: 22,
@@ -366,7 +384,7 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
                     semanticsLabel: 'Verificando',
                   ),
                 )
-              : const Text(TextosBorrado.confirmarFinal),
+              : Text(widget.flujo.confirmarFinal),
         ),
       ],
     );

@@ -77,6 +77,7 @@ void main() {
     final i = await item('t-1');
 
     expect(i.cobroId, isNull);
+    expect(i.cobroAnulado, isTrue, reason: 'el cobro de este ticket se anuló: se puede decir');
     expect(i.sePuedeCargarDeNuevo, isFalse);
   });
 
@@ -89,14 +90,28 @@ void main() {
     )..where((c) => c.id.equals('c-1'))).write(CobranzasCompanion(deletedAt: Value(ahoraTicket)));
 
     expect((await item('t-1')).sePuedeCargarDeNuevo, isFalse);
+    expect((await item('t-1')).cobroAnulado, isTrue);
   });
 
-  test('un ticket que no está ligado a ningún cobro no ofrece cargar de nuevo', () async {
-    await ticket('t-1');
-    await rechazar('t-1');
+  test(
+    'un ticket que no está ligado a ningún cobro no ofrece cargar de nuevo ni dice que se anuló',
+    () async {
+      await ticket('t-1');
+      await rechazar('t-1');
 
-    expect((await item('t-1')).cobroId, isNull);
-    expect((await item('t-1')).sePuedeCargarDeNuevo, isFalse);
+      expect((await item('t-1')).cobroId, isNull);
+      expect((await item('t-1')).cobroAnulado, isFalse);
+      expect((await item('t-1')).sePuedeCargarDeNuevo, isFalse);
+    },
+  );
+
+  test('un cobro anulado de otro ticket no hace «anulado» a uno suelto', () async {
+    await cobro('c-1', anulado: ahoraTicket);
+    await ticket('t-1', cobroId: 'c-1');
+    await ticket('t-2');
+    await rechazar('t-2');
+
+    expect((await item('t-2')).cobroAnulado, isFalse);
   });
 
   test('cargado el ticket nuevo, el rechazado queda en el historial sin el botón', () async {
@@ -112,6 +127,7 @@ void main() {
     final nuevo = h.items.firstWhere((i) => i.ticketId == 't-2');
     expect(viejo.estado, EstadoDelItem.rechazado);
     expect(viejo.sePuedeCargarDeNuevo, isFalse, reason: 'el cobro ya tiene el ticket nuevo');
+    expect(viejo.cobroAnulado, isFalse, reason: 'el cobro está vivo: no se anuló');
     expect(nuevo.cobroId, 'c-1');
     expect(nuevo.sePuedeCargarDeNuevo, isFalse, reason: 'el nuevo no está rechazado');
   });

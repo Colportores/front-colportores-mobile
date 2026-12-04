@@ -147,14 +147,10 @@ void main() {
     });
   });
 
-  test(
-    'un disco lleno a mitad de la escritura sale como ErrorEspacioTiles',
-    () async {
-      // `/dev/full` acepta abrirse y falla con ENOSPC al escribir.
-      final escritura = await archivos.abrir('/dev/full', anexar: false);
+  test('un disco lleno a mitad de la escritura sale como ErrorEspacioTiles', () async {
+    // `/dev/full` acepta abrirse y falla con ENOSPC al escribir.
+    final escritura = await archivos.abrir('/dev/full', anexar: false);
 
-      await expectLater(escritura.agregar(List.filled(4096, 1)), throwsA(isA<ErrorEspacioTiles>()));
-    },
-    skip: Platform.isLinux ? false : 'solo Linux tiene /dev/full',
-  );
+    await expectLater(escritura.agregar(List.filled(4096, 1)), throwsA(isA<ErrorEspacioTiles>()));
+  }, skip: Platform.isLinux ? false : 'solo Linux tiene /dev/full');
 }

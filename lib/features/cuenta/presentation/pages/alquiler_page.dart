@@ -24,10 +24,14 @@ import '../widgets/piezas_cuenta.dart';
 /// - **Con deuda** (38C·01): «TE FALTA PAGAR», monto, pagado, pagos y «Cargar pago de alquiler».
 /// - **Con un pago por validar** (38C·02): el aviso dice cuánto y que no baja hasta que lo valide el
 ///   coordinador.
-/// - **Pagado** (38C·03): la cifra en verde y sin botón. Si se pagó de más, dice que el excedente bajó
-///   la deuda con la casa editora (decisión «Alquiler fav», 28/10).
+/// - **Pagado** (38C·03): la cifra en verde y sin botón. Si se pagó de más, un aviso arriba dice que el
+///   excedente bajó la deuda con la casa editora (decisión «Alquiler fav», 28/10); la cifra la trae el
+///   servidor (`alquiler_trasladado`, un total de todas las campañas) y el teléfono no la calcula.
 /// - **La campaña no cobra** (38C·04): si el monto se quita mientras la pantalla está abierta.
 /// - **Sin conexión** (38C·05), **cargando** y **error** con «Reintentar» (el canvas no los dibuja).
+///
+/// Si se dio de baja de una campaña en la que pagó alquiler, esa campaña va después de las demás sin
+/// saldo ni botón: dice lo que pagó y si lo pagado queda por decidir o qué decidió el coordinador (#740).
 ///
 /// Si el colportor está en dos campañas, cada una tiene su propio bloque, con su saldo y su botón (el
 /// alquiler se lleva por campaña: decisión «Alq. campaña», 25/10).
@@ -90,18 +94,40 @@ class _AlquilerPageState extends ConsumerState<AlquilerPage> {
               ),
             ),
           ),
+        // Lo pagado de más lo dice el servidor (`alquiler_trasladado`): es un total de todas las
+        // campañas, así que el aviso va una vez, arriba, y no dentro de un bloque (#753).
+        if (alquiler.hayTraslado)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: AvisoInformativoAlquiler(
+                key: const Key('alquiler_de_mas'),
+                texto: TextosAlquiler.pagadoDeMas(alquiler.trasladadoCentavos),
+                exito: true,
+              ),
+            ),
+          ),
         if (!alquiler.hayAlquiler)
           const SliverToBoxAdapter(child: SinAlquiler())
         else
           SliverList.builder(
-            itemCount: alquiler.campanias.length,
-            itemBuilder: (_, i) => BloqueDeAlquiler(
-              indice: i,
-              alquiler: alquiler.campanias[i],
-              ahora: ahora,
-              conSeparador: i > 0,
-              alCargarPago: _abriendo ? null : () => unawaited(_cargarPago(alquiler.campanias[i])),
-            ),
+            itemCount: alquiler.campanias.length + alquiler.bajas.length,
+            itemBuilder: (_, i) => i < alquiler.campanias.length
+                ? BloqueDeAlquiler(
+                    indice: i,
+                    alquiler: alquiler.campanias[i],
+                    ahora: ahora,
+                    conSeparador: i > 0,
+                    alCargarPago: _abriendo
+                        ? null
+                        : () => unawaited(_cargarPago(alquiler.campanias[i])),
+                  )
+                : BloqueDeAlquilerDeBaja(
+                    indice: i - alquiler.campanias.length,
+                    baja: alquiler.bajas[i - alquiler.campanias.length],
+                    ahora: ahora,
+                    conSeparador: i > 0,
+                  ),
           ),
       ];
     } else if (estado.isLoading) {

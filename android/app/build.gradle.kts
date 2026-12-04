@@ -9,11 +9,13 @@ plugins {
 // Variables que pone el workflow de despliegue (.github/workflows/android-build.yml). Sin ellas (desarrollo local, Docker)
 // el build es el de siempre: mismo applicationId, mismo nombre y release firmado con la clave de debug.
 // - COLPORTORES_APP_ID_SUFFIX: sufijo del applicationId (".staging"), para instalar staging al lado de producción.
-// - COLPORTORES_APP_NAME: nombre visible de la app en el lanzador.
+// - COLPORTORES_APP_NAME: nombre visible de la app en el lanzador. Sin la variable, «Colportores» (decisión de Cristian
+//   del 30/11, «Nombre app»: el mismo en iOS, ios/Flutter/Identidad.xcconfig).
+//   Con sufijo (identidad de staging) el ícono es el de staging, con un engranaje (#827): ver sourceSets más abajo.
 // - ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD: la clave de firma, que el
 //   workflow decodifica desde los secretos del environment a un archivo temporal. Nunca se versiona (.gitignore: *.jks).
 val sufijoAppId: String = System.getenv("COLPORTORES_APP_ID_SUFFIX").orEmpty()
-val nombreApp: String = System.getenv("COLPORTORES_APP_NAME").orEmpty().ifEmpty { "colportores_mobile" }
+val nombreApp: String = System.getenv("COLPORTORES_APP_NAME").orEmpty().ifEmpty { "Colportores" }
 val rutaKeystore: String = System.getenv("ANDROID_KEYSTORE_PATH").orEmpty()
 
 android {
@@ -29,16 +31,27 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.colportores.colportores_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // Paquete de la app en Play y en Firebase (decisión de Cristian del 30/11–01/12, #799): producción
+        // com.colportores.mobile y staging com.colportores.mobile.staging (con COLPORTORES_APP_ID_SUFFIX). El
+        // `namespace` de arriba (paquete de Kotlin de MainActivity) no cambia: no es la identidad de la app.
+        applicationId = "com.colportores.mobile"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         if (sufijoAppId.isNotEmpty()) applicationIdSuffix = sufijoAppId
         manifestPlaceholders["appLabel"] = nombreApp
+    }
+
+    // Ícono de staging (#827): el mismo con un engranaje en el cuadrante inferior izquierdo. Sale de
+    // tool/marca/flutter_launcher_icons-staging.yaml (scripts/marca/regenerar.sh) y vive en src/staging/res. Solo con
+    // la identidad de staging (COLPORTORES_APP_ID_SUFFIX) se suma a los tipos de build: sus recursos tapan a los de
+    // src/main (mismo nombre: ic_launcher, ic_launcher_foreground, ic_launcher_monochrome). Producción, sin sufijo,
+    // no los ve.
+    if (sufijoAppId.isNotEmpty()) {
+        sourceSets.matching { it.name in setOf("debug", "profile", "release") }.configureEach {
+            res.srcDir("src/staging/res")
+        }
     }
 
     signingConfigs {
@@ -77,11 +90,11 @@ dependencies {
 
 // Firebase Cloud Messaging (push remotas, HU-NOT-003, ADR-014). El plugin de Google Services convierte
 // google-services.json en los recursos que lee Firebase.initializeApp(), y falla el build si el archivo no
-// tiene un cliente con el applicationId que se compila. Hoy el archivo trae solo la app de staging
-// (com.colportores.colportores_mobile.staging, #694): sin sufijo (desarrollo local, Docker) y en producción,
-// hasta que se registre esa app en Firebase, el build sigue sin el plugin, la app arranca sin push (main.dart
-// deja el fake) y acá se avisa.
-val idDeLaApp = "com.colportores.colportores_mobile$sufijoAppId"
+// tiene un cliente con el applicationId que se compila. El archivo trae las apps com.colportores.mobile y
+// com.colportores.mobile.staging (#799, docs/firebase.md): el cliente que se usa sale del applicationId del
+// build. Si el archivo no tiene la app, el build sigue sin el plugin, la app arranca sin push (main.dart deja
+// el fake) y acá se avisa.
+val idDeLaApp = "com.colportores.mobile$sufijoAppId"
 val archivoFirebase = file("google-services.json")
 val firebaseConoceLaApp: Boolean =
     archivoFirebase.isFile &&

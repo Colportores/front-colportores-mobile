@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:colportores_mapa/colportores_mapa.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/logging/app_logger.dart';
@@ -12,9 +14,26 @@ import '../../domain/services/proyeccion_mercator.dart';
 import '../../domain/value_objects/area_mapa.dart';
 import '../../domain/value_objects/camara_mapa.dart';
 import '../../domain/value_objects/coordenadas.dart';
+import '../../domain/value_objects/limites_camara.dart';
 import '../providers/mapa_base_providers.dart';
+import '../widgets/aviso_mapa.dart';
 import 'modelo_mapa_base.dart';
 import 'zonas_mapa.dart';
+
+/// Qué le dice el mapa al colportor sobre su propia carga (#780).
+enum AvisoDeCargaMapa {
+  /// El mapa se ve, o la vista no avisa nada de su carga: no hay aviso.
+  ninguno,
+
+  /// «Cargando el mapa…».
+  cargando,
+
+  /// «No pudimos mostrar el mapa», con «Reintentar».
+  noSeDibuja;
+
+  /// Hay un aviso sobre el mapa.
+  bool get hay => this != ninguno;
+}
 
 /// El recuadro que tiene que quedar a la vista al abrir el mapa: la cámara más cercana que deja a
 /// todos los [puntos] adentro, con [margen] píxeles libres en cada borde y sin pasar de
@@ -41,6 +60,12 @@ final class AjusteMapa extends Equatable {
 /// La cámara arranca en [camaraInicial] o en [ajuste] (uno de los dos). Después la mueve el
 /// colportor (se avisa por [alMoverCamara]) o quien usa el mapa, por el [ControladorMapaBase] de
 /// [alCrearse] (eso no se avisa como gesto).
+///
+/// Nunca queda como un lienzo liso sin explicación (#780): mientras la vista prepara lo que necesita
+/// dice «Cargando el mapa…», y si no pudo prepararlo o el mapa nativo no avisa que cargó dentro de
+/// [plazoDeCarga], «No pudimos mostrar el mapa» con «Reintentar». Lo que pasa lo avisa la vista
+/// ([EventosVistaMapa.carga]); el aviso va acá, encima de la vista, para que el botón responda
+/// también en los mapas sin gestos (que no dejan pasar ningún toque a la vista).
 class MapaBase extends ConsumerStatefulWidget {
   const MapaBase({
     super.key,
@@ -49,6 +74,7 @@ class MapaBase extends ConsumerStatefulWidget {
     this.ajuste,
     this.zoomMinimo = 3,
     this.zoomMaximo = TokensMapa.zoomMaximo,
+    this.limites,
     this.interaccion = const InteraccionMapa(),
     this.zoomSobreCentro = false,
     this.fondo = ColoresMapa.fondo,
@@ -59,6 +85,9 @@ class MapaBase extends ConsumerStatefulWidget {
     this.cercania,
     this.reservaInferior = 0,
     this.reservaDerecha = _reservaDerechaPorDefecto,
+    this.margenDelAviso = EdgeInsets.zero,
+    this.plazoDeCarga = plazoDeCargaPorDefecto,
+    this.alCambiarAviso,
     this.alCrearse,
     this.alMoverCamara,
     this.alQuedarQuieto,
@@ -72,6 +101,12 @@ class MapaBase extends ConsumerStatefulWidget {
   final AjusteMapa? ajuste;
   final double zoomMinimo;
   final double zoomMaximo;
+
+  /// Hasta dónde llega la cámara: el rectángulo del paquete de mapa y el zoom más lejano (el que
+  /// sea más cercano entre este y [zoomMinimo]). Con `null` no hay límites (sin paquete o sin su
+  /// rectángulo el mapa no se bloquea). La cámara inicial y toda cámara que se pida por
+  /// [ControladorMapaBase.moverCamara] se ajustan a ellos.
+  final LimitesCamara? limites;
   final InteraccionMapa interaccion;
 
   /// El zoom con los dedos se hace sobre el centro del mapa: el pellizco y el doble toque (con su
@@ -110,7 +145,33 @@ class MapaBase extends ConsumerStatefulWidget {
   /// ese ancho. Por defecto, un botón de 52 dp a 14 dp del borde y un respiro.
   final double reservaDerecha;
 
+  /// Lo que la pantalla pone encima del mapa y no puede moverse (un aviso fijo arriba, una columna
+  /// de botones, un rótulo): el aviso «No pudimos mostrar el mapa» y «Cargando el mapa…» se centran
+  /// en lo que queda libre, sin pisarlo (#789). Se suma a [reservaInferior].
+  final EdgeInsets margenDelAviso;
+
   static const _reservaDerechaPorDefecto = 80.0;
+
+  /// Cuánto se espera a que la vista termine de cargar (preparar lo que necesita y que el mapa
+  /// nativo avise que cargó el estilo) antes de decir «No pudimos mostrar el mapa». El estilo y sus
+  /// recursos están en el teléfono (los tiles en línea se piden después y no cuentan), así que carga
+  /// en menos de un segundo, y en un teléfono lento recién abierto, en dos o tres: 12 s es cuatro
+  /// veces eso, y poco para quedarse mirando un color liso. Si carga después, el aviso se va solo.
+  static const plazoDeCargaPorDefecto = Duration(seconds: 12);
+
+  /// Cuánto se espera al mapa nativo sin decir nada: lo normal es que dibuje antes, y «Cargando el
+  /// mapa…» parpadeando medio segundo cada vez que se abre un mapa molesta más de lo que explica.
+  /// (Mientras la vista prepara, y después de «Reintentar», se dice desde el primer momento.)
+  static const demoraDelCargando = Duration(milliseconds: 1500);
+
+  /// El plazo de carga de este mapa: [plazoDeCargaPorDefecto], salvo en un test.
+  final Duration plazoDeCarga;
+
+  /// Avisa cuando el mapa pasa a decir «Cargando el mapa…» o «No pudimos mostrar el mapa», y cuando
+  /// deja de decirlo. La pantalla esconde lo que depende del mapa dibujado (el pin del centro, los
+  /// botones que lo mueven) mientras haya un aviso: sin mapa no marcan nada y taparían el aviso
+  /// (#789). Se avisa después del cuadro, nunca en medio de un `build`.
+  final ValueChanged<AvisoDeCargaMapa>? alCambiarAviso;
 
   /// El mapa existe: [ControladorMapaBase] para moverlo y leer la cámara.
   final ValueChanged<ControladorMapaBase>? alCrearse;
@@ -198,6 +259,21 @@ class _MapaBaseState extends ConsumerState<MapaBase>
   var _pulsacionLarga = false;
   Timer? _timerPulsacionLarga;
 
+  /// En qué está la carga de la vista, según lo que avisó. Una vista que no avisa está lista.
+  var _carga = _Carga.lista;
+
+  /// Mientras [_carga] es [_Carga.cargando]: ya se dice «Cargando el mapa…» (al mapa nativo se lo
+  /// espera [MapaBase.demoraDelCargando] sin decir nada).
+  var _cargandoALaVista = false;
+
+  /// Lo que la vista sabe hacer para probar de nuevo: lo trae cada aviso de [carga].
+  VoidCallback? _reintentarVista;
+
+  /// El aviso de carga que ya se le contó a [MapaBase.alCambiarAviso].
+  var _avisoNotificado = AvisoDeCargaMapa.ninguno;
+  Timer? _timerPlazoCarga;
+  Timer? _timerDemoraCargando;
+
   @override
   void initState() {
     super.initState();
@@ -211,6 +287,14 @@ class _MapaBaseState extends ConsumerState<MapaBase>
     if (ajuste != null && ajuste != anterior.ajuste && _tamano.longestSide > 0) {
       unawaited(moverCamara(_resolverInicial()));
     }
+    // Los límites llegan cuando se lee el paquete (puede ser después de abrir el mapa): si la
+    // cámara quedó afuera, vuelve adentro.
+    final limites = widget.limites;
+    if (limites != null && limites != anterior.limites && _tamano.longestSide > 0) {
+      final actual = camara;
+      final ajustada = limites.ajustar(actual, alCentro: true);
+      if (ajustada != actual) unawaited(moverCamara(ajustada));
+    }
   }
 
   @override
@@ -218,15 +302,19 @@ class _MapaBaseState extends ConsumerState<MapaBase>
     _timerRestaurar?.cancel();
     _timerUltimoToque?.cancel();
     _timerPulsacionLarga?.cancel();
+    _timerPlazoCarga?.cancel();
+    _timerDemoraCargando?.cancel();
     super.dispose();
   }
 
   bool get _zoomSobreCentro => widget.zoomSobreCentro && widget.interaccion.zoom;
 
   CamaraMapa _resolverInicial() {
-    final camara = widget.camaraInicial;
-    if (camara != null) return camara;
-    final ajuste = widget.ajuste!;
+    final camara = widget.camaraInicial ?? _camaraDelAjuste(widget.ajuste!);
+    return widget.limites?.ajustar(camara, alCentro: true) ?? camara;
+  }
+
+  CamaraMapa _camaraDelAjuste(AjusteMapa ajuste) {
     return ProyeccionMercator.camaraQueAjusta(
       ajuste.puntos,
       ancho: _tamano.width,
@@ -243,6 +331,9 @@ class _MapaBaseState extends ConsumerState<MapaBase>
 
   @override
   Future<void> moverCamara(CamaraMapa camara) async {
+    // Lo que se pide afuera de los límites se lleva al borde: la cámara nativa haría lo mismo, y
+    // acá se sabe dónde quedó.
+    camara = widget.limites?.ajustar(camara) ?? camara;
     _camara = camara;
     _ecos.add(camara);
     if (_ecos.length > _ecosRecordados) _ecos.removeAt(0);
@@ -275,6 +366,19 @@ class _MapaBaseState extends ConsumerState<MapaBase>
     _pendiente = null;
     if (pendiente != null) unawaited(_mover(puerto, pendiente));
     _informarQuieta(pendiente ?? camara);
+  }
+
+  @override
+  void carga(CargaVistaMapa estado, {required VoidCallback reintentar}) {
+    if (!mounted) return;
+    _reintentarVista = reintentar;
+    // La vista avisa cuando se entera, y eso puede ser mientras se arma (en medio de un build, donde
+    // no se puede pedir otro): ahí el aviso se anota al terminar el cuadro.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _anotarCarga(estado));
+    } else {
+      _anotarCarga(estado);
+    }
   }
 
   @override
@@ -337,6 +441,61 @@ class _MapaBaseState extends ConsumerState<MapaBase>
     if (alQuedarQuieto == null) return;
     final area = ProyeccionMercator.areaVisible(camara, ancho: _tamano.width, alto: _tamano.height);
     alQuedarQuieto(camara, area);
+  }
+
+  // ---- La carga de la vista (#780) ---------------------------------------------------------------
+  //
+  // La vista avisa en qué está; acá corre el plazo y se decide qué se le dice al colportor. Toda
+  // espera tiene plazo (también la de preparar y la de un reintento que la vista no contesta), así
+  // que «Cargando el mapa…» nunca queda para siempre: o se ve el mapa, o sale el aviso con
+  // «Reintentar».
+
+  void _anotarCarga(CargaVistaMapa estado) {
+    if (!mounted) return;
+    switch (estado) {
+      case CargaVistaMapa.preparando:
+        _esperarCarga(aLaVista: true);
+      case CargaVistaMapa.dibujando:
+        // Si ya se venía diciendo algo (se preparaba, se reintentó, o estaba el aviso), se sigue
+        // diciendo; un mapa que recién se abre espera un momento callado.
+        _esperarCarga(aLaVista: _carga == _Carga.fallo || _cargandoALaVista);
+      case CargaVistaMapa.lista:
+        _terminarCarga(_Carga.lista);
+      case CargaVistaMapa.falloAlPreparar:
+        _terminarCarga(_Carga.fallo);
+    }
+  }
+
+  void _esperarCarga({required bool aLaVista}) {
+    _timerPlazoCarga?.cancel();
+    _timerDemoraCargando?.cancel();
+    _timerPlazoCarga = Timer(widget.plazoDeCarga, () => _terminarCarga(_Carga.fallo));
+    if (!aLaVista) {
+      _timerDemoraCargando = Timer(MapaBase.demoraDelCargando, () {
+        if (mounted && _carga == _Carga.cargando) setState(() => _cargandoALaVista = true);
+      });
+    }
+    setState(() {
+      _carga = _Carga.cargando;
+      _cargandoALaVista = aLaVista;
+    });
+  }
+
+  void _terminarCarga(_Carga resultado) {
+    _timerPlazoCarga?.cancel();
+    _timerDemoraCargando?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _carga = resultado;
+      _cargandoALaVista = false;
+    });
+  }
+
+  void _reintentarCarga() {
+    // Con el primer toque el aviso deja de estar: un doble toque es un solo reintento.
+    if (_carga != _Carga.fallo) return;
+    _esperarCarga(aLaVista: true);
+    _reintentarVista?.call();
   }
 
   // ---- Zoom sobre el centro -------------------------------------------------------------------
@@ -492,10 +651,51 @@ class _MapaBaseState extends ConsumerState<MapaBase>
     return Offset(x, y);
   }
 
+  /// Lo que le queda libre al aviso: la vista menos la hoja de abajo ([MapaBase.reservaInferior]) y lo
+  /// que la pantalla pone encima ([MapaBase.margenDelAviso]). Si entre las dos no deja ni un renglón
+  /// (la hoja alta con un teléfono chico), se ignora el margen de la pantalla: el aviso tiene que
+  /// poder leerse y tocarse, aunque cubra un botón.
+  Rect _zonaDelAviso() {
+    final ancho = _tamano.width;
+    final alto = _tamano.height;
+    final margen = widget.margenDelAviso;
+    final hoja = widget.reservaInferior.clamp(0, alto).toDouble();
+    var arriba = margen.top;
+    var abajo = hoja + margen.bottom;
+    if (alto - arriba - abajo < _altoMinimoDelAviso) {
+      arriba = 0;
+      abajo = hoja;
+    }
+    final izquierda = margen.left.clamp(0, ancho / 2).toDouble();
+    final derecha = margen.right.clamp(0, ancho / 2).toDouble();
+    return Rect.fromLTRB(izquierda, arriba, ancho - derecha, alto - abajo);
+  }
+
+  /// Menos que esto de alto libre y el aviso se pone donde pueda: ni el título entra.
+  static const _altoMinimoDelAviso = 96.0;
+
+  /// Lo que el mapa le está diciendo al colportor de su carga.
+  AvisoDeCargaMapa get _avisoActual => switch (_carga) {
+    _Carga.fallo => AvisoDeCargaMapa.noSeDibuja,
+    _Carga.cargando when _cargandoALaVista => AvisoDeCargaMapa.cargando,
+    _ => AvisoDeCargaMapa.ninguno,
+  };
+
+  /// Le cuenta a la pantalla que el aviso cambió, al terminar el cuadro (en medio de un `build` no se
+  /// puede pedir que otro widget se arme de nuevo).
+  void _contarElAviso(AvisoDeCargaMapa aviso) {
+    if (aviso == _avisoNotificado) return;
+    _avisoNotificado = aviso;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.alCambiarAviso?.call(_avisoNotificado);
+    });
+  }
+
   // ---- Dibujo ---------------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
+    _contarElAviso(_avisoActual);
     final constructor = ref.watch(constructorVistaMapaProvider);
     final colorNuevo = Theme.of(context).colorScheme.primary;
     return LayoutBuilder(
@@ -510,8 +710,9 @@ class _MapaBaseState extends ConsumerState<MapaBase>
         final config = ConfigVistaMapa(
           fuente: widget.fuente,
           camaraInicial: inicial,
-          zoomMinimo: widget.zoomMinimo,
+          zoomMinimo: math.max(widget.zoomMinimo, widget.limites?.zoomMinimo ?? 0),
           zoomMaximo: widget.zoomMaximo,
+          limites: widget.limites,
           interaccion: widget.interaccion,
           dobleToqueZoom: widget.interaccion.zoom,
           fondo: widget.fondo,
@@ -559,11 +760,32 @@ class _MapaBaseState extends ConsumerState<MapaBase>
                 reservaInferior: widget.reservaInferior,
                 reserva: widget.reservaDerecha,
               ),
+            // Encima de todo y fuera del `IgnorePointer` de la vista, en lo que queda a la vista
+            // (la hoja de la vista 06 tapa el borde de abajo).
+            if (_carga == _Carga.fallo || (_carga == _Carga.cargando && _cargandoALaVista))
+              Positioned.fromRect(
+                rect: _zonaDelAviso(),
+                child: _carga == _Carga.fallo
+                    ? AvisoMapaSinDibujar(alReintentar: _reintentarCarga)
+                    : const AvisoCargandoMapa(),
+              ),
           ],
         );
       },
     );
   }
+}
+
+/// En qué está la carga de la vista para el colportor.
+enum _Carga {
+  /// El mapa se ve (o la vista no avisa nada de su carga).
+  lista,
+
+  /// Se espera a la vista, con el plazo corriendo.
+  cargando,
+
+  /// No se pudo preparar o venció el plazo: el aviso con «Reintentar».
+  fallo,
 }
 
 /// Un dedo apoyado en el mapa: dónde empezó y dónde está.

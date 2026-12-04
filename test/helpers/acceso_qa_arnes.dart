@@ -131,6 +131,7 @@ Future<void> montarAcceso(
   AuthRemoteDataSource? remoto,
   double escala = 1,
   DatosReingreso? reingreso,
+  ThemeData? tema,
 }) => tester.pumpWidget(
   ProviderScope(
     overrides: [
@@ -143,7 +144,7 @@ Future<void> montarAcceso(
       if (reingreso != null) reingresoSesionProvider.overrideWith(() => ReingresoFijoQa(reingreso)),
     ],
     child: MaterialApp(
-      theme: temaClaro(),
+      theme: tema ?? temaClaro(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
         child: child!,

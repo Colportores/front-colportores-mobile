@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:colportores_mobile/app.dart';
 import 'package:colportores_mobile/core/dispositivo/abridor_ajustes_sistema.dart';
 import 'package:colportores_mobile/core/dispositivo/abridor_enlace_externo.dart';
+import 'package:colportores_mobile/core/dispositivo/ajustes_en_esta_plataforma.dart';
 import 'package:colportores_mobile/core/dispositivo/seguridad_dispositivo.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
@@ -56,6 +57,9 @@ final class _AbridorFalso implements AbridorAjustesSistema {
 
   @override
   Future<bool> abrirAlmacenamiento() => _abrir('almacenamiento');
+
+  @override
+  Future<bool> abrirFechaYHora() async => true;
 
   @override
   Future<bool> abrirRed() => _abrir('red');
@@ -107,9 +111,13 @@ Future<ProviderContainer> _entrar(
   bool restaurada = false,
   AuthRemoteDataSource? remoto,
   AuthLocalDataSource? local,
+
+  /// `false`: un iPhone, donde la app no abre los ajustes del sistema (#789).
+  bool puedeAbrirAjustes = true,
 }) async {
   final container = ProviderContainer(
     overrides: [
+      puedeAbrirAjustesDelSistemaProvider.overrideWithValue(puedeAbrirAjustes),
       authRemoteDataSourceProvider.overrideWithValue(
         remoto ?? AuthRemoteDataSourceEnMemoria(credenciales: const {_email: _password}),
       ),
@@ -1492,6 +1500,100 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       handle.dispose();
+    });
+  });
+
+  group('En un iPhone la app no abre Ajustes: el aviso dice dónde está (#789)', () {
+    testWidgets('A04 sin bloqueo: sin «Abrir Ajustes», con la ruta de iOS y «Ya lo configuré» '
+        'como acción principal', (tester) async {
+      _db.bloqueoPantalla = false;
+      await _entrar(tester, puedeAbrirAjustes: false);
+
+      expect(_boton('preparacion_db_abrir_ajustes'), findsNothing);
+      expect(find.text('Abrí Ajustes › Face ID y código (o Touch ID y código)'), findsOneWidget);
+      expect(find.text('Tocá «Activar código», elegí uno y volvé a la app.'), findsOneWidget);
+      expect(find.text(TextosPreparacionDbLocal.rutaBloqueo), findsNothing);
+      expect(find.text(TextosPreparacionDbLocal.abrirAjustes), findsNothing);
+      expect(tester.widget(_boton('preparacion_db_reintentar')), isA<FilledButton>());
+      expect(_ajustes.llamadas, isEmpty);
+    });
+
+    testWidgets('A04 sin bloqueo: el cuerpo habla de «código de bloqueo» y Face ID, no de PIN, '
+        'patrón ni huella (P1 del QA de #800)', (tester) async {
+      _db.bloqueoPantalla = false;
+      await _entrar(tester, puedeAbrirAjustes: false);
+
+      final cuerpo = tester.widget<Text>(find.byKey(const Key('preparacion_db_mensaje')));
+      expect(
+        cuerpo.data,
+        'Para proteger los datos de tus clientes, tu teléfono necesita un código de bloqueo '
+        '(con Face ID o Touch ID si querés). Configuralo en Ajustes y volvé a intentar.',
+      );
+      expect(find.textContaining('patrón'), findsNothing);
+      expect(find.textContaining('huella'), findsNothing);
+    });
+
+    testWidgets('A04 sin bloqueo en Android: el cuerpo es el de siempre (PIN, patrón…)', (
+      tester,
+    ) async {
+      _db.bloqueoPantalla = false;
+      await _entrar(tester);
+
+      final cuerpo = tester.widget<Text>(find.byKey(const Key('preparacion_db_mensaje')));
+      expect(cuerpo.data, const FailureSinBloqueoPantalla().mensaje);
+    });
+
+    testWidgets('A04 sin bloqueo: «Ya lo configuré» con el bloqueo puesto sigue la preparación', (
+      tester,
+    ) async {
+      _db.bloqueoPantalla = false;
+      await _entrar(tester, puedeAbrirAjustes: false);
+      _db.bloqueoPantalla = true;
+
+      await _tocar(tester, 'preparacion_db_reintentar');
+
+      expect(_principal, findsOneWidget);
+    });
+
+    testWidgets('A04 sin bloqueo, con el texto al 200 %: la ruta se lee entera y no desborda', (
+      tester,
+    ) async {
+      _db.bloqueoPantalla = false;
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _entrar(tester, puedeAbrirAjustes: false);
+      final ruta = find.byKey(const Key('preparacion_db_ruta_bloqueo'));
+      expect(ruta, findsOneWidget);
+    });
+
+    testWidgets('A07 sin espacio: sin «Abrir almacenamiento» y con dónde ver qué ocupa lugar', (
+      tester,
+    ) async {
+      _db.fallas['abrir'] = const FailureSinEspacio();
+      await _entrar(tester, puedeAbrirAjustes: false);
+
+      expect(_boton('preparacion_db_abrir_almacenamiento'), findsNothing);
+      expect(
+        find.text(
+          'Para ver qué ocupa más lugar: Abrí Ajustes › General › Almacenamiento del iPhone.',
+        ),
+        findsOneWidget,
+      );
+      // «Reintentar» sigue ahí y vuelve a intentar.
+      expect(_boton('preparacion_db_reintentar'), findsOneWidget);
+      expect(_ajustes.llamadas, isEmpty);
+    });
+
+    testWidgets('en Android no cambia nada: el botón, la ruta de siempre y ningún texto de iOS', (
+      tester,
+    ) async {
+      _db.bloqueoPantalla = false;
+      await _entrar(tester);
+
+      expect(_boton('preparacion_db_abrir_ajustes'), findsOneWidget);
+      expect(find.text(TextosPreparacionDbLocal.rutaBloqueo), findsOneWidget);
+      expect(find.textContaining('Face ID'), findsNothing);
     });
   });
 

@@ -36,6 +36,9 @@ final class _Ajustes implements AbridorAjustesSistema {
   @override
   Future<bool> abrirAlmacenamiento() async => true;
   @override
+  Future<bool> abrirFechaYHora() async => true;
+
+  @override
   Future<bool> abrirRed() async => true;
 }
 

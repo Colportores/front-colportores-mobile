@@ -117,6 +117,37 @@ void main() {
     }
   }
 
+  group('fotos de tickets sin subir (HU-AUTH-013)', () {
+    Future<void> foto(String id, String estado) => db!.customStatement(
+      'INSERT INTO ticket_foto_local (ticket_id, tipo_de_imagen, bytes, estado, creada_en) '
+      "VALUES ('$id', 'image/jpeg', 1000, '$estado', 0)",
+    );
+
+    test('cuenta las fotos pendientes, no las subidas ni las rechazadas para siempre', () async {
+      await abrirConPendientes(0);
+      await foto('t1', 'PENDIENTE');
+      await foto('t2', 'PENDIENTE');
+      await foto('t3', 'SUBIDA');
+      await foto('t4', 'RECHAZADA');
+
+      final r = await repo.resumen();
+
+      final resumen = r.getOrElse(() => throw StateError('era Left'));
+      expect(resumen.fotosDeTicketsSinSubir, 2);
+      expect(resumen.operacionesSinSincronizar, 0, reason: 'las fotos no son operaciones');
+    });
+
+    test('sin fotos, cero', () async {
+      await abrirConPendientes(1);
+
+      final r = await repo.resumen();
+
+      final resumen = r.getOrElse(() => throw StateError('era Left'));
+      expect(resumen.fotosDeTicketsSinSubir, 0);
+      expect(resumen.operacionesSinSincronizar, 1);
+    });
+  });
+
   group('resumen', () {
     test('sin archivo de DB, no hay nada que perder', () async {
       final r = await repo.resumen();
@@ -260,6 +291,75 @@ void main() {
         expect(await helper.existe(), isTrue);
       },
     );
+
+    group('fotos de tickets sin subir (decisión «Foto sin sub», 03/11; #806)', () {
+      Future<void> foto(String id, String estado) => db!.customStatement(
+        'INSERT INTO ticket_foto_local (ticket_id, tipo_de_imagen, bytes, estado, creada_en) '
+        "VALUES ('$id', 'image/jpeg', 1000, '$estado', 0)",
+      );
+
+      test(
+        'con fotos sin subir no borra nada: la DB, el almacén y Drive quedan como estaban',
+        () async {
+          await abrirConPendientes(0);
+          await foto('t1', 'PENDIENTE');
+          await foto('t2', 'PENDIENTE');
+          await guardarDekYEnvoltorio();
+
+          final r = await repo.borrar(incluirBackupDrive: true);
+
+          expect(
+            r,
+            const Left<Failure, ResultadoBorradoDatosLocales>(
+              FailureBorradoConPendientes(pendientes: 2),
+            ),
+          );
+          expect(db, isNotNull, reason: 'no se cerró la DB');
+          expect(await helper.existe(), isTrue);
+          expect(await custodia.leerDek(), isNotNull, reason: 'la clave sigue en el almacén');
+          expect(drive.borrados, 0);
+        },
+      );
+
+      test('las subidas y las rechazadas para siempre no frenan el borrado', () async {
+        await abrirConPendientes(0);
+        await foto('t1', 'SUBIDA');
+        await foto('t2', 'RECHAZADA');
+
+        final r = await repo.borrar(incluirBackupDrive: false);
+
+        expect(r.isRight(), isTrue);
+        expect(await helper.existe(), isFalse);
+      });
+
+      test('si no se pueden contar las fotos no se sabe si se pierde algo: no borra', () async {
+        await abrirConPendientes(0);
+        await db!.customStatement('DROP TABLE ticket_foto_local');
+
+        final r = await repo.borrar(incluirBackupDrive: false);
+
+        expect(
+          r,
+          const Left<Failure, ResultadoBorradoDatosLocales>(FailureDatosLocalesIlegibles()),
+        );
+        expect(await helper.existe(), isTrue);
+      });
+
+      test(
+        'con reintento y la DB ya cerrada (un borrado que ya empezó) no se vuelve a bloquear',
+        () async {
+          await abrirConPendientes(0);
+          await foto('t1', 'PENDIENTE');
+          await helper.cerrar();
+          db = null;
+
+          final r = await repo.borrar(incluirBackupDrive: false, reintento: true);
+
+          expect(r.isRight(), isTrue);
+          expect(await helper.existe(), isFalse);
+        },
+      );
+    });
 
     test('con reintento (un borrado que ya empezó) no cuenta ni se vuelve a bloquear', () async {
       await abrirConPendientes(0);

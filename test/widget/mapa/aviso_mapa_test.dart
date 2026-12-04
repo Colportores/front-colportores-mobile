@@ -1504,6 +1504,106 @@ void main() {
     });
   });
 
+  group('En un iPhone la app no abre Ajustes: el aviso dice dónde está (#789)', () {
+    const ruta = 'Abrí Ajustes › Celular (o Datos móviles) para activarlos.';
+
+    testWidgets('«Sin conexión» no ofrece «Activar datos» y dice dónde activar los datos', (
+      tester,
+    ) async {
+      await montarAviso(tester, conexion: TipoConexion.sinConexion, puedeAbrirAjustes: false);
+
+      expect(_tarjetaSinConexion, findsOneWidget);
+      expect(_activarDatos, findsNothing);
+      expect(find.text('Activar datos'), findsNothing);
+      expect(
+        find.text(
+          'Tus ubicaciones se siguen viendo. Para ver las calles, activá tus datos móviles o '
+          'descargá el mapa. $ruta',
+        ),
+        findsOneWidget,
+      );
+      // Lo demás de la tarjeta sigue igual.
+      expect(_descargar, findsOneWidget);
+      expect(_minimizar, findsOneWidget);
+    });
+
+    testWidgets('sin saber la ciudad: sin botones y con la ruta, la tarjeta no queda vacía', (
+      tester,
+    ) async {
+      await montarAviso(
+        tester,
+        conexion: TipoConexion.sinConexion,
+        ambito: const AmbitoTrabajo(),
+        puedeAbrirAjustes: false,
+      );
+
+      expect(_activarDatos, findsNothing);
+      expect(_descargar, findsNothing);
+      expect(
+        find.text(
+          'Tus ubicaciones se siguen viendo. Para ver las calles, activá tus datos móviles. $ruta',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('«Descargar mapa» sigue funcionando y la ruta no se va al pedir la descarga', (
+      tester,
+    ) async {
+      final montaje = await montarAviso(
+        tester,
+        conexion: TipoConexion.sinConexion,
+        catalogo: [paqueteMontevideo],
+        puedeAbrirAjustes: false,
+      );
+
+      await tocarAviso(tester, _descargar);
+
+      expect(_enCola, findsOneWidget);
+      expect(find.textContaining('Abrí Ajustes › Celular (o Datos móviles)'), findsOneWidget);
+      expect(montaje.arnes.ajustes.aperturasDeRed, 0);
+    });
+
+    testWidgets('con el texto al 200 % y 320 dp de ancho, se lee entero y no desborda', (
+      tester,
+    ) async {
+      await montarAviso(
+        tester,
+        conexion: TipoConexion.sinConexion,
+        tamano: const Size(320, 640),
+        escala: 2,
+        puedeAbrirAjustes: false,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Abrí Ajustes › Celular (o Datos móviles)'), findsOneWidget);
+    });
+
+    testWidgets('volver atrás y reentrar mantiene el aviso de iOS', (tester) async {
+      final montaje = await montarAviso(
+        tester,
+        conexion: TipoConexion.sinConexion,
+        puedeAbrirAjustes: false,
+      );
+
+      await salirYReentrarAviso(tester, montaje);
+
+      expect(_activarDatos, findsNothing);
+      expect(find.textContaining('Abrí Ajustes › Celular (o Datos móviles)'), findsOneWidget);
+    });
+
+    testWidgets('en Android sigue «Activar datos» y el texto del canvas, sin la ruta de iOS', (
+      tester,
+    ) async {
+      await montarAviso(tester, conexion: TipoConexion.sinConexion);
+
+      expect(_activarDatos, findsOneWidget);
+      expect(find.textContaining('Abrí Ajustes'), findsNothing);
+    });
+  });
+
   group('Sin aviso', () {
     testWidgets('con Wi-Fi y el mapa en línea: nada', (tester) async {
       await montarAviso(tester, catalogo: [paqueteMontevideo]);

@@ -12,9 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Misma versión que dockerfile.dev. Subirlas juntas. Al pasar a Dart >= 3.13 se borra
-  # tool/riverpod_lint_plugin y analysis_options.yaml declara `riverpod_lint: ^3.1.9` (ver #87).
-  FLUTTER_VERSION: "3.44.0"
+  # Misma versión que dockerfile.dev (ARG FLUTTER_VERSION) y android-build.yml. Subirlas juntas.
+  FLUTTER_VERSION: "3.47.9"
 
 # Solo los checks que gatean el merge. Los compilados (APK/AAB) y las publicaciones salen de staging.yml y production.yml.
 jobs:
@@ -58,6 +57,10 @@ jobs:
       - run: dart analyze --fatal-infos
 
       # Variables de repo (no secrets: la anon key es pública). Sin ellas el paso se omite.
+      # Cálculo del versionCode de producción (VERSION_CODE_BASE + corrida, siempre > 1): scripts/version_code.sh.
+      - name: Prueba del versionCode de producción
+        run: bash scripts/test_version_code.sh
+
       - name: Proveedores de Supabase Auth (solo email, sin apple)
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -68,11 +71,15 @@ jobs:
   # Cada tanda sube su lcov; el job `cobertura` los junta y verifica los umbrales.
   # 10/11: con 5 tandas cada una tardaba 21-30 min y varias se cortaban por el límite de 30 min
   # («exceeded the maximum execution time»). Pasa a 6 tandas y 50 min de margen.
+  # 01/12 (#792): con Flutter 3.47.9 las 6 tandas tardaban 36-50 min y varias se cortaban a los 50
+  # (sin ningún test rojo). Más tandas no lo arreglan: cada tanda carga y compila TODOS los archivos de
+  # test (`--total-shards` reparte los tests de cada archivo), así que con 8 tardaban 33-50 min igual.
+  # Quedan 6 tandas y el límite sube a 70 min.
   # Ningún ruleset exige los checks `test (n/…)`; el que mira la tubería es `cobertura`.
   tests:
     name: test (${{ matrix.tanda }}/6)
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
@@ -86,7 +93,24 @@ jobs:
           channel: stable
           cache: true
 
+      # Binario de SQLCipher que baja el hook de `package:sqlite3` (releases de GitHub, verificado por sha256).
+      # Con caché no se baja de nuevo; si falta, lo baja el paso de abajo con reintento.
+      - name: Caché del binario de sqlite3 (native assets)
+        uses: actions/cache@v4
+        with:
+          path: .dart_tool/hooks_runner/shared/sqlite3/build/download-*
+          key: native-assets-sqlite3-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: native-assets-sqlite3-${{ runner.os }}-
+
       - run: flutter pub get
+
+      # Causa raíz de los «Building assets for package:sqlite3 failed» al azar: el hook de
+      # sqlite3 3.x no mira el código HTTP de la descarga y, con GitHub saturado, falla por hash. Este
+      # paso baja el binario con hasta 2 reintentos y SOLO reintenta ese fallo (ver el script); la suite
+      # de abajo ya lo encuentra descargado. Un test rojo de verdad nunca se reintenta.
+      - name: Preparar native assets (sqlite3)
+        run: bash scripts/ci_preparar_native_assets.sh
+
       - run: dart run build_runner build
 
       # --shard-index va de 0 a 5. Si se cambia la cantidad, tocar también `matrix.tanda` y el `name`.
