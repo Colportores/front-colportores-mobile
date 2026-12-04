@@ -6,8 +6,7 @@
 //   desborde, sin texto partido fuera de la pantalla y con cada botón a mano; guías de toque,
 //   etiqueta y contraste; casos límite de la contraseña (solo espacios, pegado largo, emoji, lo
 //   tipeado no se pierde tras un error).
-// - Hallazgos de la QA, con `skip` (decisiones del orquestador del 04/12 sin aplicar):
-//   `--dart-define=QA_HALLAZGOS=true` los corre para verlos fallar.
+// - La hoja «Confirmar ahora» con el teclado abierto al 200 % deja el campo sobre el teclado.
 // - Solo con `--dart-define=QA_CAPTURAS=true`: una captura PNG de cada estado en
 //   `.dart_tool/qa_capturas/` (carpeta ignorada por git: las capturas no se commitean).
 import 'dart:async';
@@ -52,13 +51,9 @@ import '../helpers/deuda_casa_arnes.dart' show ConexionFija;
 import '../helpers/logger_mudo.dart';
 import '../helpers/recuperacion_arnes.dart';
 
-const _verHallazgos = bool.fromEnvironment('QA_HALLAZGOS');
 const _conCapturas = bool.fromEnvironment('QA_CAPTURAS');
 const _email = 'ana@example.com';
 const _password = 'Secreto123';
-
-/// Los hallazgos van con `skip` salvo que se corran a propósito.
-const _skipHallazgos = _verHallazgos ? false : true;
 
 bool _fuentesCargadas = false;
 
@@ -688,7 +683,6 @@ void main() {
           expect(tester.getRect(_k('copia_llave_confirmar')).bottom, lessThanOrEqualTo(libre));
           await _capturar(tester, _k('copia_llave_hoja'), 'teclado_13c_02_x${escala.toInt()}');
         },
-        skip: escala > 1 ? _skipHallazgos : false,
       );
     }
   });

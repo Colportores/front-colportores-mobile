@@ -178,76 +178,81 @@ class _HojaCopiaDeLaLlaveState extends ConsumerState<HojaCopiaDeLaLlave> {
     return PopScope(
       // Mientras confirma no se cierra: ni con atrás ni tocando afuera (13C·04).
       canPop: !confirmando,
-      child: SingleChildScrollView(
-        key: const Key('copia_llave_hoja'),
-        padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _Asa(),
-            const SizedBox(height: 14),
-            Semantics(
-              header: true,
-              child: Text(TextosCopiaDeLaLlave.pedido, style: theme.textTheme.titleLarge),
-            ),
-            const SizedBox(height: 8),
-            Text(TextosCopiaDeLaLlave.explicacion, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 16),
-            Text(
-              TextosCopiaDeLaLlave.campo,
-              style: theme.textTheme.labelMedium?.copyWith(color: colores.gris),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              key: const Key('copia_llave_password'),
-              controller: _password,
-              autofocus: true,
-              enabled: !confirmando,
-              obscureText: !_mostrarPassword,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: const [AutofillHints.password],
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => unawaited(_confirmar()),
-              style: theme.textTheme.bodyLarge,
-              decoration: InputDecoration(
-                errorText: _textoDelError(estado.errorDeContrasena),
-                errorMaxLines: 6,
-                suffixIcon: IconButton(
-                  key: const Key('copia_llave_mostrar_password'),
-                  tooltip: _mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña',
-                  icon: Icon(
-                    _mostrarPassword ? Icons.visibility_off : Icons.visibility,
-                    color: colores.placeholder,
-                    size: 20,
+      // El teclado achica el alto de la hoja (no se suma como relleno adentro del scroll): el campo
+      // enfocado se desplaza hasta quedar sobre el teclado, también con el texto al 200 %.
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          key: const Key('copia_llave_hoja'),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Asa(),
+              const SizedBox(height: 14),
+              Semantics(
+                header: true,
+                child: Text(TextosCopiaDeLaLlave.pedido, style: theme.textTheme.titleLarge),
+              ),
+              const SizedBox(height: 8),
+              Text(TextosCopiaDeLaLlave.explicacion, style: theme.textTheme.bodyMedium),
+              const SizedBox(height: 16),
+              Text(
+                TextosCopiaDeLaLlave.campo,
+                style: theme.textTheme.labelMedium?.copyWith(color: colores.gris),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                key: const Key('copia_llave_password'),
+                controller: _password,
+                autofocus: true,
+                enabled: !confirmando,
+                obscureText: !_mostrarPassword,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.password],
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => unawaited(_confirmar()),
+                style: theme.textTheme.bodyLarge,
+                decoration: InputDecoration(
+                  errorText: _textoDelError(estado.errorDeContrasena),
+                  errorMaxLines: 6,
+                  suffixIcon: IconButton(
+                    key: const Key('copia_llave_mostrar_password'),
+                    tooltip: _mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                    icon: Icon(
+                      _mostrarPassword ? Icons.visibility_off : Icons.visibility,
+                      color: colores.placeholder,
+                      size: 20,
+                    ),
+                    onPressed: () => setState(() => _mostrarPassword = !_mostrarPassword),
                   ),
-                  onPressed: () => setState(() => _mostrarPassword = !_mostrarPassword),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              key: const Key('copia_llave_confirmar'),
-              style: confirmando
-                  ? ConEspera.estiloDelBoton(
-                      context,
-                    ).merge(FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)))
-                  : FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              onPressed: confirmando ? null : () => unawaited(_confirmar()),
-              child: confirmando
-                  ? const ConEspera(TextosCopiaDeLaLlave.confirmando)
-                  : const Text(TextosCopiaDeLaLlave.confirmar),
-            ),
-            if (!confirmando) ...[
-              const SizedBox(height: 8),
-              TextButton(
-                key: const Key('copia_llave_cancelar'),
-                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text(TextosCopiaDeLaLlave.cancelar),
+              const SizedBox(height: 20),
+              FilledButton(
+                key: const Key('copia_llave_confirmar'),
+                style: confirmando
+                    ? ConEspera.estiloDelBoton(
+                        context,
+                      ).merge(FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)))
+                    : FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                onPressed: confirmando ? null : () => unawaited(_confirmar()),
+                child: confirmando
+                    ? const ConEspera(TextosCopiaDeLaLlave.confirmando)
+                    : const Text(TextosCopiaDeLaLlave.confirmar),
               ),
+              if (!confirmando) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  key: const Key('copia_llave_cancelar'),
+                  style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text(TextosCopiaDeLaLlave.cancelar),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
