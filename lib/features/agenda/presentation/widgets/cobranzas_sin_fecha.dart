@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../ventas/presentation/flujo_cuando_cobrar.dart';
 import '../../../ventas/presentation/formato_venta.dart';
 import '../../domain/entities/cobranza_por_agendar.dart';
@@ -116,9 +117,9 @@ class _Fila extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ColoresAgenda.bordeChip),
+        border: Border.all(color: context.colores.bordeInput),
       ),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -138,11 +139,7 @@ class _Fila extends StatelessWidget {
               ),
               Text(
                 TextosSinFecha.detalle(cobranza.saldoCentavos, cobranza.direccion),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: ColoresAgenda.tinta,
-                ),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.tinta),
               ),
             ],
           ),
@@ -150,7 +147,7 @@ class _Fila extends StatelessWidget {
             key: ClavesSinFecha.ponerFecha(cobranza.ventaId),
             onPressed: alPonerFecha,
             style: TextButton.styleFrom(
-              foregroundColor: ColoresAgenda.azul,
+              foregroundColor: context.colores.azul,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 8),
               textStyle: const TextStyle(

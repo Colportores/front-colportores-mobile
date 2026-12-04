@@ -25,11 +25,7 @@ abstract final class TextosAvisoPushEnApp {
 /// que se cierre (WCAG 2.2.1, «Deshacer AA», 21/10).
 const duracionAvisoPushEnApp = Duration(seconds: 8);
 
-const _bordeAviso = Color(0xFFCFD6E1);
 const _sombraAviso = Color(0x240E1A2B);
-const _fondoGlifo = Color(0xFFE6EEF8);
-const _azul = Color(0xFF002856);
-const _cierre = Color(0xFF5B6B82);
 
 /// El aviso sutil de una push que llega con la app abierta (HU-NOT-003, vista 24, 24C·08): una
 /// tarjeta arriba con el glifo, «AHORA», el título y, si el aviso lleva a algún lado, «Tocá para ver
@@ -75,9 +71,9 @@ class AvisoPushEnApp extends StatelessWidget {
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _bordeAviso, width: 1.5),
+          border: Border.all(color: colores.bordeInput, width: 1.5),
           boxShadow: const [BoxShadow(color: _sombraAviso, blurRadius: 20, offset: Offset(0, 8))],
         ),
         child: Material(
@@ -107,10 +103,10 @@ class AvisoPushEnApp extends StatelessWidget {
                               width: 32,
                               height: 32,
                               decoration: BoxDecoration(
-                                color: _fondoGlifo,
+                                color: colores.azulFondo,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Icon(_icono, size: 18, color: _azul),
+                              child: Icon(_icono, size: 18, color: colores.navy),
                             ),
                             Expanded(
                               child: Column(
@@ -166,10 +162,10 @@ class AvisoPushEnApp extends StatelessWidget {
                   focusNode: focoCerrar,
                   onTap: onCerrar,
                   radius: 24,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 48,
                     height: 48,
-                    child: Icon(Icons.close, size: 20, color: _cierre),
+                    child: Icon(Icons.close, size: 20, color: colores.gris),
                   ),
                 ),
               ),

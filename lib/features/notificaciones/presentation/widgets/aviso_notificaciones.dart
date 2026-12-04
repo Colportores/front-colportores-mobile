@@ -189,7 +189,7 @@ class AvisoNotificaciones extends StatelessWidget {
     final esquema = theme.colorScheme;
     final (borde, fondo, icono) = switch (tono) {
       TonoAviso.info => (esquema.onSurfaceVariant, esquema.surfaceContainerHighest, Icons.info),
-      TonoAviso.advertencia => (const Color(0xFFA98330), const Color(0xFFFFFDF6), Icons.error),
+      TonoAviso.advertencia => (colores.ambarBorde, colores.ambarFondo, Icons.error),
       TonoAviso.error => (esquema.error, esquema.surfaceContainerHighest, Icons.error),
     };
     final escala = MediaQuery.textScalerOf(context).scale(14);
@@ -252,6 +252,14 @@ class AvisoNotificaciones extends StatelessWidget {
   }
 }
 
+/// El color del glifo de un toast (`SnackBar`). El toast de Material es oscuro en el tema claro
+/// (`inverseSurface`) y claro en el oscuro: el glifo de color propio solo se ve sobre el oscuro, y sobre
+/// el claro toma el color del texto del toast (`onInverseSurface`).
+Color glifoDelToast(BuildContext context, {required Color delClaro}) {
+  final tema = Theme.of(context);
+  return tema.brightness == Brightness.dark ? tema.colorScheme.onInverseSurface : delClaro;
+}
+
 /// El toast de «Notificaciones activadas.» (24A·04) o, sin conexión, el de 24A·05.
 ///
 /// Se muestra en el mensajero de la app, que sobrevive al cambio de pantalla: sirve tanto desde el
@@ -266,7 +274,12 @@ void avisarNotificacionesActivadas(ScaffoldMessengerState mensajero, {required b
         content: Row(
           spacing: 12,
           children: [
-            const ExcludeSemantics(child: Icon(Icons.check, color: Color(0xFF9FD3AE))),
+            ExcludeSemantics(
+              child: Icon(
+                Icons.check,
+                color: glifoDelToast(mensajero.context, delClaro: const Color(0xFF9FD3AE)),
+              ),
+            ),
             Expanded(
               child: Text(
                 sinConexion

@@ -6,7 +6,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/catalogo/domain/entities/catalogo_local.dart';
 import 'package:colportores_mobile/features/cuenta/presentation/providers/cuenta_providers.dart';
 import 'package:colportores_mobile/features/pedidos/domain/entities/armado_del_pedido.dart';
@@ -23,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'deuda_casa_arnes.dart' show ConexionFija, overridesDeDeuda;
 import 'pedidos_arnes.dart';
+import 'tema_de_prueba.dart';
 
 /// Los tamaños de la matriz de QA: el chico y el grande.
 const telefonoChico37 = Size(360, 640);
@@ -119,7 +119,7 @@ Future<void> montarPedirCargando(
         monitorConectividadProvider.overrideWithValue(const ConexionFija(TipoConexion.wifi)),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

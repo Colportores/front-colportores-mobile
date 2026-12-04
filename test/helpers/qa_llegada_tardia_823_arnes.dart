@@ -9,7 +9,6 @@ import 'package:colportores_mobile/core/database/app_database.dart';
 import 'package:colportores_mobile/core/database/database_providers.dart';
 import 'package:colportores_mobile/core/sync/encolador_sync.dart';
 import 'package:colportores_mobile/core/sync/sync_providers.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/datos/sync_queue_table.dart';
 import 'package:colportores_mobile/features/pedidos/presentation/providers/pedidos_providers.dart';
 import 'package:colportores_mobile/features/tiles/domain/services/puertos_descarga.dart';
@@ -23,6 +22,7 @@ import 'deuda_casa_arnes.dart' show ConexionFija;
 import 'logger_mudo.dart';
 import 'pedidos_arnes.dart' show ahoraLocal;
 import 'pedidos_falsos.dart' show ArmadoFalso;
+import 'tema_de_prueba.dart';
 
 const telefonoChico823 = Size(360, 640);
 const telefonoGrande823 = Size(412, 915);
@@ -248,7 +248,7 @@ Future<void> con823(
         monitorConectividadProvider.overrideWithValue(ConexionFija(conexion)),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

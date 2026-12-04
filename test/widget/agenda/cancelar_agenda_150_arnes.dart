@@ -3,7 +3,6 @@
 // detalle de verdad (23C·01) es de #409; acá solo tiene el estado de la agenda y el enlace al pie.
 import 'dart:async';
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/data/recordatorios/fakes/recordatorios_en_memoria.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/estado_agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/recordatorio_de_visita.dart';
@@ -17,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/agenda_repositorio_falso.dart';
+import '../../helpers/tema_de_prueba.dart';
 
 /// El instante «ahora» de los tests de cancelar.
 final ahoraCancelar = DateTime.utc(2026, 10, 26, 18, 30);
@@ -99,7 +99,7 @@ Future<ArnesCancelar> montarCancelacion(
         relojVisitaProvider.overrideWithValue(() => ahoraCancelar),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,
