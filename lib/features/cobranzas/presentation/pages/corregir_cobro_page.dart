@@ -389,12 +389,9 @@ class _CorregirCobroPageState extends ConsumerState<CorregirCobroPage> {
             ? null
             : (fecha: cuota.fecha, detalle: TextosCorregirCobro.yaEstaba(cuota.fecha)),
       );
+      // «La que ya estaba», «Sin fecha» y atrás vuelven como «Sin fecha»: no cambian nada.
       final fecha = eleccion.fecha;
-      if (fecha == null ||
-          eleccion.opcion == CuandoCobrar.sinFecha ||
-          eleccion.opcion == CuandoCobrar.queYaEstaba) {
-        continue;
-      }
+      if (fecha == null || eleccion.opcion == CuandoCobrar.sinFecha) continue;
       final movida = await ref.read(reprogramarCuotaProvider)(cuota, fecha);
       if (!movida && mounted) {
         mensajero

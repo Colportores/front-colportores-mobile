@@ -222,7 +222,7 @@ void main() {
             );
 
             expect(tester.takeException(), isNull);
-            for (final o in CuandoCobrar.values.where((o) => o != CuandoCobrar.queYaEstaba)) {
+            for (final o in CuandoCobrar.values) {
               await tester.ensureVisible(find.byKey(ClavesCuandoCobrar.opcion(o)));
               expect(find.byKey(ClavesCuandoCobrar.opcion(o)), findsOneWidget);
             }

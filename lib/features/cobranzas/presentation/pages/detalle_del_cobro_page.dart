@@ -266,6 +266,18 @@ class _DetalleDelCobroPageState extends ConsumerState<DetalleDelCobroPage> {
     final sePuedeActuar = !anulado && enPlazo && !ticketValidado && !rechazada;
     final faltaElTicket = !anulado && c.medio == MedioCobranza.tarjeta && c.ticketId == null;
     final camara = faltaElTicket && ref.watch(fotoDelTicketDisponibleProvider);
+    // Con letra muy grande, «Corregir», «Anular» y la nota del plazo pegados al pie le quitan la pantalla a lo de
+    // arriba (la marca «Falta el ticket» y su acción): la nota pasa a la lista, debajo del detalle.
+    final notaEnLaLista = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final notaDelPlazo = Padding(
+      padding: EdgeInsets.only(top: notaEnLaLista ? 12 : 8),
+      child: Text(
+        TextosAnularCobro.hastaCuando(d.puedeAnularseHasta),
+        key: const Key('detalle_cobro_plazo'),
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 12.5, color: Color(0xFF5B6B82)),
+      ),
+    );
     return _marco(
       cabecera: _cabecera(d),
       hijos: [
@@ -328,6 +340,7 @@ class _DetalleDelCobroPageState extends ConsumerState<DetalleDelCobroPage> {
             ),
           ],
         ),
+        if (sePuedeActuar && notaEnLaLista) notaDelPlazo,
         if (anulado) ...[
           const SizedBox(height: 12),
           ResumenDeLaVenta(
@@ -357,15 +370,7 @@ class _DetalleDelCobroPageState extends ConsumerState<DetalleDelCobroPage> {
                 ),
                 const SizedBox(height: 8),
                 BotonAnularCobro(alPresionar: () => unawaited(_anular(d))),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    TextosAnularCobro.hastaCuando(d.puedeAnularseHasta),
-                    key: const Key('detalle_cobro_plazo'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF5B6B82)),
-                  ),
-                ),
+                if (!notaEnLaLista) notaDelPlazo,
               ],
             )
           : null,
