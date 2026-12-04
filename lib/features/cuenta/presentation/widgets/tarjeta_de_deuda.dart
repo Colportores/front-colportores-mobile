@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
 import '../pages/deuda_casa_page.dart';
 import '../providers/deuda_casa_providers.dart';
 import '../textos_deuda.dart';
-import 'piezas_cuenta.dart';
 
 /// La tarjeta «Deuda con la casa editora» de Mi Cuenta (33A·01): el total que el teléfono cuenta con lo que
 /// bajó con la sincronización y un toque que abre el detalle por pedido (33B).
@@ -49,7 +49,7 @@ class _TarjetaDeDeudaState extends ConsumerState<TarjetaDeDeuda> {
     final estado = ref.watch(deudaConLaCasaProvider(widget.colportorId));
     final deuda = estado.lectura?.deuda;
     final sinRed = ref.watch(conexionProvider).value == TipoConexion.sinConexion;
-    final sinLectura = deuda == null ? _lineaSinLectura(estado, sinRed: sinRed) : null;
+    final sinLectura = deuda == null ? _lineaSinLectura(context, estado, sinRed: sinRed) : null;
     final aFavor = deuda?.aFavor ?? false;
     final monto = deuda == null ? null : FormatoDeuda.total(deuda);
     final String etiqueta;
@@ -61,11 +61,11 @@ class _TarjetaDeDeudaState extends ConsumerState<TarjetaDeDeuda> {
     }
     final sinNada = deuda != null && deuda.deudaTotalCentavos == 0;
     final fondo = sinNada
-        ? ColoresCuenta.grisFondo
-        : (aFavor ? ColoresCuenta.verdeFondo : _rojoFondo);
+        ? context.colores.rellenoSuave
+        : (aFavor ? context.colores.exitoFondo : context.colores.errorFondo);
     final tinta = sinNada
-        ? ColoresCuenta.gris
-        : (aFavor ? ColoresCuenta.verde : ColoresCuenta.rojo);
+        ? context.colores.gris
+        : (aFavor ? context.colores.exito : context.colores.error);
 
     return Semantics(
       container: true,
@@ -74,10 +74,10 @@ class _TarjetaDeDeudaState extends ConsumerState<TarjetaDeDeuda> {
       onTap: _abrir,
       label: etiqueta,
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: ColoresCuenta.borde),
+          side: BorderSide(color: context.colores.borde),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -105,24 +105,24 @@ class _TarjetaDeDeudaState extends ConsumerState<TarjetaDeDeuda> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         TextosDeuda.rotuloTarjeta,
                         style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 10,
                           letterSpacing: 1.4,
-                          color: ColoresCuenta.gris,
+                          color: context.colores.gris,
                         ),
                       ),
                       if (monto != null)
                         Text(
                           monto,
                           key: const Key('cuenta_deuda_monto'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'JetBrainsMono',
                             fontSize: 22,
                             fontWeight: FontWeight.w500,
-                            color: ColoresCuenta.tinta,
+                            color: context.colores.texto,
                           ),
                         ),
                       if (deuda != null)
@@ -132,7 +132,7 @@ class _TarjetaDeDeudaState extends ConsumerState<TarjetaDeDeuda> {
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 12.5,
-                            color: _colorDeLaVariacion(deuda.variacionCentavos),
+                            color: _colorDeLaVariacion(context, deuda.variacionCentavos),
                           ),
                         ),
                       if (sinLectura != null) sinLectura.widget,
@@ -140,11 +140,11 @@ class _TarjetaDeDeudaState extends ConsumerState<TarjetaDeDeuda> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const ExcludeSemantics(
+                ExcludeSemantics(
                   child: Text(
                     '›',
                     textScaler: TextScaler.noScaling,
-                    style: TextStyle(fontSize: 18, color: ColoresCuenta.gris),
+                    style: TextStyle(fontSize: 18, color: context.colores.gris),
                   ),
                 ),
               ],
@@ -157,12 +157,18 @@ class _TarjetaDeDeudaState extends ConsumerState<TarjetaDeDeuda> {
 
   /// Verde si la deuda bajó (buena noticia); gris si no hay con qué comparar, no se movió o subió, que
   /// el canvas no dibuja (el mismo criterio de las otras tarjetas de Mi Cuenta).
-  static Color _colorDeLaVariacion(int? variacionCentavos) =>
-      variacionCentavos != null && variacionCentavos < 0 ? ColoresCuenta.verde : ColoresCuenta.gris;
+  static Color _colorDeLaVariacion(BuildContext context, int? variacionCentavos) =>
+      variacionCentavos != null && variacionCentavos < 0
+      ? context.colores.exito
+      : context.colores.gris;
 
   /// La línea gris de la tarjeta sin lectura, o `null` si no hay nada que decir (no se está pidiendo
   /// ni falló: no pasa en la práctica, pero entonces queda solo el rótulo, como antes).
-  static _LineaSinLectura? _lineaSinLectura(EstadoDeLaDeuda estado, {required bool sinRed}) {
+  static _LineaSinLectura? _lineaSinLectura(
+    BuildContext context,
+    EstadoDeLaDeuda estado, {
+    required bool sinRed,
+  }) {
     final fallo = estado.fallo;
     if (fallo != null) {
       final texto = fallo == FalloDeLaDeuda.sinConexion
@@ -173,23 +179,23 @@ class _TarjetaDeDeudaState extends ConsumerState<TarjetaDeDeuda> {
         widget: Text(
           texto,
           key: const Key('cuenta_deuda_sin_lectura'),
-          style: const TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: ColoresCuenta.gris),
+          style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: context.colores.gris),
         ),
       );
     }
     if (estado.actualizando) {
-      return const _LineaSinLectura(
+      return _LineaSinLectura(
         hablado: TextosDeuda.cargando,
         widget: Padding(
-          padding: EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.only(top: 6),
           child: ExcludeSemantics(
             child: DecoratedBox(
-              key: Key('cuenta_deuda_cargando'),
+              key: const Key('cuenta_deuda_cargando'),
               decoration: BoxDecoration(
-                color: ColoresCuenta.esqueleto,
-                borderRadius: BorderRadius.all(Radius.circular(4)),
+                color: context.colores.esqueleto,
+                borderRadius: const BorderRadius.all(Radius.circular(4)),
               ),
-              child: SizedBox(width: 150, height: 14),
+              child: const SizedBox(width: 150, height: 14),
             ),
           ),
         ),
@@ -197,8 +203,6 @@ class _TarjetaDeDeudaState extends ConsumerState<TarjetaDeDeuda> {
     }
     return null;
   }
-
-  static const _rojoFondo = Color(0xFFFBEDEC);
 }
 
 /// Lo que va bajo el rótulo cuando no hay lectura, y lo que dice el lector de pantalla.

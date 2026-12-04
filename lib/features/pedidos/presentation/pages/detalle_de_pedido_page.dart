@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/dispositivo/abridor_ajustes_sistema.dart';
 import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/presentation/formato_precios.dart';
 import '../../domain/entities/pedido.dart';
 import '../../domain/usecases/cancelar_pedido_use_case.dart';
@@ -178,12 +179,12 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
         ),
       );
     } else if (pedido == null) {
-      cuerpo = const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      cuerpo = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: Text(
           TextosPedidos.pedidoNoEncontrado,
-          key: Key('pedido_no_encontrado'),
-          style: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF5B6B82)),
+          key: const Key('pedido_no_encontrado'),
+          style: TextStyle(fontSize: 14, height: 1.45, color: context.colores.gris),
         ),
       );
     } else {

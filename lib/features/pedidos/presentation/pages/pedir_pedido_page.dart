@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/presentation/formato_precios.dart';
-import '../../../cuenta/presentation/widgets/piezas_cuenta.dart' show ColoresCuenta;
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
 import '../../domain/entities/armado_del_pedido.dart';
 import '../../domain/entities/pedido.dart';
@@ -209,13 +209,13 @@ class _PedirPedidoPageState extends ConsumerState<PedirPedidoPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (vacio && !_enviando)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 10),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
               child: Text(
                 TextosPedidos.sumaUnProducto,
-                key: Key('pedido_nota_vacio'),
+                key: const Key('pedido_nota_vacio'),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, height: 1.45, color: ColoresCuenta.gris),
+                style: TextStyle(fontSize: 12.5, height: 1.45, color: context.colores.gris),
               ),
             ),
           BotonDePedido(
@@ -398,7 +398,7 @@ class _Nota extends StatelessWidget {
     child: Text(
       texto,
       key: const Key('pedido_nota'),
-      style: const TextStyle(fontSize: 14, height: 1.45, color: ColoresCuenta.gris),
+      style: TextStyle(fontSize: 14, height: 1.45, color: context.colores.gris),
     ),
   );
 }
@@ -411,7 +411,7 @@ class _EsqueletoDeSituacion extends StatelessWidget {
     key: const Key('pedido_situacion_cargando'),
     height: 150,
     decoration: BoxDecoration(
-      color: ColoresCuenta.esqueleto,
+      color: context.colores.esqueleto,
       borderRadius: BorderRadius.circular(14),
     ),
   );
@@ -470,8 +470,8 @@ class _Enviado extends StatelessWidget {
       children: [
         HeroDePedido(
           glifo: '✓',
-          fondo: ColoresCuenta.verdeFondo,
-          tinta: ColoresCuenta.verde,
+          fondo: context.colores.exitoFondo,
+          tinta: context.colores.exito,
           titulo: sinConexion ? TextosPedidos.heroEnCola : TextosPedidos.heroEnviado,
           texto: sinConexion ? TextosPedidos.detalleEnCola : TextosPedidos.detalleEnviado,
         ),

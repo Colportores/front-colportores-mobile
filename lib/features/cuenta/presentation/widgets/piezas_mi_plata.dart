@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../depositos/domain/entities/deposito.dart';
 import '../../../depositos/domain/entities/totales_de_depositos.dart';
 import '../../domain/entities/detalle_de_mi_plata.dart';
@@ -9,40 +10,28 @@ import 'piezas_cuenta.dart';
 /// Las categorías de «Mi plata» (vista 33C): su rótulo, su glifo, sus colores y qué dice si no hay
 /// nada.
 enum CategoriaDeMiPlata {
-  depositado(
-    rotulo: TextosMiPlata.depositado,
-    glifo: '⇣',
-    fondo: ColoresCuenta.verdeFondo,
-    tinta: ColoresCuenta.verde,
-    sinNada: TextosMiPlata.sinDepositos,
-  ),
-  enMano(
-    rotulo: TextosMiPlata.enMano,
-    glifo: r'$',
-    fondo: ColoresCuenta.ambarFondo,
-    tinta: ColoresCuenta.ambarTinta,
-    sinNada: TextosMiPlata.sinEfectivoEnMano,
-  ),
-  porCobrar(
-    rotulo: TextosMiPlata.porCobrar,
-    glifo: '◷',
-    fondo: ColoresCuenta.azulFondo,
-    tinta: ColoresCuenta.azul,
-    sinNada: TextosMiPlata.sinPorCobrar,
-  );
+  depositado(rotulo: TextosMiPlata.depositado, glifo: '⇣', sinNada: TextosMiPlata.sinDepositos),
+  enMano(rotulo: TextosMiPlata.enMano, glifo: r'$', sinNada: TextosMiPlata.sinEfectivoEnMano),
+  porCobrar(rotulo: TextosMiPlata.porCobrar, glifo: '◷', sinNada: TextosMiPlata.sinPorCobrar);
 
-  const CategoriaDeMiPlata({
-    required this.rotulo,
-    required this.glifo,
-    required this.fondo,
-    required this.tinta,
-    required this.sinNada,
-  });
+  const CategoriaDeMiPlata({required this.rotulo, required this.glifo, required this.sinNada});
 
   final String rotulo;
   final String glifo;
-  final Color fondo;
-  final Color tinta;
+
+  /// El fondo suave de su glifo, del tema en uso.
+  Color fondo(ColoresColportaje c) => switch (this) {
+    CategoriaDeMiPlata.depositado => c.exitoFondo,
+    CategoriaDeMiPlata.enMano => c.ambarFondo,
+    CategoriaDeMiPlata.porCobrar => c.azulFondo,
+  };
+
+  /// El color de su glifo, del tema en uso.
+  Color tinta(ColoresColportaje c) => switch (this) {
+    CategoriaDeMiPlata.depositado => c.exito,
+    CategoriaDeMiPlata.enMano => c.ambar,
+    CategoriaDeMiPlata.porCobrar => c.azul,
+  };
 
   /// Lo que dice la categoría abierta cuando no tiene filas (33C·03).
   final String sinNada;
@@ -75,9 +64,9 @@ class CabeceraMiPlata extends StatelessWidget {
                 onPressed: alVolver,
                 tooltip: TextosMiPlata.volver,
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.chevron_left, color: ColoresCuenta.navy),
+                icon: Icon(Icons.chevron_left, color: context.colores.navy),
               ),
-              const Expanded(
+              Expanded(
                 child: ExcludeSemantics(
                   child: Text(
                     TextosMiPlata.eyebrow,
@@ -85,7 +74,7 @@ class CabeceraMiPlata extends StatelessWidget {
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10,
                       letterSpacing: 2,
-                      color: ColoresCuenta.navy,
+                      color: context.colores.navy,
                     ),
                   ),
                 ),
@@ -141,12 +130,12 @@ class CategoriaDesplegable extends StatelessWidget {
           '${categoria.rotulo}, $monto, '
           '${abierta ? TextosMiPlata.desplegado : TextosMiPlata.plegado}',
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: abierta ? ColoresCuenta.azul : ColoresCuenta.borde,
+            color: abierta ? context.colores.azul : context.colores.borde,
             width: abierta ? 1.5 : 1,
           ),
         ),
@@ -162,7 +151,9 @@ class CategoriaDesplegable extends StatelessWidget {
                   height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: sinNada ? ColoresCuenta.grisFondo : categoria.fondo,
+                    color: sinNada
+                        ? context.colores.rellenoSuave
+                        : categoria.fondo(context.colores),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -171,7 +162,7 @@ class CategoriaDesplegable extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
-                      color: sinNada ? ColoresCuenta.gris : categoria.tinta,
+                      color: sinNada ? context.colores.gris : categoria.tinta(context.colores),
                     ),
                   ),
                 ),
@@ -193,10 +184,10 @@ class CategoriaDesplegable extends StatelessWidget {
                       ),
                       Text(
                         '$monto  ${abierta ? '▴' : '▾'}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 14,
-                          color: ColoresCuenta.tinta,
+                          color: context.colores.texto,
                         ),
                       ),
                     ],
@@ -242,8 +233,8 @@ class FilaDeMiPlata extends StatelessWidget {
       label: '$detalle, $monto',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: ColoresCuenta.borde)),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: context.colores.borde)),
         ),
         child: Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -258,10 +249,10 @@ class FilaDeMiPlata extends StatelessWidget {
                 fontFamily: 'JetBrainsMono',
                 fontSize: 13.5,
                 color: baja
-                    ? ColoresCuenta.rojo
+                    ? context.colores.error
                     : apagada
-                    ? ColoresCuenta.gris
-                    : ColoresCuenta.tinta,
+                    ? context.colores.gris
+                    : context.colores.texto,
               ),
             ),
           ],
@@ -283,7 +274,7 @@ class TextoSinNada extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(22, 4, 22, 8),
       child: Text(
         texto,
-        style: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: ColoresCuenta.gris),
+        style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: context.colores.gris),
       ),
     );
   }
@@ -323,18 +314,18 @@ class SeccionPorValidar extends StatelessWidget {
                 ),
                 Text(
                   monto,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'JetBrainsMono',
                     fontSize: 13.5,
-                    color: ColoresCuenta.gris,
+                    color: context.colores.gris,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 2),
-            const Text(
+            Text(
               TextosMiPlata.avisoPorValidar,
-              style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: ColoresCuenta.gris),
+              style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: context.colores.gris),
             ),
           ],
         ),

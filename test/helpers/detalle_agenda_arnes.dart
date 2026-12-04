@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:colportores_mobile/core/domain/entities/auditoria.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/data/recordatorios/fakes/recordatorios_en_memoria.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/cambios_de_agenda.dart';
@@ -35,6 +34,7 @@ import '../widget/mapa/hoja_con_quien_arnes.dart' show ObservadorDeRutas;
 import 'agendar_visita_arnes.dart' show casaMataojo, mariaFernandez;
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
+import 'tema_de_prueba.dart';
 import 'ubicacion_alternativa_falsos.dart';
 
 /// El día del canvas: viernes 23/10/2026, 14:35 (hora local del test).
@@ -295,7 +295,7 @@ Future<ArnesDetalle> montarDetalle(
           }),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         navigatorObservers: [arnes.rutas],
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),

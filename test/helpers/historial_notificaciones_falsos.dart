@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/notificaciones/domain/entities/destino_notificacion.dart';
 import 'package:colportores_mobile/features/notificaciones/domain/entities/notificacion.dart';
 import 'package:colportores_mobile/features/notificaciones/domain/entities/tipo_notificacion.dart';
@@ -17,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'tema_de_prueba.dart';
 
 /// El «ahora» de los tests del centro: viernes 23 de octubre de 2026, 16:10 (hora local).
 final ahoraDelCentro = DateTime(2026, 10, 23, 16, 10);
@@ -265,7 +266,7 @@ Future<void> abrirCentro(
   await tester.pumpWidget(
     ProviderScope(
       overrides: arnes.overrides,
-      child: MaterialApp(theme: temaClaro(), home: const CentroNotificacionesPage()),
+      child: MaterialApp(theme: temaDeLasPruebas(), home: const CentroNotificacionesPage()),
     ),
   );
   if (esperar) {
