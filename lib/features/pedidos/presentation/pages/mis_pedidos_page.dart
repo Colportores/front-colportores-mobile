@@ -14,7 +14,7 @@ import 'pedir_pedido_page.dart';
 enum FiltroDePedidos {
   todos(TextosPedidos.filtroTodos),
   porAutorizar(TextosPedidos.filtroPorAutorizar),
-  enCamino(TextosPedidos.filtroEnCamino),
+  autorizados(TextosPedidos.filtroAutorizados),
   recibidos(TextosPedidos.filtroRecibidos);
 
   const FiltroDePedidos(this.rotulo);
@@ -24,7 +24,7 @@ enum FiltroDePedidos {
   bool deja(Pedido p) => switch (this) {
     todos => true,
     porAutorizar => p.estado == EstadoDelPedido.porAutorizar,
-    enCamino => p.estado.enCamino,
+    autorizados => p.estado.estaAutorizado,
     recibidos => p.estado == EstadoDelPedido.recibido,
   };
 }

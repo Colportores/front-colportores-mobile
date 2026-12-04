@@ -208,6 +208,18 @@ Pedido despachadoDe({String id = 'desp-1', List<LineaDelPedido>? lineas}) => ped
   lineas: lineas,
 );
 
+/// Un pedido Autorizado (sin pasar por «En camino»), con el mismo contenido que [despachadoDe]: 4 + 2 + 20
+/// unidades (#842, docs-organizacion#249). `numero` 201, sin `despachadoEn`.
+Pedido autorizadoDe({String id = 'aut-1', List<LineaDelPedido>? lineas}) => pedidoDe(
+  id: id,
+  estado: EstadoDelPedido.autorizado,
+  fecha: DateTime(2026, 10, 15, 12),
+  montoCentavos: 1184000,
+  montoAutorizadoCentavos: 1184000,
+  numero: 201,
+  lineas: lineas,
+);
+
 /// Lo despachado, para componer casos: `LineaDelPedido(id: '$id-l1', …)`.
 List<LineaDelPedido> lineasDespachadas(String id, List<int> cantidades) => [
   for (var i = 0; i < cantidades.length; i++)
