@@ -6,11 +6,13 @@
 import 'package:colportores_mobile/catalogo.dart';
 import 'package:colportores_mobile/core/database/app_database.dart';
 import 'package:colportores_mobile/core/domain/entities/auditoria.dart';
+import 'package:colportores_mobile/core/sync/encolador_sync.dart' show OperacionSync;
 import 'package:colportores_mobile/datos/drift_job_store.dart';
 import 'package:colportores_mobile/datos/drift_local_store.dart';
 import 'package:colportores_mobile/datos/encolador_sync_motor.dart';
 import 'package:colportores_mobile/features/cobranzas/data/datasources/cobranza_correcciones_table.dart';
 import 'package:colportores_mobile/features/cobranzas/data/datasources/cobranza_local_data_source_drift.dart';
+import 'package:colportores_mobile/features/cobranzas/data/models/cobranza_model.dart';
 import 'package:colportores_mobile/features/cobranzas/domain/entities/cobranza.dart';
 import 'package:colportores_mobile/features/mapa/data/services/house_status_updater_drift.dart';
 import 'package:colportores_mobile/features/ventas/data/datasources/venta_local_data_source_drift.dart';
@@ -32,6 +34,7 @@ void main() {
   late FakeSyncTransport servidor;
   late SyncEngine motor;
   late CobranzaLocalDataSourceDrift cobros;
+  late EncoladorSyncMotor encolador;
   late DateTime reloj;
 
   setUp(() async {
@@ -45,7 +48,7 @@ void main() {
       store: DriftLocalStore(db, entidades: entidadesQueEscribeElMotor),
       clock: () => reloj,
     );
-    final encolador = EncoladorSyncMotor(motor);
+    encolador = EncoladorSyncMotor(motor);
     final casas = HouseStatusUpdaterDrift(db, encolador: encolador);
     cobros = CobranzaLocalDataSourceDrift(db, encolador: encolador, estadoDeLasCasas: casas);
     await sembrarCasa(db);
@@ -88,6 +91,17 @@ void main() {
 
   Map<String, Object?> enElServidor() =>
       servidor.rowsOf('cobranza').firstWhere((f) => f['id'] == 'c-1');
+
+  /// Otro update del cobro, que no es una corrección (el ticket ligado, por ejemplo): la fila entera, con la
+  /// `corregido_at` de la última corrección, como la encola la app.
+  Future<void> updateAjeno() async {
+    final fila = await db.select(db.cobranzas).getSingle();
+    await encolador.encolar(
+      'cobranza',
+      OperacionSync.update,
+      CobranzaModel.toJson(CobranzaLocalDataSourceDrift.aEntidad(fila)),
+    );
+  }
 
   Future<List<SyncQueueFila>> trabajos() =>
       (db.select(db.syncQueue)..where((q) => q.entity.equals('cobranza'))).get();
@@ -195,6 +209,73 @@ void main() {
         ),
         throwsA(isA<CobroFijoException>()),
       );
+    },
+  );
+
+  test(
+    'una corrección que el servidor confirmó no se deshace porque rechace otro update del cobro',
+    () async {
+      await motor.syncNow();
+      await corregir(monto: 100000);
+      final r1 = await motor.syncNow();
+      expect(r1.invalidated, 0);
+      expect(enElServidor()['monto'], 100000);
+
+      // Después, otro update del cobro (lleva la `corregido_at` de la corrección) que el servidor rechaza.
+      await updateAjeno();
+      final ajeno = (await trabajos()).singleWhere((q) => q.state == 'PENDING');
+      servidor.rejectJob(ajeno.clientOpId, 'CB005');
+      final r2 = await motor.syncNow();
+      expect(r2.invalidated, 1);
+
+      final hechas = await cobros.deshacerCorreccionesRechazadas(
+        ahora: hora.add(const Duration(minutes: 1)),
+      );
+
+      expect(hechas, isEmpty);
+      final local = await db.select(db.cobranzas).getSingle();
+      expect([local.monto, local.corregidoAt], [100000, hora]);
+      expect(enElServidor()['monto'], 100000);
+      expect(await cobros.observarCorreccionesPorDeshacer().first, 0);
+      final d = (await cobros.detalle('c-1'))!;
+      expect(d.rechazoDeLaCorreccion, isNull);
+      expect(
+        d.antes,
+        isNotNull,
+        reason: 'sigue diciendo «Antes decía…» de la corrección que sí quedó',
+      );
+    },
+  );
+
+  test(
+    'con una corrección confirmada y otro update sin subir, la corrección nueva guarda su propio «antes»',
+    () async {
+      await motor.syncNow();
+      await corregir(monto: 100000);
+      await motor.syncNow();
+      await updateAjeno();
+
+      reloj = hora.add(const Duration(minutes: 5));
+      await cobros.corregir(
+        cobranzaId: 'c-1',
+        colportorId: 'col-1',
+        ahora: reloj,
+        montoCentavos: 80000,
+        medio: MedioCobranza.efectivo,
+      );
+      expect((await cobros.detalle('c-1'))!.antes!.montoCentavos, 100000);
+
+      // El servidor rechaza esa segunda: el cobro vuelve a lo que tiene el servidor ($ 1.000), no a $ 600.
+      final job = (await trabajos()).singleWhere((q) => q.state == 'PENDING');
+      servidor.rejectJob(job.clientOpId, 'CB007');
+      await motor.syncNow();
+      final hechas = await cobros.deshacerCorreccionesRechazadas(
+        ahora: reloj.add(const Duration(minutes: 1)),
+      );
+
+      expect(hechas, ['c-1']);
+      expect((await db.select(db.cobranzas).getSingle()).monto, 100000);
+      expect(enElServidor()['monto'], 100000);
     },
   );
 }

@@ -179,9 +179,13 @@ final correccionesRechazadasProvider = Provider.autoDispose<void>((ref) {
     }
   }
 
+  // La primera vez, aunque no haya nada que deshacer: anota las correcciones que el servidor ya confirmó
+  // antes de que la cola borre sus trabajos terminados.
+  var primera = true;
   final suscripcion = fuente.observarCorreccionesPorDeshacer().listen(
     (cantidad) {
-      if (cantidad > 0) unawaited(deshacer());
+      if (cantidad > 0 || primera) unawaited(deshacer());
+      primera = false;
     },
     onError: (Object e) => log.error(
       LogModulo.db,

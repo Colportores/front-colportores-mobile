@@ -303,6 +303,8 @@ final class CobranzaLocalDataSourceDrift {
     if (venta == null || venta.deletedAt != null || venta.colportorId != colportorId) {
       throw const CobroAusenteException();
     }
+    // Antes de mirar la corrección de antes: si el servidor ya la confirmó, ya no es «la que falta subir».
+    await _confirmarLasQueSubieron(cobranzaId: cobranzaId);
     final previa = await _correccionDe(cobranzaId);
     // Un cobro anulado, o cuya corrección rechazó el servidor, quedó fijo: ni corregirlo ni «deshacer».
     if (fila.anuladoAt != null || previa?.estado == EstadoCorreccionLocal.rechazada) {
@@ -346,7 +348,7 @@ final class CobranzaLocalDataSourceDrift {
 
     // Cómo estaba, para decir «Antes decía…» y para devolverlo si el servidor rechaza la corrección. Con otra
     // corrección todavía sin confirmar, lo que tiene el servidor sigue siendo lo de antes de la primera.
-    final conservarElAntes = previa != null && await _hayCorreccionSinConfirmar(cobranzaId);
+    final conservarElAntes = previa != null && !_estaConfirmada(previa);
     await _db
         .into(_db.correccionesDeCobro)
         .insertOnConflictUpdate(
@@ -429,20 +431,59 @@ final class CobranzaLocalDataSourceDrift {
     _db.correccionesDeCobro,
   )..where((c) => c.cobranzaId.equals(cobranzaId))).getSingleOrNull();
 
-  /// ¿Hay una corrección de [cobranzaId] que el servidor todavía no confirmó? Un trabajo del cobro en la cola
-  /// (pendiente, en vuelo, bloqueado o en espera) cuyo payload ya lleva `corregido_at`.
-  Future<bool> _hayCorreccionSinConfirmar(String cobranzaId) async {
-    final cola = _db.syncQueue;
-    final filas =
-        await (_db.select(cola)..where(
-              (q) =>
-                  q.entity.equals('cobranza') &
-                  q.rowPk.equals(cobranzaId) &
-                  q.state.isIn(EstadoJob.sinAplicar) &
-                  q.payload.like('%"corregido_at":"%'),
-            ))
-            .get();
-    return filas.isNotEmpty;
+  /// Marca como confirmadas las correcciones que el servidor ya aceptó: la que tiene un trabajo `DONE` del
+  /// cobro cuyo payload lleva su misma `corregido_at` (el trabajo subió la fila entera, corrección incluida).
+  /// Un trabajo `INVALID` con esa hora no dice nada: puede ser un update ajeno (un ticket) que rechazó el
+  /// servidor después de aceptar la corrección. Sin [cobranzaId], todas; se llama antes de decidir qué es una
+  /// corrección rechazada y cada vez que se abre la app, porque la cola borra los `DONE` a los 7 días.
+  Future<void> _confirmarLasQueSubieron({String? cobranzaId}) async {
+    final tabla = _db.correccionesDeCobro;
+    final consulta = _db.select(tabla)
+      ..where((c) => c.estado.equals(EstadoCorreccionLocal.aplicada));
+    if (cobranzaId != null) consulta.where((c) => c.cobranzaId.equals(cobranzaId));
+    for (final c in await consulta.get()) {
+      if (_estaConfirmada(c)) continue;
+      final cola = _db.syncQueue;
+      final hechos =
+          await (_db.select(cola)..where(
+                (q) =>
+                    q.entity.equals('cobranza') &
+                    q.rowPk.equals(c.cobranzaId) &
+                    q.state.equals(EstadoJob.done) &
+                    q.payload.like('%"corregido_at":"%'),
+              ))
+              .get();
+      final subio = hechos.any(
+        (j) =>
+            _corregidoAtEnElPayload(j.payload)?.millisecondsSinceEpoch ==
+            c.corregidaEn.millisecondsSinceEpoch,
+      );
+      if (!subio) continue;
+      await (_db.update(tabla)..where((f) => f.cobranzaId.equals(c.cobranzaId))).write(
+        CorreccionesDeCobroCompanion(antes: Value(_conLaConfirmacion(c.antes))),
+      );
+    }
+  }
+
+  /// ¿El servidor ya aceptó esta corrección? La marca vive dentro de [CorreccionDeCobroFila.antes] (clave
+  /// `confirmada`) para no sumar una columna a una tabla solo local.
+  static bool _estaConfirmada(CorreccionDeCobroFila c) {
+    try {
+      final j = jsonDecode(c.antes);
+      return j is Map<String, Object?> && j['confirmada'] == true;
+    } on Object {
+      return false;
+    }
+  }
+
+  static String _conLaConfirmacion(String antes) {
+    try {
+      final j = jsonDecode(antes);
+      if (j is! Map<String, Object?>) return antes;
+      return jsonEncode({...j, 'confirmada': true});
+    } on Object {
+      return antes;
+    }
   }
 
   static String _antesComoJson(CobranzaFila f) => jsonEncode({
@@ -486,7 +527,7 @@ final class CobranzaLocalDataSourceDrift {
 
   /// Los trabajos `update` de `cobranza` que volvieron `INVALID` con una corrección que sigue aplicada en el
   /// teléfono, con el código del rechazo. Reactivo: emite de nuevo cuando cambia la cola o la tabla.
-  Selectable<({String cobranzaId, String codigo, DateTime? corregidoAt})>
+  Selectable<({String cobranzaId, String codigo, DateTime? corregidoAt, bool confirmada})>
   _correccionesRechazadas() {
     final cola = _db.syncQueue;
     final correcciones = _db.correccionesDeCobro;
@@ -507,6 +548,7 @@ final class CobranzaLocalDataSourceDrift {
         cobranzaId: job.rowPk!,
         codigo: job.code,
         corregidoAt: _corregidoAtDelPayload(job.payload),
+        confirmada: _estaConfirmada(f.readTable(correcciones)),
       );
     });
   }
@@ -516,8 +558,18 @@ final class CobranzaLocalDataSourceDrift {
   static DateTime? _corregidoAtDelPayload(String payload) {
     try {
       final j = jsonDecode(payload);
+      if (j is Map<String, Object?> && j['anulado_at'] != null) return null;
+    } on Object {
+      return null;
+    }
+    return _corregidoAtEnElPayload(payload);
+  }
+
+  /// La `corregido_at` que lleva el payload de un trabajo del cobro, sea de lo que sea.
+  static DateTime? _corregidoAtEnElPayload(String payload) {
+    try {
+      final j = jsonDecode(payload);
       if (j is! Map<String, Object?>) return null;
-      if (j['anulado_at'] != null) return null;
       final c = j['corregido_at'];
       return c is String ? DateTime.tryParse(c)?.toUtc() : null;
     } on Object {
@@ -526,8 +578,9 @@ final class CobranzaLocalDataSourceDrift {
   }
 
   /// Cuántas correcciones hay para devolver ([deshacerCorreccionesRechazadas]), reactivo.
+  /// Las ya confirmadas por el servidor no cuentan: un rechazo con su hora es de otro update.
   Stream<int> observarCorreccionesPorDeshacer() =>
-      _correccionesRechazadas().watch().map((f) => f.length).distinct();
+      _correccionesRechazadas().watch().map((f) => f.where((r) => !r.confirmada).length).distinct();
 
   /// HU-COB-006, vista 30 C, 30C-09: el servidor rechazó la corrección (`CB007` el cobro ya estaba fijo,
   /// `CB008` la hora no es creíble, `CB009` subió fuera de la gracia, o cualquier otro código). El teléfono la
@@ -540,12 +593,18 @@ final class CobranzaLocalDataSourceDrift {
   /// fila del servidor, manda el servidor y solo se marca el rechazo.
   Future<List<String>> deshacerCorreccionesRechazadas({required DateTime ahora}) async {
     final deshechas = <String>[];
+    await _confirmarLasQueSubieron();
     for (final r in await _correccionesRechazadas().get()) {
-      // Un rechazo que no es de una corrección (un ticket, una anulación) no es de esta tabla.
-      if (r.corregidoAt == null) continue;
+      // Un rechazo que no es de una corrección (un ticket, una anulación) no es de esta tabla; y si el
+      // servidor ya aceptó la corrección, lo rechazado es otro update del cobro y el cobro se queda como está.
+      if (r.corregidoAt == null || r.confirmada) continue;
       final hecha = await _db.transaction(() async {
         final vigente = await _correccionDe(r.cobranzaId);
-        if (vigente == null || vigente.estado != EstadoCorreccionLocal.aplicada) return false;
+        if (vigente == null ||
+            vigente.estado != EstadoCorreccionLocal.aplicada ||
+            _estaConfirmada(vigente)) {
+          return false;
+        }
         final fila = await _cobroPorId(r.cobranzaId);
         final instante = ahora.toUtc();
         final antes = _antesDesdeJson(vigente.antes);

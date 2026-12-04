@@ -21,7 +21,9 @@ abstract final class EstadoCorreccionLocal {
 ///
 /// Una fila por cobro, la de la corrección más vieja que todavía no confirmó el servidor: con otra corrección
 /// encima, [antes] sigue siendo lo que tiene el servidor. [antes] es un JSON con las columnas del cobro que una
-/// corrección puede cambiar (`CobroAntesDeCorregir`); no lleva dato del cliente.
+/// corrección puede cambiar (`CobroAntesDeCorregir`); no lleva dato del cliente. Cuando el servidor acepta la
+/// corrección, el JSON suma `"confirmada": true`: desde entonces un trabajo rechazado del cobro (un ticket, por
+/// ejemplo) ya no se toma por el rechazo de la corrección, y una corrección nueva guarda su propio «antes».
 ///
 /// **Solo local** (`SyncSpec.local`): no tiene tabla en el cloud y no sube. Viaja en el backup E2E con la cola
 /// de sync, que es donde está el job de la corrección que podría volver rechazado.
