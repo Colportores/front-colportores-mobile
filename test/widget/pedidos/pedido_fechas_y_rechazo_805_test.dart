@@ -148,12 +148,12 @@ void main() {
       manejador.dispose();
     });
 
-    testWidgets('está en «Todos» y no en «Por autorizar», «En camino» ni «Recibidos»', (
+    testWidgets('está en «Todos» y no en «Por autorizar», «Autorizados» ni «Recibidos»', (
       tester,
     ) async {
       await montarMisPedidos(tester, ArnesDePedidos(pedidos: PedidosFalsos([_rechazado()])));
       expect(find.byKey(const Key('pedido_ped-1')), findsOneWidget);
-      for (final filtro in ['porAutorizar', 'enCamino', 'recibidos']) {
+      for (final filtro in ['porAutorizar', 'autorizados', 'recibidos']) {
         await tocar(tester, find.byKey(Key('pedidos_filtro_$filtro')));
         expect(find.byKey(const Key('pedido_ped-1')), findsNothing, reason: filtro);
       }
@@ -163,13 +163,13 @@ void main() {
   group('«No se pudo confirmar» · Detalle', () {
     const textos = {
       CausaDelRechazoAlConfirmar.yaNoEstaDespachado:
-          'No se pudo confirmar lo recibido: para el servidor este pedido ya no está despachado (lo pueden '
+          'No se pudo confirmar lo recibido: para el servidor este pedido ya no está para recibir (lo pueden '
           'haber cancelado o ya figura recibido). Avisale a tu coordinador.',
       CausaDelRechazoAlConfirmar.faltoContar:
           'No se pudo confirmar lo recibido: faltó contar algún producto del pedido. Avisale a tu coordinador '
           'para confirmarlo juntos.',
       CausaDelRechazoAlConfirmar.masDeLoDespachado:
-          'No se pudo confirmar lo recibido: contaste más de lo que despachó la casa editora. Revisá lo que '
+          'No se pudo confirmar lo recibido: contaste más de lo que te autorizaron. Revisá lo que '
           'te llegó y avisale a tu coordinador.',
       CausaDelRechazoAlConfirmar.horaNoValida:
           'No se pudo confirmar lo recibido: la fecha u hora de tu teléfono no coincide con las del pedido. '
@@ -337,7 +337,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await tocar(tester, find.byKey(const Key('pedido_r')), cuadros: 8);
         expect(tester.takeException(), isNull);
-        expect(find.textContaining('ya no está despachado', skipOffstage: false), findsOneWidget);
+        expect(find.textContaining('ya no está para recibir', skipOffstage: false), findsOneWidget);
       });
     }
 
