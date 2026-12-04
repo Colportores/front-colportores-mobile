@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
 import '../../../../core/presentation/mensaje_para.dart';
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../jornada/presentation/widgets/con_espera.dart';
 import '../../../respaldo/presentation/widgets/aviso_drive.dart';
+import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
 import '../providers/copia_de_la_llave_notifier.dart';
 
 /// Textos de la vista 13, sección C («Copia llave», HU-AUTH-009).
@@ -35,8 +37,8 @@ abstract final class TextosCopiaDeLaLlave {
 
 /// La franja de la copia de la llave arriba de «Hoy» (vista 13, 13C·01 y 13C·06; HU-AUTH-009, «Copia
 /// llave»): la DB abrió, pero la copia de la llave falta o está dañada. «Confirmar ahora» abre la
-/// hoja que pide la contraseña (13C·02). Está mientras la copia siga caída, con señal o sin ella, y
-/// **nunca bloquea nada**: es un aviso más de la franja de Hoy. Sin nada que pedir no ocupa lugar.
+/// hoja que pide la contraseña (13C·02). Está mientras la copia siga caída y haya señal (sin señal no
+/// se muestra: la pide cuando vuelva), y **nunca bloquea nada**: es un aviso más de la franja de Hoy. Sin nada que pedir no ocupa lugar.
 ///
 /// Si la última confirmación falló por algo que no es la contraseña, arriba va el aviso de error
 /// (13C·06). Al rehacerse la copia, la franja se va y sale «Listo: tus datos quedaron protegidos.»
@@ -91,7 +93,10 @@ class _FranjaCopiaDeLaLlaveState extends ConsumerState<FranjaCopiaDeLaLlave> {
       if (ahora) WidgetsBinding.instance.addPostFrameCallback((_) => _avisarListo());
     });
     final estado = ref.watch(copiaDeLaLlaveProvider);
-    if (!estado.caida || !widget.visible) return const SizedBox.shrink();
+    // Sin señal la franja no sale (HU-AUTH-009: «sin señal, me la pide cuando haya»); vuelve sola al
+    // volver la señal. Mientras no se sabe cómo está el teléfono, se muestra.
+    final sinSenal = ref.watch(conexionProvider).value == TipoConexion.sinConexion;
+    if (!estado.caida || !widget.visible || sinSenal) return const SizedBox.shrink();
     return Padding(
       key: const Key('copia_llave_franja'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),

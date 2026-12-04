@@ -5,6 +5,7 @@
 // accesibilidad. 13C·07 («Borrar datos locales») está en borrar_datos_locales_page_test.dart.
 import 'dart:async';
 
+import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
 import 'package:colportores_mobile/core/database/app_database.dart';
 import 'package:colportores_mobile/core/database/database_providers.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
@@ -22,6 +23,8 @@ import 'package:colportores_mobile/features/inicio/presentation/pages/inicio_pag
 import 'package:colportores_mobile/features/jornada/data/datasources/fakes/jornada_local_data_source_en_memoria.dart';
 import 'package:colportores_mobile/features/jornada/domain/services/disparador_backup.dart';
 import 'package:colportores_mobile/features/jornada/presentation/providers/jornada_providers.dart';
+import 'package:colportores_mobile/features/tiles/domain/services/puertos_descarga.dart'
+    show TipoConexion;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,6 +60,7 @@ Future<ProviderContainer> _montar(
   WidgetTester tester, {
   bool abrirDb = true,
   double escala = 1,
+  Stream<TipoConexion>? conexion,
   Size tam = const Size(412, 915),
 }) async {
   tester.view.physicalSize = tam;
@@ -68,6 +72,7 @@ Future<ProviderContainer> _montar(
       authRemoteDataSourceProvider.overrideWithValue(_remote),
       authLocalDataSourceProvider.overrideWithValue(AuthLocalDataSourceEnMemoria()),
       dbLocalProvider.overrideWith(_DbControlable.new),
+      if (conexion != null) conexionProvider.overrideWith((ref) => conexion),
     ],
   );
   addTearDown(container.dispose);
@@ -173,6 +178,33 @@ void main() {
       _db.envoltorioDanado = true;
       await _montar(tester);
 
+      expect(_franja, findsOneWidget);
+    });
+
+    testWidgets('13C · 01 dado que no hay señal, cuando se abre Hoy, entonces la franja no sale y '
+        'vuelve sola al volver la señal (HU: «sin señal, me la pide cuando haya»)', (tester) async {
+      final cambios = StreamController<TipoConexion>();
+      addTearDown(cambios.close);
+      await _montar(tester, conexion: cambios.stream);
+      cambios.add(TipoConexion.sinConexion);
+      await tester.pumpAndSettle();
+
+      expect(_franja, findsNothing);
+      expect(find.text('Confirmar ahora'), findsNothing);
+      expect(_db.envoltorio, isNull, reason: 'seguir sin señal no toca la copia');
+
+      cambios.add(TipoConexion.wifi);
+      await tester.pumpAndSettle();
+
+      expect(_franja, findsOneWidget);
+      expect(find.text('Confirmá tu contraseña para proteger tus datos.'), findsOneWidget);
+
+      cambios.add(TipoConexion.sinConexion);
+      await tester.pumpAndSettle();
+      expect(_franja, findsNothing);
+
+      cambios.add(TipoConexion.datosMoviles);
+      await tester.pumpAndSettle();
       expect(_franja, findsOneWidget);
     });
 
