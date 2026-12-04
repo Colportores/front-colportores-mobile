@@ -28,7 +28,10 @@ void main() {
       expect(textoDe('detalle_cobro_estado'), 'Registrado');
       expect(find.text('Anular cobro'), findsOneWidget);
       // 72 h después del cobro (viernes 23/10 14:10 en Montevideo).
-      expect(textoDe('detalle_cobro_plazo'), 'Podés anularlo hasta el lunes 26/10 a las 14:10.');
+      expect(
+        textoDe('detalle_cobro_plazo'),
+        'Podés corregirlo o anularlo hasta el lunes 26/10 a las 14:10.',
+      );
       expect(find.byKey(const Key('detalle_cobro_aviso_info')), findsNothing);
       expect(find.byKey(const Key('detalle_cobro_ticket_validado')), findsNothing);
     });
@@ -417,7 +420,10 @@ void main() {
       await montarDetalleDelCobro(tester, ahora: DateTime.utc(2026, 10, 26, 17, 10, 1));
 
       expect(
-        find.text('Pasaron más de 72 h desde el cobro: ya no se puede anular.'),
+        find.text(
+          'Pasaron más de 72 h desde el cobro: quedó fijo y ya no se puede corregir ni anular desde '
+          'la app.',
+        ),
         findsOneWidget,
       );
       expect(botonAnularDelDetalle, findsNothing);
@@ -462,8 +468,10 @@ void main() {
     });
   });
 
-  group('30B-07 · Ticket validado', () {
-    testWidgets('el aviso y la salida son los de la decisión del 23/10', (tester) async {
+  group('30B-07 · Ticket validado (30C-10)', () {
+    testWidgets('el aviso y la salida son los de 30C-10: se le habla al coordinador', (
+      tester,
+    ) async {
       await montarDetalleDelCobro(
         tester,
         repo: AnulacionesEnMemoria(cobros: [detalleDeEjemplo(medio: MedioCobranza.tarjeta)]),
@@ -472,10 +480,12 @@ void main() {
 
       expect(find.byKey(const Key('detalle_cobro_ticket_validado')), findsOneWidget);
       expect(
-        find.textContaining('El ticket de este cobro ya lo validó tu coordinador.'),
+        find.text(
+          'Tu coordinador ya validó el ticket de este cobro: no se puede corregir. Si algo está mal, '
+          'hablale.',
+        ),
         findsOneWidget,
       );
-      expect(find.textContaining('Pedíselo a tu coordinador'), findsOneWidget);
       expect(botonAnularDelDetalle, findsNothing);
       expect(find.byKey(const Key('detalle_cobro_plazo')), findsNothing);
     });

@@ -59,6 +59,7 @@ import 'generated/schema_v49.dart' as v49;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v50.dart' as v50;
 import 'generated/schema_v51.dart' as v51;
+import 'generated/schema_v52.dart' as v52;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
@@ -3366,6 +3367,76 @@ void main() {
         final con = await nuevo.select(nuevo.pedidoItem).getSingle();
         expect(con.cantidadRecibidaTarde, 1);
         expect(con.faltaLlegar, 0);
+      },
+    );
+  });
+
+  test('dado lo guardado en la versión 51, cuando migra a la 52, los cobros quedan sin corregir, la cola no se '
+      'toca y la tabla de «cómo estaba antes» nace vacía (#587)', () async {
+    // HU-COB-006, vista 30 C (backend-supabase 0151): `cobranza` suma `corregido_at`, nulable, y nace
+    // `cobranza_correccion_local`, solo local. Ningún cobro que ya estaba cambia ni se encola al migrar
+    // (convenciones §9).
+    const cobro = v51.CobranzaData(
+      id: 'c-1',
+      ventaId: 'v-1',
+      monto: 60000,
+      medio: 'EFECTIVO',
+      fecha: 1758700000000,
+      anuladoAt: 1758800000000,
+      motivoAnulacion: 'Monto equivocado',
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 4,
+    );
+    const job = v51.SyncQueueData(
+      id: 'q-1',
+      clientOpId: 'op-1',
+      entity: 'cobranza',
+      op: 'update',
+      payload: '{"id":"c-1"}',
+      rowPk: 'c-1',
+      createdAt: 1758700000000,
+      state: 'PENDING',
+      code: '',
+      message: '',
+    );
+
+    await verificador.testWithDataIntegrity(
+      oldVersion: 51,
+      newVersion: 52,
+      createOld: v51.DatabaseAtV51.new,
+      createNew: v52.DatabaseAtV52.new,
+      openTestedDatabase: _abrir,
+      createItems: (batch, viejo) {
+        batch
+          ..insert(viejo.cobranza, cobro)
+          ..insert(viejo.syncQueue, job);
+      },
+      validateItems: (nuevo) async {
+        final cobros = await nuevo.select(nuevo.cobranza).get();
+        expect(cobros, hasLength(1));
+        expect(cobros.single.id, 'c-1');
+        expect(cobros.single.monto, 60000);
+        expect(cobros.single.anuladoAt, 1758800000000);
+        expect(cobros.single.syncVersion, 4);
+        expect(cobros.single.corregidoAt, isNull);
+        final jobs = await nuevo.select(nuevo.syncQueue).get();
+        expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+        expect(await nuevo.select(nuevo.cobranzaCorreccionLocal).get(), isEmpty);
+
+        await nuevo.customStatement(
+          'UPDATE cobranza SET corregido_at = 1758900000000 '
+          "WHERE id = 'c-1'",
+        );
+        final con = await nuevo.select(nuevo.cobranza).getSingle();
+        expect(con.corregidoAt, 1758900000000);
+        await nuevo.customStatement(
+          'INSERT INTO cobranza_correccion_local (cobranza_id, antes, corregida_en) '
+          "VALUES ('c-1', '{}', 1758900000000)",
+        );
+        final fila = await nuevo.select(nuevo.cobranzaCorreccionLocal).getSingle();
+        expect(fila.estado, 'APLICADA');
+        expect(fila.codigoRechazo, isNull);
       },
     );
   });

@@ -1287,6 +1287,71 @@ final class FailureCobroNoAnulado extends Failure {
   List<Object?> get props => [...super.props, causa];
 }
 
+// ---- Corregir el monto o el medio de un cobro (HU-COB-006, vista 30 C, #422 y #587) ----
+
+/// Pasaron más de 72 horas desde el cobro: quedó fijo y ya no se puede corregir ni anular desde la app
+/// (30C-11). Vale para todos, también para el coordinador (decisión de Cristian, 23/10, «Anular 72 h»).
+final class FailureCorreccionFueraDePlazo extends Failure {
+  const FailureCorreccionFueraDePlazo()
+    : super(
+        mensaje:
+            'Pasaron más de 72 h desde el cobro: quedó fijo y ya no se puede corregir ni anular '
+            'desde la app.',
+        codigo: 'COBRO_CORRECCION_FUERA_DE_PLAZO',
+      );
+}
+
+/// El coordinador ya validó el ticket del cobro: queda fijo y la colportora no lo corrige (30C-10,
+/// decisión de Cristian, 27/10, «Cobro fijo»).
+final class FailureCorreccionConTicketValidado extends Failure {
+  const FailureCorreccionConTicketValidado()
+    : super(
+        mensaje:
+            'Tu coordinador ya validó el ticket de este cobro: no se puede corregir. Si algo está '
+            'mal, hablale.',
+        codigo: 'COBRO_CORRECCION_TICKET_VALIDADO',
+      );
+}
+
+/// El cobro quedó fijo: el servidor rechazó una corrección anterior (30C-09) o ya está anulado. No hay nada
+/// que corregir (Cristian, 30/11: un cobro fijo no se corrige en ningún lado).
+final class FailureCorreccionDeCobroFijo extends Failure {
+  const FailureCorreccionDeCobroFijo()
+    : super(mensaje: 'Este cobro ya quedó fijo: ya no se puede corregir.', codigo: 'COBRO_FIJO');
+}
+
+/// El monto corregido es mayor que lo que se puede cobrar en la venta: este cobro más lo que todavía debe
+/// (30C-04). No hay saldo a favor (decisión del 23/10, P1 de #163).
+final class FailureCorreccionMayorAlSaldo extends Failure {
+  const FailureCorreccionMayorAlSaldo({required this.maximoCentavos})
+    : super(
+        mensaje: 'El monto es mayor que lo que se puede cobrar en la venta.',
+        codigo: 'COBRO_CORRECCION_MAYOR_AL_SALDO',
+      );
+
+  /// Lo más que puede valer el cobro: este cobro más el saldo de la venta, en centavos.
+  final int maximoCentavos;
+
+  @override
+  List<Object?> get props => [...super.props, maximoCentavos];
+}
+
+/// La corrección no se pudo guardar en el teléfono (30C-12). No cambió nada: el cobro sigue como estaba y
+/// se puede reintentar. El texto es el del canvas.
+final class FailureCobroNoCorregido extends Failure {
+  const FailureCobroNoCorregido({this.causa})
+    : super(
+        mensaje: 'No pudimos guardar la corrección. El cobro sigue como estaba: probá de nuevo.',
+        codigo: 'COBRO_NO_CORREGIDO',
+      );
+
+  /// El tipo de la excepción, para el log; nunca su texto.
+  final String? causa;
+
+  @override
+  List<Object?> get props => [...super.props, causa];
+}
+
 /// El depósito no se pudo guardar en el teléfono (HU-CTA-004, 33D-05). No se registró nada: se puede
 /// reintentar. El texto es el del canvas.
 final class FailureDepositoNoGuardado extends Failure {

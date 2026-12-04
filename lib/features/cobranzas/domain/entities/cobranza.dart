@@ -58,9 +58,11 @@ class Cobranza extends Equatable {
     this.bancoOrigen,
     DateTime? anuladoAt,
     this.motivoAnulacion,
+    DateTime? corregidoAt,
     required this.auditoria,
   }) : fecha = fecha.toUtc(),
-       anuladoAt = anuladoAt?.toUtc();
+       anuladoAt = anuladoAt?.toUtc(),
+       corregidoAt = corregidoAt?.toUtc();
 
   final String id;
 
@@ -104,9 +106,16 @@ class Cobranza extends Equatable {
   /// El motivo de la lista con que se anuló; va junto con [anuladoAt].
   final MotivoDeAnulacion? motivoAnulacion;
 
+  /// La hora del teléfono (UTC) de la última corrección del monto o del medio, o `null` si nunca se corrigió
+  /// (HU-COB-006, vista 30 C). Una corrección no lleva motivo («Cobro fijo» de Cristian, 27/10) y sube con el
+  /// cobro: el servidor la mide con las 72 h y la gracia, como la anulación.
+  final DateTime? corregidoAt;
+
   final Auditoria auditoria;
 
   bool get estaAnulado => anuladoAt != null;
+
+  bool get fueCorregido => corregidoAt != null;
 
   bool get estaBorrada => auditoria.estaBorrada;
 
@@ -125,6 +134,7 @@ class Cobranza extends Equatable {
     bancoOrigen,
     anuladoAt,
     motivoAnulacion,
+    corregidoAt,
     auditoria,
   ];
 }

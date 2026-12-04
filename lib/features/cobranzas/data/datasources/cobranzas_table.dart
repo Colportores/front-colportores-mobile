@@ -10,7 +10,7 @@ import '../../../../core/database/fecha_utc_converter.dart';
 ///
 /// Esta versión lleva las columnas del cobro en efectivo (HU-COB-001) y los datos opcionales de la
 /// tarjeta y de la transferencia (HU-COB-002 y HU-COB-003, #396; migración 0072 del backend) y la
-/// marca de anulado con su motivo (HU-COB-006, #422). El servidor cuida que los datos de la tarjeta vayan
+/// marca de anulado con su motivo y la hora de la última corrección (HU-COB-006, #422). El servidor cuida que los datos de la tarjeta vayan
 /// solo en un cobro con TARJETA y los de la transferencia solo en uno con TRANSFERENCIA; acá lo cuida
 /// el caso de uso, que nunca arma otra cosa.
 ///
@@ -64,6 +64,12 @@ class Cobranzas extends Table {
   /// veces` u `Otro`. Lo que se escribe con «Otro» no está acá ni sube: queda en el `audit_log` local
   /// («Justificar»).
   TextColumn get motivoAnulacion => text().nullable()();
+
+  /// La hora del teléfono de la última corrección del monto o del medio (HU-COB-006, #422 y #587; backend
+  /// 0151, `CB007` a `CB009`); `null` si nunca se corrigió. Sube con el cobro: el servidor la mide como la
+  /// anulación (dentro de las 72 h, sin pasar 5 minutos del futuro y dentro de la gracia). Una corrección no
+  /// lleva motivo («Cobro fijo» de Cristian, 27/10).
+  IntColumn get corregidoAt => integer().nullable().map(const FechaUtcConverter())();
 
   IntColumn get createdAt => integer().map(const FechaUtcConverter())();
 
