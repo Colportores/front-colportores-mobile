@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import 'hoja_modificar.dart';
 import 'piezas_alta.dart';
 
@@ -38,7 +39,7 @@ Future<bool> confirmarDescartarCambios(BuildContext context, List<String> cambio
     cuerpo: TextosModificar.descartarCuerpo(cambios),
     paraNo: TextosModificar.seguirEditando,
     paraSi: TextosModificar.descartar,
-    colorDelSi: ColoresAlta.rojo,
+    colorDelSi: context.colores.error,
   );
 }
 
@@ -54,7 +55,7 @@ Future<bool> confirmarDescartarLoEscrito(BuildContext context) async {
     // «Seguir escribiendo» es la respuesta principal (botón lleno); «Descartar» va en rojo y sin relleno.
     paraNo: TextosDescartar.descartar,
     paraSi: TextosDescartar.seguirEscribiendo,
-    colorDelNo: ColoresAlta.rojo,
+    colorDelNo: context.colores.error,
   );
   // `paraNo` es «Descartar» (devuelve false); cerrar el aviso devuelve null y sigue escribiendo.
   return seguir == false;

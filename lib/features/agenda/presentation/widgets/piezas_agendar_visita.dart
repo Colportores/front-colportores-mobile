@@ -373,7 +373,10 @@ class TarjetaFechaAgendar extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: Text('◷', style: TextStyle(color: context.colores.texto, fontSize: 16)),
+                    child: Text(
+                      '◷',
+                      style: TextStyle(color: context.colores.sobreAmbarMarca, fontSize: 16),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

@@ -54,7 +54,7 @@ class ContadorDeCuotas extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: context.colores.borde, width: 1.5),
+        border: Border.all(color: context.colores.bordeInput, width: 1.5),
       ),
       child: Row(
         children: [
@@ -147,7 +147,7 @@ class CampoDeDiaDeCuota extends StatelessWidget {
                 color: context.colores.tarjeta,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: conError ? context.colores.error : context.colores.borde,
+                  color: conError ? context.colores.error : context.colores.bordeInput,
                   width: 1.5,
                 ),
               ),
@@ -313,7 +313,7 @@ class FilaDeCuotaEditable extends StatelessWidget {
             color: soloLectura ? context.colores.rellenoSuave : context.colores.tarjeta,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: conError ? context.colores.error : context.colores.borde,
+              color: conError ? context.colores.error : context.colores.bordeInput,
               width: 1.5,
             ),
           ),
@@ -449,7 +449,7 @@ class TarjetaDeCuota extends StatelessWidget {
           border: Border.all(
             color: situacion == SituacionDeCuota.vencida
                 ? context.colores.error
-                : context.colores.borde,
+                : context.colores.bordeInput,
           ),
         ),
         child: Row(

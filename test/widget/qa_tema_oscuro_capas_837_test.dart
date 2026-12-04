@@ -41,9 +41,7 @@ void main() {
       'descartar_lo_escrito',
       (c) => confirmarDescartarLoEscrito(c),
       // Lo abren Cobro en efectivo, Plan de cuotas, Modificar cuotas, Anular cobro y Devolución.
-      skip:
-          'QA #837: «¿Descartar lo que escribiste?» (cobro, cuotas, anular, devolución) pinta '
-          '«Descartar» con ColoresAlta.rojo #A8312A sobre la tarjeta oscura: 2,3:1, falla AA',
+      skip: null,
     ),
     (
       'confirmar_devolucion',
