@@ -3,7 +3,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/catalogo/domain/entities/catalogo_local.dart';
 import 'package:colportores_mobile/features/catalogo/presentation/providers/precios_providers.dart';
 import 'package:colportores_mobile/features/ventas/domain/entities/cliente_de_la_venta.dart';
@@ -22,6 +21,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'precios_falsos.dart';
+import 'tema_de_prueba.dart';
 import 'venta_falsos.dart';
 
 const maria = ClienteDeLaVenta(
@@ -255,7 +255,7 @@ Future<Salida> montarNuevaVenta(
     ProviderScope(
       overrides: e.overrides,
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

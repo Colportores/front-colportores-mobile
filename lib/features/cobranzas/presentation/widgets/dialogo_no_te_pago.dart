@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../mapa/presentation/textos_registrar_visita.dart';
-import '../../../mapa/presentation/widgets/piezas_alta.dart' show AvisoAlta, ColoresAlta;
+import '../../../mapa/presentation/widgets/piezas_alta.dart' show AvisoAlta;
 import '../textos_que_venta.dart';
 
 /// La pregunta al cancelar «$ Cobrar» (decisión de Cristian, 03/11, «Sin cobro»): «¿María no te pagó?»
@@ -93,7 +94,7 @@ class _DialogoNoTePagoState extends State<DialogoNoTePago> {
         scrollable: true,
         // Lo primero que lee el lector al abrirse: la pregunta, no «Alerta».
         semanticLabel: TextosQueVenta.noTePago(widget.nombre),
-        backgroundColor: Colors.white,
+        backgroundColor: context.colores.tarjeta,
         surfaceTintColor: Colors.transparent,
         title: Semantics(
           header: true,
@@ -129,11 +130,11 @@ class _DialogoNoTePagoState extends State<DialogoNoTePago> {
                 ),
               ),
             if (_fallo && !_anotando)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 16),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
                 child: AvisoAlta(
                   key: ClavesNoTePago.error,
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   glyph: '!',
                   texto: TextosRegistrarVisita.noPudimosGuardar,
                 ),
@@ -149,8 +150,8 @@ class _DialogoNoTePagoState extends State<DialogoNoTePago> {
               key: ClavesNoTePago.noMeEquivoque,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                foregroundColor: ColoresAlta.tinta,
-                side: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+                foregroundColor: context.colores.tinta,
+                side: BorderSide(color: context.colores.bordeInput, width: 1.5),
               ),
               onPressed: _anotando ? null : _noMeEquivoque,
               child: const Text(TextosQueVenta.meEquivoque, textAlign: TextAlign.center),

@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../../core/usecases/use_case.dart';
 import '../../../agenda/presentation/formato_agendar_visita.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
 import '../../../cobranzas/domain/entities/cobranza.dart' show TipoTarjeta;
 import '../../../cobranzas/presentation/textos_cobro.dart';
 import '../../../cobranzas/presentation/textos_medio_de_cobro.dart';
@@ -626,11 +626,11 @@ class _TicketDeTarjetaPageState extends ConsumerState<TicketDeTarjetaPage> {
       cabecera: _cabecera(TextosTicket.seLeeBien),
       hijos: [
         if (foto != null) FotoDelTicket(bytes: foto.bytes),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Text(
             TextosTicket.revisa,
-            style: TextStyle(fontSize: 13, color: ColoresAgenda.gris, height: 1.4),
+            style: TextStyle(fontSize: 13, color: context.colores.gris, height: 1.4),
           ),
         ),
       ],
@@ -754,14 +754,14 @@ class _TicketDeTarjetaPageState extends ConsumerState<TicketDeTarjetaPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const ExcludeSemantics(
+            ExcludeSemantics(
               child: Text(
                 TextosTicket.marca,
                 style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 10.5,
                   letterSpacing: 1.6,
-                  color: ColoresAgenda.gris,
+                  color: context.colores.gris,
                 ),
               ),
             ),

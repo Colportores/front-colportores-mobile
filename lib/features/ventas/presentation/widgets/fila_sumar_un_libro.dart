@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../providers/ventas_providers.dart';
 import '../textos_venta_que_crece.dart';
 
@@ -51,10 +51,10 @@ class FilaSumarUnLibro extends ConsumerWidget {
       onTap: alPresionar,
       excludeSemantics: true,
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFFE3E7EE)),
+          side: BorderSide(color: context.colores.borde),
         ),
         child: InkWell(
           key: ClavesSumarUnLibro.tocar,
@@ -71,17 +71,17 @@ class FilaSumarUnLibro extends ConsumerWidget {
                     height: 30,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE6EEF8),
+                      color: context.colores.azulFondo,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Text(
+                    child: Text(
                       '+',
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(
                         fontSize: 18,
                         height: 1,
                         fontWeight: FontWeight.w700,
-                        color: ColoresAgenda.navy,
+                        color: context.colores.navy,
                       ),
                     ),
                   ),
@@ -98,20 +98,13 @@ class FilaSumarUnLibro extends ConsumerWidget {
                         Text(
                           detalle,
                           key: ClavesSumarUnLibro.detalle,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            height: 1.4,
-                            color: ColoresAgenda.gris,
-                          ),
+                          style: TextStyle(fontSize: 13, height: 1.4, color: context.colores.gris),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    '›',
-                    style: TextStyle(fontSize: 20, height: 1, color: ColoresAgenda.gris),
-                  ),
+                  Text('›', style: TextStyle(fontSize: 20, height: 1, color: context.colores.gris)),
                 ],
               ),
             ),

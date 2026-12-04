@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../textos_devolucion.dart';
 
 // Las piezas de la vista 31 (Devolución). Todas crecen con el texto (`textScaler` 2.0): nada tiene
 // alto fijo salvo el mínimo táctil de 48.
-
-const _borde = Color(0xFFE3E7EE);
-const _verdeFondo = Color(0xFFDDE8D3);
-const _verdeTinta = Color(0xFF1F6E3A);
 
 /// Una fila de [TarjetaDeDatos]: lo que se cuenta y su valor.
 class DatoDeDevolucion {
@@ -37,9 +33,9 @@ class TarjetaDeDatos extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _borde),
+        border: Border.all(color: context.colores.borde),
       ),
       child: Column(
         children: [
@@ -84,7 +80,7 @@ class _Rotulo extends StatelessWidget {
     dato.rotulo,
     style: TextStyle(
       fontSize: 14,
-      color: dato.fuerte ? ColoresAgenda.tinta : ColoresAgenda.gris,
+      color: dato.fuerte ? context.colores.tinta : context.colores.gris,
       fontWeight: dato.fuerte ? FontWeight.w600 : FontWeight.w400,
     ),
   );
@@ -103,7 +99,7 @@ class _Valor extends StatelessWidget {
       fontFamily: 'JetBrainsMono',
       fontSize: dato.fuerte ? 16 : 14,
       fontWeight: dato.fuerte ? FontWeight.w600 : FontWeight.w400,
-      color: ColoresAgenda.tinta,
+      color: context.colores.tinta,
     ),
   );
 }
@@ -124,13 +120,13 @@ class AvisoDeDevolucionHecha extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: _verdeFondo,
+          color: context.colores.exitoFondo,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _verdeTinta, width: 1.5),
+          border: Border.all(color: context.colores.exito, width: 1.5),
         ),
         child: Text(
           texto,
-          style: const TextStyle(fontSize: 13.5, height: 1.35, color: _verdeTinta),
+          style: TextStyle(fontSize: 13.5, height: 1.35, color: context.colores.exito),
         ),
       ),
     );
@@ -146,7 +142,7 @@ class EsqueletoDeDevolucion extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresAgenda.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -181,7 +177,7 @@ Future<bool?> mostrarHojaConfirmarDevolucion(
 }) => mostrarHojaInferior<bool>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaHoja,
   builder: (_) => HojaConfirmarDevolucion(datos: datos),
 );
@@ -229,9 +225,9 @@ class _HojaConfirmarDevolucionState extends State<HojaConfirmarDevolucion> {
             const SizedBox(height: 12),
             TarjetaDeDatos(datos: widget.datos),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               TextosDevolucion.laVentaNoSeBorra,
-              style: TextStyle(fontSize: 13.5, height: 1.4, color: ColoresAgenda.gris),
+              style: TextStyle(fontSize: 13.5, height: 1.4, color: context.colores.gris),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -239,7 +235,7 @@ class _HojaConfirmarDevolucionState extends State<HojaConfirmarDevolucion> {
               onPressed: () => _cerrar(true),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                backgroundColor: ColoresAgenda.navy,
+                backgroundColor: context.colores.navy,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               child: const Text(
@@ -251,9 +247,9 @@ class _HojaConfirmarDevolucionState extends State<HojaConfirmarDevolucion> {
               key: const Key('devolucion_hoja_volver'),
               onPressed: () => _cerrar(false),
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: const Text(
+              child: Text(
                 TextosDevolucion.volver,
-                style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+                style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
               ),
             ),
           ],

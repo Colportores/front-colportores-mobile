@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../textos_anular_cobro.dart';
 
 // Las piezas de la vista 30 B (Detalle del cobro y Anular un cobro, HU-COB-006). Todas crecen con el
 // texto (`textScaler` 2.0): nada tiene alto fijo salvo el mínimo táctil.
-
-const _borde = Color(0xFFE3E7EE);
 
 /// Una línea del detalle: «Fecha · Hoy 14:10».
 class DatoDelCobro {
@@ -44,9 +42,9 @@ class FilasDelCobro extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _borde),
+        border: Border.all(color: context.colores.borde),
       ),
       child: Column(
         children: [
@@ -55,7 +53,10 @@ class FilasDelCobro extends StatelessWidget {
               container: true,
               label: '${d.rotulo}: ${d.valor}',
               child: ExcludeSemantics(
-                child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: _linea(d)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: _linea(context, d),
+                ),
               ),
             ),
         ],
@@ -63,8 +64,8 @@ class FilasDelCobro extends StatelessWidget {
     );
   }
 
-  static Widget _linea(DatoDelCobro d) {
-    final rotulo = Text(d.rotulo, style: const TextStyle(fontSize: 14, color: ColoresAgenda.gris));
+  static Widget _linea(BuildContext context, DatoDelCobro d) {
+    final rotulo = Text(d.rotulo, style: TextStyle(fontSize: 14, color: context.colores.gris));
     final valor = Text(
       d.valor,
       key: Key(d.clave),
@@ -72,7 +73,7 @@ class FilasDelCobro extends StatelessWidget {
       style: TextStyle(
         fontSize: 14,
         fontWeight: d.rojo == true ? FontWeight.w600 : FontWeight.w400,
-        color: d.rojo == true ? ColoresAgenda.rojo : ColoresAgenda.tinta,
+        color: d.rojo == true ? context.colores.error : context.colores.tinta,
       ),
     );
     if (d.envolver) {
@@ -117,13 +118,13 @@ class AvisoInformativo extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: ColoresAgenda.azulFondo,
+          color: context.colores.azulFondo,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ColoresAgenda.azul, width: 1.5),
+          border: Border.all(color: context.colores.azul, width: 1.5),
         ),
         child: Text(
           texto,
-          style: const TextStyle(fontSize: 13.5, height: 1.35, color: ColoresAgenda.azul),
+          style: TextStyle(fontSize: 13.5, height: 1.35, color: context.colores.azul),
         ),
       ),
     );
@@ -144,8 +145,8 @@ class BotonAnularCobro extends StatelessWidget {
       onPressed: alPresionar,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(56),
-        foregroundColor: ColoresAgenda.rojo,
-        side: const BorderSide(color: ColoresAgenda.rojo, width: 1.5),
+        foregroundColor: context.colores.error,
+        side: BorderSide(color: context.colores.error, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       child: const Text(
@@ -170,7 +171,7 @@ Future<bool> mostrarHojaConfirmarAnulacion(
   final confirmo = await mostrarHojaInferior<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: context.colores.tarjeta,
     shape: _formaHoja,
     builder: (_) => HojaConfirmarAnulacion(titulo: titulo, texto: texto),
   );
@@ -217,7 +218,7 @@ class _HojaConfirmarAnulacionState extends State<HojaConfirmarAnulacion> {
             Text(
               widget.texto,
               key: const Key('anular_cobro_confirmar_texto'),
-              style: const TextStyle(fontSize: 14, height: 1.4, color: ColoresAgenda.tinta),
+              style: TextStyle(fontSize: 14, height: 1.4, color: context.colores.tinta),
             ),
             const SizedBox(height: 18),
             FilledButton(
@@ -225,7 +226,7 @@ class _HojaConfirmarAnulacionState extends State<HojaConfirmarAnulacion> {
               onPressed: () => _responder(true),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                backgroundColor: ColoresAgenda.rojo,
+                backgroundColor: context.colores.error,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               child: const Text(
@@ -238,9 +239,9 @@ class _HojaConfirmarAnulacionState extends State<HojaConfirmarAnulacion> {
               key: const Key('anular_cobro_no'),
               onPressed: () => _responder(false),
               style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              child: const Text(
+              child: Text(
                 TextosAnularCobro.noVolver,
-                style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+                style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
               ),
             ),
           ],

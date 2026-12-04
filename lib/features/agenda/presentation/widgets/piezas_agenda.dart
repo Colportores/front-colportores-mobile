@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../mapa/domain/entities/estado_casa.dart';
 import '../../../mapa/presentation/widgets/piezas_alta.dart' show ColoresAlta, EnlaceAlta;
 import '../../../mapa/presentation/widgets/piezas_lista_ubicaciones.dart' show InsigniaEstadoCasa;
@@ -552,14 +553,11 @@ class HeroAgenda extends StatelessWidget {
                 width: 72,
                 height: 72,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: ColoresAgenda.azulFondo,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: context.colores.azulFondo, shape: BoxShape.circle),
                 child: Text(
                   glifo,
                   textScaler: TextScaler.noScaling,
-                  style: const TextStyle(fontSize: 30, color: ColoresAgenda.navy),
+                  style: TextStyle(fontSize: 30, color: context.colores.navy),
                 ),
               ),
             ),
@@ -582,10 +580,10 @@ class HeroAgenda extends StatelessWidget {
               Text(
                 cuerpo!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
-                  color: ColoresAgenda.tinta,
+                  color: context.colores.tinta,
                   height: 1.4,
                 ),
               ),
@@ -598,8 +596,8 @@ class HeroAgenda extends StatelessWidget {
                   minimumSize: const Size(48, 48),
                   // Con el relleno del tema el texto tocaba el borde (QA #148).
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  foregroundColor: ColoresAgenda.navy,
-                  side: const BorderSide(color: ColoresAgenda.navy, width: 1.5),
+                  foregroundColor: context.colores.navy,
+                  side: BorderSide(color: context.colores.navy, width: 1.5),
                   textStyle: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14,

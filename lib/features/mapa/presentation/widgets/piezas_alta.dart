@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
+
 /// Colores de las vistas 03 y 04 (alta de ubicación) que el tema no cubre: estados del GPS y
 /// avisos. Los demás salen de `Theme.of(context)`.
 abstract final class ColoresAlta {
@@ -39,7 +41,11 @@ class InsigniaCirculo extends StatelessWidget {
         child: Text(
           glyph,
           style: TextStyle(
-            color: Colors.white,
+            // Blanco sobre un relleno oscuro (el rojo, verde y azul del claro) y el color del fondo del
+            // tema sobre uno claro (los del oscuro, #837): el glifo se lee con las dos paletas.
+            color: ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+                ? Colors.white
+                : context.colores.sobreNavy,
             fontSize: tamano * .55,
             fontWeight: FontWeight.w700,
             height: 1,
@@ -106,7 +112,7 @@ class AvisoAlta extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: color, width: 1.5),
       ),
@@ -157,7 +163,7 @@ class EnlaceAlta extends StatelessWidget {
     return TextButton(
       onPressed: alPresionar,
       style: TextButton.styleFrom(
-        foregroundColor: ColoresAlta.azul,
+        foregroundColor: context.colores.azul,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600),

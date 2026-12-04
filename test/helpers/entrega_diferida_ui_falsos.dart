@@ -1,7 +1,6 @@
 // Dobles y semillas de la entrega diferida (HU-VEN-003, #435): lo que falta entregar, las respuestas
 // del repositorio y un arnés que abre «Entregar otro día», «Entregas pendientes» y «Marcar entregado»
 // desde una pantalla de partida (así se prueba volver y reentrar).
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/tipo_agenda.dart';
 import 'package:colportores_mobile/features/ventas/domain/entities/entrega.dart';
 import 'package:colportores_mobile/features/ventas/domain/entities/entrega_diferida.dart';
@@ -14,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'campo_falsos.dart' show agendaDe;
 import 'entrega_falsos.dart';
+import 'tema_de_prueba.dart';
 import 'venta_ui_falsos.dart' show asentar;
 
 /// Quién y dónde es cada vínculo en los tests (clave: `espacioPersonaId`).
@@ -103,7 +103,7 @@ Future<SalidaDePantalla<T>> montarPantalla<T>(
     ProviderScope(
       overrides: [...overridesDeEntregaDiferida(e), ...extra],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

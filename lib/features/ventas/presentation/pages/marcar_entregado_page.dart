@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/franja_horaria.dart';
 import '../../../agenda/presentation/formato_agendar_visita.dart';
 import '../../../agenda/presentation/textos_agendar_visita.dart';
@@ -256,7 +257,7 @@ class _EsqueletoDeMarcar extends StatelessWidget {
     Widget bloque() => Container(
       height: 56,
       decoration: BoxDecoration(
-        color: const Color(0xFFEDEBE4),
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
