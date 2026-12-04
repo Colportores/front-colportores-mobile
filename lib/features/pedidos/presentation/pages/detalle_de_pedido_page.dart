@@ -245,6 +245,7 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
               abriendoAjustesDeFechaYHora: _abriendoAjustesDeHora,
             );
       pie = switch (pedido.estado) {
+        EstadoDelPedido.autorizado ||
         EstadoDelPedido.despachado when sePuedeRecibir => BotonDePedido(
           texto: TextosPedidos.confirmarLoRecibido,
           alTocar: () => unawaited(_confirmarLoRecibido()),
@@ -320,7 +321,7 @@ class _Cuerpo extends StatelessWidget {
   final Map<String, String> nombres;
   final Failure? falla;
 
-  /// Despachado y con el flujo de recibir disponible: el aviso que dice qué hacer (37C·02).
+  /// Autorizado (o despachado, datos viejos) y con el flujo de recibir disponible: el aviso que dice qué hacer (37C·02).
   final bool avisoDeRecibir;
 
   /// «No se pudo confirmar» con «Volver a confirmar» en el pie (#812): el aviso manda a tocarlo.
@@ -396,7 +397,7 @@ class _Cuerpo extends StatelessWidget {
               ],
             ),
           if (avisoDeRecibir)
-            const AvisoDePedido(clase: ClaseDeAviso.info, texto: TextosPedidos.avisoDespachado),
+            const AvisoDePedido(clase: ClaseDeAviso.info, texto: TextosPedidos.avisoPorRecibir),
           // Solo mientras sigue en juego: un pedido ya decidido no necesita el aviso.
           if (pedido.excedeLimite && pedido.estado == EstadoDelPedido.porAutorizar)
             const AvisoDePedido(clase: ClaseDeAviso.limite, texto: TextosPedidos.excedioElLimite),

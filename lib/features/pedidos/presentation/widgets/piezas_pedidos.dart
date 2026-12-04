@@ -642,8 +642,8 @@ class TarjetaDePedido extends StatelessWidget {
   final DateTime ahora;
   final VoidCallback alAbrir;
 
-  /// El pedido está despachado y la colportora lo puede confirmar como recibido (37C·01): la fila dice «EN
-  /// CAMINO» y «¿Te llegó? Tocá para confirmarlo».
+  /// El pedido está autorizado y la colportora lo puede confirmar como recibido (37C·01): la fila dice
+  /// «¿Te llegó? Tocá para confirmarlo». Un `DESPACHADO` viejo conserva además la marca «EN CAMINO».
   final bool pideConfirmar;
 
   @override
@@ -666,7 +666,7 @@ class TarjetaDePedido extends StatelessWidget {
         : pedido.faltaLlegar > 0
         ? TextosPedidos.productosYFaltaLlegar(pedido.unidades, pedido.faltaLlegar)
         : TextosPedidos.productos(pedido.unidades);
-    final primera = pideConfirmar
+    final primera = pideConfirmar && pedido.estado == EstadoDelPedido.despachado
         ? '$fecha · ${TextosPedidos.enCaminoEnLaFila} · $monto'
         : '$fecha · $monto';
     return Semantics(
@@ -888,7 +888,7 @@ class FilaDeRecibido extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      detalle ?? TextosPedidos.despacharon(despachado, recibido),
+                      detalle ?? TextosPedidos.autorizaron(despachado, recibido),
                       key: Key('recibido_detalle_$lineaId'),
                       style: TextStyle(
                         fontSize: 12.5,
