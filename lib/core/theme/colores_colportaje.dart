@@ -45,6 +45,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     required this.avisoOscuro,
     required this.sobreAvisoOscuro,
     required this.esqueleto,
+    required this.exitoAviso,
+    required this.ambarAviso,
   });
 
   /// Texto atenuado / labels de campo.
@@ -148,6 +150,14 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   /// Relleno de los esqueletos de carga.
   final Color esqueleto;
 
+  /// El fondo apenas verde del aviso de éxito de «Pedir pedido» (`#F3F8EF` en el claro); en el oscuro
+  /// es [exitoFondo].
+  final Color exitoAviso;
+
+  /// El fondo casi blanco con un toque ámbar del aviso de advertencia de las notificaciones (`#FFFDF6`
+  /// en el claro); en el oscuro es [ambarFondo].
+  final Color ambarAviso;
+
   static const _gris = Color(0xFF5B6B82);
   static const _placeholder = Color(0xFF90A0B7);
   static const _borde = Color(0xFFE3E7EE);
@@ -187,6 +197,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     avisoOscuro: Color(0xFF0E1A2B),
     sobreAvisoOscuro: Color(0xFFFFFFFF),
     esqueleto: Color(0xFFEDEBE4),
+    exitoAviso: Color(0xFFF3F8EF),
+    ambarAviso: Color(0xFFFFFDF6),
   );
 
   /// La paleta del tema oscuro (#829), sobre el fondo `#0E1A2B`: `gris` 8,6:1 y sobre la superficie
@@ -223,6 +235,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     avisoOscuro: Color(0xFF2F4468),
     sobreAvisoOscuro: Color(0xFFFAFAF7),
     esqueleto: Color(0xFF22344D),
+    exitoAviso: Color(0xFF173B2B),
+    ambarAviso: Color(0xFF3A2F14),
   );
 
   @override
@@ -257,6 +271,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     Color? avisoOscuro,
     Color? sobreAvisoOscuro,
     Color? esqueleto,
+    Color? exitoAviso,
+    Color? ambarAviso,
   }) {
     return ColoresColportaje(
       gris: gris ?? this.gris,
@@ -289,6 +305,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       avisoOscuro: avisoOscuro ?? this.avisoOscuro,
       sobreAvisoOscuro: sobreAvisoOscuro ?? this.sobreAvisoOscuro,
       esqueleto: esqueleto ?? this.esqueleto,
+      exitoAviso: exitoAviso ?? this.exitoAviso,
+      ambarAviso: ambarAviso ?? this.ambarAviso,
     );
   }
 
@@ -326,6 +344,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       avisoOscuro: Color.lerp(avisoOscuro, other.avisoOscuro, t)!,
       sobreAvisoOscuro: Color.lerp(sobreAvisoOscuro, other.sobreAvisoOscuro, t)!,
       esqueleto: Color.lerp(esqueleto, other.esqueleto, t)!,
+      exitoAviso: Color.lerp(exitoAviso, other.exitoAviso, t)!,
+      ambarAviso: Color.lerp(ambarAviso, other.ambarAviso, t)!,
     );
   }
 }

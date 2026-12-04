@@ -138,7 +138,7 @@ class AvisoDePedido extends StatelessWidget {
       ClaseDeAviso.error => (context.colores.error, context.colores.tarjeta, '!'),
       ClaseDeAviso.sinConexion => (context.colores.gris, context.colores.tarjeta, '✕'),
       ClaseDeAviso.info => (context.colores.tinta, context.colores.tarjeta, 'i'),
-      ClaseDeAviso.exito => (context.colores.exito, context.colores.exitoSuave, '✓'),
+      ClaseDeAviso.exito => (context.colores.exito, context.colores.exitoAviso, '✓'),
     };
     return Semantics(
       liveRegion: true,

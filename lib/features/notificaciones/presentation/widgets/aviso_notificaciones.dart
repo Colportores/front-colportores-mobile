@@ -189,7 +189,7 @@ class AvisoNotificaciones extends StatelessWidget {
     final esquema = theme.colorScheme;
     final (borde, fondo, icono) = switch (tono) {
       TonoAviso.info => (esquema.onSurfaceVariant, esquema.surfaceContainerHighest, Icons.info),
-      TonoAviso.advertencia => (colores.ambarBorde, colores.ambarFondo, Icons.error),
+      TonoAviso.advertencia => (colores.ambarBorde, colores.ambarAviso, Icons.error),
       TonoAviso.error => (esquema.error, esquema.surfaceContainerHighest, Icons.error),
     };
     final escala = MediaQuery.textScalerOf(context).scale(14);
