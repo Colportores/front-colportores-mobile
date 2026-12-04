@@ -100,6 +100,11 @@ final class CustodiaClaveDb {
   /// Si hay una DEK envuelta con la contraseña en este equipo. No dice si se puede abrir.
   Future<bool> hayEnvoltorioPorPassword() => _archivo.existe();
 
+  /// Cómo está la copia de la llave (el envoltorio por contraseña) sin pedir la contraseña: falta,
+  /// sana, dañada o de una versión posterior (ADR-006, «Qué cuenta como copia dañada»). Nunca
+  /// lanza: no poder leerla del disco cuenta como dañada.
+  Future<EstructuraEnvoltorio> estructuraEnvoltorio() => _archivo.estructura();
+
   /// El `usuario_id` de un cambio de contraseña (HU-AUTH-005) que empezó y no llegó a re-envolver
   /// (#125): el envoltorio puede estar hecho con una contraseña que ya no es la de esa cuenta.
   /// `null` si no hay marca. La baja el próximo [envolverConPassword].

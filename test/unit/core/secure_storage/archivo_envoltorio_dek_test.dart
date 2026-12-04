@@ -1,4 +1,5 @@
 // Archivo común del envoltorio de la DEK (ADR-006), contra un directorio temporal real.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -120,6 +121,48 @@ void main() {
               .having((e) => e.causa, 'causa', isA<FileSystemException>()),
         ),
       );
+    });
+
+    group('estructura, sin la contraseña (ADR-006, «Qué cuenta como copia dañada»)', () {
+      test('dado un equipo sin envoltorio, cuando se mira, entonces está ausente', () async {
+        expect(await archivo.estructura(), EstructuraEnvoltorio.ausente);
+      });
+
+      test('dado un envoltorio válido, cuando se mira, entonces está sano', () async {
+        await archivo.escribir(_envoltorio(1));
+
+        expect(await archivo.estructura(), EstructuraEnvoltorio.sana);
+      });
+
+      for (final (que, texto) in [
+        ('no es JSON', 'basura'),
+        ('está vacío', ''),
+        ('le falta la cabecera', '{"cifrado":"AAAA"}'),
+      ]) {
+        test('dado un archivo que $que, cuando se mira, entonces está dañado', () async {
+          await enDisco().writeAsString(texto);
+
+          expect(await archivo.estructura(), EstructuraEnvoltorio.danada);
+        });
+      }
+
+      test('dado un envoltorio de una versión posterior, cuando se mira, entonces es posterior '
+          'y no dañado', () async {
+        final mapa = jsonDecode(_envoltorio(1).codificar()) as Map<String, Object?>;
+        mapa['v'] = EnvoltorioDek.versionActual + 1;
+        await enDisco().writeAsString(jsonEncode(mapa));
+
+        expect(await archivo.estructura(), EstructuraEnvoltorio.posterior);
+      });
+
+      test('dado que el disco falla al mirarlo, cuando se mira, entonces está dañado y no '
+          'lanza', () async {
+        final roto = ArchivoEnvoltorioDek(
+          directorio: () async => throw const FileSystemException('sin permiso'),
+        );
+
+        expect(await roto.estructura(), EstructuraEnvoltorio.danada);
+      });
     });
 
     test('la excepción no lleva la ruta', () {
