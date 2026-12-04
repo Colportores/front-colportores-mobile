@@ -68,7 +68,8 @@ void main() {
     skip: true,
   );
 
-  test('referencia: el estado despachado es el único que se confirma', () {
+  test('referencia: el autorizado y el despachado (datos viejos) se confirman', () {
+    expect(EstadoDelPedido.autorizado.sePuedeConfirmarLoRecibido, isTrue);
     expect(EstadoDelPedido.despachado.sePuedeConfirmarLoRecibido, isTrue);
     expect(EstadoDelPedido.recibido.sePuedeConfirmarLoRecibido, isFalse);
   });

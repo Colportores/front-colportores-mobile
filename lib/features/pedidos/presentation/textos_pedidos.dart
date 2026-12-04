@@ -85,7 +85,7 @@ abstract final class TextosPedidos {
   // --- 37A·05: enviado ---
   static const tituloEnviado = 'Pedido enviado';
   static const heroEnviado = 'Tu coordinador lo tiene que autorizar';
-  static const detalleEnviado = 'Te avisamos cuando lo autorice o lo despachen.';
+  static const detalleEnviado = 'Te avisamos cuando lo autorice.';
 
   /// Enviado sin conexión: no llegó todavía (el canvas dibuja solo el éxito con red; mapa §2: texto).
   static const heroEnCola = 'Tu pedido quedó guardado';
@@ -104,7 +104,7 @@ abstract final class TextosPedidos {
   static const volver = 'Volver';
   static const filtroTodos = 'Todos';
   static const filtroPorAutorizar = 'Por autorizar';
-  static const filtroEnCamino = 'En camino';
+  static const filtroAutorizados = 'Autorizados';
   static const filtroRecibidos = 'Recibidos';
   static const sinPedidosTitulo = 'Todavía no pediste nada';
   static const sinPedidosTexto = 'Armá un pedido y tu coordinador lo autoriza.';
@@ -159,8 +159,10 @@ abstract final class TextosPedidos {
     return switch (p.estado) {
       EstadoDelPedido.porAutorizar =>
         '${estado(p.estado)} · ${p.llego ? 'enviado' : 'guardado'} $cuando',
-      // 37C·02: «Despachado el 18/10 · 26 productos», con la fecha real que baja del servidor (#805). Un pedido
-      // que bajó sin ella dice lo que sabe: «Despachado · 26 productos».
+      // Autorizado: sin despacho (decisión de Cristian, 03/12), «Autorizado · 26 productos».
+      EstadoDelPedido.autorizado => '${estado(p.estado)} · ${productos(p.unidades)}',
+      // Un `DESPACHADO` viejo (37C·02): «Despachado el 18/10 · 26 productos», con la fecha real que baja del
+      // servidor (#805). Un pedido que bajó sin ella dice lo que sabe: «Despachado · 26 productos».
       EstadoDelPedido.despachado =>
         p.despachadoEn == null
             ? '${estado(p.estado)} · ${productos(p.unidades)}'
@@ -226,19 +228,19 @@ abstract final class TextosPedidos {
     String? rutaDeFechaYHora,
   }) => switch (causa) {
     CausaDelRechazoAlConfirmar.masDeLoDespachado when conBoton =>
-      'No se pudo confirmar lo recibido: contaste más de lo que despachó la casa editora. Revisá lo que '
+      'No se pudo confirmar lo recibido: contaste más de lo que te autorizaron. Revisá lo que '
           'te llegó y tocá «$volverAConfirmar».',
     CausaDelRechazoAlConfirmar.horaNoValida when conBoton =>
       'No se pudo confirmar lo recibido: la fecha u hora de tu teléfono no coincide con las del pedido. '
           '${_corregirLaHora(rutaDeFechaYHora)} y tocá «$volverAConfirmar».',
     CausaDelRechazoAlConfirmar.yaNoEstaDespachado =>
-      'No se pudo confirmar lo recibido: para el servidor este pedido ya no está despachado (lo pueden '
+      'No se pudo confirmar lo recibido: para el servidor este pedido ya no está para recibir (lo pueden '
           'haber cancelado o ya figura recibido). Avisale a tu coordinador.',
     CausaDelRechazoAlConfirmar.faltoContar =>
       'No se pudo confirmar lo recibido: faltó contar algún producto del pedido. Avisale a tu coordinador '
           'para confirmarlo juntos.',
     CausaDelRechazoAlConfirmar.masDeLoDespachado =>
-      'No se pudo confirmar lo recibido: contaste más de lo que despachó la casa editora. Revisá lo que '
+      'No se pudo confirmar lo recibido: contaste más de lo que te autorizaron. Revisá lo que '
           'te llegó y avisale a tu coordinador.',
     CausaDelRechazoAlConfirmar.horaNoValida =>
       'No se pudo confirmar lo recibido: la fecha u hora de tu teléfono no coincide con las del pedido. '
@@ -275,12 +277,12 @@ abstract final class TextosPedidos {
   static const productoSinNombre = 'Producto';
 
   // --- 37C: confirmar lo recibido (HU-STK-009, #790) ---
-  /// 37C·01: la fila del pedido despachado dice qué hacer.
+  /// 37C·01: la fila del pedido por confirmar dice qué hacer; «EN CAMINO» solo en un `DESPACHADO` viejo.
   static const enCaminoEnLaFila = 'EN CAMINO';
   static const teLlego = '¿Te llegó? Tocá para confirmarlo';
 
   /// 37C·02.
-  static const avisoDespachado =
+  static const avisoPorRecibir =
       'Cuando te lleguen, contalos y confirmá lo que recibiste. Recién ahí se suman a tu stock.';
   static const confirmarLoRecibido = 'Confirmar lo recibido';
 
@@ -300,7 +302,7 @@ abstract final class TextosPedidos {
       'La vez anterior el servidor no aceptó la hora de tu teléfono. Antes de confirmar, revisá que la '
           'fecha y la hora estén bien. Lo que contaste ya está guardado y no se cambia.',
     _ =>
-      'La vez anterior contaste más de lo que despachó la casa editora en algún producto. Corregí '
+      'La vez anterior contaste más de lo que te autorizaron en algún producto. Corregí '
           'solo ese: lo demás ya está confirmado y no se cambia.',
   };
 
@@ -310,8 +312,8 @@ abstract final class TextosPedidos {
   static const seSumanAlStock = 'Se suman a tu stock';
   static const avisoNoPedido =
       '¿Llegó algo que no pediste? No lo sumes acá: avisale a tu coordinador.';
-  static String despacharon(int despachado, int recibido) =>
-      'Despacharon $despachado${recibido < despachado ? ' · faltan ${despachado - recibido}' : ''}';
+  static String autorizaron(int autorizado, int recibido) =>
+      'Autorizaron $autorizado${recibido < autorizado ? ' · faltan ${autorizado - recibido}' : ''}';
   static String deTotal(int n, int total) => '$n de $total';
   static String quitarRecibido(String producto) => 'Quitar uno de $producto recibido';
   static String sumarRecibido(String producto) => 'Sumar uno de $producto recibido';
@@ -415,7 +417,7 @@ abstract final class TextosPedidos {
 
   static const verMiStock = 'Ver mi stock';
 
-  /// El pedido que se abrió para confirmar ya no está despachado (otro teléfono o el servidor ya lo
+  /// El pedido que se abrió para confirmar ya no está por recibir (otro teléfono o el servidor ya lo
   /// recibieron; el canvas no lo dibuja, mapa §2: texto).
   static const yaNoSePuedeConfirmar =
       'Este pedido ya no está por recibir: no hace falta confirmarlo. Volvé a Mis pedidos para verlo.';

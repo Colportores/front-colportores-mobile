@@ -87,12 +87,12 @@ void main() {
 
     test('un pedido despachado se confirma; uno recibido, cancelado o por autorizar, no', () {
       expect(despachadoDe().sePuedeConfirmar, isTrue);
+      expect(autorizadoDe().sePuedeConfirmar, isTrue);
       expect(despachadoDe().sePuedeVolverAConfirmar, isFalse);
       for (final e in [
         EstadoDelPedido.recibido,
         EstadoDelPedido.cancelado,
         EstadoDelPedido.porAutorizar,
-        EstadoDelPedido.autorizado,
         EstadoDelPedido.noSeEnvio,
       ]) {
         expect(pedidoDe(estado: e).sePuedeConfirmar, isFalse, reason: '$e');

@@ -42,12 +42,15 @@ enum EstadoDelPedido {
   /// Mientras está por autorizar la colportora lo puede cancelar; después lo decide el coordinador.
   bool get sePuedeCancelar => this == porAutorizar;
 
-  /// Solo un pedido despachado se confirma como recibido: antes no salió de la casa editora y después ya se
-  /// confirmó (37C, HU-STK-009).
-  bool get sePuedeConfirmarLoRecibido => this == despachado;
+  /// Un pedido autorizado se confirma como recibido: el despacho va por fuera de la app (decisión de Cristian,
+  /// 03/12, docs-organizacion#249), así que no hay que esperar a que nadie lo marque. Uno que ya venga
+  /// `DESPACHADO` (datos viejos) se confirma igual. Antes de que lo autoricen no hay nada que recibir y después
+  /// ya se confirmó (37C, HU-STK-009).
+  bool get sePuedeConfirmarLoRecibido => this == autorizado || this == despachado;
 
-  /// «En camino»: el coordinador ya dijo que sí y todavía no llegó.
-  bool get enCamino => this == autorizado || this == despachado;
+  /// El coordinador ya dijo que sí y todavía no se confirmó lo recibido: el filtro «Autorizados» de «Mis
+  /// pedidos». Un `DESPACHADO` viejo cuenta igual.
+  bool get estaAutorizado => this == autorizado || this == despachado;
 }
 
 /// Por qué el servidor no aceptó el alta de un pedido al sincronizar (el código del rechazo de la cola, en
@@ -67,8 +70,8 @@ enum CausaDelRechazoAlEnviar {
 /// Por qué el servidor no aceptó la confirmación de lo recibido (el código del rechazo de la cola, en
 /// contrato-sync-engine §2 «Pedido a la casa editora», backend-supabase 0216).
 enum CausaDelRechazoAlConfirmar {
-  /// `RC001`: el pedido ya no está despachado para el servidor (lo cancelaron, ya figura recibido o todavía no
-  /// salió de la casa editora).
+  /// `RC001`: el pedido ya no está para recibir según el servidor (lo cancelaron o ya figura recibido; hasta
+  /// que entre backend-supabase#350 también si estaba solo autorizado).
   yaNoEstaDespachado,
 
   /// `RC002`: faltó contar alguna línea del pedido.
@@ -275,7 +278,7 @@ final class Pedido extends Equatable {
   /// El pedido llegó al servidor (le puso número).
   bool get llego => numero != null;
 
-  /// La colportora puede confirmar lo recibido de este pedido: está despachado, o el servidor rechazó su
+  /// La colportora puede confirmar lo recibido de este pedido: está autorizado, o el servidor rechazó su
   /// confirmación por algo que ella puede corregir y entonces la repite (#812).
   bool get sePuedeConfirmar => estado.sePuedeConfirmarLoRecibido || sePuedeVolverAConfirmar;
 
