@@ -5,6 +5,7 @@ import '../../../../datos/drift_sync_meta.dart';
 import '../../../cobranzas/data/datasources/cobranza_local_data_source_drift.dart';
 import '../../../cobranzas/domain/entities/cobranza.dart';
 import '../../../depositos/data/datasources/deposito_local_data_source_drift.dart';
+import '../../../jornada/domain/entities/acompaniante.dart';
 import '../../domain/entities/item_del_historial.dart';
 import '../../domain/entities/ticket.dart';
 import '../../domain/repositories/historial_de_tickets_repository.dart';
@@ -27,6 +28,7 @@ final class HistorialDeTicketsDrift implements HistorialDeTicketsRepository {
     _db.tickets,
     _db.ticketFotosLocales,
     _db.cobranzas,
+    _db.campaniaCoordinadores,
     _db.syncMetas,
   };
 
@@ -83,16 +85,36 @@ final class HistorialDeTicketsDrift implements HistorialDeTicketsRepository {
               if (c.ticketId != null) c.ticketId!,
           };
 
-    final items = <ItemDelHistorial>[
+    final depositosDeLaLista = [
       for (final fila in deDepositos)
-        ItemDelHistorial.deDeposito(
-          DepositoLocalDataSourceDrift.aDeposito(fila.readTable(depositos)),
+        (
+          deposito: DepositoLocalDataSourceDrift.aDeposito(fila.readTable(depositos)),
           ticket: _ticket(fila.readTableOrNull(tickets)),
           foto: _foto(fila.readTableOrNull(fotos)),
         ),
-      for (final fila in sueltos)
+    ];
+    final ticketsSueltos = [
+      for (final fila in sueltos) TicketLocalDataSourceDrift.aTicket(fila.readTable(tickets)),
+    ];
+    // Quién validó (R7 de «Lista acomp.», #728): se busca en la lista de coordinadores de la campaña que
+    // baja para «¿Quién te acompaña?». Sin ese id en la lista (o sin lista) no hay nombre.
+    final nombres = await _nombresDeQuienValido({
+      for (final d in depositosDeLaLista) ...[d.deposito.validadoPor, d.ticket?.revisadoPor],
+      for (final t in ticketsSueltos) t.revisadoPor,
+    });
+
+    final items = <ItemDelHistorial>[
+      for (final d in depositosDeLaLista)
+        ItemDelHistorial.deDeposito(
+          d.deposito,
+          ticket: d.ticket,
+          foto: d.foto,
+          nombresDeCoordinadores: nombres,
+        ),
+      for (final (i, fila) in sueltos.indexed)
         ItemDelHistorial.deTicket(
-          TicketLocalDataSourceDrift.aTicket(fila.readTable(tickets)),
+          ticketsSueltos[i],
+          nombresDeCoordinadores: nombres,
           foto: _foto(fila.readTableOrNull(fotos)),
           cobroId: fila.readTableOrNull(cobros)?.id,
           cobroAnulado:
@@ -107,6 +129,29 @@ final class HistorialDeTicketsDrift implements HistorialDeTicketsRepository {
     });
     final bajadoEn = (await DriftSyncMeta(_db).read()).lastPullAt;
     return HistorialDeTickets(items: items, bajadoEn: bajadoEn);
+  }
+
+  /// `usuario_id` → «nombre apellido» de los coordinadores de [ids] que el teléfono tiene en
+  /// `campania_coordinador` (filas vivas). No filtra a los que `sync_fuera_del_area` marca: dejar de contar
+  /// para «¿Quién te acompaña?» no cambia quién validó un ticket.
+  Future<Map<String, String>> _nombresDeQuienValido(Iterable<String?> ids) async {
+    final buscados = {for (final id in ids) ?id};
+    if (buscados.isEmpty) return const {};
+    final filas =
+        await (_db.select(_db.campaniaCoordinadores)
+              ..where((c) => c.usuarioId.isIn(buscados) & c.deletedAt.isNull())
+              ..orderBy([(c) => OrderingTerm.asc(c.id)]))
+            .get();
+    final nombres = <String, String>{};
+    for (final f in filas) {
+      final nombre = CoordinadorDeCampania(
+        usuarioId: f.usuarioId,
+        nombre: f.nombre,
+        apellido: f.apellido,
+      ).nombreCompleto;
+      if (nombre != null) nombres.putIfAbsent(f.usuarioId, () => nombre);
+    }
+    return nombres;
   }
 
   @override
