@@ -24,6 +24,8 @@ import 'package:colportores_mobile/features/auth/presentation/providers/password
 import 'package:colportores_mobile/features/auth/presentation/providers/preparacion_db_local_notifier.dart';
 import 'package:colportores_mobile/features/auth/presentation/providers/sesion_notifier.dart';
 import 'package:colportores_mobile/features/inicio/presentation/pages/inicio_page.dart';
+import 'package:colportores_mobile/features/respaldo/data/services/servicio_google.dart';
+import 'package:colportores_mobile/features/respaldo/domain/entities/estado_respaldo_drive.dart';
 import 'package:colportores_mobile/features/respaldo/domain/services/buscador_de_la_copia_de_la_llave.dart';
 import 'package:colportores_mobile/features/respaldo/domain/services/servicio_recuperacion.dart';
 import 'package:colportores_mobile/features/respaldo/presentation/providers/copia_de_la_llave_en_drive_providers.dart';
@@ -33,6 +35,7 @@ import 'package:colportores_mobile/features/respaldo/presentation/providers/resp
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -111,7 +114,11 @@ int _veces(String llamada) => _db.llamadas.where((l) => l == llamada).length;
 
 /// Entra y llega a «No pudimos abrir tus datos» (B·02): la base está, el almacén perdió la llave y
 /// no hay copia por contraseña. Con [restaurada], sin la contraseña del login en memoria.
-Future<ProviderContainer> _entrar(WidgetTester tester, {bool restaurada = false}) async {
+Future<ProviderContainer> _entrar(
+  WidgetTester tester, {
+  bool restaurada = false,
+  List<Override> mas = const [],
+}) async {
   final container = ProviderContainer(
     overrides: [
       authRemoteDataSourceProvider.overrideWithValue(
@@ -124,6 +131,7 @@ Future<ProviderContainer> _entrar(WidgetTester tester, {bool restaurada = false}
       servicioRecuperacionProvider.overrideWithValue(_respaldo),
       respaldoDriveRepositoryProvider.overrideWithValue(_drive.repo),
       recuperacionResueltaRepositoryProvider.overrideWithValue(_resuelta),
+      ...mas,
     ],
   );
   addTearDown(container.dispose);
@@ -164,6 +172,38 @@ Future<ProviderContainer> _hastaSinRespaldo(WidgetTester tester) async {
   final c = await _entrar(tester);
   await _tocar(tester, 'base_cerrada_recuperar');
   return c;
+}
+
+const _cuentaPorConfirmar = DriveCuentaPorConfirmar(
+  email: 'ana.casa@gmail.com',
+  cuentaId: 'g-200',
+  anteriorEmail: 'ana.gomez@gmail.com',
+  anteriorCuentaId: 'g-100',
+);
+
+const _cuentaDeAhora = CuentaGoogle(id: 'g-200', email: 'ana.casa@gmail.com');
+
+/// Ana tenía su respaldo en `ana.gomez@gmail.com` y Drive quedó con otra cuenta de Google: la
+/// conexión está por confirmar (16E), por eso la búsqueda no tiene permiso.
+Future<void> _driveEnOtraCuenta(ProviderContainer c) async {
+  final usuarioId = c.read(sesionProvider).value!.usuarioId;
+  await _drive.repo.conectar(usuarioId);
+  _drive.google.cuenta = _cuentaDeAhora;
+  await _drive.repo.conectar(usuarioId);
+}
+
+/// Un Drive que, al conectar, devuelve otra cuenta por confirmar (el caso de la conexión de B·04).
+class _DriveQueDaOtraCuenta extends EstadoRespaldoDriveNotifier {
+  @override
+  Future<ResultadoConexionDrive> conectar({bool conPrimerRespaldo = true}) async =>
+      const DriveQuedoEnOtraCuenta(
+        DriveCuentaPorConfirmar(
+          email: 'ana.casa@gmail.com',
+          cuentaId: 'g-200',
+          anteriorEmail: 'ana.gomez@gmail.com',
+          anteriorCuentaId: 'g-100',
+        ),
+      );
 }
 
 /// El ancestro `Semantics` de [texto] con [cumple].
@@ -877,11 +917,214 @@ void main() {
     });
   });
 
+  group('Vista 13, sección B — B·04 con el Drive en otra cuenta (16E, #847)', () {
+    final hoja = _k('drive_hoja_otra_cuenta');
+    late PrimerRespaldoFalso primero;
+
+    /// Llega a B·04 con el Drive en otra cuenta: la búsqueda no tiene permiso y la hoja de 16E se
+    /// abre sola. Con la copia de esta base lista para cuando siga.
+    Future<ProviderContainer> hastaLaHoja(WidgetTester tester) async {
+      primero = PrimerRespaldoFalso();
+      _driveArmado = RespaldoDriveArmado(primerRespaldo: primero);
+      copiaDeEstaBase();
+      _buscador.siguientes.add(const CopiaSinPermisoDeDrive());
+      final c = await _entrar(tester);
+      await _driveEnOtraCuenta(c);
+      primero.llamadas = 0;
+      await _tocar(tester, 'base_cerrada_recuperar');
+      return c;
+    }
+
+    testWidgets('dado que el Drive quedó en otra cuenta, cuando busca la copia, entonces abre la '
+        'hoja de 16E con las dos cuentas, en vez del error de B·04', (tester) async {
+      await hastaLaHoja(tester);
+
+      expect(hoja, findsOneWidget);
+      expect(find.text('Esta no es la cuenta de tu respaldo'), findsOneWidget);
+      expect(
+        find.text(
+          'Tu respaldo anterior quedó en ana.gomez@gmail.com. Ahora te conectaste con '
+          'ana.casa@gmail.com.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Respaldo anterior'), findsOneWidget);
+      expect(find.text('Cuenta de ahora'), findsOneWidget);
+      // Con la base cerrada no se puede leer el último respaldo: la fila no dice «sin respaldo».
+      expect(find.text('Último respaldo'), findsNothing);
+      expect(find.text('Todavía sin respaldo'), findsNothing);
+      expect(find.text(const FailureDriveNoConectado().mensaje), findsNothing);
+      // Debajo, la pantalla sigue en B·04 con su salida a mano.
+      expect(find.text('Conectá tu Drive'), findsOneWidget);
+      expect(_k('base_cerrada_elegir_cuenta'), findsOneWidget);
+    });
+
+    testWidgets('dado que vuelve a la cuenta anterior, entonces sigue la búsqueda de la copia y '
+        'pide la contraseña, sin subir nada', (tester) async {
+      await hastaLaHoja(tester);
+      _drive.google.cuenta = cuentaDeAna;
+
+      await _tocar(tester, 'drive_otra_cuenta_volver');
+
+      expect(hoja, findsNothing);
+      expect(_buscador.busquedas, 2);
+      expect(find.text('Confirmá tu contraseña'), findsOneWidget);
+      expect(primero.llamadas, 0, reason: 'el teléfono no abre: no sube un primer respaldo');
+    });
+
+    testWidgets('dado que sigue con la cuenta nueva, entonces la confirma sin primer respaldo y '
+        'sigue la búsqueda de la copia', (tester) async {
+      final c = await hastaLaHoja(tester);
+
+      await _tocar(tester, 'drive_otra_cuenta_seguir');
+      expect(find.text('¿Seguir con la cuenta nueva?'), findsOneWidget);
+      await _tocar(tester, 'drive_otra_cuenta_confirmar_seguir');
+
+      expect(hoja, findsNothing);
+      expect(_buscador.busquedas, 2);
+      expect(find.text('Confirmá tu contraseña'), findsOneWidget);
+      expect(primero.llamadas, 0, reason: 'el teléfono no abre: no sube un primer respaldo');
+      final estado = await _drive.repo.estado(c.read(sesionProvider).value!.usuarioId);
+      expect(
+        estado.getOrElse(() => const DriveSinConectar()),
+        isA<DriveConectada>().having((e) => e.email, 'email', 'ana.casa@gmail.com'),
+      );
+    });
+
+    testWidgets('dado que cierra la hoja sin elegir, entonces vuelve a B·04 sin error, y '
+        '«Conectar con Google» sigue sirviendo', (tester) async {
+      await hastaLaHoja(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(hoja, findsNothing);
+      expect(find.text('Conectá tu Drive'), findsOneWidget);
+      expect(_k('base_cerrada_aviso_drive'), findsNothing);
+      expect(_habilitado(tester, 'base_cerrada_conectar'), isTrue);
+      expect(_buscador.busquedas, 1, reason: 'no busca hasta que elija');
+
+      await _tocar(tester, 'base_cerrada_conectar');
+
+      expect(_buscador.busquedas, 2);
+      expect(find.text('Confirmá tu contraseña'), findsOneWidget);
+    });
+
+    testWidgets('dado que desconecta el Drive desde la hoja, entonces vuelve a B·04', (
+      tester,
+    ) async {
+      await hastaLaHoja(tester);
+
+      await _tocar(tester, 'drive_otra_cuenta_desconectar');
+      await _tocar(tester, 'drive_desconectar');
+
+      expect(hoja, findsNothing);
+      expect(find.text('Conectá tu Drive'), findsOneWidget);
+      expect(_habilitado(tester, 'base_cerrada_conectar'), isTrue);
+    });
+
+    testWidgets('dado un doble toque en «Volver a la cuenta anterior», entonces abre Google una '
+        'sola vez', (tester) async {
+      await hastaLaHoja(tester);
+      _drive.google.cuenta = cuentaDeAna;
+      final antes = _drive.google.conexiones;
+      _drive.google.compuertaConectar = Completer<void>();
+
+      await tester.tap(_k('drive_otra_cuenta_volver'));
+      await tester.pump();
+      await tester.tap(_k('drive_otra_cuenta_volver'), warnIfMissed: false);
+      await tester.pump();
+      _drive.google.compuertaConectar!.complete();
+      await tester.pumpAndSettle();
+
+      expect(_drive.google.conexiones - antes, 1);
+      expect(find.text('Confirmá tu contraseña'), findsOneWidget);
+    });
+
+    testWidgets('dado que Google falla al volver, entonces la hoja avisa, nada queda trabado y al '
+        'reintentar sigue la búsqueda', (tester) async {
+      await hastaLaHoja(tester);
+      _drive.google.errorAlConectar = const SocketException('sin red');
+
+      await _tocar(tester, 'drive_otra_cuenta_volver');
+
+      expect(hoja, findsOneWidget);
+      expect(_k('drive_hoja_otra_cuenta_sin_conexion'), findsOneWidget);
+      expect(_habilitado(tester, 'drive_otra_cuenta_volver'), isTrue);
+      expect(_buscador.busquedas, 1);
+
+      _drive.google
+        ..errorAlConectar = null
+        ..cuenta = cuentaDeAna;
+      await _tocar(tester, 'drive_otra_cuenta_volver');
+
+      expect(hoja, findsNothing);
+      expect(find.text('Confirmá tu contraseña'), findsOneWidget);
+    });
+
+    testWidgets('dado que conecta Drive y Google devuelve otra cuenta, cuando toca «Conectar con '
+        'Google», entonces abre la hoja de 16E en vez del aviso de error', (tester) async {
+      _buscador.resultado = const CopiaSinPermisoDeDrive();
+      await _entrar(
+        tester,
+        mas: [estadoRespaldoDriveProvider.overrideWith(_DriveQueDaOtraCuenta.new)],
+      );
+      await _tocar(tester, 'base_cerrada_recuperar');
+      expect(find.text('Conectá tu Drive'), findsOneWidget);
+      expect(hoja, findsNothing);
+
+      await _tocar(tester, 'base_cerrada_conectar');
+
+      expect(hoja, findsOneWidget);
+      expect(find.text(const FailureDriveNoConectado().mensaje), findsNothing);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(hoja, findsNothing);
+      expect(find.text('Conectá tu Drive'), findsOneWidget);
+      expect(_habilitado(tester, 'base_cerrada_conectar'), isTrue);
+    });
+
+    testWidgets('dado que Drive pierde el permiso al buscar el respaldo y está en otra cuenta, '
+        'entonces también abre la hoja de 16E', (tester) async {
+      primero = PrimerRespaldoFalso();
+      _driveArmado = RespaldoDriveArmado(primerRespaldo: primero);
+      copiaDeOtroTelefono();
+      _respaldo.busqueda = const DriveSinPermiso();
+      final c = await _entrar(tester);
+      await _driveEnOtraCuenta(c);
+      await _tocar(tester, 'base_cerrada_recuperar');
+      await _abrirCon(tester, _password);
+
+      expect(hoja, findsOneWidget);
+      expect(_veces('descartar'), 0);
+    });
+
+    testWidgets('dado que sale y vuelve a entrar con la hoja abierta, entonces arranca en B·02', (
+      tester,
+    ) async {
+      final c = await hastaLaHoja(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      await _tocar(tester, 'preparacion_db_cerrar_sesion');
+      await c.read(sesionProvider.notifier).iniciarSesion(email: _email, password: _password);
+      await tester.pumpAndSettle();
+
+      expect(find.text('No pudimos abrir tus datos'), findsOneWidget);
+      expect(hoja, findsNothing);
+    });
+  });
+
   group('Vista 13, sección B — accesibilidad', () {
     final estados = <String, EstadoBaseCerrada>{
       '13B · 02': const BaseCerradaNoAbre(),
       '13B · 03': const BaseCerradaBuscando(),
       '13B · 04': const BaseCerradaSinPermisoDeDrive(aviso: FailureDriveCancelado()),
+      '13B · 04 con el Drive en otra cuenta': const BaseCerradaOtraCuentaDeDrive(
+        _cuentaPorConfirmar,
+      ),
       '13B · 05': const BaseCerradaPideContrasena(),
       '13B · 06': const BaseCerradaPideContrasena(error: FailurePasswordNoAbreDatos()),
       '13B · 07': const BaseCerradaAbierta(),
@@ -950,6 +1193,40 @@ void main() {
       expect(_semantica('Buscando tu copia', (p) => p.header ?? false), findsOneWidget);
       expect(_semantica('Buscando tu copia', (p) => p.liveRegion ?? false), findsOneWidget);
     });
+
+    testWidgets(
+      'B·04 con el Drive en otra cuenta: «Elegir la cuenta» abre una sola hoja de 16E, que '
+      'entra en 320x640 con el texto al 200 %',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await montar(tester, const BaseCerradaOtraCuentaDeDrive(_cuentaPorConfirmar));
+        await tester.pump();
+
+        await tester.ensureVisible(_k('base_cerrada_elegir_cuenta'));
+        await tester.tap(_k('base_cerrada_elegir_cuenta'));
+        await tester.tap(_k('base_cerrada_elegir_cuenta'), warnIfMissed: false);
+        await tester.pumpAndSettle();
+
+        expect(_k('drive_hoja_otra_cuenta'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        for (final clave in [
+          'drive_otra_cuenta_volver',
+          'drive_otra_cuenta_seguir',
+          'drive_otra_cuenta_desconectar',
+        ]) {
+          await tester.ensureVisible(_k(clave));
+        }
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        handle.dispose();
+      },
+    );
 
     testWidgets('el botón que borra es el principal solo en B·09', (tester) async {
       for (final MapEntry(key: rotulo, value: estado) in estados.entries) {
