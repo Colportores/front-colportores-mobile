@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../ventas/presentation/widgets/piezas_venta.dart';
 import '../../domain/usecases/registrar_cobro_use_case.dart';
 import '../textos_medio_de_cobro.dart';
@@ -9,13 +9,11 @@ import '../textos_medio_de_cobro.dart';
 // Las piezas de la vista 29 (cobro con tarjeta y por transferencia). Todas crecen con el texto
 // (`textScaler` 2.0): nada tiene alto fijo salvo el mínimo táctil de 48.
 
-const _borde = Color(0xFFE3E7EE);
-
-const _estiloRotulo = TextStyle(
+TextStyle _estiloRotulo(BuildContext context) => TextStyle(
   fontFamily: 'JetBrainsMono',
   fontSize: 10.5,
   letterSpacing: 1.6,
-  color: ColoresAgenda.gris,
+  color: context.colores.gris,
 );
 
 const _formaHoja = RoundedRectangleBorder(
@@ -70,7 +68,7 @@ class SegmentadoDeCobro extends StatelessWidget {
         if (rotulo != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: ExcludeSemantics(child: Text(rotulo!, style: _estiloRotulo)),
+            child: ExcludeSemantics(child: Text(rotulo!, style: _estiloRotulo(context))),
           ),
         Semantics(
           container: true,
@@ -165,17 +163,19 @@ class _Segmento extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: _rellenoDelSegmento, vertical: 8),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: elegido ? ColoresAgenda.navy : Colors.white,
+              color: elegido ? context.colores.navy : context.colores.tarjeta,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: elegido ? ColoresAgenda.navy : ColoresAgenda.bordeChip,
+                color: elegido ? context.colores.navy : context.colores.bordeInput,
                 width: _bordeDelSegmento,
               ),
             ),
             child: Text(
               texto,
               textAlign: TextAlign.center,
-              style: _estiloSegmento.copyWith(color: elegido ? Colors.white : ColoresAgenda.tinta),
+              style: _estiloSegmento.copyWith(
+                color: elegido ? context.colores.sobreNavy : context.colores.tinta,
+              ),
             ),
           ),
         ),
@@ -232,7 +232,9 @@ class BloqueDeTarjeta extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const ExcludeSemantics(child: Text(TextosMedioDeCobro.marca, style: _estiloRotulo)),
+              ExcludeSemantics(
+                child: Text(TextosMedioDeCobro.marca, style: _estiloRotulo(context)),
+              ),
               const SizedBox(height: 2),
               Wrap(
                 spacing: 8,
@@ -339,9 +341,11 @@ class CampoDeBancoDeOrigen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(bottom: 4),
-          child: ExcludeSemantics(child: Text(TextosMedioDeCobro.banco, style: _estiloRotulo)),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: ExcludeSemantics(
+            child: Text(TextosMedioDeCobro.banco, style: _estiloRotulo(context)),
+          ),
         ),
         Semantics(
           button: true,
@@ -357,9 +361,9 @@ class CampoDeBancoDeOrigen extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 52),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.colores.tarjeta,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _borde, width: 1.5),
+                border: Border.all(color: context.colores.borde, width: 1.5),
               ),
               child: Row(
                 children: [
@@ -368,14 +372,14 @@ class CampoDeBancoDeOrigen extends StatelessWidget {
                       banco ?? TextosMedioDeCobro.bancoHint,
                       style: TextStyle(
                         fontSize: 16,
-                        color: banco == null ? ColoresAgenda.gris : ColoresAgenda.tinta,
+                        color: banco == null ? context.colores.gris : context.colores.tinta,
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Icon(
                     Icons.arrow_drop_down,
-                    color: habilitado ? ColoresAgenda.azul : ColoresAgenda.gris,
+                    color: habilitado ? context.colores.azul : context.colores.gris,
                   ),
                 ],
               ),
@@ -395,7 +399,7 @@ Future<String?> mostrarHojaBancoDeOrigen(BuildContext context, {String? actual})
     mostrarHojaInferior<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.colores.tarjeta,
       shape: _formaHoja,
       builder: (_) => HojaBancoDeOrigen(actual: actual),
     );
@@ -503,7 +507,7 @@ class _HojaBancoDeOrigenState extends State<HojaBancoDeOrigen> {
               onPressed: () => Navigator.of(context).pop(_resultado),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                backgroundColor: ColoresAgenda.navy,
+                backgroundColor: context.colores.navy,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               child: const Text(

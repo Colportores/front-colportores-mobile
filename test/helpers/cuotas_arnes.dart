@@ -1,7 +1,6 @@
 // Arnés de los tests de las pantallas de cuotas (vista 30 A, HU-COB-004, #166): un plan en memoria
 // con las reglas del real y la pantalla montada con un botón que la abre. Las tres pantallas
 // (armar el plan, la lista de cuotas y modificar) se prueban con el mismo.
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/agenda_providers.dart';
 import 'package:colportores_mobile/features/cobranzas/presentation/pages/cuotas_de_la_venta_page.dart';
 import 'package:colportores_mobile/features/cobranzas/presentation/pages/modificar_cuotas_page.dart';
@@ -16,6 +15,7 @@ import 'agendar_visita_arnes.dart';
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
 import 'plan_de_cuotas_arnes.dart';
+import 'tema_de_prueba.dart';
 
 /// El sábado 26/10/2026 a las 9:00 en Montevideo: el hoy del canvas de la vista 30.
 final hoyDeLasCuotas = DateTime(2026, 10, 26, 9);
@@ -72,7 +72,7 @@ Future<ArnesCuotas> montarCuotas(
         espacioRepositoryProvider.overrideWithValue(EspacioRepositorioParaPersonas(casaMataojo())),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

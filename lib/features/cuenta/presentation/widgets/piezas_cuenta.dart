@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/resumen_de_cuenta.dart';
 import '../textos_cuenta.dart';
 
@@ -249,9 +250,9 @@ class AvisoSinConexionCuenta extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ColoresCuenta.gris, width: 1.5),
+          border: Border.all(color: context.colores.gris, width: 1.5),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,12 +262,12 @@ class AvisoSinConexionCuenta extends StatelessWidget {
                 width: 22,
                 height: 22,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(color: ColoresCuenta.gris, shape: BoxShape.circle),
-                child: const Text(
+                decoration: BoxDecoration(color: context.colores.gris, shape: BoxShape.circle),
+                child: Text(
                   '✕',
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: context.colores.sobreNavy,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     height: 1,
@@ -292,7 +293,7 @@ class AvisoSinConexionCuenta extends StatelessWidget {
                         key: const Key('cuenta_reintentar'),
                         onPressed: alReintentar,
                         style: TextButton.styleFrom(
-                          foregroundColor: ColoresCuenta.azul,
+                          foregroundColor: context.colores.azul,
                           minimumSize: const Size(48, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           textStyle: const TextStyle(
@@ -378,9 +379,9 @@ class BannerErrorCuenta extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.colores.tarjeta,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: ColoresCuenta.rojo, width: 1.5),
+            border: Border.all(color: context.colores.error, width: 1.5),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,15 +395,15 @@ class BannerErrorCuenta extends StatelessWidget {
                       width: 22,
                       height: 22,
                       alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        color: ColoresCuenta.rojo,
+                      decoration: BoxDecoration(
+                        color: context.colores.error,
                         shape: BoxShape.circle,
                       ),
-                      child: const Text(
+                      child: Text(
                         '!',
                         textScaler: TextScaler.noScaling,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.colores.sobreError,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           height: 1,
@@ -426,7 +427,7 @@ class BannerErrorCuenta extends StatelessWidget {
                   key: const Key('cuenta_reintentar'),
                   onPressed: alReintentar,
                   style: TextButton.styleFrom(
-                    foregroundColor: ColoresCuenta.azul,
+                    foregroundColor: context.colores.azul,
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     textStyle: const TextStyle(

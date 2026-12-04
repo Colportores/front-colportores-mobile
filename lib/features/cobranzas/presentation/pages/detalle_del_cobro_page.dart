@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../tickets/presentation/flujo_ticket_de_tarjeta.dart';
 import '../../../tickets/presentation/providers/tickets_providers.dart'
     show fotoDelTicketDisponibleProvider;
@@ -311,7 +312,7 @@ class _DetalleDelCobroPageState extends ConsumerState<DetalleDelCobroPage> {
                     TextosAnularCobro.hastaCuando(d.puedeAnularseHasta),
                     key: const Key('detalle_cobro_plazo'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF5B6B82)),
+                    style: TextStyle(fontSize: 12.5, color: context.colores.gris),
                   ),
                 ),
               ],
