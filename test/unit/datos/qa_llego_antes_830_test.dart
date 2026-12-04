@@ -3,7 +3,8 @@
 // Casos que no cubre el archivo del implementador (`llegada_tardia_en_el_motor_823_test.dart`):
 // - la coordinadora decide MIENTRAS la confirmación espera sin señal (el pull trae `faltante_decision`,
 //   `monto_descontado` y sus fechas, columnas que el teléfono no guarda): sin conteo doble, nada trabado;
-// - la primera confirmación todavía no subió (el teléfono no tiene «falta llegar», lo trae el servidor).
+// - la primera confirmación todavía no subió (#835): el teléfono calcula «falta llegar» y las dos confirmaciones
+//   de la misma línea suben en orden, primero la recepción y después lo que llegó.
 import 'package:colportores_mobile/catalogo.dart';
 import 'package:colportores_mobile/core/database/app_database.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
@@ -98,6 +99,28 @@ Map<String, Object?> _stock(String producto, int cantidad, {int version = 1}) =>
 final class _Servidor extends FakeSyncTransport {
   @override
   Future<PushResult> push(PushBatch batch) async {
+    // Lo que valida el servidor de verdad (0217) y que el servidor falso no sabe:
+    // - un `update` de una línea que cambia a la vez lo recibido y lo que llegó tarde vuelve 42501;
+    // - lo que llegó tarde de una línea que todavía no está contada vuelve RC005 (nada que cerrar).
+    final contadas = {
+      for (final f in rowsOf('pedido_item'))
+        if (f['cantidad_recibida'] != null) f['id'],
+    };
+    for (final j in batch.jobs) {
+      if (j.entity != 'pedido_item' || j.op != Op.update) continue;
+      final recepcion = j.payload.containsKey('cantidad_recibida');
+      final tarde = j.payload.containsKey('cantidad_recibida_tarde');
+      if (recepcion && tarde) {
+        rejectJob(
+          j.clientOpId,
+          '42501',
+          'lo que llegó después se confirma aparte de lo que recibiste',
+        );
+      } else if (tarde && !contadas.contains(j.payload['id'])) {
+        rejectJob(j.clientOpId, 'RC005', 'este producto no estaba contado en lo que recibiste');
+      }
+      if (recepcion && !tarde) contadas.add(j.payload['id']);
+    }
     final antes = {
       for (final j in batch.jobs)
         '${j.entity}/${j.payload['id']}': [
@@ -118,11 +141,13 @@ final class _Servidor extends FakeSyncTransport {
       final actual = rowsOf(j.entity).singleWhere((f) => f['id'] == j.payload['id']);
       final fundida = {...previa.single, ...actual};
       // Como el trigger de 0217: lo que falta es lo despachado menos lo recibido y lo que llegó tarde.
-      if (j.entity == 'pedido_item' && actual.containsKey('cantidad_recibida_tarde')) {
+      if (j.entity == 'pedido_item' &&
+          (actual.containsKey('cantidad_recibida_tarde') ||
+              actual.containsKey('cantidad_recibida'))) {
         fundida['falta_llegar'] =
             (fundida['cantidad']! as int) -
             (fundida['cantidad_recibida']! as int) -
-            (fundida['cantidad_recibida_tarde']! as int);
+            ((fundida['cantidad_recibida_tarde'] as int?) ?? 0);
       }
       seed(j.entity, [fundida]);
     }
@@ -278,7 +303,11 @@ void main() {
     );
   });
 
-  group('la primera confirmación todavía no subió (fuera de alcance de #830)', () {
+  group('la primera confirmación todavía no subió (#835)', () {
+    // Mariela recibió 25 de los 26 libros; el que faltaba (de «Vida») le llega al día siguiente. Las dos
+    // confirmaciones son sin señal.
+    const primera = {'l-1': 4, 'l-2': 2, 'l-3': 19};
+
     Future<void> despachado() async {
       servidor
         ..seed('pedido_casa_editora', [
@@ -300,40 +329,196 @@ void main() {
               'cantidad_recibida': null,
               'falta_llegar': null,
             },
+        ])
+        ..seed('stock', [
+          for (final prod in ['p-salud', 'p-hijos', 'p-vida']) _stock(prod, 0, version: 2),
         ]);
       await motor.syncNow();
     }
 
-    test('sin señal y sin que la primera haya subido, el teléfono todavía no ofrece la segunda '
-        '(no tiene «falta llegar», lo trae el servidor); al subir y bajar, se ofrece', () async {
-      await despachado();
-      servidor.offline();
+    Future<void> confirmarLaPrimera([Map<String, int> recibido = primera]) async {
       final r = await confirmarPrimera(
-        ConfirmarRecepcionParams(
-          pedido: await pedido(),
-          recibidoPorLinea: const {'l-1': 4, 'l-2': 1, 'l-3': 18},
-        ),
+        ConfirmarRecepcionParams(pedido: await pedido(), recibidoPorLinea: recibido),
       );
       expect(r.isRight(), isTrue, reason: '$r');
+    }
+
+    Future<List<String>> subidos() async => [
+      for (final b in servidor.batches)
+        for (final j in b.jobs)
+          if (j.entity == 'pedido_item' || j.entity == 'pedido_casa_editora')
+            '${j.entity}:${j.payload['id']}:'
+                '${j.payload.keys.where((k) => const ['cantidad_recibida', 'cantidad_recibida_tarde', 'estado'].contains(k)).join('+')}',
+    ];
+
+    test('sin señal, apenas confirma la primera ya ve «Falta llegar: 1» y puede confirmar lo que '
+        'llegó', () async {
+      await despachado();
+      servidor.offline();
+      await confirmarLaPrimera();
+
       final p = await pedido();
       expect(p.estado, EstadoDelPedido.recibido);
-      expect(p.faltaLlegar, 0, reason: 'hoy: sin la respuesta del servidor no hay «falta llegar»');
-      expect(p.sePuedeConfirmarLoQueLlego, isFalse);
-
-      servidor.online();
-      expect((await motor.syncNow()).ok, isTrue);
-      servidor
-        ..seed('pedido_casa_editora', [_pedido(version: 11)])
-        ..seed('pedido_item', [
-          _linea('l-1', 'p-salud', 4, recibida: 4, falta: 0, version: 4),
-          _linea('l-2', 'p-hijos', 2, recibida: 1, falta: 1, version: 4),
-          _linea('l-3', 'p-vida', 20, recibida: 18, falta: 2, version: 4),
-        ]);
-      expect((await motor.syncNow()).ok, isTrue);
-      final despues = await pedido();
-      expect(despues.faltaLlegar, 3);
-      expect(despues.sePuedeConfirmarLoQueLlego, isTrue);
+      expect(p.faltaLlegar, 1);
+      expect([for (final l in p.lineasPorLlegar) (l.id, l.faltaLlegar)], [('l-3', 1)]);
+      expect(p.sePuedeConfirmarLoQueLlego, isTrue);
+      expect(await cola(), hasLength(4), reason: '3 líneas y el pedido: la primera, sin tocar');
     });
+
+    test(
+      'las dos confirmaciones sin señal suben en orden: primero la recepción y después lo que llegó, '
+      'cada una en su job, y el stock suma las dos una sola vez',
+      () async {
+        await despachado();
+        servidor.offline();
+        await confirmarLaPrimera();
+        expect(await stockDeHoy(), {'p-salud': 4, 'p-hijos': 2, 'p-vida': 19});
+
+        // Al día siguiente, todavía sin señal, llega el que faltaba.
+        expect((await confirmarLo({'l-3': 1})).falla, isNull);
+        final p = await pedido();
+        expect(p.faltaLlegar, 0);
+        expect(p.sePuedeConfirmarLoQueLlego, isFalse);
+        expect(p.lineas.singleWhere((l) => l.id == 'l-3').recibidaEnTotal, 20);
+        expect(await stockDeHoy(), {'p-salud': 4, 'p-hijos': 2, 'p-vida': 20});
+
+        // En la cola: la recepción de la línea NO se fundió con lo que llegó después.
+        final jobs = await cola();
+        expect(jobs, hasLength(5));
+        final deVida = [
+          for (final j in jobs)
+            if (j.rowPk == 'l-3') j.payload,
+        ];
+        expect(deVida, hasLength(2));
+        expect(deVida.first, contains('"cantidad_recibida":19'));
+        expect(deVida.first, isNot(contains('cantidad_recibida_tarde')));
+        expect(deVida.last, contains('"cantidad_recibida_tarde":1'));
+        expect(deVida.last, isNot(contains('"cantidad_recibida":')));
+
+        // Vuelve la señal: el servidor las acepta las dos, en ese orden, y no queda nada trabado.
+        servidor.online();
+        final r = await motor.syncNow();
+        expect(r.ok, isTrue, reason: '$r');
+        expect([for (final j in await cola()) j.state], everyElement(EstadoJob.done));
+        expect(await subidos(), [
+          'pedido_item:l-1:cantidad_recibida',
+          'pedido_item:l-2:cantidad_recibida',
+          'pedido_item:l-3:cantidad_recibida',
+          'pedido_casa_editora:ped-1:estado',
+          'pedido_item:l-3:cantidad_recibida_tarde',
+        ]);
+        final enElServidor = servidor.rowsOf('pedido_item').singleWhere((f) => f['id'] == 'l-3');
+        expect(enElServidor['cantidad_recibida'], 19);
+        expect(enElServidor['cantidad_recibida_tarde'], 1);
+        expect(enElServidor['falta_llegar'], 0);
+
+        // Lo que baja del servidor (el pull) no cambia lo que se ve ni cuenta dos veces.
+        servidor.seed('stock', [
+          _stock('p-salud', 4, version: 3),
+          _stock('p-hijos', 2, version: 3),
+          _stock('p-vida', 20, version: 3),
+        ]);
+        expect((await motor.syncNow()).ok, isTrue);
+        expect((await pedido()).faltaLlegar, 0);
+        expect(await stockDeHoy(), {'p-salud': 4, 'p-hijos': 2, 'p-vida': 20});
+      },
+    );
+
+    test(
+      'si el servidor rechaza la segunda (RC005), el aviso de siempre: la línea queda como la tiene el '
+      'servidor y se puede volver a confirmar',
+      () async {
+        await despachado();
+        servidor.offline();
+        await confirmarLaPrimera();
+        expect((await confirmarLo({'l-3': 1})).falla, isNull);
+        final segunda = (await cola()).last;
+        servidor
+          ..online()
+          ..rejectJob(
+            segunda.clientOpId,
+            'RC005',
+            'tu coordinador todavía no decidió qué hacer con lo que faltó',
+          );
+
+        expect((await motor.syncNow()).ok, isTrue);
+        final estados = [for (final j in await cola()) j.state];
+        expect(estados.take(4), everyElement(EstadoJob.done), reason: 'la primera sí subió');
+        expect(estados.last, EstadoJob.invalid);
+        servidor.clearRejections();
+        servidor.seed('pedido_item', [
+          _linea('l-1', 'p-salud', 4, recibida: 4, falta: 0, version: 4),
+          _linea('l-2', 'p-hijos', 2, recibida: 2, falta: 0, version: 4),
+          _linea('l-3', 'p-vida', 20, recibida: 19, falta: 1, version: 4),
+        ]);
+        // El servidor suma lo recibido a su stock, y lo de la segunda no.
+        servidor.seed('stock', [
+          _stock('p-salud', 4, version: 3),
+          _stock('p-hijos', 2, version: 3),
+          _stock('p-vida', 19, version: 3),
+        ]);
+        expect((await motor.syncNow()).ok, isTrue);
+
+        final p = await pedido();
+        expect(p.rechazoDeLaLlegada, CausaDelRechazoDeLaLlegada.sinDecisionDeLaCoordinadora);
+        expect(p.faltaLlegar, 1, reason: 'lo que el servidor no aceptó sigue faltando');
+        expect(p.sePuedeConfirmarLoQueLlego, isTrue);
+        expect(await stockDeHoy(), {'p-salud': 4, 'p-hijos': 2, 'p-vida': 19});
+        expect((await confirmarLo({'l-3': 1})).falla, isNull);
+        expect((await pedido()).rechazoDeLaLlegada, isNull);
+      },
+    );
+
+    test(
+      'varias llegadas seguidas antes de subir: una sola confirmación de lo que llegó con el total, y '
+      'nunca más de lo que faltaba',
+      () async {
+        await despachado();
+        servidor.offline();
+        await confirmarLaPrimera(const {'l-1': 4, 'l-2': 1, 'l-3': 18});
+        expect((await pedido()).faltaLlegar, 3);
+        expect((await confirmarLo({'l-2': 0, 'l-3': 1})).falla, isNull);
+        expect((await pedido()).faltaLlegar, 2);
+        expect((await confirmarLo({'l-2': 1, 'l-3': 1})).falla, isNull);
+        final p = await pedido();
+        expect(p.faltaLlegar, 0);
+        // Ya no falta nada: no se ofrece y, si se fuerza, no se acepta.
+        final de = await confirmarLo({'l-3': 1}, p);
+        expect(de.falla, isNotNull);
+
+        servidor.online();
+        expect((await motor.syncNow()).ok, isTrue);
+        expect([for (final j in await cola()) j.state], everyElement(EstadoJob.done));
+        expect(await subidos(), [
+          'pedido_item:l-1:cantidad_recibida',
+          'pedido_item:l-2:cantidad_recibida',
+          'pedido_item:l-3:cantidad_recibida',
+          'pedido_casa_editora:ped-1:estado',
+          'pedido_item:l-3:cantidad_recibida_tarde',
+          'pedido_item:l-2:cantidad_recibida_tarde',
+        ]);
+        final deVida = servidor.rowsOf('pedido_item').singleWhere((f) => f['id'] == 'l-3');
+        expect(deVida['cantidad_recibida_tarde'], 2);
+        expect(deVida['falta_llegar'], 0);
+      },
+    );
+
+    test(
+      'lo que se contó completo no ofrece nada, con o sin señal; y una línea sin contar tampoco',
+      () async {
+        await despachado();
+        expect(
+          (await pedido()).sePuedeConfirmarLoQueLlego,
+          isFalse,
+          reason: 'despachado: no es recibido',
+        );
+        servidor.offline();
+        await confirmarLaPrimera(const {'l-1': 4, 'l-2': 2, 'l-3': 20});
+        final p = await pedido();
+        expect(p.faltaLlegar, 0);
+        expect(p.sePuedeConfirmarLoQueLlego, isFalse);
+      },
+    );
   });
 }
 

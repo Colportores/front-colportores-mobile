@@ -283,32 +283,32 @@ void main() {
       },
     );
 
-    _prueba('salir y volver a entrar después de confirmar: sigue «Recibido», sin volver a contar', (
-      tester,
-      m,
-    ) async {
-      await _menos(tester, _l2);
-      await _abrirLaHoja(tester);
-      await _confirmarEnLaHoja(tester);
-      expect(find.textContaining('Sumamos 25 a tu stock.'), findsOneWidget);
+    _prueba(
+      'salir y volver a entrar después de confirmar: sigue «Recibido», sin volver a contar lo recibido',
+      (tester, m) async {
+        await _menos(tester, _l2);
+        await _abrirLaHoja(tester);
+        await _confirmarEnLaHoja(tester);
+        expect(find.textContaining('Sumamos 25 a tu stock.'), findsOneWidget);
+        await _tocar(tester, _t('Ver mi stock'));
+        expect(m.verMiStock, 1);
 
-      await tester.binding.handlePopRoute();
-      await _asentar(tester);
-      expect(find.byType(ConfirmarRecibidoPage), findsNothing);
-      await tester.tap(find.byKey(const Key('abrir_recibir')));
-      await _asentar(tester);
+        await tester.binding.handlePopRoute();
+        await _asentar(tester);
+        expect(find.byType(ConfirmarRecibidoPage), findsNothing);
+        await tester.tap(find.byKey(const Key('abrir_recibir')));
+        await _asentar(tester);
 
-      expect(find.byType(ResumenDeLoRecibido), findsOneWidget);
-      expect(
-        find.byKey(const Key('recibido_total')),
-        findsNothing,
-        reason: 'no se vuelve a contar',
-      );
-      expect(find.textContaining('Falta 1 de Nuestros Hijos'), findsOneWidget);
-      expect(m.encolador.encolados, hasLength(4), reason: 'reentrar no encola nada');
-      await _tocar(tester, _t('Ver mi stock'));
-      expect(m.verMiStock, 1);
-    });
+        // Como falta 1 de «Nuestros Hijos», la pantalla ofrece confirmar lo que llegó después, sin esperar a que
+        // suba la primera recepción (#835): solo esa línea, nada de volver a contar lo que ya se confirmó.
+        expect(find.byType(ResumenDeLoRecibido), findsNothing);
+        expect(_t('¿Qué te llegó ahora?'), findsOneWidget);
+        expect(find.byKey(const Key('recibido_menos_$_l2')), findsOneWidget);
+        expect(find.byKey(const Key('recibido_menos_$_l1')), findsNothing);
+        expect(find.byKey(const Key('recibido_menos_$_l3')), findsNothing);
+        expect(m.encolador.encolados, hasLength(4), reason: 'reentrar no encola nada');
+      },
+    );
 
     _prueba('al 200 % a 360x640 el flujo completo se puede hacer hasta «Recibido» sin overflow', (
       tester,

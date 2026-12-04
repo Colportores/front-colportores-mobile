@@ -173,7 +173,8 @@ final class LineaDelPedido extends Equatable {
 
   /// Lo que sigue sin llegar de la línea en un pedido ya `RECIBIDO` cuya diferencia la coordinadora dejó en
   /// espera o descontó («Falta llegar: N», #820; decisión de Cristian, 02/12, «Llegó tarde»). `0` = nada por
-  /// llegar. Lo trae el pull del servidor (nombre y columna en backend-supabase#341); sin eso, siempre `0`.
+  /// llegar. Lo trae el pull del servidor (nombre y columna en backend-supabase#341); si la línea se contó
+  /// en este teléfono y esa recepción todavía no subió, la calcula el teléfono igual que el servidor (#835).
   final int faltaLlegar;
 
   /// El total que llegó **después** de la primera recepción (#823): lo que bajó del servidor y lo que la

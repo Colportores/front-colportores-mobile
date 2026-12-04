@@ -52,6 +52,7 @@ void main() {
     int? faltaHijos = 1,
     int? tardeVida,
     int? faltaVida = 2,
+    int? recibidaVida = 18,
   }) async {
     await db
         .into(db.pedidosCasaEditora)
@@ -71,7 +72,7 @@ void main() {
     for (final (id, producto, cantidad, recibida, tarde, falta) in [
       ('l-1', 'p-salud', 4, 4, null, 0),
       ('l-2', 'p-hijos', 2, 1, null, faltaHijos),
-      ('l-3', 'p-vida', 20, 18, tardeVida, faltaVida),
+      ('l-3', 'p-vida', 20, recibidaVida, tardeVida, faltaVida),
     ]) {
       await db
           .into(db.pedidoItems)
@@ -327,14 +328,76 @@ void main() {
       expect(p.rechazoDeLaLlegada, CausaDelRechazoDeLaLlegada.masDeLoQueFaltaba);
     });
 
-    test('una línea sin falta_llegar (todavía no contada) no ofrece nada', () async {
-      await sembrar(faltaHijos: null, faltaVida: null);
+    test('una línea sin contar (sin recibida ni falta_llegar) no ofrece nada', () async {
+      await sembrar(faltaHijos: null, faltaVida: null, recibidaVida: null);
 
       final p = await leer();
 
-      expect(p.faltaLlegar, 0);
-      expect(p.sePuedeConfirmarLoQueLlego, isFalse);
+      // Hijos se contó acá (llegó 1 de 2) y sigue faltando 1; Vida no está contada: no tiene nada por llegar.
+      expect([for (final l in p.lineasPorLlegar) (l.id, l.faltaLlegar)], [('l-2', 1)]);
+      expect(p.lineas.last.faltaLlegar, 0);
     });
+
+    group(
+      'sin falta_llegar porque la primera recepción se contó acá y todavía no subió (#835)',
+      () {
+        test(
+          'el teléfono la calcula como el servidor: despachado − recibido − llegado tarde',
+          () async {
+            await sembrar(faltaHijos: null, faltaVida: null);
+
+            final p = await leer();
+
+            expect(p.faltaLlegar, 3);
+            expect(
+              [for (final l in p.lineasPorLlegar) (l.id, l.faltaLlegar)],
+              [('l-2', 1), ('l-3', 2)],
+            );
+            expect(p.sePuedeConfirmarLoQueLlego, isTrue);
+          },
+        );
+
+        test('lo que llegó tarde y ya bajó se descuenta, y no pasa de cero', () async {
+          await sembrar(faltaHijos: null, tardeVida: 1, faltaVida: null);
+          expect((await leer()).lineas.last.faltaLlegar, 1);
+
+          await (db.update(db.pedidoItems)..where((l) => l.id.equals('l-3'))).write(
+            const PedidoItemsCompanion(cantidadRecibidaTarde: Value(5)),
+          );
+          expect((await leer()).lineas.last.faltaLlegar, 0);
+        });
+
+        test('lo autorizado manda sobre lo pedido: se descuenta de lo que se despachó', () async {
+          await sembrar(faltaHijos: null, faltaVida: null);
+          await (db.update(db.pedidoItems)..where((l) => l.id.equals('l-3'))).write(
+            const PedidoItemsCompanion(cantidadAutorizada: Value(19)),
+          );
+
+          expect((await leer()).lineas.last.faltaLlegar, 1);
+        });
+
+        test(
+          'lo que se confirma acá y todavía no subió baja lo que falta, sin esperar al servidor',
+          () async {
+            await sembrar(faltaHijos: null, faltaVida: null);
+            // La confirmación de lo que llegó: queda en la cola, no en la línea.
+            await encolarEnLaCola('l-3', 1);
+
+            final p = await leer();
+
+            expect(p.lineas.last.cantidadRecibidaTarde, 1);
+            expect(p.lineas.last.faltaLlegar, 1);
+            expect(p.faltaLlegar, 2, reason: 'queda 1 de Hijos y 1 de Vida');
+          },
+        );
+
+        test('si el servidor ya devolvió falta_llegar, manda el servidor', () async {
+          await sembrar(faltaHijos: 0, faltaVida: 1);
+
+          expect((await leer()).faltaLlegar, 1);
+        });
+      },
+    );
 
     test('un payload ilegible o sin total se ignora', () async {
       await sembrar();

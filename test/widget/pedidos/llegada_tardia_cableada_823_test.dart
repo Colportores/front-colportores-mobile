@@ -442,4 +442,101 @@ void main() {
       escala: 2,
     );
   });
+
+  group('la primera recepción todavía no subió (#835)', () {
+    /// Mariela confirmó lo recibido sin señal: el pedido está `RECIBIDO` en el teléfono, sus tres líneas
+    /// contadas, y los jobs de la primera recepción siguen en la cola. El servidor todavía no devolvió
+    /// `falta_llegar`.
+    Future<void> sinSubir(AppDatabase db, _Mundo m) async {
+      await db.update(db.pedidoItems).write(const PedidoItemsCompanion(faltaLlegar: Value(null)));
+      var n = 0;
+      for (final (entidad, payload) in [
+        ('pedido_item', {'id': _l1, 'cantidad_recibida': 4}),
+        ('pedido_item', {'id': _l2, 'cantidad_recibida': 1}),
+        ('pedido_item', {'id': _l3, 'cantidad_recibida': 18}),
+        ('pedido_casa_editora', {'id': 'ped-1', 'estado': 'RECIBIDO'}),
+      ]) {
+        n++;
+        await db
+            .into(db.syncQueue)
+            .insert(
+              SyncQueueCompanion.insert(
+                id: 'q-recepcion-$n',
+                clientOpId: 'op-recepcion-$n',
+                entity: entidad,
+                op: 'update',
+                payload: jsonEncode(payload),
+                rowPk: Value('${payload['id']}'),
+                createdAt: DateTime.utc(2026, 12, 2, 13, 0, n),
+                state: EstadoJob.pending,
+              ),
+            );
+      }
+    }
+
+    _prueba(
+      'sin señal ya dice «Falta llegar: 3» y deja confirmar lo que llegó: la segunda confirmación queda '
+      'detrás de la primera, cada una en su job',
+      (tester, m) async {
+        expect(_t('Falta llegar: 3'), findsOneWidget);
+        expect(find.byKey(_confirmarDelDetalle), findsOneWidget);
+        await _abrirContar(tester);
+        await _confirmar(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(_t('Sumamos 3 a tu stock. Ya llegó todo el pedido.'), findsOneWidget);
+        final jobs = (await tester.runAsync(m.trabajos))!;
+        final columnas = [
+          for (final j in jobs)
+            [
+              j.rowPk,
+              for (final k in const ['cantidad_recibida', 'cantidad_recibida_tarde', 'estado'])
+                if ((jsonDecode(j.payload) as Map<String, Object?>).containsKey(k)) k,
+            ].join(' '),
+        ];
+        expect(columnas, [
+          '$_l1 cantidad_recibida',
+          '$_l2 cantidad_recibida',
+          '$_l3 cantidad_recibida',
+          'ped-1 estado',
+          '$_l2 cantidad_recibida_tarde',
+          '$_l3 cantidad_recibida_tarde',
+        ]);
+        expect([for (final j in jobs) j.state], everyElement(EstadoJob.pending));
+      },
+      conexion: TipoConexion.sinConexion,
+      antes: sinSubir,
+    );
+
+    _prueba(
+      'una falla a mitad de encolar no deja nada a medias ni traba el botón, y el reintento sube lo mismo',
+      (tester, m) async {
+        m.cola
+          ..fallarCon = StateError('motor apagado')
+          ..fallarDespuesDe = 1;
+        await _abrirContar(tester);
+        await _confirmar(tester);
+
+        expect(
+          _t('No pudimos guardar lo recibido. Tu stock no cambió: probá de nuevo.'),
+          findsOneWidget,
+        );
+        expect(_t('Guardando…'), findsNothing);
+        expect(
+          await tester.runAsync(m.trabajos),
+          hasLength(4),
+          reason: 'solo la primera recepción',
+        );
+        expect(_t('¿Qué te llegó ahora?'), findsOneWidget);
+
+        m.cola.fallarCon = null;
+        await _tocar(tester, find.byKey(const Key('pedidos_boton_principal')).last);
+        await _tocar(tester, find.byKey(const Key('recibido_hoja_confirmar')));
+        expect(_t('Sumamos 3 a tu stock. Ya llegó todo el pedido.'), findsOneWidget);
+        expect(await tester.runAsync(m.trabajos), hasLength(6));
+      },
+      conexion: TipoConexion.sinConexion,
+      antes: sinSubir,
+    );
+  });
 }
