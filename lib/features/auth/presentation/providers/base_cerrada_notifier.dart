@@ -331,7 +331,7 @@ class BaseCerradaNotifier extends Notifier<EstadoBaseCerrada> {
   }
 
   /// «Seguir» (B·07): la preparación termina con la base ya abierta y la app sigue a «Hoy».
-  Future<void> seguir() async {
+  Future<void> continuar() async {
     if (_ocupado || state is! BaseCerradaAbierta) return;
     _ocupado = true;
     await ref.read(preparacionDbLocalProvider.notifier).continuarConLaBaseAbierta();

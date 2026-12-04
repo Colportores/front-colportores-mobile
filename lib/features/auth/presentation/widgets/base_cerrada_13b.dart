@@ -267,7 +267,7 @@ abstract final class TextosBaseCerrada {
         acciones: [
           FilledButton(
             key: const Key('base_cerrada_seguir'),
-            onPressed: () => unawaited(notifier.seguir()),
+            onPressed: () => unawaited(notifier.continuar()),
             child: const Text(TextosBaseCerrada.seguir),
           ),
         ],
