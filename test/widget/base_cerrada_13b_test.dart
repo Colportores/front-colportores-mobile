@@ -522,6 +522,41 @@ void main() {
       },
     );
 
+    for (final (nombre, desde, fila, aviso) in [
+      (
+        'hoy',
+        () => DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day, 0, 5),
+        'hoy 00:05',
+        'Se pierde lo que cargaste después de hoy a las 00:05 y no se subió.',
+      ),
+      (
+        'ayer',
+        () => DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day - 1, 21),
+        'ayer 21:00',
+        'Se pierde lo que cargaste después de ayer a las 21:00 y no se subió.',
+      ),
+    ]) {
+      testWidgets('13B · 08 dado un respaldo de $nombre, cuando se ofrece restaurar, entonces la '
+          'fecha va relativa como en el diseño', (tester) async {
+        _respaldo.busqueda = RespaldoEncontrado(
+          RespaldoEnDrive(
+            llave: 'llave-rel',
+            fecha: desde(),
+            partes: 3,
+            bytes: 1024,
+            completo: true,
+            tieneLlave: true,
+          ),
+        );
+        await _entrar(tester);
+        await _tocar(tester, 'base_cerrada_recuperar');
+
+        expect(find.text('Restaurá tu último respaldo'), findsOneWidget);
+        expect(find.text(fila), findsOneWidget);
+        expect(find.text(aviso), findsOneWidget);
+      });
+    }
+
     testWidgets('dada una sesión restaurada (sin la contraseña en memoria) y sin copias, cuando '
         'restaura el respaldo, entonces la preparación pide confirmar la contraseña', (
       tester,

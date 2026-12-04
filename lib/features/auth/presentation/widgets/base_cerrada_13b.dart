@@ -81,8 +81,37 @@ abstract final class TextosBaseCerrada {
   // B·08
   static const tituloRestaurar = 'Restaurá tu último respaldo';
   static const ultimoRespaldo = 'Último respaldo';
-  static String sePierdeDespuesDe(DateTime fecha) =>
-      'Se pierde lo que cargaste después del ${TextosRecuperacion.diaYHora(fecha)} y no se subió.';
+
+  /// La fecha del último respaldo como en el diseño (13B·08): «hoy 21:00», «ayer 21:00» y, si es más
+  /// vieja, «22/10 a las 03:10». Todo en la hora del teléfono.
+  static String fechaDelRespaldo(DateTime fecha, DateTime ahora) {
+    final f = fecha.toLocal();
+    final a = ahora.toLocal();
+    final hora = '${_dos(f.hour)}:${_dos(f.minute)}';
+    if (_mismoDia(f, a)) return 'hoy $hora';
+    if (_mismoDia(f, DateTime(a.year, a.month, a.day - 1))) return 'ayer $hora';
+    return TextosRecuperacion.diaYHora(f);
+  }
+
+  /// «Se pierde lo que cargaste después de ayer a las 21:00 y no se subió.» (con «de hoy a las …» o,
+  /// si el respaldo es más viejo, «del 22/10 a las 03:10»).
+  static String sePierdeDespuesDe(DateTime fecha, DateTime ahora) {
+    final f = fecha.toLocal();
+    final a = ahora.toLocal();
+    final hora = '${_dos(f.hour)}:${_dos(f.minute)}';
+    final cuando = _mismoDia(f, a)
+        ? 'de hoy a las $hora'
+        : _mismoDia(f, DateTime(a.year, a.month, a.day - 1))
+        ? 'de ayer a las $hora'
+        : 'del ${TextosRecuperacion.diaYHora(f)}';
+    return 'Se pierde lo que cargaste después $cuando y no se subió.';
+  }
+
+  static String _dos(int n) => n.toString().padLeft(2, '0');
+
+  static bool _mismoDia(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   static const restaurar = 'Restaurar el respaldo';
 
   /// Para confirmar: el instante entre el toque y la preparación de la base nueva.
@@ -274,6 +303,7 @@ abstract final class TextosBaseCerrada {
       );
 
     case BaseCerradaRestaurar(:final fecha, :final restaurando):
+      final ahora = DateTime.now();
       return (
         cuerpo: [
           tituloVivo(TextosBaseCerrada.tituloRestaurar),
@@ -284,12 +314,12 @@ abstract final class TextosBaseCerrada {
           ),
           _Dato(
             etiqueta: TextosBaseCerrada.ultimoRespaldo,
-            valor: TextosRecuperacion.diaYHora(fecha),
+            valor: TextosBaseCerrada.fechaDelRespaldo(fecha, ahora),
           ),
           AvisoDrive(
             key: const Key('base_cerrada_aviso'),
             clase: ClaseAvisoDrive.advertencia,
-            texto: TextosBaseCerrada.sePierdeDespuesDe(fecha),
+            texto: TextosBaseCerrada.sePierdeDespuesDe(fecha, ahora),
           ),
           ...soporte,
         ],
