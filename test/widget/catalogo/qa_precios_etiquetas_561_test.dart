@@ -3,8 +3,8 @@
 // categoría, la pestaña por categoría sin la marca `es_misionero`, la matriz de tamaños y escalas con
 // fuentes reales, las guías de accesibilidad con todas las etiquetas a la vista, el contraste de cada
 // pastilla, el lector de pantalla y las capturas (solo con `--dart-define=QA_CAPTURAS=true`).
+import 'package:colportores_mobile/core/theme/colores_colportaje.dart';
 import 'package:colportores_mobile/features/catalogo/domain/entities/catalogo_local.dart';
-import 'package:colportores_mobile/features/catalogo/presentation/widgets/piezas_precios.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -163,16 +163,22 @@ void main() {
   });
 
   group('Contraste de cada pastilla (WCAG 1.4.3, texto de 11 px: 4,5:1)', () {
-    final pares = <String, (Color, Color)>{
-      '◆ Bonificable': (ColoresPrecios.azul, ColoresPrecios.azulFondo),
-      '✦ Misionero': (ColoresPrecios.verdeTinta, ColoresPrecios.verdeFondo),
-      'Revista': (ColoresPrecios.ambarTinta, ColoresPrecios.ambarFondo),
-      '✝ Espiritual': (ColoresPrecios.espiritualTinta, ColoresPrecios.espiritualFondo),
-    };
-    for (final MapEntry(key: nombre, value: (tinta, fondo)) in pares.entries) {
-      test(nombre, () {
-        expect(contraste561(tinta, fondo), greaterThanOrEqualTo(4.5));
-      });
+    // Las pastillas leen los tokens del tema (#839): se miden en la paleta clara y en la oscura.
+    for (final (paleta, c) in [
+      ('clara', ColoresColportaje.unica),
+      ('oscura', ColoresColportaje.oscura),
+    ]) {
+      final pares = <String, (Color, Color)>{
+        '◆ Bonificable': (c.azul, c.azulFondo),
+        '✦ Misionero': (c.exito, c.exitoFondo),
+        'Revista': (c.ambar, c.ambarFondo),
+        '✝ Espiritual': (c.tinta, c.rellenoSuave),
+      };
+      for (final MapEntry(key: nombre, value: (tinta, fondo)) in pares.entries) {
+        test('$nombre en la paleta $paleta', () {
+          expect(contraste561(tinta, fondo), greaterThanOrEqualTo(4.5));
+        });
+      }
     }
   });
 

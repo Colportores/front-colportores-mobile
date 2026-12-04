@@ -539,19 +539,22 @@ class _BotonActualizar extends StatelessWidget {
             ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
             : const StadiumBorder(),
         disabledBackgroundColor: theme.colorScheme.secondary.withValues(alpha: .85),
-        disabledForegroundColor: Colors.white,
+        disabledForegroundColor: theme.colorScheme.onPrimary,
       ),
       child: consultando
-          ? const Row(
+          ? Row(
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 10,
               children: [
                 SizedBox.square(
-                  key: Key('espera_consultando'),
+                  key: const Key('espera_consultando'),
                   dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: theme.colorScheme.onPrimary,
+                  ),
                 ),
-                Flexible(
+                const Flexible(
                   child: Text(TextosEsperaAsignacion.consultando, textAlign: TextAlign.center),
                 ),
               ],
@@ -629,7 +632,9 @@ class _Aviso extends StatelessWidget {
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: tipo == _TipoAviso.info
                           ? theme.colorScheme.onSurfaceVariant
-                          : Colors.white,
+                          : tipo == _TipoAviso.error
+                          ? theme.colorScheme.onError
+                          : colores.tarjeta,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -682,7 +687,7 @@ class _LineaDeTiempo extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colores = theme.extension<ColoresColportaje>()!;
-    const verde = Color(0xFF1F6E3A);
+    final verde = colores.exito;
     final primario = theme.colorScheme.primary;
 
     Widget paso({
@@ -750,8 +755,8 @@ class _LineaDeTiempo extends StatelessWidget {
             width: 24,
             height: 24,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(shape: BoxShape.circle, color: verde),
-            child: const Icon(Icons.check, size: 14, color: Colors.white),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: verde),
+            child: Icon(Icons.check, size: 14, color: colores.sobreExito),
           ),
           texto: TextosEsperaAsignacion.pasoCuentaCreada,
           estado: 'hecho',

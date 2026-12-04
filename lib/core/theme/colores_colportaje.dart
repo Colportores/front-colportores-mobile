@@ -39,6 +39,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     required this.ambarMarca,
     required this.sobreAmbarMarca,
     required this.esqueleto,
+    required this.ambarFuerte,
+    required this.sobreAmbarFuerte,
+    required this.ambarAviso,
+    required this.sobreAmbarAviso,
   });
 
   /// Texto atenuado / labels de campo.
@@ -117,6 +121,22 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   /// Relleno de los esqueletos de carga.
   final Color esqueleto;
 
+  /// El ámbar de «hay algo pendiente»: el texto, el borde y el relleno de la marca del aviso de lo que
+  /// falta subir (`#8A6A22` en el claro, 5:1 sobre blanco) y el ámbar de relleno en el oscuro.
+  final Color ambarFuerte;
+
+  /// Lo que se dibuja encima de un relleno [ambarFuerte] (el número del aviso): blanco en el claro y
+  /// el fondo oscuro en el oscuro.
+  final Color sobreAmbarFuerte;
+
+  /// El borde y el círculo de los avisos ámbar de la consulta de precios y de la recuperación
+  /// (`#A98330` en el claro); en el oscuro, el ámbar de relleno.
+  final Color ambarAviso;
+
+  /// Lo que se dibuja encima de un relleno [ambarAviso] (el signo de exclamación): el blanco cálido
+  /// del canvas en el claro y el fondo oscuro en el oscuro.
+  final Color sobreAmbarAviso;
+
   static const _gris = Color(0xFF5B6B82);
   static const _placeholder = Color(0xFF90A0B7);
   static const _borde = Color(0xFFE3E7EE);
@@ -150,6 +170,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     ambarMarca: Color(0xFFE0B43C),
     sobreAmbarMarca: Color(0xFF002856),
     esqueleto: Color(0xFFEDEBE4),
+    ambarFuerte: Color(0xFF8A6A22),
+    sobreAmbarFuerte: Color(0xFFFFFFFF),
+    ambarAviso: Color(0xFFA98330),
+    sobreAmbarAviso: Color(0xFFFFFDF6),
   );
 
   /// La paleta del tema oscuro (#829), sobre el fondo `#0E1A2B`: `gris` 8,6:1 y sobre la superficie
@@ -180,6 +204,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     ambarMarca: Color(0xFFE0B43C),
     sobreAmbarMarca: Color(0xFF0E1A2B),
     esqueleto: Color(0xFF22344D),
+    ambarFuerte: Color(0xFFE0B43C),
+    sobreAmbarFuerte: Color(0xFF0E1A2B),
+    ambarAviso: Color(0xFFE0B43C),
+    sobreAmbarAviso: Color(0xFF0E1A2B),
   );
 
   @override
@@ -208,6 +236,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     Color? ambarMarca,
     Color? sobreAmbarMarca,
     Color? esqueleto,
+    Color? ambarFuerte,
+    Color? sobreAmbarFuerte,
+    Color? ambarAviso,
+    Color? sobreAmbarAviso,
   }) {
     return ColoresColportaje(
       gris: gris ?? this.gris,
@@ -234,6 +266,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       ambarMarca: ambarMarca ?? this.ambarMarca,
       sobreAmbarMarca: sobreAmbarMarca ?? this.sobreAmbarMarca,
       esqueleto: esqueleto ?? this.esqueleto,
+      ambarFuerte: ambarFuerte ?? this.ambarFuerte,
+      sobreAmbarFuerte: sobreAmbarFuerte ?? this.sobreAmbarFuerte,
+      ambarAviso: ambarAviso ?? this.ambarAviso,
+      sobreAmbarAviso: sobreAmbarAviso ?? this.sobreAmbarAviso,
     );
   }
 
@@ -265,6 +301,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       ambarMarca: Color.lerp(ambarMarca, other.ambarMarca, t)!,
       sobreAmbarMarca: Color.lerp(sobreAmbarMarca, other.sobreAmbarMarca, t)!,
       esqueleto: Color.lerp(esqueleto, other.esqueleto, t)!,
+      ambarFuerte: Color.lerp(ambarFuerte, other.ambarFuerte, t)!,
+      sobreAmbarFuerte: Color.lerp(sobreAmbarFuerte, other.sobreAmbarFuerte, t)!,
+      ambarAviso: Color.lerp(ambarAviso, other.ambarAviso, t)!,
+      sobreAmbarAviso: Color.lerp(sobreAmbarAviso, other.sobreAmbarAviso, t)!,
     );
   }
 }

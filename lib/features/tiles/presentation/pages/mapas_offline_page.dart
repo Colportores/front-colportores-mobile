@@ -427,7 +427,7 @@ class _OpcionDeCobertura extends StatelessWidget {
       excludeSemantics: true,
       onTap: habilitada ? alTocar : null,
       child: Material(
-        color: seleccionada ? _fondoInfo : esquema.surface,
+        color: seleccionada ? colores.azulFondo : esquema.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
@@ -555,11 +555,7 @@ class _TarjetaDeMapa extends StatelessWidget {
     final secundario = theme.textTheme.bodySmall?.copyWith(color: colores.gris);
 
     final (etiqueta, fondo, texto) = switch (estado) {
-      DescargaPausada() => (
-        TextosMapasOffline.enPausa,
-        const Color(0xFFFBF1DA),
-        const Color(0xFF6E5212),
-      ),
+      DescargaPausada() => (TextosMapasOffline.enPausa, colores.ambarFondo, colores.ambar),
       DescargaFallida() => (
         TextosMapasOffline.noSePudo,
         esquema.errorContainer,
@@ -570,7 +566,7 @@ class _TarjetaDeMapa extends StatelessWidget {
         esquema.primaryContainer,
         esquema.onPrimaryContainer,
       ),
-      _ => (TextosMapasOffline.descargado, const Color(0xFFDDE8D3), const Color(0xFF1F6E3A)),
+      _ => (TextosMapasOffline.descargado, colores.exitoFondo, colores.exito),
     };
 
     final cuerpo = <Widget>[
@@ -594,7 +590,7 @@ class _TarjetaDeMapa extends StatelessWidget {
             Text(
               TextosMapasOffline.motivoDePausa(estado),
               key: Key('mapas_offline_pausa_$id'),
-              style: secundario?.copyWith(color: const Color(0xFF6E5212)),
+              style: secundario?.copyWith(color: colores.ambar),
             ),
           ],
         ),
@@ -743,12 +739,10 @@ class _TarjetaDeMapa extends StatelessWidget {
 
 enum _TipoBanner { info, error }
 
-// Fondos tenues de las etiquetas del canvas (35-07, 35-08), como los avisos de las vistas 06 y 37.
-// El tema no define primaryContainer ni errorContainer (Flutter los iguala a primary y error, navy y
-// rojo llenos): con texto oscuro encima no se leían (QA #132). Tinta sobre cada fondo >= 4,5:1.
-const _fondoInfo = Color(0xFFE6EEF8);
-const _fondoError = Color(0xFFFBE9E6);
-const _tintaError = Color(0xFF8A1C12);
+// Los avisos usan fondos tenues (35-07, 35-08), como los de las vistas 06 y 37: `azulFondo` y
+// `errorFondo` del tema, con el texto `onSurface` o `error` encima. El tema no define primaryContainer
+// ni errorContainer (Flutter los iguala a primary y error, navy y rojo llenos): con texto oscuro
+// encima no se leían (QA #132).
 
 class _Banner extends StatelessWidget {
   const _Banner({
@@ -769,9 +763,10 @@ class _Banner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final esquema = theme.colorScheme;
+    final colores = theme.extension<ColoresColportaje>() ?? ColoresColportaje.unica;
     final error = tipo == _TipoBanner.error;
-    final fondo = error ? _fondoError : _fondoInfo;
-    final color = error ? _tintaError : esquema.onSurface;
+    final fondo = error ? colores.errorFondo : colores.azulFondo;
+    final color = error ? colores.error : esquema.onSurface;
     return Semantics(
       key: clave,
       liveRegion: true,
@@ -801,7 +796,7 @@ class _Banner extends StatelessWidget {
                   child: TextButton(
                     onPressed: alAccionar,
                     style: TextButton.styleFrom(
-                      foregroundColor: error ? _tintaError : esquema.primary,
+                      foregroundColor: error ? colores.error : esquema.primary,
                     ),
                     child: Text(accion!),
                   ),

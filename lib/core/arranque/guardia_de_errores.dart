@@ -66,13 +66,17 @@ class AvisoPantallaRota extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Directionality(
+    // Sin `Theme` (puede caer fuera de `MaterialApp`): el modo del teléfono se lee del motor y la
+    // pantalla sigue la paleta del tema (crema con texto navy en el claro, el fondo oscuro de la marca
+    // con texto crema en el oscuro) para no ser un destello claro sobre una app oscura (#839).
+    final oscuro = PlatformDispatcher.instance.platformBrightness == Brightness.dark;
+    return Directionality(
       textDirection: TextDirection.ltr,
       child: ColoredBox(
-        color: Color(0xFFFAFAF7),
+        color: oscuro ? const Color(0xFF0E1A2B) : const Color(0xFFFAFAF7),
         child: Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Text(
               texto,
               textAlign: TextAlign.center,
@@ -80,7 +84,7 @@ class AvisoPantallaRota extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontSize: 15,
                 height: 1.4,
-                color: Color(0xFF0E1A2B),
+                color: oscuro ? const Color(0xFFFAFAF7) : const Color(0xFF0E1A2B),
                 decoration: TextDecoration.none,
                 fontWeight: FontWeight.w400,
               ),

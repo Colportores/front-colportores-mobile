@@ -119,9 +119,6 @@ class ConfirmarRecuperacionPasswordPage extends ConsumerStatefulWidget {
 
 class _ConfirmarRecuperacionPasswordPageState
     extends ConsumerState<ConfirmarRecuperacionPasswordPage> {
-  static const _verde = Color(0xFF1F6E3A);
-  static const _oro = Color(0xFFA98330);
-
   final _nueva = TextEditingController();
   final _repetida = TextEditingController();
   final _scroll = ScrollController();
@@ -456,10 +453,10 @@ class _ConfirmarRecuperacionPasswordPageState
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 72),
-      const Align(
+      Align(
         alignment: Alignment.centerLeft,
         child: ExcludeSemantics(
-          child: _Insignia(icono: Icons.check, color: _verde),
+          child: _Insignia(icono: Icons.check, color: context.colores.exito),
         ),
       ),
       const SizedBox(height: 16),
@@ -498,7 +495,7 @@ class _ConfirmarRecuperacionPasswordPageState
     children: [
       _Anillo(
         icono: Icons.hourglass_empty,
-        colorBorde: _oro,
+        colorBorde: colores.ambarAviso,
         colorIcono: theme.colorScheme.onSurface,
       ),
       Text(
@@ -590,7 +587,7 @@ class _ConfirmarRecuperacionPasswordPageState
                 _CampoPassword(
                   etiqueta: etiquetaNueva,
                   colorEtiqueta: _cumple
-                      ? _verde
+                      ? colores.exito
                       : debil
                       ? theme.colorScheme.error
                       : colores.gris,
@@ -614,7 +611,7 @@ class _ConfirmarRecuperacionPasswordPageState
                 const SizedBox(height: 22),
                 _CampoPassword(
                   etiqueta: etiquetaRepetida,
-                  colorEtiqueta: _coinciden ? _verde : colores.gris,
+                  colorEtiqueta: _coinciden ? colores.exito : colores.gris,
                   campoKey: const Key('confirmar_recuperacion_repetida'),
                   controller: _repetida,
                   errorText: _erroresCampo['repetida'] ?? (noCoinciden ? _noCoinciden : null),
@@ -672,7 +669,7 @@ class _ConfirmarRecuperacionPasswordPageState
       onPressed: _puedeGuardar ? _guardar : null,
       style: FilledButton.styleFrom(
         // 15-A03: gris hasta que cumple; 15-A04: azul con progreso.
-        disabledBackgroundColor: _guardando ? scheme.primary : const Color(0xFFE3E7EE),
+        disabledBackgroundColor: _guardando ? scheme.primary : colores.borde,
         disabledForegroundColor: _guardando ? scheme.onPrimary : colores.gris,
       ).merge(_estiloTextoGrande(context)),
       child: _guardando
@@ -711,7 +708,7 @@ class _Insignia extends StatelessWidget {
       width: 56,
       height: 56,
       decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      child: Icon(icono, color: Colors.white, size: 28),
+      child: Icon(icono, color: context.colores.sobreExito, size: 28),
     );
   }
 }
@@ -809,7 +806,7 @@ class _Requisito extends StatelessWidget {
     final theme = Theme.of(context);
     final colores = theme.extension<ColoresColportaje>()!;
     final (marca, color) = cumple
-        ? ('✓', _ConfirmarRecuperacionPasswordPageState._verde)
+        ? ('✓', colores.exito)
         : neutro
         ? ('○', colores.gris)
         : ('✕', theme.colorScheme.error);
@@ -901,7 +898,7 @@ class _AvisoError extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           border: Border.all(color: theme.colorScheme.error, width: 1.5),
           borderRadius: BorderRadius.circular(14),
         ),
@@ -913,9 +910,13 @@ class _AvisoError extends StatelessWidget {
               child: CircleAvatar(
                 radius: 11,
                 backgroundColor: theme.colorScheme.error,
-                child: const Text(
+                child: Text(
                   '!',
-                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: theme.colorScheme.onError,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -947,7 +948,7 @@ class _AvisoSinConexion extends StatelessWidget {
         key: const Key('confirmar_recuperacion_sin_conexion_guardar'),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: colores.tarjeta,
           border: Border.all(color: colores.gris, width: 1.5),
           borderRadius: BorderRadius.circular(14),
         ),
@@ -955,11 +956,11 @@ class _AvisoSinConexion extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            const ExcludeSemantics(
+            ExcludeSemantics(
               child: CircleAvatar(
                 radius: 11,
-                backgroundColor: Color(0xFF2A3A52),
-                child: Icon(Icons.close, color: Colors.white, size: 14),
+                backgroundColor: colores.tinta,
+                child: Icon(Icons.close, color: colores.tarjeta, size: 14),
               ),
             ),
             Expanded(

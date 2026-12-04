@@ -1,29 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/catalogo_local.dart' show CategoriaDeProducto;
 import '../../domain/entities/item_de_precio.dart';
 import '../formato_precios.dart';
-
-/// Los colores de la consulta de precios (vista 26) que el tema no cubre: los mismos de la agenda y
-/// del resto de las vistas, más el verde de los misioneros.
-abstract final class ColoresPrecios {
-  static const navy = ColoresAgenda.navy;
-  static const azul = ColoresAgenda.azul;
-  static const azulFondo = ColoresAgenda.azulFondo;
-  static const ambarFondo = ColoresAgenda.ambarFondo;
-  static const ambarTinta = ColoresAgenda.ambarTinta;
-  static const ambarBorde = Color(0xFFA98330);
-  static const verdeFondo = Color(0xFFDDE8D3);
-  static const verdeTinta = Color(0xFF1F6E3A);
-  static const espiritualFondo = Color(0xFFF3F1EA);
-  static const espiritualTinta = Color(0xFF2A3A52);
-  static const rojo = ColoresAgenda.rojo;
-  static const tinta = ColoresAgenda.tinta;
-  static const gris = ColoresAgenda.gris;
-  static const esqueleto = ColoresAgenda.esqueleto;
-  static const borde = Color(0xFFE3E7EE);
-}
 
 /// `true` desde el 130 % (el «Grande» de Android): el precio ya no cabe al lado del nombre y baja
 /// debajo de él.
@@ -51,7 +31,7 @@ class CabeceraPrecios extends StatelessWidget {
                 onPressed: alVolver,
                 icon: const Icon(Icons.arrow_back),
               ),
-              const Expanded(
+              Expanded(
                 child: ExcludeSemantics(
                   child: Text(
                     TextosPrecios.eyebrow,
@@ -59,7 +39,7 @@ class CabeceraPrecios extends StatelessWidget {
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10,
                       letterSpacing: 2,
-                      color: ColoresPrecios.navy,
+                      color: context.colores.navy,
                     ),
                   ),
                 ),
@@ -103,7 +83,7 @@ class _Glifo extends StatelessWidget {
         height: 34,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: fondo ?? ColoresPrecios.azulFondo,
+          color: fondo ?? context.colores.azulFondo,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
@@ -113,7 +93,7 @@ class _Glifo extends StatelessWidget {
             fontSize: 14,
             fontWeight: FontWeight.w700,
             height: 1,
-            color: tinta ?? ColoresPrecios.navy,
+            color: tinta ?? context.colores.navy,
           ),
         ),
       ),
@@ -143,9 +123,9 @@ class TarjetaDeCiudad extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ColoresPrecios.borde),
+        border: Border.all(color: context.colores.borde),
       ),
       child: Row(
         children: [
@@ -162,11 +142,11 @@ class TarjetaDeCiudad extends StatelessWidget {
                   children: [
                     Text(
                       rotulo,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'JetBrainsMono',
                         fontSize: 11,
                         letterSpacing: .4,
-                        color: ColoresPrecios.gris,
+                        color: context.colores.gris,
                       ),
                     ),
                     Text(
@@ -188,7 +168,7 @@ class TarjetaDeCiudad extends StatelessWidget {
               key: const Key('precios_ver_otra'),
               onPressed: alVerOtra,
               style: TextButton.styleFrom(
-                foregroundColor: ColoresPrecios.azul,
+                foregroundColor: context.colores.azul,
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 textStyle: const TextStyle(
@@ -237,11 +217,18 @@ class AvisoDePrecios extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color color, Color fondo, String icono) = switch (tipo) {
-      TipoDeAviso.info => (ColoresPrecios.tinta, Colors.white, 'i'),
-      TipoDeAviso.advertencia => (ColoresPrecios.ambarBorde, const Color(0xFFFFFDF6), '!'),
-      TipoDeAviso.sinConexion => (ColoresPrecios.gris, Colors.white, '✕'),
-      TipoDeAviso.error => (ColoresPrecios.rojo, Colors.white, '!'),
+    final colores = context.colores;
+    // El color del borde y del círculo, el fondo del aviso y lo que se dibuja sobre el círculo.
+    final (Color color, Color fondo, Color sobre, String icono) = switch (tipo) {
+      TipoDeAviso.info => (colores.tinta, colores.tarjeta, colores.tarjeta, 'i'),
+      TipoDeAviso.advertencia => (
+        colores.ambarAviso,
+        colores.sobreAmbarAviso,
+        colores.sobreAmbarAviso,
+        '!',
+      ),
+      TipoDeAviso.sinConexion => (colores.gris, colores.tarjeta, colores.tarjeta, '✕'),
+      TipoDeAviso.error => (colores.error, colores.tarjeta, colores.sobreError, '!'),
     };
     final contenido = Container(
       width: double.infinity,
@@ -263,8 +250,8 @@ class AvisoDePrecios extends StatelessWidget {
               child: Text(
                 icono,
                 textScaler: TextScaler.noScaling,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: sobre,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   height: 1,
@@ -286,7 +273,7 @@ class AvisoDePrecios extends StatelessWidget {
                   TextButton(
                     onPressed: alAccion,
                     style: TextButton.styleFrom(
-                      foregroundColor: ColoresPrecios.azul,
+                      foregroundColor: context.colores.azul,
                       minimumSize: const Size(48, 48),
                       padding: EdgeInsets.zero,
                       alignment: Alignment.centerLeft,
@@ -329,14 +316,14 @@ class CampoDeBusquedaPrecios extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.only(left: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFCFD6E1), width: 1.5),
+        border: Border.all(color: context.colores.bordeInput, width: 1.5),
       ),
       child: Row(
         children: [
-          const ExcludeSemantics(
-            child: Text('⌕', style: TextStyle(fontSize: 15, color: ColoresPrecios.gris)),
+          ExcludeSemantics(
+            child: Text('⌕', style: TextStyle(fontSize: 15, color: context.colores.gris)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -346,15 +333,19 @@ class CampoDeBusquedaPrecios extends StatelessWidget {
               onChanged: alCambiar,
               textInputAction: TextInputAction.search,
               style: const TextStyle(fontFamily: 'Inter', fontSize: 15),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: TextosPrecios.buscar,
-                hintStyle: TextStyle(fontFamily: 'Inter', fontSize: 15, color: Color(0xFF6B7688)),
+                hintStyle: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  color: context.colores.gris,
+                ),
                 isDense: true,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 filled: false,
-                contentPadding: EdgeInsets.symmetric(vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
           ),
@@ -371,7 +362,7 @@ class CampoDeBusquedaPrecios extends StatelessWidget {
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
-                    color: ColoresPrecios.gris,
+                    color: context.colores.gris,
                   ),
           ),
         ],
@@ -401,9 +392,9 @@ class _TarjetaDeFila extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minHeight: 60),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.colores.tarjeta,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: ColoresPrecios.borde),
+              border: Border.all(color: context.colores.borde),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(13),
@@ -429,11 +420,11 @@ class _Precio extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     FormatoPrecios.monto(centavos),
     key: const Key('precio_monto'),
-    style: const TextStyle(
+    style: TextStyle(
       fontFamily: 'JetBrainsMono',
       fontSize: 14,
       fontWeight: FontWeight.w600,
-      color: Color(0xFF0E1A2B),
+      color: context.colores.texto,
     ),
   );
 }
@@ -447,13 +438,10 @@ class _Etiqueta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color fondo, Color tinta) = switch (etiqueta) {
-      EtiquetaDeProducto.bonificable => (ColoresPrecios.azulFondo, ColoresPrecios.azul),
-      EtiquetaDeProducto.misionero => (ColoresPrecios.verdeFondo, ColoresPrecios.verdeTinta),
-      EtiquetaDeProducto.revista => (ColoresPrecios.ambarFondo, ColoresPrecios.ambarTinta),
-      EtiquetaDeProducto.espiritual => (
-        ColoresPrecios.espiritualFondo,
-        ColoresPrecios.espiritualTinta,
-      ),
+      EtiquetaDeProducto.bonificable => (context.colores.azulFondo, context.colores.azul),
+      EtiquetaDeProducto.misionero => (context.colores.exitoFondo, context.colores.exito),
+      EtiquetaDeProducto.revista => (context.colores.ambarFondo, context.colores.ambar),
+      EtiquetaDeProducto.espiritual => (context.colores.rellenoSuave, context.colores.tinta),
     };
     return Container(
       margin: const EdgeInsets.only(top: 3),
@@ -499,7 +487,7 @@ class FilaDeProducto extends StatelessWidget {
         if (producto.codigoEditor != null)
           Text(
             producto.codigoEditor!,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: ColoresPrecios.tinta),
+            style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.tinta),
           ),
         Wrap(
           spacing: 6,
@@ -554,17 +542,17 @@ class FilaDeCombo extends StatelessWidget {
         if (lleva.isNotEmpty)
           Text(
             lleva,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 13,
               height: 1.4,
-              color: ColoresPrecios.tinta,
+              color: context.colores.tinta,
             ),
           ),
         if (porLibro != null)
           Text(
             porLibro,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: ColoresPrecios.gris),
+            style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: context.colores.gris),
           ),
         if (grande) Padding(padding: const EdgeInsets.only(top: 4), child: _Precio(combo.centavos)),
       ],
@@ -579,8 +567,8 @@ class FilaDeCombo extends StatelessWidget {
           children: [
             _Glifo(
               combo.librosAElegir > 0 ? '${combo.librosAElegir}' : '▣',
-              fondo: ColoresPrecios.navy,
-              tinta: Colors.white,
+              fondo: context.colores.navy,
+              tinta: context.colores.sobreNavy,
             ),
             const SizedBox(width: 12),
             Expanded(child: contenido),
@@ -601,7 +589,7 @@ class EsqueletoDePrecios extends StatelessWidget {
     Widget bloque() => Container(
       height: 66,
       decoration: BoxDecoration(
-        color: ColoresPrecios.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );

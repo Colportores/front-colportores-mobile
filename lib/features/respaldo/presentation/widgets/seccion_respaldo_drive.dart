@@ -130,10 +130,10 @@ class _Fila extends StatelessWidget {
             trailing = Text(TextosRespaldoDrive.conectar, style: accion);
             alTocar = alConectar;
           case DriveConectada(:final email):
-            leading = const _Glifo(
+            leading = _Glifo(
               icono: Icons.cloud_done_outlined,
-              fondo: Color(0xFFDDE8D3),
-              color: Color(0xFF1F6E3A),
+              fondo: colores.exitoFondo,
+              color: colores.exito,
             );
             lineas = [
               _Correo(email, estilo: lineaChica),
@@ -148,7 +148,11 @@ class _Fila extends StatelessWidget {
             trailing = chevron;
             alTocar = alVerCuenta;
           case DrivePermisoRevocado(:final email):
-            leading = _Glifo(icono: Icons.priority_high, fondo: error, color: Colors.white);
+            leading = _Glifo(
+              icono: Icons.priority_high,
+              fondo: error,
+              color: theme.colorScheme.onError,
+            );
             lineas = [
               _Correo(email, estilo: lineaChica),
               Text(TextosRespaldoDrive.permisoRevocado, style: lineaDeProblema),
@@ -157,10 +161,10 @@ class _Fila extends StatelessWidget {
             alTocar = alConectar;
           case DriveCuentaPorConfirmar(:final email):
             // Ámbar, no rojo: no es un error sino una elección que falta (16E·01 y 16E·02).
-            leading = const _Glifo(
+            leading = _Glifo(
               icono: Icons.cloud_outlined,
-              fondo: Color(0xFFFBF1DA),
-              color: Color(0xFF6E5212),
+              fondo: colores.ambarFondo,
+              color: colores.ambar,
             );
             lineas = [
               _Correo(email, estilo: lineaChica),
@@ -170,7 +174,11 @@ class _Fila extends StatelessWidget {
             alTocar = alVerCuenta;
             pista = TextosRespaldoDrive.pistaCuentaPorConfirmar;
           case DriveSinEspacio(:final email):
-            leading = _Glifo(icono: Icons.priority_high, fondo: error, color: Colors.white);
+            leading = _Glifo(
+              icono: Icons.priority_high,
+              fondo: error,
+              color: theme.colorScheme.onError,
+            );
             lineas = [
               _Correo(email, estilo: lineaChica),
               Text(TextosRespaldoDrive.sinEspacio, style: lineaDeProblema),
