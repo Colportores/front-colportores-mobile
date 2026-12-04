@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/secure_storage/almacen_seguro.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/auth_data_sources_en_memoria.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/enlace_recuperacion.dart';
 import 'package:colportores_mobile/features/auth/domain/repositories/ultimo_envio_recuperacion_repository.dart';
@@ -18,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'db_local_repository_en_memoria.dart';
+import 'tema_de_prueba.dart';
 
 const correoQa = 'lucia.silva@correo.com';
 const claveQa = 'Secreto123';
@@ -116,7 +116,7 @@ Widget appQa({
   ThemeData? tema,
   bool viaVencido = false,
 }) => MaterialApp(
-  theme: tema ?? temaClaro(),
+  theme: tema ?? temaDeLasPruebas(),
   home: Builder(
     builder: (context) => Scaffold(
       body: Center(

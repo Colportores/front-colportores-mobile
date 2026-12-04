@@ -8,7 +8,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/auth_data_sources_en_memoria.dart';
 import 'package:colportores_mobile/features/auth/data/repositories/bloqueo_reenvio_verificacion_repository_impl.dart';
 import 'package:colportores_mobile/features/auth/domain/repositories/bloqueo_reenvio_verificacion_repository.dart';
@@ -23,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'acceso_qa_arnes.dart' show fijarPantalla;
 import 'db_local_repository_en_memoria.dart';
+import 'tema_de_prueba.dart';
 
 const conCapturas = bool.fromEnvironment('QA_CAPTURAS');
 
@@ -176,7 +176,7 @@ Future<Escenario> montar(
         child: ValueListenableBuilder<double>(
           valueListenable: esc.escala,
           builder: (context, valor, _) => MaterialApp(
-            theme: temaClaro(),
+            theme: temaDeLasPruebas(),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(valor)),
               child: child!,

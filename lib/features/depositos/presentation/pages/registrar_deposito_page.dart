@@ -6,12 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../cobranzas/presentation/textos_cobro.dart' show FormatoCobro;
 import '../../../cobranzas/presentation/widgets/piezas_cobro.dart'
     show AvisoDeCobroHecho, CampoDeFechaDelCobro;
 import '../../../cobranzas/presentation/widgets/piezas_medio_de_cobro.dart' show SegmentadoDeCobro;
 import '../../../cuenta/presentation/providers/cuenta_providers.dart';
-import '../../../cuenta/presentation/widgets/piezas_cuenta.dart' show ColoresCuenta;
 import '../../../mapa/presentation/widgets/dialogos_modificar.dart'
     show confirmarDescartarLoEscrito;
 import '../../../tickets/domain/entities/item_del_historial.dart';
@@ -838,8 +838,8 @@ class _RegistrarDepositoPageState extends ConsumerState<RegistrarDepositoPage> {
               onPressed: _verMisTickets,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                foregroundColor: ColoresCuenta.navy,
-                side: const BorderSide(color: ColoresCuenta.navy, width: 1.5),
+                foregroundColor: context.colores.navy,
+                side: BorderSide(color: context.colores.navy, width: 1.5),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               child: const Text(

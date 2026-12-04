@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/sesion.dart';
 import 'package:colportores_mobile/features/auth/presentation/providers/sesion_notifier.dart';
 import 'package:colportores_mobile/features/respaldo/domain/repositories/recuperacion_resuelta_repository.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'respaldo_drive_falsos.dart';
+import 'tema_de_prueba.dart';
 
 /// El respaldo del canvas: «Respaldo del 22/10 a las 03:10 · 15 partes · 38 MB». La fecha va en hora
 /// del teléfono, así el texto no depende de la zona de la máquina de pruebas.
@@ -320,7 +320,7 @@ Future<void> abrirAsistente(
     ProviderScope(
       key: UniqueKey(),
       overrides: [...arnes.overrides, ...extra],
-      child: MaterialApp(theme: temaClaro(), home: const RecuperacionPage()),
+      child: MaterialApp(theme: temaDeLasPruebas(), home: const RecuperacionPage()),
     ),
   );
   await tester.pump();
