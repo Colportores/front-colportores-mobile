@@ -740,7 +740,7 @@ class _TarjetaDeMapa extends StatelessWidget {
 enum _TipoBanner { info, error }
 
 // Los avisos usan fondos tenues (35-07, 35-08), como los de las vistas 06 y 37: `azulFondo` y
-// `errorFondo` del tema, con el texto `onSurface` o `error` encima. El tema no define primaryContainer
+// `errorFondoMapas` del tema, con el texto `onSurface` o `errorTintaMapas` encima. El tema no define primaryContainer
 // ni errorContainer (Flutter los iguala a primary y error, navy y rojo llenos): con texto oscuro
 // encima no se leían (QA #132).
 
@@ -765,8 +765,8 @@ class _Banner extends StatelessWidget {
     final esquema = theme.colorScheme;
     final colores = theme.extension<ColoresColportaje>() ?? ColoresColportaje.unica;
     final error = tipo == _TipoBanner.error;
-    final fondo = error ? colores.errorFondo : colores.azulFondo;
-    final color = error ? colores.error : esquema.onSurface;
+    final fondo = error ? colores.errorFondoMapas : colores.azulFondo;
+    final color = error ? colores.errorTintaMapas : esquema.onSurface;
     return Semantics(
       key: clave,
       liveRegion: true,
@@ -796,7 +796,7 @@ class _Banner extends StatelessWidget {
                   child: TextButton(
                     onPressed: alAccionar,
                     style: TextButton.styleFrom(
-                      foregroundColor: error ? colores.error : esquema.primary,
+                      foregroundColor: error ? colores.errorTintaMapas : esquema.primary,
                     ),
                     child: Text(accion!),
                   ),

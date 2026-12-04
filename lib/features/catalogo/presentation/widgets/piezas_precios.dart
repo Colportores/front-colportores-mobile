@@ -338,7 +338,7 @@ class CampoDeBusquedaPrecios extends StatelessWidget {
                 hintStyle: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 15,
-                  color: context.colores.gris,
+                  color: context.colores.grisAyuda,
                 ),
                 isDense: true,
                 border: InputBorder.none,

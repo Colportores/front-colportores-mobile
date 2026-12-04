@@ -43,6 +43,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     required this.sobreAmbarFuerte,
     required this.ambarAviso,
     required this.sobreAmbarAviso,
+    required this.grisAyuda,
+    required this.ambarDrive,
+    required this.errorFondoMapas,
+    required this.errorTintaMapas,
   });
 
   /// Texto atenuado / labels de campo.
@@ -137,6 +141,22 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   /// del canvas en el claro y el fondo oscuro en el oscuro.
   final Color sobreAmbarAviso;
 
+  /// El texto de ayuda del campo de búsqueda de Precios (`#6B7688` en el claro); en el oscuro, el
+  /// mismo [gris].
+  final Color grisAyuda;
+
+  /// La marca del aviso ámbar de Drive (`#8A6A12` en el claro, apenas más oscura que [ambarFuerte]);
+  /// en el oscuro, el ámbar de relleno (lo que va encima es [sobreAmbarFuerte]).
+  final Color ambarDrive;
+
+  /// El fondo del aviso de error de «Mapas sin conexión» (`#FBE9E6` en el claro); en el oscuro,
+  /// [errorFondo].
+  final Color errorFondoMapas;
+
+  /// El texto y la acción de ese aviso (`#8A1C12` en el claro, 7,9:1 sobre [errorFondoMapas]); en el
+  /// oscuro, [error].
+  final Color errorTintaMapas;
+
   static const _gris = Color(0xFF5B6B82);
   static const _placeholder = Color(0xFF90A0B7);
   static const _borde = Color(0xFFE3E7EE);
@@ -174,6 +194,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     sobreAmbarFuerte: Color(0xFFFFFFFF),
     ambarAviso: Color(0xFFA98330),
     sobreAmbarAviso: Color(0xFFFFFDF6),
+    grisAyuda: Color(0xFF6B7688),
+    ambarDrive: Color(0xFF8A6A12),
+    errorFondoMapas: Color(0xFFFBE9E6),
+    errorTintaMapas: Color(0xFF8A1C12),
   );
 
   /// La paleta del tema oscuro (#829), sobre el fondo `#0E1A2B`: `gris` 8,6:1 y sobre la superficie
@@ -208,6 +232,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     sobreAmbarFuerte: Color(0xFF0E1A2B),
     ambarAviso: Color(0xFFE0B43C),
     sobreAmbarAviso: Color(0xFF0E1A2B),
+    grisAyuda: Color(0xFFA9B7CC),
+    ambarDrive: Color(0xFFE0B43C),
+    errorFondoMapas: Color(0xFF3B2127),
+    errorTintaMapas: Color(0xFFFF9E97),
   );
 
   @override
@@ -240,6 +268,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     Color? sobreAmbarFuerte,
     Color? ambarAviso,
     Color? sobreAmbarAviso,
+    Color? grisAyuda,
+    Color? ambarDrive,
+    Color? errorFondoMapas,
+    Color? errorTintaMapas,
   }) {
     return ColoresColportaje(
       gris: gris ?? this.gris,
@@ -270,6 +302,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       sobreAmbarFuerte: sobreAmbarFuerte ?? this.sobreAmbarFuerte,
       ambarAviso: ambarAviso ?? this.ambarAviso,
       sobreAmbarAviso: sobreAmbarAviso ?? this.sobreAmbarAviso,
+      grisAyuda: grisAyuda ?? this.grisAyuda,
+      ambarDrive: ambarDrive ?? this.ambarDrive,
+      errorFondoMapas: errorFondoMapas ?? this.errorFondoMapas,
+      errorTintaMapas: errorTintaMapas ?? this.errorTintaMapas,
     );
   }
 
@@ -305,6 +341,10 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       sobreAmbarFuerte: Color.lerp(sobreAmbarFuerte, other.sobreAmbarFuerte, t)!,
       ambarAviso: Color.lerp(ambarAviso, other.ambarAviso, t)!,
       sobreAmbarAviso: Color.lerp(sobreAmbarAviso, other.sobreAmbarAviso, t)!,
+      grisAyuda: Color.lerp(grisAyuda, other.grisAyuda, t)!,
+      ambarDrive: Color.lerp(ambarDrive, other.ambarDrive, t)!,
+      errorFondoMapas: Color.lerp(errorFondoMapas, other.errorFondoMapas, t)!,
+      errorTintaMapas: Color.lerp(errorTintaMapas, other.errorTintaMapas, t)!,
     );
   }
 }

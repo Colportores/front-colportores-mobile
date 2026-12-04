@@ -38,6 +38,14 @@ void main() {
         ('borde ámbar de aviso sobre el fondo del aviso', c.ambarAviso, c.sobreAmbarAviso, 3.0),
         ('borde ámbar de aviso sobre la tarjeta', c.ambarAviso, c.tarjeta, 3.0),
         ('texto sobre el fondo del aviso ámbar', c.texto, c.sobreAmbarAviso, 4.5),
+        ('marca del aviso ámbar de Drive', c.sobreAmbarFuerte, c.ambarDrive, 4.5),
+        ('ayuda del campo de búsqueda sobre la tarjeta', c.grisAyuda, c.tarjeta, 4.5),
+        (
+          'texto del aviso de error de mapas sobre su fondo',
+          c.errorTintaMapas,
+          c.errorFondoMapas,
+          4.5,
+        ),
         // El signo del círculo ámbar de los avisos de precios y de «enlace vencido»: en el claro es el
         // blanco cálido del canvas sobre `#A98330` (3,5:1, glifo grande y en negrita); en el oscuro, 4,5:1.
         ('signo sobre el círculo ámbar de aviso', c.sobreAmbarAviso, c.ambarAviso, 3.0),
@@ -63,6 +71,10 @@ void main() {
       expect(c.sobreAmbarFuerte, const Color(0xFFFFFFFF));
       expect(c.ambarAviso, const Color(0xFFA98330));
       expect(c.sobreAmbarAviso, const Color(0xFFFFFDF6));
+      expect(c.grisAyuda, const Color(0xFF6B7688));
+      expect(c.ambarDrive, const Color(0xFF8A6A12));
+      expect(c.errorFondoMapas, const Color(0xFFFBE9E6));
+      expect(c.errorTintaMapas, const Color(0xFF8A1C12));
     });
 
     test(

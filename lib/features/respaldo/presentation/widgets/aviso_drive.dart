@@ -65,7 +65,7 @@ class AvisoDrive extends StatelessWidget {
       ClaseAvisoDrive.error => (theme.colorScheme.error, theme.colorScheme.onError, '!'),
       ClaseAvisoDrive.info => (colores.tinta, colores.tarjeta, 'i'),
       ClaseAvisoDrive.sinConexion => (colores.gris, colores.tarjeta, '✕'),
-      ClaseAvisoDrive.advertencia => (colores.ambarFuerte, colores.sobreAmbarFuerte, '!'),
+      ClaseAvisoDrive.advertencia => (colores.ambarDrive, colores.sobreAmbarFuerte, '!'),
     };
     final contenido = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
