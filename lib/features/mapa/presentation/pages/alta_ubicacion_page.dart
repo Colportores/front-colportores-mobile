@@ -366,7 +366,7 @@ class _ZonaMapaState extends State<_ZonaMapa> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
-                                color: context.colores.texto.withValues(alpha: .82),
+                                color: context.colores.texto.withAlpha(0xD1),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(

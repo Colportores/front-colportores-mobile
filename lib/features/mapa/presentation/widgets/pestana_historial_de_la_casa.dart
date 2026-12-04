@@ -346,7 +346,11 @@ class FilaDelHistorialDeLaCasa extends StatelessWidget {
   ) => switch (e) {
     VisitaDeLaCasa(:final resultado) => switch (resultado) {
       TipoResultadoVisita.entrevista => (glyph: '✓', fondo: context.colores.exito, circulo: true),
-      TipoResultadoVisita.noContesto => (glyph: '–', fondo: context.colores.gris, circulo: true),
+      TipoResultadoVisita.noContesto => (
+        glyph: '–',
+        fondo: context.colores.grisEstado,
+        circulo: true,
+      ),
       TipoResultadoVisita.rechazo => (glyph: '✕', fondo: context.colores.error, circulo: true),
       TipoResultadoVisita.cobranza => (glyph: r'$', fondo: context.colores.azul, circulo: false),
       TipoResultadoVisita.venta => (glyph: '★', fondo: context.colores.exito, circulo: false),

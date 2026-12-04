@@ -36,7 +36,7 @@ class EtiquetaFueraDelArea extends StatelessWidget {
         key: ClavesFueraDelArea.etiqueta,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: context.colores.ambar,
+          color: context.colores.ambarTexto,
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(

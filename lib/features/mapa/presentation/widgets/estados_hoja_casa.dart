@@ -146,8 +146,11 @@ enum TonoAvisoHojaCasa {
     informacion => context.colores.tinta,
   };
 
-  /// El fondo del cuadro: la tarjeta del tema.
-  Color fondo(BuildContext context) => context.colores.tarjeta;
+  /// El fondo del cuadro: la tarjeta del tema, y el de «atención» un blanco apenas cálido.
+  Color fondo(BuildContext context) => switch (this) {
+    atencion => context.colores.fondoAtencion,
+    _ => context.colores.tarjeta,
+  };
 }
 
 /// El cuadro de aviso de la hoja de la casa (vista 39, E·02, E·04 y E·05): insignia, texto y, si hay

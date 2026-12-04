@@ -79,12 +79,12 @@ class _EstadoDeLaVisita extends StatelessWidget {
       TipoResultadoVisita.entrevista => (
         EstadoCasa.entrevistaHecha,
         context.colores.exitoSuave,
-        context.colores.exito,
+        context.colores.exitoFuerte,
       ),
       TipoResultadoVisita.venta => (
         EstadoCasa.ventaCompleta,
         context.colores.exitoSuave,
-        context.colores.exito,
+        context.colores.exitoFuerte,
       ),
       TipoResultadoVisita.noContesto => (
         EstadoCasa.noContesto,
@@ -93,8 +93,8 @@ class _EstadoDeLaVisita extends StatelessWidget {
       ),
       TipoResultadoVisita.rechazo => (
         EstadoCasa.rechazo,
-        context.colores.errorFondo,
-        context.colores.error,
+        context.colores.errorFondoSuave,
+        context.colores.errorFuerte,
       ),
       TipoResultadoVisita.cobranza => (
         EstadoCasa.cobranzaPendiente,

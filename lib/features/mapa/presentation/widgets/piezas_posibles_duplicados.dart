@@ -157,7 +157,7 @@ class AvisoUnionRechazada extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         decoration: BoxDecoration(
-          color: context.colores.errorFondo,
+          color: context.colores.errorSuave,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: context.colores.error, width: 1.5),
         ),

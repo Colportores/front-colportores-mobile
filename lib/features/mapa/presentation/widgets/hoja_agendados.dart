@@ -323,7 +323,7 @@ class _Chip extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 11.5,
-                      color: elegido ? context.colores.sobreNavy : context.colores.gris,
+                      color: elegido ? context.colores.sobreNavySuave : context.colores.gris,
                     ),
                   ),
                 ],

@@ -164,7 +164,7 @@ class _FichaPersonaPageState extends ConsumerState<FichaPersonaPage> {
           persist: MediaQuery.accessibleNavigationOf(context),
           behavior: SnackBarBehavior.floating,
           backgroundColor: context.colores.avisoOscuro,
-          content: Text(texto, style: TextStyle(color: context.colores.sobreAvisoOscuro)),
+          content: Text(texto, style: TextStyle(color: context.colores.textoDeAviso)),
         ),
       );
   }

@@ -289,7 +289,7 @@ void main() {
 
   for (final (nombre, montar) in pantallas) {
     testWidgets(
-      'dada la pantalla $nombre, cuando el teléfono está en modo claro, entonces se ve como antes',
+      'dada la pantalla $nombre, cuando el teléfono está en modo claro, entonces se monta y se captura sin errores',
       (tester) async {
         await montar(tester);
         await capturar837(tester, 'mapa_${nombre}_claro');

@@ -55,6 +55,16 @@ void main() {
         ),
         ('tilde sobre el aviso oscuro', ColoresAvisoDeshacer.tilde, c.avisoOscuro, 4.5),
         ('«!» de falla sobre el aviso oscuro', ColoresAvisoDeshacer.falla, c.avisoOscuro, 4.5),
+        ('gris de estado con rótulo encima', c.sobreNavy, c.grisEstado, 4.5),
+        ('texto sobre el fondo de atención', c.texto, c.fondoAtencion, 4.5),
+        ('verde fuerte sobre el fondo de éxito', c.exitoFuerte, c.exitoFondo, 4.5),
+        ('rojo fuerte sobre su fondo suave', c.errorFuerte, c.errorFondoSuave, 4.5),
+        ('tinta sobre el fondo suave de error', c.tinta, c.errorSuave, 4.5),
+        ('error sobre el fondo suave de error', c.error, c.errorSuave, 4.5),
+        ('cuenta de la opción elegida sobre el acento', c.sobreNavySuave, c.navy, 4.5),
+        ('acción del aviso oscuro de duplicados', c.accionAvisoOscuro, c.avisoOscuro, 4.5),
+        ('glifo «◷» sobre el ámbar de relleno', c.glifoSobreAmbar, c.ambarMarca, 4.5),
+        ('texto de los avisos sin color propio', c.textoDeAviso, c.avisoOscuro, 4.5),
         // El aviso flota sobre el fondo y sobre la tarjeta: se tiene que distinguir de los dos.
         ('el aviso oscuro contra el fondo', c.avisoOscuro, fondo, nombre == 'clara' ? 4.5 : 1.5),
         (
@@ -82,6 +92,25 @@ void main() {
       expect(c.avisoOscuro, ColoresAvisoDeshacer.fondo);
       expect(c.sobreAvisoOscuro, ColoresAvisoDeshacer.texto);
     });
+
+    test(
+      'dados los tokens que fijan un valor de antes, cuando se lee el claro, entonces es ese valor',
+      () {
+        const c = ColoresColportaje.unica;
+        expect(c.grisEstado, const Color(0xFF6B7688));
+        expect(c.bordeSuave, const Color(0xFFEEF0F3));
+        expect(c.fondoAtencion, const Color(0xFFFFFDF6));
+        expect(c.exitoFuerte, const Color(0xFF154D29));
+        expect(c.errorFuerte, const Color(0xFF7A241F));
+        expect(c.errorFondoSuave, const Color(0xFFF8E6E4));
+        expect(c.errorSuave, const Color(0xFFFDF1F1));
+        expect(c.sobreNavySuave, const Color(0xFFC9D6EA));
+        expect(c.accionAvisoOscuro, const Color(0xFFC9D6EA));
+        expect(c.glifoSobreAmbar, const Color(0xFF0E1A2B));
+        expect(c.textoDeAviso, const Color(0xFFFAFAF7));
+        expect(c.ambarTexto, const Color(0xFF7A5A12));
+      },
+    );
 
     test(
       'dados los colores de las constantes del alta, cuando se leen los tokens, entonces coinciden',

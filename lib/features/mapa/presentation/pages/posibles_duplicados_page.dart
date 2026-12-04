@@ -8,7 +8,6 @@ import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
 import '../../domain/usecases/duplicados_ubicacion_use_cases.dart';
 import '../providers/duplicados_providers.dart';
 import '../providers/uniones_pendientes_notifier.dart';
-import '../widgets/aviso_con_deshacer.dart' show ColoresAvisoDeshacer;
 import '../widgets/hoja_comparar_duplicado.dart';
 import '../widgets/piezas_alta.dart' show AvisoAlta, EnlaceAlta, InsigniaCirculo;
 import '../widgets/piezas_posibles_duplicados.dart';
@@ -113,7 +112,7 @@ class _PosiblesDuplicadosPageState extends ConsumerState<PosiblesDuplicadosPage>
     );
     final deshacer = SnackBarAction(
       label: TextosPosiblesDuplicados.deshacer,
-      textColor: ColoresAvisoDeshacer.accion,
+      textColor: context.colores.accionAvisoOscuro,
       onPressed: () {
         if (mounted) notificador.deshacer();
       },

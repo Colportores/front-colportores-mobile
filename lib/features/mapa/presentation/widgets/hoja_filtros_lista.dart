@@ -605,7 +605,7 @@ class _FichaTipo extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'JetBrainsMono',
                             fontSize: 11.5,
-                            color: elegida ? colores.sobreNavy.withValues(alpha: .8) : colores.gris,
+                            color: elegida ? colores.sobreNavySuave : colores.gris,
                           ),
                         ),
                     ],

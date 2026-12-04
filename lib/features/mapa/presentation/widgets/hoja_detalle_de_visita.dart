@@ -229,7 +229,7 @@ class _FilaDeDato extends StatelessWidget {
           border: conLinea
               ? Border(
                   top: BorderSide(
-                    color: dato.fuerte ? context.colores.bordeInput : context.colores.borde,
+                    color: dato.fuerte ? context.colores.bordeInput : context.colores.bordeSuave,
                     width: dato.fuerte ? 1.5 : 1,
                   ),
                 )

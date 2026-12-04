@@ -253,7 +253,7 @@ class _HojaQuePasoState extends State<HojaQuePaso> {
           titulo: TextosRegistrarVisita.noContesto,
           ayuda: TextosRegistrarVisita.ayudaGuardaYVuelve,
           glifo: '–',
-          fondo: context.colores.gris,
+          fondo: context.colores.grisEstado,
         ),
       if (widget.ofrecidas.contains(OpcionQuePaso.rechazo))
         _Fila(
@@ -270,7 +270,7 @@ class _HojaQuePasoState extends State<HojaQuePaso> {
           ayuda: TextosRegistrarVisita.ayudaProgramar,
           glifo: '◷',
           fondo: context.colores.ambarMarca,
-          tinta: context.colores.sobreAmbarMarca,
+          tinta: context.colores.glifoSobreAmbar,
         ),
       if (widget.ofrecidas.contains(OpcionQuePaso.entrevistaDada))
         _Fila(

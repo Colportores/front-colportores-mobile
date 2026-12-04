@@ -253,7 +253,7 @@ void main() {
 
   for (final (nombre, datos, paso, :lector) in estados) {
     testWidgets(
-      'dado el estado $nombre, cuando el teléfono está en modo claro, entonces se ve como antes',
+      'dado el estado $nombre, cuando el teléfono está en modo claro, entonces se monta y se captura sin errores',
       (tester) async {
         await llegar(tester, datos, paso, lector);
         await capturar837(tester, 'duplicados_${nombre}_claro');

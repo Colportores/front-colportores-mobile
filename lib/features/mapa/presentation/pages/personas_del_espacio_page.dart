@@ -154,7 +154,7 @@ class _PersonasDelEspacioPageState extends ConsumerState<PersonasDelEspacioPage>
             backgroundColor: context.colores.avisoOscuro,
             content: Text(
               TextosPersonas.guardada(guardada.persona.nombre),
-              style: TextStyle(color: context.colores.sobreAvisoOscuro),
+              style: TextStyle(color: context.colores.textoDeAviso),
             ),
           ),
         );
@@ -178,7 +178,7 @@ class _PersonasDelEspacioPageState extends ConsumerState<PersonasDelEspacioPage>
         SnackBar(
           behavior: SnackBarBehavior.floating,
           backgroundColor: context.colores.avisoOscuro,
-          content: Text(texto, style: TextStyle(color: context.colores.sobreAvisoOscuro)),
+          content: Text(texto, style: TextStyle(color: context.colores.textoDeAviso)),
         ),
       );
   }
