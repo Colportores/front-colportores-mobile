@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/dispositivo/abridor_ajustes_sistema.dart';
 import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../tiles/domain/entities/paquete_tiles.dart';
 import '../../domain/entities/situacion_mapa.dart';
 import '../providers/situacion_mapa_providers.dart';
-import 'piezas_alta.dart';
 
 /// Los textos del aviso del mapa (HU-UBI-003, vista 06: artboards 06C·05, 06C·06 y 06C·07). Los de
 /// 06C·05, 06C·06 y 06C·07 son los del canvas, letra por letra; el de «No pudimos cargar…» lo pidió
@@ -100,9 +100,6 @@ enum AvisoMapaModo {
   /// descartes de la sesión.
   flotante,
 }
-
-const _tintaAviso = Color(0xFF0E1A2B);
-const _azulBoton = Color(0xFF002856);
 
 /// El aviso del mapa de [ambito] según la conexión, lo descargado y el catálogo: «Sin conexión»
 /// (06C·05 y, minimizado, 06C·06), «Estás viendo el mapa con datos móviles» (06C·07) o «No pudimos
@@ -546,14 +543,18 @@ class _TarjetaSinConexion extends ConsumerWidget {
         : TextosAvisoMapa.sinConexionCuerpo;
     return _TarjetaAvisoMapa(
       key: ClavesAvisoMapa.sinConexion,
-      fondo: ColoresAlta.rojo,
-      insignia: const _Insignia(fondo: Colors.white, colorGlyph: ColoresAlta.rojo, glyph: '!'),
+      fondo: context.colores.error,
+      insignia: _Insignia(
+        fondo: context.colores.tarjeta,
+        colorGlyph: context.colores.error,
+        glyph: '!',
+      ),
       titulo: TextosAvisoMapa.sinConexionTitulo,
       cuerpo: puedeAbrirAjustes
           ? cuerpo
           : '$cuerpo ${RutasDeAjustesEnIos.datosMoviles} ${TextosAvisoMapa.paraActivarlos}',
-      colorTitulo: Colors.white,
-      colorCuerpo: Colors.white,
+      colorTitulo: context.colores.sobreNavy,
+      colorCuerpo: context.colores.sobreNavy,
       pesoTitulo: FontWeight.w700,
       tamanoTitulo: 15.5,
       avance: _textoDelPedido(solicitud),
@@ -564,8 +565,8 @@ class _TarjetaSinConexion extends ConsumerWidget {
           FilledButton(
             onPressed: solicitud.enMarcha ? null : alDescargar,
             style: _estiloPildora(
-              fondo: Colors.white,
-              texto: ColoresAlta.rojo,
+              fondo: context.colores.tarjeta,
+              texto: context.colores.error,
               peso: FontWeight.w700,
             ),
             child: const Text(TextosAvisoMapa.descargarMapa, textAlign: TextAlign.center),
@@ -575,9 +576,9 @@ class _TarjetaSinConexion extends ConsumerWidget {
             onPressed: abriendoAjustes ? null : alActivarDatos,
             style: _estiloPildora(
               fondo: Colors.transparent,
-              texto: Colors.white,
+              texto: context.colores.sobreNavy,
               peso: FontWeight.w600,
-              borde: const BorderSide(color: Colors.white, width: 1.5),
+              borde: BorderSide(color: context.colores.sobreNavy, width: 1.5),
             ),
             child: const Text(TextosAvisoMapa.activarDatos, textAlign: TextAlign.center),
           ),
@@ -667,7 +668,7 @@ class _CuerpoPildora extends StatelessWidget {
         widthFactor: 1,
         heightFactor: 1,
         child: Material(
-          color: ColoresAlta.rojo,
+          color: context.colores.error,
           shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -679,9 +680,9 @@ class _CuerpoPildora extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const _Insignia(
-                      fondo: Colors.white,
-                      colorGlyph: ColoresAlta.rojo,
+                    _Insignia(
+                      fondo: context.colores.tarjeta,
+                      colorGlyph: context.colores.error,
                       glyph: '!',
                       tamano: 22,
                     ),
@@ -689,10 +690,10 @@ class _CuerpoPildora extends StatelessWidget {
                     Flexible(
                       child: Text(
                         texto,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: context.colores.sobreNavy,
                         ),
                       ),
                     ),
@@ -726,29 +727,38 @@ class _TarjetaDatosMoviles extends ConsumerWidget {
     final solicitud = ref.watch(solicitudMapaProvider(ambito));
     return _TarjetaAvisoMapa(
       key: ClavesAvisoMapa.datosMoviles,
-      fondo: Colors.white,
-      borde: ColoresAlta.grisBorde,
-      insignia: const _Insignia(fondo: _azulBoton, colorGlyph: Colors.white, glyph: '⇩', radio: 7),
+      fondo: context.colores.tarjeta,
+      borde: context.colores.bordeInput,
+      insignia: _Insignia(
+        fondo: context.colores.navy,
+        colorGlyph: context.colores.sobreNavy,
+        glyph: '⇩',
+        radio: 7,
+      ),
       titulo: TextosAvisoMapa.datosMovilesTitulo,
       cuerpo: TextosAvisoMapa.datosMovilesCuerpo,
-      colorTitulo: _tintaAviso,
-      colorCuerpo: ColoresAlta.tinta,
+      colorTitulo: context.colores.texto,
+      colorCuerpo: context.colores.tinta,
       pesoTitulo: FontWeight.w600,
       tamanoTitulo: 15,
       avance: _textoDelPedido(solicitud),
       falla: _textoDeFalla(solicitud.falla),
-      colorFalla: ColoresAlta.rojo,
+      colorFalla: context.colores.error,
       botones: [
         FilledButton(
           onPressed: solicitud.enMarcha ? null : alDescargar,
-          style: _estiloPildora(fondo: _azulBoton, texto: Colors.white, peso: FontWeight.w600),
+          style: _estiloPildora(
+            fondo: context.colores.navy,
+            texto: context.colores.sobreNavy,
+            peso: FontWeight.w600,
+          ),
           child: Text(TextosAvisoMapa.descargarMapaConPeso(megabytes), textAlign: TextAlign.center),
         ),
         TextButton(
           onPressed: alDescartar,
           style: _estiloPildora(
             fondo: Colors.transparent,
-            texto: ColoresAlta.azul,
+            texto: context.colores.azul,
             peso: FontWeight.w600,
           ),
           child: const Text(TextosAvisoMapa.ahoraNo, textAlign: TextAlign.center),
@@ -770,13 +780,17 @@ class _TarjetaNoCarga extends StatelessWidget {
   Widget build(BuildContext context) {
     return _TarjetaAvisoMapa(
       key: ClavesAvisoMapa.noCarga,
-      fondo: Colors.white,
-      borde: ColoresAlta.grisBorde,
-      insignia: const _Insignia(fondo: ColoresAlta.rojo, colorGlyph: Colors.white, glyph: '!'),
+      fondo: context.colores.tarjeta,
+      borde: context.colores.bordeInput,
+      insignia: _Insignia(
+        fondo: context.colores.error,
+        colorGlyph: context.colores.sobreNavy,
+        glyph: '!',
+      ),
       titulo: TextosAvisoMapa.noCargaTitulo,
       cuerpo: TextosAvisoMapa.noCargaCuerpo,
-      colorTitulo: _tintaAviso,
-      colorCuerpo: ColoresAlta.tinta,
+      colorTitulo: context.colores.texto,
+      colorCuerpo: context.colores.tinta,
       pesoTitulo: FontWeight.w600,
       tamanoTitulo: 15,
       botones: [
@@ -784,8 +798,8 @@ class _TarjetaNoCarga extends StatelessWidget {
         FilledButton(
           onPressed: reintentando ? null : alReintentar,
           style: _estiloPildora(
-            fondo: _azulBoton,
-            texto: Colors.white,
+            fondo: context.colores.navy,
+            texto: context.colores.sobreNavy,
             peso: FontWeight.w600,
             enEspera: reintentando,
           ),
@@ -830,25 +844,25 @@ class AvisoMapaSinDibujar extends StatelessWidget {
               child: SingleChildScrollView(
                 child: _TarjetaAvisoMapa(
                   key: ClavesAvisoMapa.noSeDibuja,
-                  fondo: Colors.white,
-                  borde: ColoresAlta.grisBorde,
-                  insignia: const _Insignia(
-                    fondo: ColoresAlta.rojo,
-                    colorGlyph: Colors.white,
+                  fondo: context.colores.tarjeta,
+                  borde: context.colores.bordeInput,
+                  insignia: _Insignia(
+                    fondo: context.colores.error,
+                    colorGlyph: context.colores.sobreNavy,
                     glyph: '!',
                   ),
                   titulo: TextosAvisoMapa.noSeDibujaTitulo,
                   cuerpo: conCuerpo ? TextosAvisoMapa.noSeDibujaCuerpo : null,
-                  colorTitulo: _tintaAviso,
-                  colorCuerpo: ColoresAlta.tinta,
+                  colorTitulo: context.colores.texto,
+                  colorCuerpo: context.colores.tinta,
                   pesoTitulo: FontWeight.w600,
                   tamanoTitulo: 15,
                   botones: [
                     FilledButton(
                       onPressed: alReintentar,
                       style: _estiloPildora(
-                        fondo: _azulBoton,
-                        texto: Colors.white,
+                        fondo: context.colores.navy,
+                        texto: context.colores.sobreNavy,
                         peso: FontWeight.w600,
                       ),
                       child: const Text(TextosAvisoMapa.reintentar, textAlign: TextAlign.center),
@@ -885,11 +899,11 @@ class AvisoCargandoMapa extends StatelessWidget {
                 key: ClavesAvisoMapa.cargando,
                 padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.colores.tarjeta,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: ColoresAlta.grisBorde, width: 1.5),
+                  border: Border.all(color: context.colores.bordeInput, width: 1.5),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 10,
                   children: [
@@ -898,8 +912,8 @@ class AvisoCargandoMapa extends StatelessWidget {
                         dimension: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: _azulBoton,
-                          backgroundColor: ColoresAlta.grisFondo,
+                          color: context.colores.navy,
+                          backgroundColor: context.colores.borde,
                         ),
                       ),
                     ),
@@ -909,7 +923,7 @@ class AvisoCargandoMapa extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: _tintaAviso,
+                          color: context.colores.texto,
                         ),
                       ),
                     ),
@@ -943,8 +957,8 @@ class _RevisandoElMapa extends StatelessWidget {
             dimension: 18,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: Colors.white,
-              backgroundColor: Colors.white.withValues(alpha: .35),
+              color: context.colores.sobreNavy,
+              backgroundColor: context.colores.sobreNavy.withValues(alpha: .35),
             ),
           ),
         ),

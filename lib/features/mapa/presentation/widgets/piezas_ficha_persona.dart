@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/ficha_de_persona.dart';
 import '../../domain/services/cuenta_de_persona.dart';
 import '../../domain/services/filtro_de_historial.dart';
 import '../textos_baja_persona.dart';
 import '../textos_ficha_persona.dart';
-import 'piezas_alta.dart';
 
 // Las piezas de la ficha de una persona (vista 32B, HU-UBI-009): el teléfono, la cuenta, la última nota
 // y las filas del historial.
@@ -51,11 +51,11 @@ abstract final class ClavesFicha {
   static Key filtro(FiltroDeHistorial f) => Key('ficha_filtro_${f.name}');
 }
 
-const _estiloRotulo = TextStyle(
+TextStyle _estiloRotulo(BuildContext context) => TextStyle(
   fontFamily: 'JetBrainsMono',
   fontSize: 10,
   letterSpacing: 1.4,
-  color: ColoresAlta.gris,
+  color: context.colores.grisFuerte,
 );
 
 /// El rótulo de una sección («NOTAS · SOLO EN TU TELÉFONO», «HISTORIAL») con, si hay, su acción a la
@@ -81,7 +81,7 @@ class RotuloDeSeccion extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Flexible(
-          child: Semantics(header: true, child: Text(texto, style: _estiloRotulo)),
+          child: Semantics(header: true, child: Text(texto, style: _estiloRotulo(context))),
         ),
         if (accion != null && alAccion != null)
           Flexible(
@@ -90,7 +90,7 @@ class RotuloDeSeccion extends StatelessWidget {
               onPressed: alAccion,
               style: TextButton.styleFrom(
                 minimumSize: const Size(48, 48),
-                foregroundColor: ColoresAlta.azul,
+                foregroundColor: context.colores.azul,
                 textStyle: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
@@ -107,10 +107,12 @@ class RotuloDeSeccion extends StatelessWidget {
 
 /// El cuadro blanco con borde de las filas de la ficha.
 class _Cuadro extends StatelessWidget {
-  const _Cuadro({required this.hijo, this.fondo = Colors.white});
+  const _Cuadro({required this.hijo, this.fondo});
 
   final Widget hijo;
-  final Color fondo;
+
+  /// El relleno; `null`: la tarjeta del tema.
+  final Color? fondo;
 
   @override
   Widget build(BuildContext context) {
@@ -118,9 +120,9 @@ class _Cuadro extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: fondo,
+        color: fondo ?? context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ColoresAlta.grisBorde),
+        border: Border.all(color: context.colores.bordeInput),
       ),
       child: hijo,
     );
@@ -143,7 +145,7 @@ class _Glyph extends StatelessWidget {
         width: 34,
         height: 34,
         decoration: BoxDecoration(
-          color: fondo ?? ColoresAlta.grisFondo,
+          color: fondo ?? context.colores.borde,
           borderRadius: BorderRadius.circular(radio),
         ),
         alignment: Alignment.center,
@@ -152,7 +154,7 @@ class _Glyph extends StatelessWidget {
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: color ?? ColoresAlta.tinta,
+            color: color ?? context.colores.tinta,
           ),
         ),
       ),
@@ -225,16 +227,16 @@ class TarjetaTelefono extends StatelessWidget {
             child: Text(
               texto,
               style: theme.textTheme.titleMedium?.copyWith(
-                color: tiene ? null : ColoresAlta.gris,
+                color: tiene ? null : context.colores.grisFuerte,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
         ),
         if (tiene && visible)
-          const Text(
+          Text(
             TextosFicha.seVuelveAOcultar,
-            style: TextStyle(fontSize: 12, color: ColoresAlta.gris),
+            style: TextStyle(fontSize: 12, color: context.colores.grisFuerte),
           ),
       ],
     );
@@ -262,16 +264,16 @@ class TarjetaTelefono extends StatelessWidget {
                   const _Glyph(glyph: '☏', radio: 10),
                   const SizedBox(width: 12),
                   Expanded(child: cuerpo),
-                  ..._conPuntoMedio(acciones),
+                  ..._conPuntoMedio(context, acciones),
                 ],
               ),
       ),
     );
   }
 
-  static List<Widget> _conPuntoMedio(List<Widget> acciones) => [
+  static List<Widget> _conPuntoMedio(BuildContext context, List<Widget> acciones) => [
     for (var i = 0; i < acciones.length; i++) ...[
-      if (i > 0) const Text('·', style: TextStyle(color: ColoresAlta.gris)),
+      if (i > 0) Text('·', style: TextStyle(color: context.colores.grisFuerte)),
       acciones[i],
     ],
   ];
@@ -292,7 +294,7 @@ class _Enlace extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        foregroundColor: ColoresAlta.azul,
+        foregroundColor: context.colores.azul,
         textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600),
       ),
       child: Text(texto),
@@ -366,7 +368,7 @@ class _RotuloDeLaCuenta extends StatelessWidget {
     rotulo,
     style: TextStyle(
       fontSize: 14,
-      color: fuerte ? ColoresAlta.tinta : ColoresAlta.gris,
+      color: fuerte ? context.colores.tinta : context.colores.grisFuerte,
       fontWeight: fuerte ? FontWeight.w600 : FontWeight.w400,
     ),
   );
@@ -386,7 +388,7 @@ class _ValorDeLaCuenta extends StatelessWidget {
       fontFamily: 'JetBrainsMono',
       fontSize: 14,
       fontWeight: fuerte ? FontWeight.w700 : FontWeight.w500,
-      color: ColoresAlta.tinta,
+      color: context.colores.tinta,
     ),
   );
 }
@@ -452,14 +454,14 @@ class _AccionRapida extends StatelessWidget {
       key: clave,
       label: Text(texto),
       onPressed: alTocar,
-      backgroundColor: Colors.white,
-      side: const BorderSide(color: ColoresAlta.grisBorde),
+      backgroundColor: context.colores.tarjeta,
+      side: BorderSide(color: context.colores.bordeInput),
       // El texto lleva su color: apagado (ocupado) hay que pintarlo apagado a mano, con el 38 % de
       // Material que usa el resto de la app (login).
       labelStyle: TextStyle(
         color: alTocar == null
             ? Theme.of(context).colorScheme.onSurface.withValues(alpha: .38)
-            : ColoresAlta.tinta,
+            : context.colores.tinta,
         fontWeight: FontWeight.w500,
         fontSize: 14,
       ),
@@ -477,12 +479,12 @@ class SinMovimientosDeCuenta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const KeyedSubtree(
+    return KeyedSubtree(
       key: ClavesFicha.sinMovimientos,
       child: _Cuadro(
         hijo: Text(
           TextosFicha.sinMovimientos,
-          style: TextStyle(fontSize: 14, color: ColoresAlta.gris),
+          style: TextStyle(fontSize: 14, color: context.colores.grisFuerte),
         ),
       ),
     );
@@ -518,24 +520,24 @@ class TarjetaUltimaNota extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: _Cuadro(
-            fondo: ColoresAlta.azulFondo,
+            fondo: context.colores.azulFondo,
             hijo: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _Glyph(glyph: '✎', radio: 10, fondo: Colors.white),
+                _Glyph(glyph: '✎', radio: 10, fondo: context.colores.tarjeta),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(rotulo, style: _estiloRotulo),
+                      Text(rotulo, style: _estiloRotulo(context)),
                       const SizedBox(height: 2),
                       Text(texto, style: const TextStyle(fontSize: 14, height: 1.4)),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Text('›', style: TextStyle(fontSize: 18, color: ColoresAlta.gris)),
+                Text('›', style: TextStyle(fontSize: 18, color: context.colores.grisFuerte)),
               ],
             ),
           ),
@@ -566,7 +568,7 @@ class FiltroDelHistorial extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const ExcludeSemantics(child: Text(TextosFicha.mostrar, style: _estiloRotulo)),
+        ExcludeSemantics(child: Text(TextosFicha.mostrar, style: _estiloRotulo(context))),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
@@ -586,10 +588,12 @@ class FiltroDelHistorial extends StatelessWidget {
                   selected: f == elegido,
                   showCheckmark: false,
                   selectedColor: esquema.primary,
-                  backgroundColor: Colors.white,
-                  side: BorderSide(color: f == elegido ? esquema.primary : ColoresAlta.grisBorde),
+                  backgroundColor: context.colores.tarjeta,
+                  side: BorderSide(
+                    color: f == elegido ? esquema.primary : context.colores.bordeInput,
+                  ),
                   labelStyle: TextStyle(
-                    color: f == elegido ? esquema.onPrimary : ColoresAlta.tinta,
+                    color: f == elegido ? esquema.onPrimary : context.colores.tinta,
                     fontWeight: FontWeight.w500,
                   ),
                   materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -631,10 +635,10 @@ class FilaDeHistorial extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = movimiento;
     final (glyph, fondo, color) = switch (m) {
-      VisitaEnFicha() => ('✓', ColoresAlta.verde, Colors.white),
-      VentaEnFicha() => ('★', ColoresAlta.verde, Colors.white),
-      CobroEnFicha() => (r'$', ColoresAlta.azul, Colors.white),
-      EntregaEnFicha() => ('⇢', ColoresAlta.grisFondo, ColoresAlta.tinta),
+      VisitaEnFicha() => ('✓', context.colores.exito, context.colores.sobreNavy),
+      VentaEnFicha() => ('★', context.colores.exito, context.colores.sobreNavy),
+      CobroEnFicha() => (r'$', context.colores.azul, context.colores.sobreNavy),
+      EntregaEnFicha() => ('⇢', context.colores.borde, context.colores.tinta),
     };
     final pendiente = m is EntregaEnFicha && m.pendiente;
     final entregar = pendiente ? alEntregar : null;
@@ -648,7 +652,7 @@ class FilaDeHistorial extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: ocupado ? ColoresAlta.gris : ColoresAlta.azul,
+              color: ocupado ? context.colores.grisFuerte : context.colores.azul,
             ),
           );
     // Con la letra más grande que la normal «Entregar» no entra al lado del texto sin desbordar a 320 dp:
@@ -666,8 +670,8 @@ class FilaDeHistorial extends StatelessWidget {
               children: [
                 Text(
                   FormatoFicha.antetitulo(m, ahora),
-                  style: _estiloRotulo.copyWith(
-                    color: pendiente ? ColoresAlta.ambar : ColoresAlta.gris,
+                  style: _estiloRotulo(context).copyWith(
+                    color: pendiente ? context.colores.ambarTexto : context.colores.grisFuerte,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -676,7 +680,7 @@ class FilaDeHistorial extends StatelessWidget {
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3),
                 ),
                 if (sub != null)
-                  Text(sub, style: const TextStyle(fontSize: 13, color: ColoresAlta.gris)),
+                  Text(sub, style: TextStyle(fontSize: 13, color: context.colores.grisFuerte)),
                 if (accionDebajo)
                   Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: accion),
               ],
@@ -685,9 +689,9 @@ class FilaDeHistorial extends StatelessWidget {
           if (accion != null && !accionDebajo)
             Padding(padding: const EdgeInsets.only(left: 8, top: 1), child: accion)
           else if (accion == null && alTocar != null)
-            const Padding(
-              padding: EdgeInsets.only(left: 8, top: 2),
-              child: Icon(Icons.chevron_right, color: ColoresAlta.gris, size: 22),
+            Padding(
+              padding: const EdgeInsets.only(left: 8, top: 2),
+              child: Icon(Icons.chevron_right, color: context.colores.grisFuerte, size: 22),
             ),
         ],
       ),
@@ -776,7 +780,7 @@ class CargandoFicha extends StatelessWidget {
                 height: alto,
                 margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
                 decoration: BoxDecoration(
-                  color: ColoresAlta.grisFondo,
+                  color: context.colores.borde,
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),

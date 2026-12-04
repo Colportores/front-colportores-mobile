@@ -59,9 +59,17 @@ void _mirarBorde(String donde, BoxBorder? b, List<String> halladas) {
   }
 }
 
+/// Un ícono es un glifo de la fuente de íconos (área de uso privado de Unicode).
+bool _esIcono(String texto) =>
+    texto.isNotEmpty && texto.runes.every((r) => r >= 0xE000 && r <= 0xF8FF);
+
 void _mirarTexto(InlineSpan span, List<String> halladas) {
   if (span is TextSpan) {
-    _mirar('texto «${span.toPlainText()}»', span.style?.color, halladas);
+    // El ícono blanco es el color que el tema oscuro da a los íconos sin color propio: no es un
+    // color claro fijo.
+    final blancoDeIcono =
+        _esIcono(span.toPlainText()) && span.style?.color?.toARGB32() == 0xFFFFFFFF;
+    if (!blancoDeIcono) _mirar('texto «${span.toPlainText()}»', span.style?.color, halladas);
     for (final h in span.children ?? const <InlineSpan>[]) {
       _mirarTexto(h, halladas);
     }
@@ -83,6 +91,7 @@ List<String> coloresClarosEnPantalla(WidgetTester tester, {Finder? salvo}) {
   for (final e in find.byWidgetPredicate((_) => true).evaluate()) {
     if (afuera.contains(e)) continue;
     final w = e.widget;
+    final antes = halladas.length;
     if (w is DecoratedBox) {
       final d = w.decoration;
       if (d is BoxDecoration) {
@@ -97,6 +106,9 @@ List<String> coloresClarosEnPantalla(WidgetTester tester, {Finder? salvo}) {
       if (forma is OutlinedBorder) _mirar('material (borde)', forma.side.color, halladas);
     } else if (w is RichText) {
       _mirarTexto(w.text, halladas);
+    }
+    if (halladas.length > antes) {
+      halladas[halladas.length - 1] += ' EN ${e.debugGetCreatorChain(6)}';
     }
   }
   return halladas;

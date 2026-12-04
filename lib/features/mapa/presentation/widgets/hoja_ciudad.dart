@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
 import '../../../../core/presentation/mensaje_para.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/services/ciudades_para_alta.dart';
 import '../providers/alta_ubicacion_providers.dart';
 import 'hoja_alta.dart';
@@ -28,7 +29,7 @@ Future<CiudadCatalogo?> mostrarHojaCiudad(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -180,7 +181,7 @@ class _Error extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: texto),
+        AvisoAlta(color: context.colores.error, glyph: '!', texto: texto),
         EnlaceAlta(texto: TextosAlta.reintentar, alPresionar: alReintentar),
       ],
     );
@@ -206,7 +207,7 @@ class _OpcionCiudad extends StatelessWidget {
           child: Row(
             children: [
               Expanded(child: Text(ciudad.nombre, style: const TextStyle(fontSize: 15))),
-              if (elegida) const Icon(Icons.check, color: ColoresAlta.verde),
+              if (elegida) Icon(Icons.check, color: context.colores.exito),
             ],
           ),
         ),

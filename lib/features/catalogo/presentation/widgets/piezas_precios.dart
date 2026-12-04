@@ -222,7 +222,7 @@ class AvisoDePrecios extends StatelessWidget {
     final (Color color, Color fondo, Color sobre, String icono) = switch (tipo) {
       TipoDeAviso.info => (colores.tinta, colores.tarjeta, colores.tarjeta, 'i'),
       TipoDeAviso.advertencia => (
-        colores.ambarAviso,
+        colores.ambarBorde,
         colores.sobreAmbarAviso,
         colores.sobreAmbarAviso,
         '!',
@@ -338,7 +338,7 @@ class CampoDeBusquedaPrecios extends StatelessWidget {
                 hintStyle: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 15,
-                  color: context.colores.grisAyuda,
+                  color: context.colores.grisEstado,
                 ),
                 isDense: true,
                 border: InputBorder.none,

@@ -112,7 +112,7 @@ Set<int> coloresDeLaPaletaOscura839() {
       c.esqueleto,
       c.ambarFuerte,
       c.sobreAmbarFuerte,
-      c.ambarAviso,
+      c.ambarBorde,
       c.sobreAmbarAviso,
       s.primary,
       s.onPrimary,

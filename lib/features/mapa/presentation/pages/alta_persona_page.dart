@@ -306,13 +306,13 @@ class _AltaPersonaPageState extends ConsumerState<AltaPersonaPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
+                      Text(
                         TextosPersonas.altaRotulo,
                         style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 10,
                           letterSpacing: 1.6,
-                          color: ColoresAlta.gris,
+                          color: context.colores.grisFuerte,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -406,7 +406,7 @@ class _AltaPersonaPageState extends ConsumerState<AltaPersonaPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (conFalla) ...[
-                      AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: _textoFalla),
+                      AvisoAlta(color: context.colores.error, glyph: '!', texto: _textoFalla),
                       const SizedBox(height: 12),
                     ],
                     BotonAccionPersona(

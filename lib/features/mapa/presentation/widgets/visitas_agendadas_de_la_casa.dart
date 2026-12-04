@@ -3,16 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/item_agenda.dart';
 import '../../../agenda/domain/entities/tipo_agenda.dart';
 import '../../../agenda/presentation/formato_agenda.dart';
 import '../../../agenda/presentation/providers/consulta_agenda_providers.dart';
 import '../../../agenda/presentation/textos_cobranza_alternativa.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
 import '../../domain/entities/estado_casa.dart';
 import '../providers/cobranza_recien_agendada_providers.dart';
 import 'estados_hoja_casa.dart';
-import 'piezas_alta.dart' show ColoresAlta;
 import 'piezas_lista_ubicaciones.dart' show InsigniaEstadoCasa;
 
 /// Las claves de «Visitas agendadas», para los tests y para quien las monta.
@@ -203,14 +202,14 @@ class _VisitasAgendadasDeLaCasaState extends ConsumerState<VisitasAgendadasDeLaC
         if (visitas.isNotEmpty)
           Semantics(
             header: true,
-            child: const Text(
+            child: Text(
               TextosAgenda.visitasAgendadas,
               key: ClavesVisitasAgendadas.rotulo,
               style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 10,
                 letterSpacing: 1.4,
-                color: ColoresAgenda.gris,
+                color: context.colores.gris,
               ),
             ),
           ),
@@ -258,14 +257,14 @@ class TarjetaCobranzaAgendada extends StatelessWidget {
         : TextosCobranzaAlternativa.enLaUbicacion(lugar);
     // Con el texto muy grande «Cambiar» no entra al lado: baja debajo del texto de la tarjeta.
     final apilado = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    const cambiar = Text(
+    final cambiar = Text(
       TextosAgenda.cambiarLaCita,
       key: ClavesVisitasAgendadas.cambiar,
       style: TextStyle(
         fontFamily: 'Inter',
         fontSize: 13.5,
         fontWeight: FontWeight.w600,
-        color: ColoresAgenda.azul,
+        color: context.colores.azul,
       ),
     );
     final contenido = Row(
@@ -276,12 +275,12 @@ class TarjetaCobranzaAgendada extends StatelessWidget {
           height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: ColoresAgenda.azul,
+            color: context.colores.azul,
             borderRadius: BorderRadius.circular(6),
           ),
-          child: const Text(
+          child: Text(
             r'$',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+            style: TextStyle(color: context.colores.sobreNavy, fontWeight: FontWeight.w700),
           ),
         ),
         const SizedBox(width: 12),
@@ -292,29 +291,25 @@ class TarjetaCobranzaAgendada extends StatelessWidget {
             children: [
               Text(
                 cuando,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 11,
-                  color: ColoresAgenda.navy,
+                  color: context.colores.navy,
                 ),
               ),
               Text(
                 titulo,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: ColoresAgenda.tinta,
+                  color: context.colores.tinta,
                 ),
               ),
               Text(
                 detalle,
                 key: ClavesVisitasAgendadas.detalleCobranza,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: ColoresAgenda.tinta,
-                ),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.tinta),
               ),
               if (alCambiar != null && apilado) ...[const SizedBox(height: 6), cambiar],
             ],
@@ -337,9 +332,9 @@ class TarjetaCobranzaAgendada extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 64),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE3E7EE), width: 1.5),
+          border: Border.all(color: context.colores.borde, width: 1.5),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12.5),
@@ -443,29 +438,25 @@ class FilaVisitaAgendada extends StatelessWidget {
             children: [
               Text(
                 cuando,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 11,
-                  color: ColoresAgenda.navy,
+                  color: context.colores.navy,
                 ),
               ),
               Text(
                 tipo,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: ColoresAgenda.tinta,
+                  color: context.colores.tinta,
                 ),
               ),
               if (subtitulo != null && subtitulo.isNotEmpty)
                 Text(
                   subtitulo,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: ColoresAgenda.tinta,
-                  ),
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.tinta),
                 ),
               if (deOtraCasa)
                 Padding(
@@ -474,16 +465,16 @@ class FilaVisitaAgendada extends StatelessWidget {
                     key: ClavesVisitasAgendadas.deOtraCasa(item.agenda.id),
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: ColoresAlta.azulFondo,
+                      color: context.colores.azulFondo,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: const Text(
+                    child: Text(
                       TextosCobranzaAlternativa.deOtraCasa,
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: ColoresAlta.azul,
+                        color: context.colores.azul,
                       ),
                     ),
                   ),
@@ -491,11 +482,11 @@ class FilaVisitaAgendada extends StatelessWidget {
               if (vencida)
                 Text(
                   TextosAgenda.pasoLaHoraDe(item.agenda.tipo),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: ColoresAgenda.rojo,
+                    color: context.colores.error,
                   ),
                 ),
             ],
@@ -503,7 +494,7 @@ class FilaVisitaAgendada extends StatelessWidget {
         ),
         if (alCobrar == null && alTocar != null) ...[
           const SizedBox(width: 8),
-          const Text('›', style: TextStyle(color: Color(0xFF90A0B7), fontSize: 18)),
+          Text('›', style: TextStyle(color: context.colores.placeholder, fontSize: 18)),
         ],
       ],
     );
@@ -516,8 +507,8 @@ class FilaVisitaAgendada extends StatelessWidget {
             onPressed: alCobrar,
             style: TextButton.styleFrom(
               minimumSize: const Size(48, 48),
-              foregroundColor: Colors.white,
-              backgroundColor: ColoresAlta.azul,
+              foregroundColor: context.colores.sobreNavy,
+              backgroundColor: context.colores.azul,
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
@@ -569,10 +560,10 @@ class FilaVisitaAgendada extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 64),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: vencida ? ColoresAlta.ambarBorde : const Color(0xFFE3E7EE),
+          color: vencida ? context.colores.ambarBorde : context.colores.borde,
           width: 1.5,
         ),
       ),

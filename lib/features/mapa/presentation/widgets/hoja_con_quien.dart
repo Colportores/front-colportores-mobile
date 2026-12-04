@@ -111,7 +111,7 @@ Future<Object?> _abrir(
     // Sin arrastrar para cerrar: el arrastre no pasa por el `PopScope` y mientras se guarda a la
     // persona la hoja no se cierra. Las salidas son «Volver», el atrás y el toque afuera.
     enableDrag: false,
-    backgroundColor: Colors.white,
+    backgroundColor: context.colores.tarjeta,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -140,7 +140,7 @@ Future<EleccionDeVenta?> mostrarHojaConQuienVende(
     context: context,
     isScrollControlled: true,
     enableDrag: false,
-    backgroundColor: Colors.white,
+    backgroundColor: context.colores.tarjeta,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -457,7 +457,7 @@ class _HojaConQuienState extends ConsumerState<HojaConQuien> {
           ),
           const SizedBox(height: 20),
           if (conFalla) ...[
-            AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: _textoFalla),
+            AvisoAlta(color: context.colores.error, glyph: '!', texto: _textoFalla),
             const SizedBox(height: 12),
           ],
           BotonAccionPersona(
@@ -607,7 +607,7 @@ class _Asa extends StatelessWidget {
         width: 40,
         height: 4,
         decoration: BoxDecoration(
-          color: ColoresAlta.grisBorde,
+          color: context.colores.bordeInput,
           borderRadius: BorderRadius.circular(2),
         ),
       ),
@@ -673,7 +673,7 @@ class _FilaOpcion extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final navy = theme.colorScheme.primary;
-    final gris = theme.extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris = theme.extension<ColoresColportaje>()?.gris ?? context.colores.grisFuerte;
     return Semantics(
       container: true,
       excludeSemantics: true,
@@ -684,12 +684,12 @@ class _FilaOpcion extends StatelessWidget {
       label: etiquetaLector,
       onTap: alTocar,
       child: Material(
-        color: seleccionada ? const Color(0xFFF2F6FB) : Colors.white,
+        color: seleccionada ? context.colores.seleccion : context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: seleccionada
               ? BorderSide(color: navy, width: 2)
-              : const BorderSide(color: Color(0xFFE3E7EE)),
+              : BorderSide(color: context.colores.borde),
         ),
         child: InkWell(
           customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -706,11 +706,14 @@ class _FilaOpcion extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: seleccionada ? navy : Colors.white,
-                      border: Border.all(color: seleccionada ? navy : ColoresAlta.gris, width: 1.5),
+                      color: seleccionada ? navy : context.colores.tarjeta,
+                      border: Border.all(
+                        color: seleccionada ? navy : context.colores.grisFuerte,
+                        width: 1.5,
+                      ),
                     ),
                     child: seleccionada
-                        ? const Icon(Icons.circle, size: 8, color: Colors.white)
+                        ? Icon(Icons.circle, size: 8, color: context.colores.sobreNavy)
                         : null,
                   ),
                   const SizedBox(width: 12),
@@ -752,8 +755,8 @@ class _BotonVolver extends StatelessWidget {
   Widget build(BuildContext context) => OutlinedButton(
     style: OutlinedButton.styleFrom(
       minimumSize: const Size.fromHeight(56),
-      foregroundColor: ColoresAlta.tinta,
-      side: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+      foregroundColor: context.colores.tinta,
+      side: BorderSide(color: context.colores.bordeInput, width: 1.5),
     ),
     onPressed: alTocar,
     child: const Text(TextosConQuien.volver, textAlign: TextAlign.center),
@@ -835,7 +838,7 @@ class _ErrorDeLectura extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: TextosConQuien.noPudimosLeer),
+          AvisoAlta(color: context.colores.error, glyph: '!', texto: TextosConQuien.noPudimosLeer),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),

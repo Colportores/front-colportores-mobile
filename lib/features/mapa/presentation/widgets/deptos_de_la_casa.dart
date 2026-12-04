@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/presentation/widgets/borde_discontinuo.dart';
 import '../../domain/entities/espacio.dart';
 import '../../domain/entities/resumen_del_depto.dart';
 import '../formato_espacios.dart' show TextosEspacios;
 import '../formato_hoja_casa.dart';
-import 'piezas_alta.dart' show AvisoAlta, ColoresAlta;
-import 'piezas_lista_ubicaciones.dart' show ColoresLista, InsigniaEstadoCasa;
+import 'piezas_alta.dart' show AvisoAlta;
+import 'piezas_lista_ubicaciones.dart' show InsigniaEstadoCasa;
 
 /// Las claves de los deptos en la hoja de la casa (vista 39, N·04, N·06, C·09 y C·10).
 abstract final class ClavesDeptosDeLaCasa {
@@ -102,14 +103,14 @@ class DeptosDeLaCasa extends StatelessWidget {
       spacing: 10,
       children: [
         if (agregando)
-          const Text(
+          Text(
             TextosDeptosDeLaCasa.sumaLosDeptos,
             key: ClavesDeptosDeLaCasa.texto,
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 14,
               height: 1.4,
-              color: ColoresLista.grisTexto,
+              color: context.colores.tinta,
             ),
           ),
         _Rotulo(
@@ -144,8 +145,8 @@ class DeptosDeLaCasa extends StatelessWidget {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
               shape: const StadiumBorder(),
-              backgroundColor: const Color(0xFF002856),
-              foregroundColor: Colors.white,
+              backgroundColor: context.colores.navy,
+              foregroundColor: context.colores.sobreNavy,
               textStyle: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 16,
@@ -159,7 +160,7 @@ class DeptosDeLaCasa extends StatelessWidget {
             key: ClavesDeptosDeLaCasa.volverDeN04,
             onPressed: ocupado ? null : alVolver,
             style: TextButton.styleFrom(
-              foregroundColor: ColoresAlta.azul,
+              foregroundColor: context.colores.azul,
               minimumSize: const Size.fromHeight(48),
               textStyle: const TextStyle(
                 fontFamily: 'Inter',
@@ -191,18 +192,18 @@ class _Rotulo extends StatelessWidget {
   /// Se dibuja «+ Agregar depto» (apagado si [alAgregar] es `null`).
   final bool conAgregar;
 
-  static const _estilo = TextStyle(
+  static TextStyle _estilo(BuildContext context) => TextStyle(
     fontFamily: 'JetBrainsMono',
     fontSize: 11,
     letterSpacing: 1.4,
-    color: ColoresAlta.gris,
+    color: context.colores.grisFuerte,
   );
 
   @override
   Widget build(BuildContext context) {
     final rotulo = Semantics(
       header: true,
-      child: Text(texto, key: ClavesDeptosDeLaCasa.rotulo, style: _estilo),
+      child: Text(texto, key: ClavesDeptosDeLaCasa.rotulo, style: _estilo(context)),
     );
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
@@ -210,13 +211,14 @@ class _Rotulo extends StatelessWidget {
       runSpacing: 4,
       children: [
         rotulo,
-        if (cuenta != null) Text(cuenta!, key: ClavesDeptosDeLaCasa.cuenta, style: _estilo),
+        if (cuenta != null)
+          Text(cuenta!, key: ClavesDeptosDeLaCasa.cuenta, style: _estilo(context)),
         if (conAgregar)
           TextButton(
             key: ClavesDeptosDeLaCasa.agregar,
             onPressed: alAgregar,
             style: TextButton.styleFrom(
-              foregroundColor: ColoresAlta.azul,
+              foregroundColor: context.colores.azul,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 8),
               textStyle: const TextStyle(
@@ -269,10 +271,10 @@ class FilaDeptoDeLaCasa extends StatelessWidget {
       onTap: alTocar,
       excludeSemantics: true,
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: ColoresLista.grisBorde),
+          side: BorderSide(color: context.colores.bordeInput),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -300,18 +302,18 @@ class FilaDeptoDeLaCasa extends StatelessWidget {
                             fontFamily: 'Inter',
                             fontSize: 15.5,
                             fontWeight: FontWeight.w600,
-                            color: sinNumero ? ColoresLista.grisTexto : ColoresLista.tinta,
+                            color: sinNumero ? context.colores.tinta : context.colores.texto,
                             fontStyle: sinNumero ? FontStyle.italic : FontStyle.normal,
                           ),
                         ),
                         if (detalle.isNotEmpty)
                           Text(
                             detalle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 13,
                               height: 1.35,
-                              color: ColoresLista.grisTexto,
+                              color: context.colores.tinta,
                             ),
                           ),
                         // El principio de la nota más nueva (11N·06): una línea, cortada con «…».
@@ -321,18 +323,18 @@ class FilaDeptoDeLaCasa extends StatelessWidget {
                             key: ClavesDeptosDeLaCasa.nota(espacio.id),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 13,
                               height: 1.35,
-                              color: ColoresLista.grisTexto,
+                              color: context.colores.tinta,
                             ),
                           ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Text('›', style: TextStyle(fontSize: 22, color: ColoresLista.grisTexto)),
+                  Text('›', style: TextStyle(fontSize: 22, color: context.colores.tinta)),
                 ],
               ),
             ),
@@ -359,10 +361,10 @@ class _TarjetaAgregarDepto extends StatelessWidget {
       onTap: alTocar,
       excludeSemantics: true,
       child: BordeDiscontinuo(
-        color: const Color(0xFFCFD6E1),
+        color: context.colores.bordeInput,
         radio: 14,
         child: Material(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -379,20 +381,20 @@ class _TarjetaAgregarDepto extends StatelessWidget {
                       height: 30,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: ColoresAlta.azulFondo,
+                        color: context.colores.azulFondo,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Text(
+                      child: Text(
                         '+',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: ColoresAlta.azul,
+                          color: context.colores.azul,
                         ),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -403,7 +405,7 @@ class _TarjetaAgregarDepto extends StatelessWidget {
                               fontFamily: 'Inter',
                               fontSize: 15.5,
                               fontWeight: FontWeight.w600,
-                              color: ColoresAlta.azul,
+                              color: context.colores.azul,
                             ),
                           ),
                           Text(
@@ -411,7 +413,7 @@ class _TarjetaAgregarDepto extends StatelessWidget {
                             style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 13,
-                              color: ColoresLista.grisTexto,
+                              color: context.colores.tinta,
                             ),
                           ),
                         ],
@@ -433,21 +435,21 @@ class _SinDeptos extends StatelessWidget {
   const _SinDeptos();
 
   @override
-  Widget build(BuildContext context) => const Padding(
+  Widget build(BuildContext context) => Padding(
     key: ClavesDeptosDeLaCasa.vacio,
-    padding: EdgeInsets.symmetric(vertical: 8),
+    padding: const EdgeInsets.symmetric(vertical: 8),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
+        const Text(
           TextosDeptosDeLaCasa.sinDeptos,
           style: TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
         ),
-        SizedBox(height: 4),
+        const SizedBox(height: 4),
         Text(
           TextosDeptosDeLaCasa.sinDeptosQueHacer,
-          style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: ColoresLista.grisTexto),
+          style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: context.colores.tinta),
         ),
       ],
     ),
@@ -467,11 +469,7 @@ class ErrorDeptosDeLaCasa extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     spacing: 8,
     children: [
-      const AvisoAlta(
-        color: ColoresAlta.rojo,
-        glyph: '!',
-        texto: TextosDeptosDeLaCasa.errorLectura,
-      ),
+      AvisoAlta(color: context.colores.error, glyph: '!', texto: TextosDeptosDeLaCasa.errorLectura),
       OutlinedButton(
         key: ClavesDeptosDeLaCasa.reintentar,
         onPressed: alReintentar,

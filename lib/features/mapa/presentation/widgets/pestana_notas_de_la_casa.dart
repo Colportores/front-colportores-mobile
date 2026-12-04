@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
 import '../../domain/entities/nota_ubicacion.dart';
 import '../../domain/services/retencion_notas_borradas.dart';
@@ -32,16 +33,19 @@ abstract final class ClavesNotasDelLugar {
 /// Un aviso de la pestaña: lo último que pasó y, si hay algo para hacer, la acción.
 class _AvisoDeNotas {
   const _AvisoDeNotas.exito(this.texto, {this.etiquetaAccion, this.alAccion})
-    : color = ColoresAlta.verde,
+    : esExito = true,
       glyph = '✓';
 
   const _AvisoDeNotas.falla(this.texto, {this.etiquetaAccion, this.alAccion})
-    : color = ColoresAlta.rojo,
+    : esExito = false,
       glyph = '!';
 
   final String texto;
-  final Color color;
+  final bool esExito;
   final String glyph;
+
+  /// El verde del éxito o el rojo de la falla, de la paleta del tema.
+  Color color(BuildContext context) => esExito ? context.colores.exito : context.colores.error;
   final String? etiquetaAccion;
   final VoidCallback? alAccion;
 }
@@ -303,7 +307,7 @@ class _PestanaNotasDeLaCasaState extends ConsumerState<PestanaNotasDeLaCasa> {
       cuerpo = [
         AvisoAlta(
           key: ClavesNotasDelLugar.error,
-          color: ColoresAlta.rojo,
+          color: context.colores.error,
           glyph: '!',
           texto: _delDepto ? TextosNotas.noPudimosLeerDelDepto : TextosNotas.noPudimosLeerDelLugar,
           acciones: Align(
@@ -370,10 +374,10 @@ class _PestanaNotasDeLaCasaState extends ConsumerState<PestanaNotasDeLaCasa> {
       children: [
         AvisoPrivacidadPersona(colportorId: widget.colportorId, texto: TextosNotas.privacidad),
         if (widget.soloLectura)
-          const AvisoAlta(
+          AvisoAlta(
             key: ClavesNotasDelLugar.soloLectura,
-            color: ColoresAlta.ambarBorde,
-            colorInsignia: ColoresAlta.ambar,
+            color: context.colores.ambarBorde,
+            colorInsignia: context.colores.ambarTexto,
             glyph: '!',
             texto: TextosNotas.soloLecturaDelLugar,
           ),
@@ -382,7 +386,7 @@ class _PestanaNotasDeLaCasaState extends ConsumerState<PestanaNotasDeLaCasa> {
             key: _claveDelAviso,
             child: AvisoAlta(
               key: ClavesNotasDelLugar.aviso,
-              color: aviso.color,
+              color: aviso.color(context),
               glyph: aviso.glyph,
               texto: aviso.texto,
               acciones: aviso.etiquetaAccion == null
@@ -435,11 +439,11 @@ class _EnlaceDeLaPestana extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(
                   texto,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: ColoresAlta.azul,
+                    color: context.colores.azul,
                   ),
                 ),
               ),

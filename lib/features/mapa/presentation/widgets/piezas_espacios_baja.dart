@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/espacio.dart';
 import '../formato_espacios.dart';
 import 'piezas_alta.dart';
@@ -40,17 +41,17 @@ class CabeceraDadosDeBaja extends StatelessWidget {
       excludeSemantics: true,
       onTap: alAlternar,
       child: Material(
-        color: ColoresLista.filaBaja,
+        color: context.colores.rellenoSuave,
         child: InkWell(
           key: ClavesDadosDeBaja.cabecera,
           onTap: alAlternar,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: ColoresLista.grisBorde),
-                  bottom: BorderSide(color: ColoresLista.grisBorde),
+                  top: BorderSide(color: context.colores.bordeInput),
+                  bottom: BorderSide(color: context.colores.bordeInput),
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -59,17 +60,17 @@ class CabeceraDadosDeBaja extends StatelessWidget {
                   Expanded(
                     child: Text(
                       '${TextosEspacios.dadosDeBaja} · $cantidad',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: ColoresLista.grisTexto,
+                        color: context.colores.tinta,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     abierta ? '▴' : '▾',
-                    style: const TextStyle(fontSize: 16, color: ColoresLista.grisTexto),
+                    style: TextStyle(fontSize: 16, color: context.colores.tinta),
                   ),
                 ],
               ),
@@ -125,14 +126,14 @@ class FilaDeptoDeBaja extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: ColoresLista.grisTexto,
+                    color: context.colores.tinta,
                     fontStyle: sinNumero ? FontStyle.italic : FontStyle.normal,
                   ),
                 ),
                 if (piso != null)
                   Text(
                     TextosEspacios.pisoDeLaFila(piso),
-                    style: const TextStyle(fontSize: 12.5, color: ColoresAlta.gris),
+                    style: TextStyle(fontSize: 12.5, color: context.colores.grisFuerte),
                   ),
               ],
             ),
@@ -156,8 +157,8 @@ class FilaDeptoDeBaja extends StatelessWidget {
           minimumSize: const Size(48, 48),
           // El tema deja el relleno horizontal en 0: la letra tocaba el borde de la píldora (QA #473).
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          foregroundColor: ColoresAlta.azul,
-          side: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+          foregroundColor: context.colores.azul,
+          side: BorderSide(color: context.colores.bordeInput, width: 1.5),
         ),
         child: Text(etiqueta, textAlign: TextAlign.center),
       ),
@@ -166,9 +167,9 @@ class FilaDeptoDeBaja extends StatelessWidget {
       key: ClavesDadosDeBaja.fila(espacio.id),
       constraints: const BoxConstraints(minHeight: 64),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        color: ColoresLista.filaBaja,
-        border: Border(bottom: BorderSide(color: ColoresLista.grisBorde)),
+      decoration: BoxDecoration(
+        color: context.colores.rellenoSuave,
+        border: Border(bottom: BorderSide(color: context.colores.bordeInput)),
       ),
       // Con el texto grande el botón no entra al lado del depto: baja a su propio renglón.
       child: textoGrande(context)
@@ -204,7 +205,7 @@ class ErrorDadosDeBaja extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: TextosEspacios.errorBajas),
+        AvisoAlta(color: context.colores.error, glyph: '!', texto: TextosEspacios.errorBajas),
         const SizedBox(height: 8),
         OutlinedButton(
           key: ClavesDadosDeBaja.reintentar,

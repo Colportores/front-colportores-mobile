@@ -3,7 +3,6 @@
 // verdad y fakes en memoria. Es una copia chica del montaje del implementador con lo que el QA
 // necesita: tamaño, escala, reloj y las compuertas de las fallas.
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/cambios_de_agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/detalle_de_agenda.dart';
@@ -30,6 +29,7 @@ import 'agendar_visita_arnes.dart';
 import 'entrevista_falsos.dart';
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
+import 'tema_de_prueba.dart';
 import 'venta_ui_falsos.dart';
 
 /// La visita sale de [MontajeEntrevista.agenda]; la cobranza, de [agendas].
@@ -128,7 +128,7 @@ final class Arnes428 {
         child: RepaintBoundary(
           key: raiz,
           child: MaterialApp(
-            theme: temaClaro(),
+            theme: temaDeLasPruebas(),
             builder: (context, child) => ValueListenableBuilder<double>(
               valueListenable: this.escala,
               builder: (context, e, _) => MediaQuery(

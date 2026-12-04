@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/lista_ubicaciones.dart';
 import '../formato_mapa_ubicaciones.dart';
 import '../providers/fuera_del_area_providers.dart' show idsFueraDelAreaProvider;
@@ -12,7 +13,6 @@ import '../providers/lista_ubicaciones_providers.dart';
 import 'hoja_casa.dart';
 import 'hoja_mapa_ubicaciones.dart' show AlturaHoja;
 import 'piezas_hoja_casa.dart';
-import 'piezas_lista_ubicaciones.dart' show ColoresLista;
 
 /// Abre la hoja de la casa desde la Lista (vista 05): «la misma que en el mapa»
 /// (`00 Navegacion.dc.html`). Es una hoja modal que abre en el resumen (C·01, un tercio de la
@@ -37,7 +37,7 @@ Future<void> mostrarHojaCasa(
   // El asa es propia (sube y baja entre las dos alturas): el arrastre del modal no compite con ella.
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -238,7 +238,7 @@ class _AsaDeLaLista extends StatelessWidget {
                       width: 44,
                       height: 5,
                       decoration: BoxDecoration(
-                        color: ColoresLista.chevron,
+                        color: context.colores.placeholder,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -262,7 +262,7 @@ class _AsaDeLaLista extends StatelessWidget {
                                 : null,
                             border: nivel.index <= altura.index
                                 ? null
-                                : Border.all(color: ColoresLista.chevron, width: 1.5),
+                                : Border.all(color: context.colores.placeholder, width: 1.5),
                           ),
                         ),
                     ],

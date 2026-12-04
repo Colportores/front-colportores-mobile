@@ -495,7 +495,7 @@ class _ConfirmarRecuperacionPasswordPageState
     children: [
       _Anillo(
         icono: Icons.hourglass_empty,
-        colorBorde: colores.ambarAviso,
+        colorBorde: colores.ambarBorde,
         colorIcono: theme.colorScheme.onSurface,
       ),
       Text(
