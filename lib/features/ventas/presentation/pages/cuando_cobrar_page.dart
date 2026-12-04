@@ -8,8 +8,9 @@ import '../../../agenda/presentation/widgets/piezas_agendar_visita.dart'
 import '../formato_venta.dart';
 import '../widgets/piezas_venta.dart';
 
-/// Lo que la colportora contesta a «¿Cuándo volvés a cobrar?».
-enum CuandoCobrar { hoy, manana, otroDia, sinFecha }
+/// Lo que la colportora contesta a «¿Cuándo volvés a cobrar?». [queYaEstaba] solo existe en la variante de la
+/// cuota que una corrección dejó parcial o vencida (vista 30 C, 30C-14): dejar la cobranza donde estaba.
+enum CuandoCobrar { hoy, manana, otroDia, sinFecha, queYaEstaba }
 
 /// Lo que eligió: la opción y, salvo «Sin fecha», el día y la hora de la cobranza.
 typedef EleccionCuandoCobrar = ({CuandoCobrar opcion, DateTime? fecha});
@@ -26,6 +27,7 @@ abstract final class TextosCuandoCobrar {
   static const sinFecha = 'Sin fecha';
   static const sinFechaSub = 'Queda en tus cobranzas, sin día ni aviso';
   static const guardar = 'Guardar';
+  static const queYaEstaba = 'La que ya estaba';
 
   /// «Pedro Gómez · saldo $ 800».
   static String personaYSaldo(String persona, int centavos) => persona.trim().isEmpty
@@ -60,6 +62,13 @@ abstract final class ClavesCuandoCobrar {
 /// - Atrás sin elegir es «Sin fecha» (lo que dibuja 01B): la venta ya está guardada y la pregunta no
 ///   la deshace.
 ///
+/// **La variante de la cuota** (vista 30 C, 30C-14; decisión de Cristian, 30/11): después de corregir el monto
+/// de un cobro que deja una cuota del plan parcial o vencida, la misma pregunta, con otro encabezado
+/// ([eyebrow] y [subtitulo]), sin «Hoy» ([conHoy] `false`) y sin flecha de atrás ([conFlecha] `false`). Con
+/// [yaEstaba] abre con «La que ya estaba» marcada, la cobranza de la cuota con su día y hora; si la cuota quedó
+/// vencida, [yaEstaba] es `null`, esa opción no aparece y no hay ninguna marcada. No se reprograma nada sin que
+/// ella elija.
+///
 /// Devuelve lo que eligió; nunca `null`.
 class CuandoCobrarPage extends StatefulWidget {
   const CuandoCobrarPage({
@@ -68,11 +77,31 @@ class CuandoCobrarPage extends StatefulWidget {
     required this.persona,
     required this.saldoCentavos,
     required this.reloj,
+    this.eyebrow,
+    this.subtitulo,
+    this.conHoy = true,
+    this.conFlecha = true,
+    this.yaEstaba,
   });
 
   final String numeroTalonario;
   final String persona;
   final int saldoCentavos;
+
+  /// El encabezado de arriba; sin él, el número de talonario de la venta.
+  final String? eyebrow;
+
+  /// La línea de abajo del título; sin ella, «Persona · saldo $ X».
+  final String? subtitulo;
+
+  /// Si ofrece «Hoy».
+  final bool conHoy;
+
+  /// Si la cabecera lleva la flecha de atrás (el atrás del sistema siempre funciona).
+  final bool conFlecha;
+
+  /// La cobranza que ya estaba (su día y hora y cómo se escribe), o `null` si no hay una a la que volver.
+  final ({DateTime fecha, String detalle})? yaEstaba;
 
   /// La hora del teléfono, leída al elegir: de ahí salen «Hoy», «Mañana» y los días de «Día y hora»
   /// (si la pantalla queda abierta pasada la medianoche, «Mañana» sigue siendo mañana).
@@ -85,6 +114,11 @@ class CuandoCobrarPage extends StatefulWidget {
     required String persona,
     required int saldoCentavos,
     required DateTime Function() reloj,
+    String? eyebrow,
+    String? subtitulo,
+    bool conHoy = true,
+    bool conFlecha = true,
+    ({DateTime fecha, String detalle})? yaEstaba,
   }) async {
     final elegida = await Navigator.of(context).push<EleccionCuandoCobrar>(
       MaterialPageRoute(
@@ -93,19 +127,30 @@ class CuandoCobrarPage extends StatefulWidget {
           persona: persona,
           saldoCentavos: saldoCentavos,
           reloj: reloj,
+          eyebrow: eyebrow,
+          subtitulo: subtitulo,
+          conHoy: conHoy,
+          conFlecha: conFlecha,
+          yaEstaba: yaEstaba,
         ),
       ),
     );
-    return elegida ?? (opcion: CuandoCobrar.sinFecha, fecha: null);
+    return elegida ?? sinElegir(yaEstaba);
   }
 
   @override
   State<CuandoCobrarPage> createState() => _CuandoCobrarPageState();
 }
 
+/// Lo que vale salir sin elegir: «Sin fecha» (42B·01B) o, en la variante de la cuota, dejar la cobranza donde
+/// estaba, que es lo que vale no elegir nada (no se reprograma nada sin que ella elija).
+EleccionCuandoCobrar sinElegir(({DateTime fecha, String detalle})? yaEstaba) => yaEstaba == null
+    ? (opcion: CuandoCobrar.sinFecha, fecha: null)
+    : (opcion: CuandoCobrar.queYaEstaba, fecha: yaEstaba.fecha);
+
 class _CuandoCobrarPageState extends State<CuandoCobrarPage> {
-  CuandoCobrar? _opcion;
-  DateTime? _fecha;
+  late CuandoCobrar? _opcion = widget.yaEstaba == null ? null : CuandoCobrar.queYaEstaba;
+  late DateTime? _fecha = widget.yaEstaba?.fecha;
 
   /// Hay una hoja de hora abierta: un doble toque no abre dos.
   var _eligiendo = false;
@@ -136,6 +181,13 @@ class _CuandoCobrarPageState extends State<CuandoCobrarPage> {
       setState(() {
         _opcion = opcion;
         _fecha = null;
+      });
+      return;
+    }
+    if (opcion == CuandoCobrar.queYaEstaba) {
+      setState(() {
+        _opcion = opcion;
+        _fecha = widget.yaEstaba?.fecha;
       });
       return;
     }
@@ -192,17 +244,25 @@ class _CuandoCobrarPageState extends State<CuandoCobrarPage> {
       CuandoCobrar.otroDia =>
         fecha == null ? TextosCuandoCobrar.otroDiaSub : TextosCuandoCobrar.diaYHora(fecha),
       CuandoCobrar.sinFecha => TextosCuandoCobrar.sinFechaSub,
+      CuandoCobrar.queYaEstaba => widget.yaEstaba?.detalle ?? '',
     };
   }
 
   @override
   Widget build(BuildContext context) {
-    const sinFecha = (opcion: CuandoCobrar.sinFecha, fecha: null);
+    final sinElegirNada = sinElegir(widget.yaEstaba);
+    final opciones = [
+      if (widget.yaEstaba != null) CuandoCobrar.queYaEstaba,
+      if (widget.conHoy) CuandoCobrar.hoy,
+      CuandoCobrar.manana,
+      CuandoCobrar.otroDia,
+      CuandoCobrar.sinFecha,
+    ];
     return PopScope(
       canPop: false,
       // Atrás (el del sistema o el de la cabecera) sin elegir: queda «sin fecha» (42B·01B).
       onPopInvokedWithResult: (salio, _) {
-        if (!salio) _salir(sinFecha);
+        if (!salio) _salir(sinElegirNada);
       },
       child: Scaffold(
         key: ClavesCuandoCobrar.pagina,
@@ -217,15 +277,15 @@ class _CuandoCobrarPageState extends State<CuandoCobrarPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       CabeceraVenta(
-                        eyebrow: TextosVenta.eyebrowTalonario(widget.numeroTalonario),
+                        eyebrow:
+                            widget.eyebrow ?? TextosVenta.eyebrowTalonario(widget.numeroTalonario),
                         titulo: TextosCuandoCobrar.titulo,
-                        subtitulo: TextosCuandoCobrar.personaYSaldo(
-                          widget.persona,
-                          widget.saldoCentavos,
-                        ),
-                        alVolver: () => _salir(sinFecha),
+                        subtitulo:
+                            widget.subtitulo ??
+                            TextosCuandoCobrar.personaYSaldo(widget.persona, widget.saldoCentavos),
+                        alVolver: widget.conFlecha ? () => _salir(sinElegirNada) : null,
                       ),
-                      for (final (i, opcion) in CuandoCobrar.values.indexed) ...[
+                      for (final (i, opcion) in opciones.indexed) ...[
                         if (i > 0) const SizedBox(height: 8),
                         FilaElegible(
                           key: ClavesCuandoCobrar.opcion(opcion),
@@ -234,6 +294,7 @@ class _CuandoCobrarPageState extends State<CuandoCobrarPage> {
                             CuandoCobrar.manana => TextosCuandoCobrar.manana,
                             CuandoCobrar.otroDia => TextosCuandoCobrar.otroDia,
                             CuandoCobrar.sinFecha => TextosCuandoCobrar.sinFecha,
+                            CuandoCobrar.queYaEstaba => TextosCuandoCobrar.queYaEstaba,
                           },
                           detalle: _ayuda(opcion),
                           elegida: _opcion == opcion,

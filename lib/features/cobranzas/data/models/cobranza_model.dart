@@ -26,6 +26,9 @@ abstract final class CobranzaModel {
     // (decisión de Cristian, 23/10, «Anulación»).
     'anulado_at': cobro.anuladoAt?.toIso8601String(),
     'motivo_anulacion': cobro.motivoAnulacion?.codigo,
+    // La hora del teléfono de la última corrección del monto o del medio, sin motivo (decisiones de
+    // Cristian, 27 y 28/10, «Cobro fijo» y «Corregir off»; backend 0151).
+    'corregido_at': cobro.corregidoAt?.toIso8601String(),
     ...auditoriaAJson(cobro.auditoria),
   };
 

@@ -75,6 +75,16 @@ abstract final class EventoAuditoriaLocal {
   /// ni el nombre del cliente.
   static const cobroAnulado = 'cobro_anulado';
 
+  /// Un cobro corregido (HU-COB-006, vista 30 C, «Audit log»): `uuid` es el `id` del cobro y `creado_en` la hora
+  /// de la corrección (el mismo `corregido_at` del cobro). Sin motivo (una corrección no lo lleva, decisión
+  /// «Cobro fijo» de Cristian, 27/10) y sin monto ni nombre del cliente.
+  static const cobroCorregido = 'cobro_corregido';
+
+  /// El servidor rechazó la corrección de un cobro y el teléfono lo devolvió a como estaba (HU-COB-006, 30C-09):
+  /// `uuid` es el `id` del cobro, `creado_en` el instante en que se deshizo y `motivo` el código del rechazo
+  /// (`CB007`, `CB008`, `CB009`…). Solo local.
+  static const cobroCorreccionRechazada = 'cobro_correccion_rechazada';
+
   /// El `uuid` de los eventos del backup: no hay una fila afectada, es el backup en su conjunto.
   static const uuidBackup = 'backup';
 

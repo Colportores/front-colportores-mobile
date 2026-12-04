@@ -29,6 +29,8 @@ import 'features/auth/presentation/providers/preparacion_db_local_notifier.dart'
 import 'features/auth/presentation/providers/recuperacion_password_providers.dart';
 import 'features/auth/presentation/providers/sesion_notifier.dart';
 import 'features/auth/presentation/widgets/aviso_modulo_bloqueado.dart';
+import 'features/cobranzas/presentation/providers/cobranzas_providers.dart'
+    show correccionesRechazadasProvider;
 import 'features/configuracion/presentation/pages/terminar_el_borrado_page.dart';
 import 'features/configuracion/presentation/providers/nombre_cuenta_provider.dart';
 import 'features/inicio/presentation/pages/inicio_page.dart';
@@ -402,6 +404,9 @@ class _PrincipalState extends ConsumerState<_Principal> with RouteAware {
     // HU-UBI-006 (#679): una unión de duplicados que el servidor rechazó se deshace en el teléfono y el
     // par vuelve a «Posibles duplicados» con su aviso.
     ref.watch(unionesRechazadasProvider);
+    // HU-COB-006 (vista 30 C, #587): una corrección de un cobro que el servidor rechazó devuelve el cobro a
+    // como estaba y lo deja fijo, con el aviso que dice qué pasó.
+    ref.watch(correccionesRechazadasProvider);
     // HU-VIS-002 («Agenda baja»): la agenda de una casa o un depto dados de baja no suena.
     ref.watch(recordatoriosPorBajaProvider);
     // HU-COB-007: las fotos de los tickets suben cuando hay red y el ticket ya llegó al servidor.

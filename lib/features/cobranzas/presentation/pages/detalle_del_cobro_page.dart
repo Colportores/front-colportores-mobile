@@ -14,22 +14,32 @@ import '../../domain/entities/detalle_del_cobro.dart';
 import '../providers/cobranzas_providers.dart';
 import '../textos_anular_cobro.dart';
 import '../textos_cobro.dart';
+import '../textos_corregir_cobro.dart';
 import '../widgets/piezas_anular_cobro.dart';
 import '../widgets/piezas_cobro.dart';
 import 'anular_cobro_page.dart';
+import 'corregir_cobro_page.dart';
 
-/// «Detalle del cobro» (vista 30 B, HU-COB-006, artboards 30B-01, 30B-05, 30B-06 y 30B-07): lo que se
-/// cobró, hasta cuándo se puede anular y, si hace falta, «Anular cobro». Se abre desde un cobro del
-/// historial (la ficha de la persona o la hoja de la casa) con el id del cobro; la vista 39 no vuelve
-/// a pedir nada. Al terminar o cancelar vuelve a donde estaba; cancelar no anula nada.
+/// «Detalle del cobro» (vista 30 B y 30 C, HU-COB-006, artboards 30B-01, 30B-05, 30C-01, 30C-07, 30C-09,
+/// 30C-10 y 30C-11): lo que se cobró, hasta cuándo se puede corregir o anular y, si hace falta, «Corregir
+/// monto o medio» y «Anular cobro». Se abre desde un cobro del historial (la ficha de la persona o la hoja de
+/// la casa) con el id del cobro; la vista 39 no vuelve a pedir nada. Al terminar o cancelar vuelve a donde
+/// estaba; cancelar no cambia nada.
 ///
-/// - **Detalle** (30B-01): fecha, medio y estado, con «Podés anularlo hasta …» (72 h desde el cobro).
+/// - **Detalle** (30C-01): fecha, medio y estado, con «Corregir monto o medio» (lo más común: se equivocó al
+///   cargar) y «Anular cobro» debajo, en rojo, y «Podés corregirlo o anularlo hasta …» (72 h desde el cobro,
+///   el mismo plazo para las dos cosas).
+/// - **Corregido** (30C-07): un aviso dice cuándo se corrigió y cómo decía antes; se puede volver a corregir
+///   dentro del mismo plazo.
+/// - **Corrección rechazada** (30C-09): el servidor no aplicó la corrección porque el cobro ya estaba fijo: el
+///   cobro sigue como estaba, no tiene botones y dice a quién hablarle (Cristian, 30/11: un cobro fijo no se
+///   corrige en ningún lado; el coordinador solo lo puede anular desde el panel).
 /// - **Anulado** (30B-05): el estado dice «Anulado · motivo», el resumen muestra el saldo que volvió y no
 ///   hay botón. Recién anulado, un aviso lo dice; al volver a entrar, el cobro sigue anulado.
-/// - **Pasaron las 72 h** (30B-06): ya no se puede anular, ni siquiera por el coordinador (decisión de
-///   Cristian, 23/10, «Anular 72 h»).
-/// - **Ticket validado** (30B-07): con el ticket de la tarjeta validado por el coordinador, la
-///   colportora no anula sola: se lo pide a él (decisión de Cristian, 23/10). Lo dice
+/// - **Pasaron las 72 h** (30C-11): ya no se puede corregir ni anular, ni siquiera por el coordinador
+///   (decisión de Cristian, 23/10, «Anular 72 h»).
+/// - **Ticket validado** (30C-10): con el ticket de la tarjeta validado por el coordinador, la colportora no
+///   corrige ni anula sola: le habla a él (decisiones de Cristian, 23/10 y 27/10, «Cobro fijo»). Lo dice
 ///   [ticketValidadoDelCobroProvider], con el ticket local del cobro (HU-COB-007, #426).
 /// - **Falta el ticket** (HU-COB-007, decisión P4 de #169): un cobro con tarjeta vivo y sin ticket
 ///   (`cobranza.ticket_id` vacío) lleva la marca «Falta el ticket» con «Sacar foto del ticket», que abre
@@ -121,6 +131,27 @@ class _DetalleDelCobroPageState extends ConsumerState<DetalleDelCobroPage> {
     try {
       await FlujoTicketDeTarjeta.abrir(context, cobro: cobro, colportorId: widget.colportorId);
       if (!mounted) return;
+      await _leer(mostrarCarga: false);
+    } finally {
+      _navegando = false;
+    }
+  }
+
+  Future<void> _corregir(DetalleDelCobro detalle) async {
+    if (_navegando || _cerrando) return;
+    if (!detalle.dentroDelPlazo(_ahora())) {
+      // Pasaron las 72 h mientras tenía la pantalla abierta: se redibuja como 30C-11.
+      setState(() {});
+      return;
+    }
+    _navegando = true;
+    try {
+      final salida = await CorregirCobroPage.abrir(
+        context,
+        detalle: detalle,
+        colportorId: widget.colportorId,
+      );
+      if (salida == null || !mounted) return;
       await _leer(mostrarCarga: false);
     } finally {
       _navegando = false;
@@ -228,9 +259,11 @@ class _DetalleDelCobroPageState extends ConsumerState<DetalleDelCobroPage> {
     final ahora = _ahora();
     final anulado = c.estaAnulado;
     final enPlazo = d.dentroDelPlazo(ahora);
+    final rechazada = d.correccionRechazada;
     final ticketValidado =
         !anulado && (ref.watch(ticketValidadoDelCobroProvider(c.id)).asData?.value ?? false);
-    final sePuedeAnular = !anulado && enPlazo && !ticketValidado;
+    // Corregir y anular van juntos (30C-01): mismo plazo, mismo ticket sin validar y un cobro que no quedó fijo.
+    final sePuedeActuar = !anulado && enPlazo && !ticketValidado && !rechazada;
     final faltaElTicket = !anulado && c.medio == MedioCobranza.tarjeta && c.ticketId == null;
     final camara = faltaElTicket && ref.watch(fotoDelTicketDisponibleProvider);
     return _marco(
@@ -242,11 +275,24 @@ class _DetalleDelCobroPageState extends ConsumerState<DetalleDelCobroPage> {
           ),
           const SizedBox(height: 10),
         ],
+        if (rechazada) ...[
+          AvisoDeVenta(
+            key: const Key('detalle_cobro_correccion_rechazada'),
+            texto: TextosCorregirCobro.correccionRechazada(
+              d.rechazoDeLaCorreccion!,
+              FormatoVenta.monto(c.montoCentavos),
+              c.medio,
+            ),
+          ),
+          const SizedBox(height: 10),
+        ] else if (!anulado && c.fueCorregido) ...[
+          AvisoDeCobroHecho(texto: TextosCorregirCobro.corregido(d, ahora)),
+          const SizedBox(height: 10),
+        ],
         if (ticketValidado) ...[
-          const AvisoDeVenta(
-            key: Key('detalle_cobro_ticket_validado'),
-            error: false,
-            texto: '${TextosAnularCobro.ticketValidado} ${TextosAnularCobro.pedirleAlCoordinador}',
+          const AvisoInformativo(
+            clave: Key('detalle_cobro_ticket_validado'),
+            texto: TextosCorregirCobro.ticketValidado,
           ),
           const SizedBox(height: 10),
         ],
@@ -270,7 +316,7 @@ class _DetalleDelCobroPageState extends ConsumerState<DetalleDelCobroPage> {
             DatoDelCobro(
               clave: 'detalle_cobro_medio',
               rotulo: TextosAnularCobro.medio,
-              valor: TextosAnularCobro.medioDe(c.medio),
+              valor: TextosAnularCobro.medioDelCobro(c),
             ),
             DatoDelCobro(
               clave: 'detalle_cobro_estado',
@@ -299,11 +345,17 @@ class _DetalleDelCobroPageState extends ConsumerState<DetalleDelCobroPage> {
           const AvisoInformativo(texto: TextosAnularCobro.fueraDePlazo),
         ],
       ],
-      cta: sePuedeAnular
+      cta: sePuedeActuar
           ? Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                BotonDeVenta(
+                  key: const Key('detalle_cobro_corregir'),
+                  texto: TextosCorregirCobro.corregirMontoOMedio,
+                  alPresionar: () => unawaited(_corregir(d)),
+                ),
+                const SizedBox(height: 8),
                 BotonAnularCobro(alPresionar: () => unawaited(_anular(d))),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

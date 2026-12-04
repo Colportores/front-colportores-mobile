@@ -25,16 +25,17 @@ abstract final class TextosAnularCobro {
   static const siAnular = 'Sí, anular';
   static const noVolver = 'No, volver';
   static const reintentar = 'Reintentar';
-  static const ticketValidado = 'El ticket de este cobro ya lo validó tu coordinador.';
 
   /// La marca del cobro con tarjeta sin ticket (decisión P4 de #169): «Falta el ticket» y qué hacer.
   static const faltaElTicket =
       'Falta el ticket. Guardá el ticket de la tarjeta: tu coordinador te lo va a pedir.';
   static const errorAlAnular = 'No pudimos anular el cobro. Sigue registrado como estaba.';
 
-  /// 30B-06, con la decisión de Cristian del 23/10 («Anular 72 h»): pasadas las 72 h no anula nadie, ni
-  /// siquiera el coordinador, así que el canvas ya no dice «desde la app».
-  static const fueraDePlazo = 'Pasaron más de 72 h desde el cobro: ya no se puede anular.';
+  /// 30C-11 (reemplaza a 30B-06, con la decisión de Cristian del 23/10, «Anular 72 h»): pasadas las 72 h no
+  /// corrige ni anula nadie desde la app.
+  static const fueraDePlazo =
+      'Pasaron más de 72 h desde el cobro: quedó fijo y ya no se puede corregir ni anular desde la '
+      'app.';
 
   /// El motivo de la lista tal cual se muestra (30B-02).
   static String motivoDe(MotivoDeAnulacion m) => m.codigo;
@@ -73,18 +74,13 @@ abstract final class TextosAnularCobro {
   static String estadoAnulado(MotivoDeAnulacion? motivo) =>
       motivo == null ? 'Anulado' : 'Anulado · ${motivo.codigo}';
 
-  /// 30B-01: «Podés anularlo hasta el sábado 26/10 a las 14:10.» La hora es la de Montevideo.
+  /// 30C-01: «Podés corregirlo o anularlo hasta el sábado 26/10 a las 14:10.» (el mismo plazo para las dos
+  /// cosas; reemplaza a «Podés anularlo hasta…» de 30B-01). La hora es la de Montevideo.
   static String hastaCuando(DateTime limite) {
     final m = FormatoAnulacion.aMontevideo(limite);
-    return 'Podés anularlo hasta el ${FormatoAgendarVisita.diaLargo(m).toLowerCase()} '
+    return 'Podés corregirlo o anularlo hasta el ${FormatoAgendarVisita.diaLargo(m).toLowerCase()} '
         'a las ${FormatoAgendarVisita.hora(m)}.';
   }
-
-  // --- Cambiados por una decisión de Cristian ---
-
-  /// 30B-07 con el ticket validado (decisión del 23/10, «Anular 72 h»): la colportora no anula sola, se
-  /// lo pide al coordinador, que lo anula desde el panel. El canvas dejaba el botón con el aviso.
-  static const pedirleAlCoordinador = 'Pedíselo a tu coordinador: él lo anula desde el panel.';
 
   // --- A confirmar (mapa §2: texto) ---
   static const tituloGenerico = 'Cobro';
@@ -112,6 +108,18 @@ abstract final class TextosAnularCobro {
   static String fechaEnLaLinea(DateTime fecha, DateTime ahora) {
     final texto = fechaDelCobro(fecha, ahora);
     return texto.replaceFirstMapped(RegExp(r'^[A-ZÁÉÍÓÚ]'), (m) => m[0]!.toLowerCase());
+  }
+
+  /// El medio con el tipo de tarjeta si se sabe, como se rotula en el detalle (30C-07: «Tarjeta · débito»).
+  static String medioDelCobro(Cobranza cobro) {
+    final base = medioDe(cobro.medio);
+    return switch (cobro.tarjetaTipo) {
+      TipoTarjeta.debito when cobro.medio == MedioCobranza.tarjeta =>
+        '$base · ${TextosMedioDeCobro.debito.toLowerCase()}',
+      TipoTarjeta.credito when cobro.medio == MedioCobranza.tarjeta =>
+        '$base · ${TextosMedioDeCobro.credito.toLowerCase()}',
+      _ => base,
+    };
   }
 
   /// El medio, como se rotula en el detalle.

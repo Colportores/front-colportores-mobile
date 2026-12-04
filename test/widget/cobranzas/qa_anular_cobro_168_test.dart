@@ -48,27 +48,27 @@ void main() {
       },
     );
 
-    testWidgets(
-      'Edge, cobro fijo pasado el plazo: dado que pasaron más de 72 h, cuando Ana intenta '
-      'anularlo, entonces no puede',
-      (tester) async {
-        final repo = AnulacionesEnMemoria();
-        await montarDetalleDelCobro(
-          tester,
-          repo: repo,
-          ahora: _fechaDelCobro.add(const Duration(hours: 72, minutes: 1)),
-        );
+    testWidgets('Edge, cobro fijo pasado el plazo: dado que pasaron más de 72 h, cuando Ana intenta '
+        'anularlo, entonces no puede', (tester) async {
+      final repo = AnulacionesEnMemoria();
+      await montarDetalleDelCobro(
+        tester,
+        repo: repo,
+        ahora: _fechaDelCobro.add(const Duration(hours: 72, minutes: 1)),
+      );
 
-        expect(botonAnularDelDetalle, findsNothing);
-        expect(find.text('Anular cobro'), findsNothing);
-        expect(
-          find.text('Pasaron más de 72 h desde el cobro: ya no se puede anular.'),
-          findsOneWidget,
-        );
-        expect(repo.recibidos, isEmpty);
-        expect(textoDe('detalle_cobro_estado'), 'Registrado');
-      },
-    );
+      expect(botonAnularDelDetalle, findsNothing);
+      expect(find.text('Anular cobro'), findsNothing);
+      expect(
+        find.text(
+          'Pasaron más de 72 h desde el cobro: quedó fijo y ya no se puede corregir ni anular desde '
+          'la app.',
+        ),
+        findsOneWidget,
+      );
+      expect(repo.recibidos, isEmpty);
+      expect(textoDe('detalle_cobro_estado'), 'Registrado');
+    });
 
     testWidgets(
       'Anulación sin señal que sube tarde: dado un cobro anulado a las 70 h, vale la hora en '
@@ -123,8 +123,8 @@ void main() {
       expect(textoDe('detalle_cobro_estado'), 'Registrado');
       expect(
         textoDe('detalle_cobro_plazo'),
-        startsWith('Podés anularlo hasta el '),
-        reason: 'el canvas: «Podés anularlo hasta el … a las 14:10.»',
+        startsWith('Podés corregirlo o anularlo hasta el '),
+        reason: 'el canvas 30C-01: «Podés corregirlo o anularlo hasta el … a las 14:10.»',
       );
       expect(textoDe('detalle_cobro_plazo'), endsWith(' a las 14:10.'));
     });
@@ -193,7 +193,10 @@ void main() {
     testWidgets('30B-06 · Pasaron las 72 h', (tester) async {
       await montarDetalleDelCobro(tester, ahora: DateTime.utc(2026, 10, 27));
       expect(
-        find.text('Pasaron más de 72 h desde el cobro: ya no se puede anular.'),
+        find.text(
+          'Pasaron más de 72 h desde el cobro: quedó fijo y ya no se puede corregir ni anular desde '
+          'la app.',
+        ),
         findsOneWidget,
       );
       expect(botonAnularDelDetalle, findsNothing);
@@ -206,10 +209,12 @@ void main() {
       final repo = AnulacionesEnMemoria(cobros: [detalleDeEjemplo(medio: MedioCobranza.tarjeta)]);
       await montarDetalleDelCobro(tester, repo: repo, ticketValidado: true);
       expect(
-        find.textContaining('El ticket de este cobro ya lo validó tu coordinador.'),
+        find.text(
+          'Tu coordinador ya validó el ticket de este cobro: no se puede corregir. Si algo está mal, '
+          'hablale.',
+        ),
         findsOneWidget,
       );
-      expect(find.textContaining('Pedíselo a tu coordinador'), findsOneWidget);
       expect(botonAnularDelDetalle, findsNothing, reason: 'Ana no anula sola');
     });
 

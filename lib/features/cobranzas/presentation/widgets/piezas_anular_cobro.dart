@@ -11,7 +11,13 @@ const _borde = Color(0xFFE3E7EE);
 
 /// Una línea del detalle: «Fecha · Hoy 14:10».
 class DatoDelCobro {
-  const DatoDelCobro({required this.clave, required this.rotulo, required this.valor, this.rojo});
+  const DatoDelCobro({
+    required this.clave,
+    required this.rotulo,
+    required this.valor,
+    this.rojo,
+    this.envolver = false,
+  });
 
   final String clave;
   final String rotulo;
@@ -19,6 +25,10 @@ class DatoDelCobro {
 
   /// El valor va en rojo y en negrita (el estado «Anulado · …»).
   final bool? rojo;
+
+  /// Si el rótulo y el valor no entran en una línea (texto grande), el valor pasa a la de abajo en vez de
+  /// desbordar: lo usa «Ahora dice» de 30 C, que tiene un rótulo largo y un valor con tres datos.
+  final bool envolver;
 }
 
 /// La tarjeta con las líneas rótulo / valor del detalle (30B-01).
@@ -45,44 +55,57 @@ class FilasDelCobro extends StatelessWidget {
               container: true,
               label: '${d.rotulo}: ${d.valor}',
               child: ExcludeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        d.rotulo,
-                        style: const TextStyle(fontSize: 14, color: ColoresAgenda.gris),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          d.valor,
-                          key: Key(d.clave),
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: d.rojo == true ? FontWeight.w600 : FontWeight.w400,
-                            color: d.rojo == true ? ColoresAgenda.rojo : ColoresAgenda.tinta,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: _linea(d)),
               ),
             ),
         ],
       ),
     );
   }
+
+  static Widget _linea(DatoDelCobro d) {
+    final rotulo = Text(d.rotulo, style: const TextStyle(fontSize: 14, color: ColoresAgenda.gris));
+    final valor = Text(
+      d.valor,
+      key: Key(d.clave),
+      textAlign: TextAlign.end,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: d.rojo == true ? FontWeight.w600 : FontWeight.w400,
+        color: d.rojo == true ? ColoresAgenda.rojo : ColoresAgenda.tinta,
+      ),
+    );
+    if (d.envolver) {
+      return Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        runSpacing: 2,
+        children: [rotulo, valor],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        rotulo,
+        const SizedBox(width: 12),
+        Expanded(child: valor),
+      ],
+    );
+  }
 }
 
-/// El aviso informativo (30B-06): fondo azul claro, sin ser un error ni una advertencia.
+/// El aviso informativo (30B-06, 30C-03, 30C-05, 30C-10 y 30C-11): fondo azul claro, sin ser un error ni una advertencia.
 class AvisoInformativo extends StatelessWidget {
-  const AvisoInformativo({super.key, required this.texto});
+  const AvisoInformativo({
+    super.key,
+    required this.texto,
+    this.clave = const Key('detalle_cobro_aviso_info'),
+  });
 
   final String texto;
+
+  /// La clave del aviso: con dos a la vez en una pantalla (30 C) cada uno lleva la suya.
+  final Key clave;
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +113,7 @@ class AvisoInformativo extends StatelessWidget {
       liveRegion: true,
       container: true,
       child: Container(
-        key: const Key('detalle_cobro_aviso_info'),
+        key: clave,
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(

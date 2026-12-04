@@ -198,6 +198,10 @@ final specsDeLaApp = <SyncSpec>[
   // Cristian, 30/11, #783): una fila por interruptor, a la espera de aplicarse cuando baje. Nunca sube; viaja en
   // el backup con la cola de sync.
   SyncSpec.local('preferencia_de_avisos_pendiente'),
+  // Cómo estaba un cobro antes de corregirle el monto o el medio (HU-COB-006, vista 30 C, #587): para decir «Antes
+  // decía…» y para devolverlo a como estaba si el servidor rechaza la corrección (`CB007` a `CB009`). Nunca sube;
+  // viaja en el backup con la cola de sync.
+  SyncSpec.local('cobranza_correccion_local'),
 ];
 
 /// El registro validado contra [tablasLocales] (todas las de la DB, sin [tablasDelMotor]).
