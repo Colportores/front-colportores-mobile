@@ -270,7 +270,7 @@ class _HojaQuePasoState extends State<HojaQuePaso> {
           ayuda: TextosRegistrarVisita.ayudaProgramar,
           glifo: '◷',
           fondo: context.colores.ambarMarca,
-          tinta: context.colores.texto,
+          tinta: context.colores.sobreAmbarMarca,
         ),
       if (widget.ofrecidas.contains(OpcionQuePaso.entrevistaDada))
         _Fila(
