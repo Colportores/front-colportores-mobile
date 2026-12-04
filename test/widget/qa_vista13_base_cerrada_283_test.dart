@@ -751,7 +751,7 @@ void main() {
     });
 
     testWidgets(
-      'QA #846: P4 (1) del 04/12 sin aplicar: sin señal la franja de «Hoy» sigue pidiendo la '
+      'P4 (1) del 04/12: sin señal la franja de «Hoy» sigue pidiendo la '
       'contraseña (la HU: «sin señal me la pide cuando haya»; decisión: la franja solo con señal)',
       (tester) async {
         await _montarHoyConDb(tester, conexion: TipoConexion.sinConexion);
@@ -759,27 +759,22 @@ void main() {
         expect(_k('copia_llave_franja'), findsNothing, reason: 'sin señal no se pide');
         expect(find.text('Confirmar ahora'), findsNothing);
       },
-      skip: _skipHallazgos,
     );
 
-    testWidgets(
-      'QA #846: P4 (1) del 04/12 sin aplicar: la franja que estaba y se queda sin señal se va, y '
-      'vuelve al volver la señal',
-      (tester) async {
-        // Con señal sale; la conexión cae: la franja se oculta (la decisión pide «solo con señal»).
-        final monitor = _MonitorMutable(TipoConexion.wifi);
-        await _montarHoyConDb(tester, monitor: monitor);
-        expect(_k('copia_llave_franja'), findsOneWidget);
-        monitor.poner(TipoConexion.sinConexion);
-        await tester.pumpAndSettle();
+    testWidgets('P4 (1) del 04/12: la franja que estaba y se queda sin señal se va, y '
+        'vuelve al volver la señal', (tester) async {
+      // Con señal sale; la conexión cae: la franja se oculta (la decisión pide «solo con señal»).
+      final monitor = _MonitorMutable(TipoConexion.wifi);
+      await _montarHoyConDb(tester, monitor: monitor);
+      expect(_k('copia_llave_franja'), findsOneWidget);
+      monitor.poner(TipoConexion.sinConexion);
+      await tester.pumpAndSettle();
 
-        expect(_k('copia_llave_franja'), findsNothing);
-        monitor.poner(TipoConexion.wifi);
-        await tester.pumpAndSettle();
-        expect(_k('copia_llave_franja'), findsOneWidget, reason: 'vuelve con la señal');
-      },
-      skip: _skipHallazgos,
-    );
+      expect(_k('copia_llave_franja'), findsNothing);
+      monitor.poner(TipoConexion.wifi);
+      await tester.pumpAndSettle();
+      expect(_k('copia_llave_franja'), findsOneWidget, reason: 'vuelve con la señal');
+    });
   });
 
   group('QA #846 · fecha del respaldo en B·08 (P4 (3) del 04/12)', () {
@@ -789,25 +784,21 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets(
-      'QA #846: P4 (3) sin aplicar: un respaldo de ayer a las 21:00 dice «ayer 21:00», como el '
-      'diseño',
-      (tester) async {
-        final n = DateTime.now();
-        await montar(tester, DateTime(n.year, n.month, n.day - 1, 21));
+    testWidgets('P4 (3) del 04/12: un respaldo de ayer a las 21:00 dice «ayer 21:00», como el '
+        'diseño', (tester) async {
+      final n = DateTime.now();
+      await montar(tester, DateTime(n.year, n.month, n.day - 1, 21));
 
-        expect(find.text('ayer 21:00'), findsOneWidget);
-        expect(find.textContaining('después de ayer a las 21:00'), findsOneWidget);
-      },
-      skip: _skipHallazgos,
-    );
+      expect(find.text('ayer 21:00'), findsOneWidget);
+      expect(find.textContaining('después de ayer a las 21:00'), findsOneWidget);
+    });
 
-    testWidgets('QA #846: P4 (3) sin aplicar: un respaldo de hoy dice «hoy HH:mm»', (tester) async {
+    testWidgets('P4 (3) del 04/12: un respaldo de hoy dice «hoy HH:mm»', (tester) async {
       final n = DateTime.now();
       await montar(tester, DateTime(n.year, n.month, n.day, 0, 5));
 
       expect(find.text('hoy 00:05'), findsOneWidget);
-    }, skip: _skipHallazgos);
+    });
 
     testWidgets('un respaldo de hace 3 días sigue con la fecha absoluta', (tester) async {
       final n = DateTime.now();
