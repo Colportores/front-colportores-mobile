@@ -11,8 +11,10 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/mensaje_para.dart';
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/usecases/inicializar_db_local_use_case.dart';
+import '../providers/base_cerrada_notifier.dart';
 import '../providers/preparacion_db_local_notifier.dart';
 import '../providers/sesion_notifier.dart';
+import '../widgets/base_cerrada_13b.dart';
 import 'recuperacion_password_page.dart';
 
 /// Textos de la pantalla. Los de la HU y de ADR-006 van literales (en los `Failure`); los demás
@@ -127,78 +129,15 @@ abstract final class TextosPreparacionDbLocal {
   /// o está dañado»): el literal de la HU. Va en la página y no en
   /// `FailureAlmacenSeguroSinRecuperacion`, que también sale en «Borrar datos locales» con los
   /// datos abiertos, y ahí sería falso (decisión del orquestador, 09/10, front-colportores-mobile#283).
-  static const sinRecuperacion =
-      'No pudimos abrir los datos guardados en este teléfono: se perdieron la llave que los '
-      'protege y la copia que se abre con tu contraseña. No se borró nada.';
+  static const sinRecuperacion = TextosBaseCerrada.noAbre;
 
-  static const empezarDeNuevoOferta =
-      'Si sigue sin funcionar, podés empezar de nuevo con este teléfono.';
-
-  static const empezarDeNuevoTitulo = '¿Empezar de nuevo?';
-
-  /// Qué se pierde: las personas y las notas nunca se suben, y lo demás (jornadas, ubicaciones y
-  /// ventas) se pierde solo si todavía no se subió (decisión del orquestador, 09/10,
-  /// front-colportores-mobile#283 y #337). No promete la copia de Drive ni que algo «se vuelve a
-  /// bajar».
-  static const empezarDeNuevoDetalle =
-      'Los datos guardados en este teléfono no se pueden abrir sin la llave que los protege. Si '
-      'empezás de nuevo, se borran: se pierden las personas y las notas (que nunca se suben) y todo '
-      'lo que todavía no se subió, como jornadas, ubicaciones y ventas. Lo que ya se subió no se '
-      'pierde. No se puede deshacer.';
+  /// Qué se pierde si empieza de nuevo (vista 13 B·09, diseño del 30/11): las personas y las notas
+  /// nunca se suben, y las ventas se pierden solo si todavía no se subieron. «Lo que ya se subió no
+  /// se pierde.»
+  static const empezarDeNuevoDetalle = TextosBaseCerrada.pierde;
 
   static const actualizarComo =
       'Buscá Colportores en la tienda de tu celular (Google Play o App Store) y actualizala.';
-}
-
-/// El título y el detalle del diálogo de «Empezar de nuevo», que se desplazan juntos con la barra
-/// siempre a la vista: con la letra grande el detalle no entra en una pantalla chica, y sin la barra
-/// no se nota que sigue más abajo. El título va acá y no en `AlertDialog.title` para que se
-/// desplace también: fijo, a 360x640 con el texto al 200 % se comería el lugar del detalle.
-class _DetalleConBarra extends StatefulWidget {
-  const _DetalleConBarra({required this.titulo, required this.detalle});
-
-  final String titulo;
-  final String detalle;
-
-  @override
-  State<_DetalleConBarra> createState() => _DetalleConBarraState();
-}
-
-class _DetalleConBarraState extends State<_DetalleConBarra> {
-  final _controlador = ScrollController();
-
-  @override
-  void dispose() {
-    _controlador.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return Scrollbar(
-      controller: _controlador,
-      thumbVisibility: true,
-      child: SingleChildScrollView(
-        controller: _controlador,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                widget.titulo,
-                style: tema.textTheme.headlineSmall?.copyWith(color: tema.colorScheme.onSurface),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(widget.detalle),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// La DB local de quien acaba de entrar, antes de la pantalla principal (HU-AUTH-009, #27).
@@ -213,8 +152,9 @@ class _DetalleConBarraState extends State<_DetalleConBarra> {
 /// - la contraseña de la cuenta, cuando la DB quedaría sin envoltorio (una sesión restaurada): se
 ///   confirma contra el servidor antes de seguir (revisión del PR #130), con "¿Olvidaste tu
 ///   contraseña?" para quien no la recuerda;
-/// - "Reintentar" ante una falla, y "empezar de nuevo" —que borra, con confirmación— recién
-///   después de un reintento que volvió a fallar;
+/// - "Reintentar" ante una falla;
+/// - la base que no abre (vista 13, sección B): la copia de la llave de Drive, el último respaldo o
+///   "empezar de nuevo" —que borra, solo con el sí de la hoja—;
 /// - la pantalla bloqueante de una DB de una versión más nueva de la app, sin ofrecer borrar.
 ///
 /// Todas las fallas, salvo esa, ofrecen cerrar la sesión: nadie queda encerrado.
@@ -242,7 +182,7 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
   bool _abriendoSoporte = false;
   String? _avisoSoporte;
 
-  /// El diálogo de «Empezar de nuevo» abierto (o abriéndose): guarda contra el doble toque.
+  /// La hoja de «Empezar de nuevo» (B·10) abierta (o abriéndose): guarda contra el doble toque.
   bool _confirmandoEmpezar = false;
 
   @override
@@ -360,52 +300,19 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
     );
   }
 
-  /// «Empezar de nuevo»: pregunta qué se pierde y recién con el sí borra. Un segundo toque mientras
-  /// el diálogo está abierto no abre otro.
+  /// «Empezar de nuevo» (B·09): la hoja pregunta si se borran los datos del teléfono (B·10) y recién
+  /// con el sí borra. Un segundo toque mientras la hoja está abierta no abre otra.
   Future<void> _confirmarEmpezarDeNuevo() async {
     if (_confirmandoEmpezar) return;
     _confirmandoEmpezar = true;
-    final confirmo = await _preguntarEmpezarDeNuevo().whenComplete(() {
+    final bool si;
+    try {
+      si = await preguntarBorrarLosDatosDelTelefono(context);
+    } finally {
       _confirmandoEmpezar = false;
-    });
-    if (mounted && (confirmo ?? false)) unawaited(_notifier.empezarDeNuevo());
+    }
+    if (mounted && si) unawaited(ref.read(baseCerradaProvider.notifier).empezarDeNuevo());
   }
-
-  Future<bool?> _preguntarEmpezarDeNuevo() => showDialog<bool>(
-    context: context,
-    builder: (contexto) {
-      // Un segundo toque antes de que el diálogo termine de cerrarse no cierra la pantalla de abajo.
-      void cerrar(bool valor) {
-        if (ModalRoute.of(contexto)?.isCurrent ?? false) Navigator.of(contexto).pop(valor);
-      }
-
-      return AlertDialog(
-        // El título y el detalle se desplazan juntos, con la barra a la vista (QA de #337).
-        semanticLabel: TextosPreparacionDbLocal.empezarDeNuevoTitulo,
-        contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-        content: const _DetalleConBarra(
-          titulo: TextosPreparacionDbLocal.empezarDeNuevoTitulo,
-          detalle: TextosPreparacionDbLocal.empezarDeNuevoDetalle,
-        ),
-        actions: [
-          TextButton(
-            key: const Key('preparacion_db_cancelar_empezar'),
-            onPressed: () => cerrar(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            key: const Key('preparacion_db_confirmar_empezar'),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(contexto).colorScheme.error,
-              foregroundColor: Theme.of(contexto).colorScheme.onError,
-            ),
-            onPressed: () => cerrar(true),
-            child: const Text('Borrar y empezar de nuevo'),
-          ),
-        ],
-      );
-    },
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -457,18 +364,17 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
       TextosPreparacionDbLocal.confirmandoPassword,
     ),
     AlmacenSoftwareRechazado() => _rechazado(theme),
-    PreparacionDbLocalFallida(:final falla, :final reintentos, :final errorRecuperacion) =>
-      switch (falla) {
-        FailureAlmacenPocoSeguro() => _consentimiento(theme, falla),
-        FailureAlmacenSeguroRecuperable() => _recuperacion(theme, falla, errorRecuperacion),
-        FailurePasswordParaProteger() => _confirmacionPassword(theme, falla, errorRecuperacion),
-        FailureEsquemaPosterior() => _esquemaPosterior(theme, falla),
-        FailureAlmacenSeguroSinRecuperacion() => _sinRecuperacion(theme, falla, reintentos),
-        FailureSinBloqueoPantalla() => _sinBloqueo(theme, falla),
-        FailureSinEspacio() => _sinEspacio(theme, falla),
-        final FailurePreparacionInterrumpida f => _interrumpida(theme, f),
-        _ => _falla(theme, falla),
-      },
+    PreparacionDbLocalFallida(:final falla, :final errorRecuperacion) => switch (falla) {
+      FailureAlmacenPocoSeguro() => _consentimiento(theme, falla),
+      FailureAlmacenSeguroRecuperable() => _recuperacion(theme, falla, errorRecuperacion),
+      FailurePasswordParaProteger() => _confirmacionPassword(theme, falla, errorRecuperacion),
+      FailureEsquemaPosterior() => _esquemaPosterior(theme, falla),
+      FailureAlmacenSeguroSinRecuperacion() => _sinRecuperacion(theme, falla),
+      FailureSinBloqueoPantalla() => _sinBloqueo(theme, falla),
+      FailureSinEspacio() => _sinEspacio(theme, falla),
+      final FailurePreparacionInterrumpida f => _interrumpida(theme, f),
+      _ => _falla(theme, falla),
+    },
     // Sin sesión o con la DB lista esta pantalla no se muestra; si llega a verse, es de paso.
     SinSesionDbLocal() || DbLocalLista() => _progreso(theme, null),
   };
@@ -732,42 +638,29 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
     ];
   }
 
-  _VistaPreparacion _sinRecuperacion(
-    ThemeData theme,
-    Failure falla,
-    int reintentos,
-  ) => _VistaPreparacion(
-    eyebrow: TextosPreparacionDbLocal.espacioSeguro,
-    cuerpo: [
-      _titulo(theme, 'No pudimos abrir tus datos'),
-      _mensaje(
-        theme,
-        TextosPreparacionDbLocal.sinRecuperacion,
-        const Key('preparacion_db_mensaje'),
-      ),
-      if (reintentos > 0)
-        Text(TextosPreparacionDbLocal.empezarDeNuevoOferta, style: theme.textTheme.bodyMedium),
-      if (_avisoSoporte case final aviso?)
-        _avisoWidget(theme, aviso, 'preparacion_db_aviso_soporte'),
-    ],
-    acciones: [
-      FilledButton(
-        key: const Key('preparacion_db_reintentar'),
-        onPressed: () => unawaited(_notifier.reintentar()),
-        child: const Text('Reintentar'),
-      ),
-      // Borrar recién después de un reintento que volvió a fallar (revisión del PR #81, punto 7).
-      if (reintentos > 0)
-        OutlinedButton(
-          key: const Key('preparacion_db_empezar_de_nuevo'),
-          style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),
-          onPressed: () => unawaited(_confirmarEmpezarDeNuevo()),
-          child: const Text('Empezar de nuevo'),
-        ),
-      _botonSoporte(falla.codigo),
-      _botonCerrarSesion(),
-    ],
-  );
+  /// «No pudimos abrir tus datos» (vista 13, B·02 a B·11; HU-AUTH-009, «Base cerrada»): los pasos
+  /// los lleva `BaseCerradaNotifier` y los dibuja `piezasBaseCerrada`.
+  _VistaPreparacion _sinRecuperacion(ThemeData theme, Failure falla) {
+    final piezas = piezasBaseCerrada(
+      context: context,
+      estado: ref.watch(baseCerradaProvider),
+      notifier: ref.read(baseCerradaProvider.notifier),
+      password: _password,
+      titulo: (texto) => _titulo(theme, texto),
+      botonSoporte: _botonSoporte(falla.codigo),
+      botonCerrarSesion: _botonCerrarSesion(),
+      avisoSoporte: switch (_avisoSoporte) {
+        final aviso? => _avisoWidget(theme, aviso, 'preparacion_db_aviso_soporte'),
+        null => null,
+      },
+      alEmpezarDeNuevo: () => unawaited(_confirmarEmpezarDeNuevo()),
+    );
+    return _VistaPreparacion(
+      eyebrow: TextosBaseCerrada.eyebrow,
+      cuerpo: piezas.cuerpo,
+      acciones: piezas.acciones,
+    );
+  }
 
   /// A08: la DB es de una versión más nueva. Bloqueante: sin "empezar de nuevo".
   _VistaPreparacion _esquemaPosterior(ThemeData theme, Failure falla) => _VistaPreparacion(

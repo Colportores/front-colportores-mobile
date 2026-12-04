@@ -43,6 +43,32 @@ final class ArchivoEnvoltorioDek {
     return texto == null ? null : EnvoltorioDek.decodificar(texto);
   }
 
+  /// Cómo está el envoltorio guardado, mirado **sin la contraseña** (ADR-006, «Qué cuenta como copia
+  /// dañada»): si falta, si se puede leer e interpretar, o si lo escribió una versión más nueva de
+  /// la app. Si además abre con la contraseña recién se sabe al pedirla.
+  ///
+  /// Nunca lanza: una falla de disco al mirarlo (o al leerlo) es [EstructuraEnvoltorio.danada].
+  Future<EstructuraEnvoltorio> estructura() async {
+    final String? texto;
+    try {
+      texto = await _io('leer', () async {
+        final archivo = await _archivo();
+        return await archivo.exists() ? archivo.readAsString() : null;
+      });
+    } on ArchivoEnvoltorioException {
+      return EstructuraEnvoltorio.danada;
+    }
+    if (texto == null) return EstructuraEnvoltorio.ausente;
+    try {
+      EnvoltorioDek.decodificar(texto);
+      return EstructuraEnvoltorio.sana;
+    } on EnvoltorioPosteriorException {
+      return EstructuraEnvoltorio.posterior;
+    } on EnvoltorioCorruptoException {
+      return EstructuraEnvoltorio.danada;
+    }
+  }
+
   /// Guarda [envoltorio], reemplazando el anterior **de forma atómica**: se escribe un archivo
   /// temporal y se renombra encima. Si la app muere a mitad de camino queda el envoltorio anterior
   /// entero, nunca uno a medio escribir.
@@ -94,6 +120,24 @@ final class ArchivoEnvoltorioDek {
       throw ArchivoEnvoltorioException(operacion: operacion, causa: e);
     }
   }
+}
+
+/// Lo que se sabe del envoltorio por contraseña **sin la contraseña** (ADR-006, «Qué cuenta como
+/// copia dañada»; HU-AUTH-009, «Copia llave»). Lo da [ArchivoEnvoltorioDek.estructura].
+enum EstructuraEnvoltorio {
+  /// No hay archivo: la copia de la llave falta.
+  ausente,
+
+  /// Se lee y es un envoltorio válido. Si abre con la contraseña no se sabe sin pedirla.
+  sana,
+
+  /// No se puede leer del disco o no es un envoltorio válido (no es JSON, le falta un campo de la
+  /// cabecera, parámetros de Argon2id fuera de los topes): la copia de la llave está dañada.
+  danada,
+
+  /// Lo escribió una versión más nueva de la app. **No** está dañado: esta versión no lo sabe leer,
+  /// no lo toca y pide actualizar.
+  posterior,
 }
 
 /// Falla de disco al leer, escribir o borrar el archivo del envoltorio. [causa] va a logs, nunca al

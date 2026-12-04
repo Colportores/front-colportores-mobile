@@ -330,26 +330,22 @@ void main() {
       expect(_db.envoltorio!.password, _password);
     });
 
-    testWidgets('dada una DB existente sin envoltorio, pide la contraseña antes de darla por lista '
-        'y la protege sin tocar sus datos', (tester) async {
+    testWidgets('dada una DB existente sin envoltorio, la da por lista sin pedir la contraseña: '
+        'la copia de la llave se pide en «Hoy» sin bloquear (HU-AUTH-009, «Copia llave»)', (
+      tester,
+    ) async {
       _dbExistente(dekEnAlmacen: true, conEnvoltorio: false);
       await _entrar(tester, restaurada: true);
 
-      expect(find.text(const FailurePasswordParaProteger().mensaje), findsOneWidget);
-      expect(_db.abierta, isFalse);
-
-      await tester.enterText(_boton('preparacion_db_password'), _password);
-      await _tocar(tester, 'preparacion_db_confirmar_password');
-
       expect(_principal, findsOneWidget);
-      expect(_db.envoltorio!.password, _password);
+      expect(find.text(const FailurePasswordParaProteger().mensaje), findsNothing);
+      expect(_db.abierta, isTrue);
       expect(_db.llamadas, isNot(contains('descartar')));
     });
 
     testWidgets('quien no recuerda la contraseña no queda '
         'encerrado: "¿Olvidaste tu contraseña?" lleva a restablecerla con el email de la sesión '
         '(N1)', (tester) async {
-      _dbExistente(dekEnAlmacen: true, conEnvoltorio: false);
       await _entrar(tester, restaurada: true);
       expect(find.text(TextosPreparacionDbLocal.olvidePassword), findsOneWidget);
 
@@ -368,7 +364,6 @@ void main() {
     testWidgets('dado que se pidió el enlace desde la preparación de la base, cuando se toca '
         '«Volver» en A05, entonces vuelve a la preparación (no hay login al que volver) con la '
         'sesión abierta y sin tocar la base (#313)', (tester) async {
-      _dbExistente(dekEnAlmacen: true, conEnvoltorio: false);
       final container = await _entrar(tester, restaurada: true);
       final sesionAntes = container.read(sesionProvider).value;
       await _tocar(tester, 'preparacion_db_olvide_password');
@@ -440,78 +435,29 @@ void main() {
     });
 
     testWidgets(
-      'sin envoltorio, primero solo ofrece reintentar; "empezar de nuevo" aparece después '
-      'de un reintento que vuelve a fallar',
+      'sin envoltorio ni llave, ofrece «Recuperar mis datos» y nunca borra sin preguntar: ni '
+      '«Reintentar» ni «Empezar de nuevo» directo (vista 13 B·02; el resto, en '
+      'base_cerrada_13b_test.dart)',
       (tester) async {
         _dbExistente(dekEnAlmacen: false, conEnvoltorio: false);
         await _entrar(tester);
 
         expect(find.text(TextosPreparacionDbLocal.sinRecuperacion), findsOneWidget);
-        expect(_boton('preparacion_db_reintentar'), findsOneWidget);
-        expect(_boton('preparacion_db_empezar_de_nuevo'), findsNothing);
-
-        await _tocar(tester, 'preparacion_db_reintentar');
-
-        expect(_boton('preparacion_db_empezar_de_nuevo'), findsOneWidget);
-        expect(_db.archivo, isTrue, reason: 'reintentar no borra nada');
-      },
-    );
-
-    testWidgets(
-      '"empezar de nuevo" pide confirmación: cancelar no borra; confirmar borra y prepara '
-      'una DB nueva',
-      (tester) async {
-        _dbExistente(dekEnAlmacen: false, conEnvoltorio: false);
-        await _entrar(tester);
-        await _tocar(tester, 'preparacion_db_reintentar');
-
-        await _tocar(tester, 'preparacion_db_empezar_de_nuevo');
-        expect(find.text(TextosPreparacionDbLocal.empezarDeNuevoDetalle), findsOneWidget);
-        await _tocar(tester, 'preparacion_db_cancelar_empezar');
-        expect(_db.llamadas, isNot(contains('descartar')));
+        expect(_boton('base_cerrada_recuperar'), findsOneWidget);
+        expect(_boton('preparacion_db_reintentar'), findsNothing);
+        expect(_boton('base_cerrada_empezar_de_nuevo'), findsNothing);
         expect(_db.archivo, isTrue);
-
-        await _tocar(tester, 'preparacion_db_empezar_de_nuevo');
-        await _tocar(tester, 'preparacion_db_confirmar_empezar');
-
-        expect(_principal, findsOneWidget);
-        expect(_db.llamadas, contains('descartar'));
-        expect(
-          _db.envoltorio!.password,
-          _password,
-          reason: 'la DB nueva ya tiene con qué recuperar',
-        );
+        expect(_db.llamadas, isNot(contains('descartar')));
       },
     );
   });
 
-  group('Base cerrada: «No pudimos abrir tus datos» y «Empezar de nuevo» (#331)', () {
+  group('Base cerrada: «No pudimos abrir tus datos» (#331)', () {
     // El literal de HU-AUTH-009, escenario «Edge -el envoltorio por contraseña falta o está
     // dañado».
     const literalDeLaHu =
         'No pudimos abrir los datos guardados en este teléfono: se perdieron la llave que los '
         'protege y la copia que se abre con tu contraseña. No se borró nada.';
-    // Lo que se pierde, como lo decidió el orquestador el 09/10 (front-colportores-mobile#283).
-    const queSePierde =
-        'Los datos guardados en este teléfono no se pueden abrir sin la llave que los protege. Si '
-        'empezás de nuevo, se borran: se pierden las personas y las notas (que nunca se suben) y '
-        'todo lo que todavía no se subió, como jornadas, ubicaciones y ventas. Lo que ya se subió '
-        'no se pierde. No se puede deshacer.';
-
-    /// Una base que no abre (sin la llave en el almacén ni la copia por contraseña) y un primer
-    /// «Reintentar» que vuelve a fallar: ya se ofrece «Empezar de nuevo».
-    Future<void> baseCerradaConEmpezarDeNuevo(WidgetTester tester) async {
-      _dbExistente(dekEnAlmacen: false, conEnvoltorio: false);
-      await _entrar(tester);
-      await _tocar(tester, 'preparacion_db_reintentar');
-    }
-
-    Future<void> abrirElDialogo(WidgetTester tester) async {
-      await baseCerradaConEmpezarDeNuevo(tester);
-      await _tocar(tester, 'preparacion_db_empezar_de_nuevo');
-    }
-
-    int descartes() => _db.llamadas.where((l) => l == 'descartar').length;
 
     testWidgets(
       'dado que la base no abre, la pantalla dice el literal de HU-AUTH-009 y no el texto '
@@ -523,128 +469,11 @@ void main() {
         expect(find.text('No pudimos abrir tus datos'), findsOneWidget);
         expect(find.text(literalDeLaHu), findsOneWidget);
         expect(find.text(const FailureAlmacenSeguroSinRecuperacion().mensaje), findsNothing);
+        expect(find.textContaining('pasajero'), findsNothing);
         expect(_boton('preparacion_db_contactar_soporte'), findsOneWidget);
         expect(_db.archivo, isTrue, reason: 'no se borró nada');
       },
     );
-
-    testWidgets('dado que la base no abre, no dice «Puede ser algo pasajero…», ni antes ni después '
-        'de reintentar, y el literal sigue', (tester) async {
-      _dbExistente(dekEnAlmacen: false, conEnvoltorio: false);
-      await _entrar(tester);
-      expect(find.textContaining('pasajero'), findsNothing);
-      expect(find.textContaining('No se borró nada de este teléfono'), findsNothing);
-
-      await _tocar(tester, 'preparacion_db_reintentar');
-
-      expect(find.textContaining('pasajero'), findsNothing);
-      expect(find.text(literalDeLaHu), findsOneWidget);
-      expect(find.text(TextosPreparacionDbLocal.empezarDeNuevoOferta), findsOneWidget);
-      expect(_boton('preparacion_db_empezar_de_nuevo'), findsOneWidget);
-    });
-
-    testWidgets('dado que toca «Empezar de nuevo», el diálogo dice qué se pierde: personas, notas '
-        'y ventas sin subir', (tester) async {
-      await abrirElDialogo(tester);
-
-      expect(find.text('¿Empezar de nuevo?'), findsOneWidget);
-      expect(find.text(queSePierde), findsOneWidget);
-      expect(find.textContaining('sincronizado'), findsNothing);
-      expect(find.textContaining('vuelve a bajar'), findsNothing);
-      expect(find.textContaining('Drive'), findsNothing);
-      expect(descartes(), 0, reason: 'preguntar no borra');
-    });
-
-    testWidgets('dado que cancela el diálogo, no se borra nada y al volver a tocar «Empezar de '
-        'nuevo» el aviso es el mismo', (tester) async {
-      await abrirElDialogo(tester);
-
-      await _tocar(tester, 'preparacion_db_cancelar_empezar');
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(_preparacion, findsOneWidget);
-      expect(find.text(literalDeLaHu), findsOneWidget);
-      expect(descartes(), 0);
-
-      await _tocar(tester, 'preparacion_db_empezar_de_nuevo');
-      expect(find.text(queSePierde), findsOneWidget);
-      expect(descartes(), 0);
-      expect(_db.archivo, isTrue);
-    });
-
-    testWidgets('dado un doble toque en «Empezar de nuevo», se abre un solo diálogo', (
-      tester,
-    ) async {
-      await baseCerradaConEmpezarDeNuevo(tester);
-
-      await tester.ensureVisible(_boton('preparacion_db_empezar_de_nuevo'));
-      await tester.tap(_boton('preparacion_db_empezar_de_nuevo'));
-      await tester.tap(_boton('preparacion_db_empezar_de_nuevo'), warnIfMissed: false);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await _tocar(tester, 'preparacion_db_cancelar_empezar');
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(_preparacion, findsOneWidget);
-    });
-
-    testWidgets('dado un doble toque en «Borrar y empezar de nuevo», prepara una sola vez y no '
-        'cierra otra pantalla', (tester) async {
-      await abrirElDialogo(tester);
-
-      await tester.tap(_boton('preparacion_db_confirmar_empezar'));
-      await tester.tap(_boton('preparacion_db_confirmar_empezar'), warnIfMissed: false);
-      await tester.pumpAndSettle();
-
-      expect(_db.llamadas.where((l) => l == 'crearDek'), hasLength(1), reason: 'prepara una vez');
-      expect(_principal, findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('dado que falla a mitad de «Empezar de nuevo», la pantalla vuelve con sus botones '
-        'habilitados y nada queda trabado', (tester) async {
-      await abrirElDialogo(tester);
-      _db.fallas['descartar'] = const FailureAlmacenSeguro();
-
-      await _tocar(tester, 'preparacion_db_confirmar_empezar');
-
-      expect(_principal, findsNothing);
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('Preparando tu espacio seguro…'), findsNothing);
-      expect(_botonHabilitado(tester, 'preparacion_db_reintentar'), isTrue);
-      expect(_botonHabilitado(tester, 'preparacion_db_contactar_soporte'), isTrue);
-      expect(_db.archivo, isTrue, reason: 'si no pudo descartar, no se perdió nada');
-
-      _db.fallas.remove('descartar');
-      await _tocar(tester, 'preparacion_db_reintentar');
-      expect(_preparacion, findsOneWidget);
-    });
-
-    for (final (tam, escala) in [
-      (const Size(360, 640), 1.0),
-      (const Size(360, 640), 2.0),
-      (const Size(412, 915), 2.0),
-    ]) {
-      testWidgets('el diálogo de «Empezar de nuevo» entra en ${tam.width.toInt()}x'
-          '${tam.height.toInt()} con texto $escala y se llega a «Borrar y empezar de nuevo»', (
-        tester,
-      ) async {
-        tester.view.physicalSize = tam;
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        tester.platformDispatcher.textScaleFactorTestValue = escala;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await abrirElDialogo(tester);
-
-        expect(find.text(queSePierde), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        expect(_boton('preparacion_db_cancelar_empezar'), findsOneWidget);
-
-        await tester.tap(_boton('preparacion_db_confirmar_empezar'));
-        await tester.pumpAndSettle();
-        expect(_db.llamadas, contains('descartar'));
-        expect(_principal, findsOneWidget);
-      });
-    }
   });
 
   group('Avisos de error (decisión del 29/10 en #542)', () {
@@ -1372,10 +1201,9 @@ void main() {
         await tester.enterText(_boton('preparacion_db_password'), 'otra');
         await _tocar(tester, 'preparacion_db_recuperar');
       },
-      'sin recuperación, con empezar de nuevo': (tester) async {
+      'sin recuperación (13B·02)': (tester) async {
         _dbExistente(dekEnAlmacen: false, conEnvoltorio: false);
         await _entrar(tester);
-        await _tocar(tester, 'preparacion_db_reintentar');
       },
       'confirmar contraseña con error': (tester) async {
         await _entrar(tester, restaurada: true);
@@ -1484,23 +1312,7 @@ void main() {
       });
     }
 
-    testWidgets('el diálogo de "empezar de nuevo": tamaño de toque, etiquetas y contraste', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      _dbExistente(dekEnAlmacen: false, conEnvoltorio: false);
-      await _entrar(tester);
-      await _tocar(tester, 'preparacion_db_reintentar');
-      await _tocar(tester, 'preparacion_db_empezar_de_nuevo');
-
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(textContrastGuideline));
-      handle.dispose();
-    });
+    // La hoja de «Empezar de nuevo» (13B·10) se prueba en base_cerrada_13b_test.dart.
   });
 
   group('En un iPhone la app no abre Ajustes: el aviso dice dónde está (#789)', () {

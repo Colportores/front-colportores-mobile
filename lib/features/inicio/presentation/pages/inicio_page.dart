@@ -8,6 +8,7 @@ import '../../../agenda/presentation/pages/agenda_page.dart';
 import '../../../auth/domain/entities/sesion.dart';
 import '../../../auth/presentation/providers/avisos_zona_notifier.dart';
 import '../../../auth/presentation/widgets/aviso_zona_banner.dart';
+import '../../../auth/presentation/widgets/franja_copia_de_la_llave.dart';
 import '../../../catalogo/presentation/formato_precios.dart' show TextosPrecios;
 import '../../../catalogo/presentation/pages/precios_page.dart';
 import '../../../configuracion/presentation/pages/configuracion_page.dart';
@@ -265,6 +266,10 @@ class _InicioPageState extends ConsumerState<InicioPage> {
           // tope, la franja se desplaza sola y deja el resto a la pestaña.
           _FranjaDeAvisos(
             children: [
+              // La copia de la llave de la DB falta o está dañada (vista 13, 13C·01, HU-AUTH-009): pide
+              // la contraseña para rehacerla, sin bloquear nada. Solo en Hoy; con el teclado abierto
+              // gana el campo.
+              if (actual == PestanaInicio.hoy) const _FranjaCopiaDeLaLlave(),
               // El respaldo en Drive dejó de hacerse (16F·01 a 16F·04, #550): va primero porque avisa
               // de datos sin copia. Solo en Hoy; con el teclado abierto gana el campo.
               if (actual == PestanaInicio.hoy)
@@ -400,6 +405,16 @@ class _AvisoNotificaciones extends StatelessWidget {
     if (_EstadoTeclado.abiertoEn(context)) return const SizedBox.shrink();
     return const AvisoNotificacionesApagadas();
   }
+}
+
+/// La franja de la copia de la llave (vista 13, 13C·01). Con el teclado abierto no se dibuja, como
+/// los demás avisos, pero sigue montada (ver `FranjaCopiaDeLaLlave.visible`).
+class _FranjaCopiaDeLaLlave extends StatelessWidget {
+  const _FranjaCopiaDeLaLlave();
+
+  @override
+  Widget build(BuildContext context) =>
+      FranjaCopiaDeLaLlave(visible: !_EstadoTeclado.abiertoEn(context));
 }
 
 /// La franja del Drive de Hoy (16F, #550). Con el teclado abierto gana el campo que se escribe, como

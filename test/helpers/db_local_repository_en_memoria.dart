@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:colportores_mobile/core/dispositivo/seguridad_dispositivo.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/core/secure_storage/clave_db.dart';
+import 'package:colportores_mobile/core/secure_storage/envoltorio_dek.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/estado_db_local.dart';
 import 'package:colportores_mobile/features/auth/domain/repositories/db_local_repository.dart';
 import 'package:colportores_mobile/features/auth/domain/repositories/vigencia_sesion.dart';
@@ -49,6 +50,18 @@ final class DbLocalRepositoryEnMemoria implements DbLocalRepository {
 
   bool get envoltorioDesactualizado => envoltorioDesactualizadoPara != null;
 
+  /// El archivo del envoltorio está pero no se puede leer o interpretar (ADR-006, copia de la llave
+  /// dañada). Con esto en `true` y [envoltorio] puesto, el estado lo da por dañado y
+  /// [desenvolverConPassword] devuelve `FailureAlmacenSeguroSinRecuperacion`, como el repositorio
+  /// real. Un envoltorio nuevo ([envolverConPassword]) o [descartar] lo bajan.
+  bool envoltorioDanado = false;
+
+  /// Las copias de la llave que viajan con el respaldo de Drive y abren con
+  /// [abrirEnvoltorioDeDrive]: el envoltorio decodificado → la DEK que guarda y la contraseña que lo
+  /// arma. Uno que no está acá es de un algoritmo desconocido
+  /// (`FailureAlmacenSeguroSinRecuperacion`).
+  final envoltoriosDeDrive = <EnvoltorioDek, ({Uint8List dek, String password})>{};
+
   final llamadas = <String>[];
 
   /// Las DEK que recibió [envolverConPassword], en orden.
@@ -61,7 +74,7 @@ final class DbLocalRepositoryEnMemoria implements DbLocalRepository {
   ClaveDb? abiertaCon;
 
   /// Falla a devolver por operación: `estado`, `bloqueo`, `nivel`, `consentimiento`, `leerDek`,
-  /// `crearDek`, `envolver`, `marcarDesactualizado`, `desenvolver`, `abrir`, `marcar`,
+  /// `crearDek`, `envolver`, `marcarDesactualizado`, `desenvolver`, `abrirDrive`, `abrir`, `marcar`,
   /// `descartar`. La reconstrucción del almacén se corta con [reconstruccionSeCortaEn].
   /// [avisarEnvoltorioDeOtraCuenta] queda en [llamadas] como `avisarOtraCuenta`.
   final fallas = <String, Failure>{};
@@ -101,8 +114,11 @@ final class DbLocalRepositoryEnMemoria implements DbLocalRepository {
       marca: marca,
       archivoExiste: archivo,
       envoltorioExiste: envoltorio != null,
-      envoltorioDesactualizadoPara: envoltorio != null ? envoltorioDesactualizadoPara : null,
+      envoltorioDesactualizadoPara: envoltorio != null && !envoltorioDanado
+          ? envoltorioDesactualizadoPara
+          : null,
       abierta: abierta,
+      envoltorioDanado: envoltorio != null && envoltorioDanado,
     ),
   );
 
@@ -150,6 +166,7 @@ final class DbLocalRepositoryEnMemoria implements DbLocalRepository {
     return _o('envolver', () {
       envoltorio = (dek: bytes, password: password);
       envoltorioDesactualizadoPara = null;
+      envoltorioDanado = false;
       return unit;
     });
   }
@@ -171,9 +188,26 @@ final class DbLocalRepositoryEnMemoria implements DbLocalRepository {
     final falla = fallas['desenvolver'];
     if (falla != null) return Left(falla);
     final guardado = envoltorio;
-    if (guardado == null) return const Left(FailureAlmacenSeguroSinRecuperacion());
+    if (guardado == null || envoltorioDanado) {
+      return const Left(FailureAlmacenSeguroSinRecuperacion());
+    }
     if (guardado.password != password) return const Left(FailurePasswordNoAbreDatos());
     return Right(_entregar(guardado.dek));
+  }
+
+  @override
+  Future<Either<Failure, ClaveDb>> abrirEnvoltorioDeDrive(
+    EnvoltorioDek envoltorioDeDrive,
+    String password,
+  ) async {
+    await _argon2id();
+    llamadas.add('abrirDrive');
+    final falla = fallas['abrirDrive'];
+    if (falla != null) return Left(falla);
+    final copia = envoltoriosDeDrive[envoltorioDeDrive];
+    if (copia == null) return const Left(FailureAlmacenSeguroSinRecuperacion());
+    if (copia.password != password) return const Left(FailurePasswordNoAbreDatos());
+    return Right(_entregar(copia.dek));
   }
 
   Future<void> _argon2id() async {
@@ -237,6 +271,7 @@ final class DbLocalRepositoryEnMemoria implements DbLocalRepository {
     dekEnAlmacen = null;
     envoltorio = null;
     envoltorioDesactualizadoPara = null;
+    envoltorioDanado = false;
     consentimiento = false;
     return unit;
   });
