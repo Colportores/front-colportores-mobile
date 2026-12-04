@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
 import '../../domain/entities/duplicado_ubicacion.dart';
 import '../../domain/entities/pendientes_ubicacion.dart';
@@ -739,7 +740,7 @@ class _BotonMoverPunto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.colores.tarjeta,
       elevation: 3,
       shape: const StadiumBorder(),
       child: InkWell(
@@ -785,7 +786,7 @@ class _Pildora extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cuerpo = Material(
-      color: Colors.white,
+      color: context.colores.tarjeta,
       elevation: 2,
       shape: const StadiumBorder(),
       child: ConstrainedBox(
@@ -798,7 +799,7 @@ class _Pildora extends StatelessWidget {
               fontSize: encabezado ? 12.5 : 13,
               fontWeight: FontWeight.w700,
               letterSpacing: encabezado ? .6 : 0,
-              color: ColoresAlta.tinta,
+              color: context.colores.tinta,
             ),
           ),
         ),

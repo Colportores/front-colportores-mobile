@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/visita.dart' show TipoResultadoVisita;
 import '../../domain/entities/evento_de_la_casa.dart';
 import '../../domain/services/historial_de_la_casa.dart';
@@ -164,7 +165,7 @@ class _PestanaHistorialDeLaCasaState extends ConsumerState<PestanaHistorialDeLaC
       cuerpo = [
         AvisoAlta(
           key: ClavesHistorialDeLaCasa.error,
-          color: ColoresAlta.rojo,
+          color: context.colores.error,
           glyph: '!',
           texto: TextosHistorialDeLaCasa.noPudimosLeer,
           acciones: Align(
@@ -212,7 +213,7 @@ class _PestanaHistorialDeLaCasaState extends ConsumerState<PestanaHistorialDeLaC
                 onPressed: () => setState(() => _mostrar += PestanaHistorialDeLaCasa.pagina),
                 style: TextButton.styleFrom(
                   minimumSize: const Size(48, 48),
-                  foregroundColor: ColoresAlta.azul,
+                  foregroundColor: context.colores.azul,
                   textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
                 child: Text(TextosHistorialDeLaCasa.verMas(faltan)),
@@ -233,7 +234,7 @@ class _PestanaHistorialDeLaCasaState extends ConsumerState<PestanaHistorialDeLaC
             key: _lugarDelAviso,
             child: AvisoAlta(
               key: ClavesHistorialDeLaCasa.aviso,
-              color: ColoresAlta.rojo,
+              color: context.colores.error,
               glyph: '!',
               texto: texto,
             ),
@@ -293,9 +294,9 @@ class _OpcionDelFiltro extends StatelessWidget {
         child: Center(
           widthFactor: 1,
           child: Material(
-            color: elegida ? const Color(0xFF002856) : Colors.white,
+            color: elegida ? context.colores.navy : context.colores.tarjeta,
             shape: StadiumBorder(
-              side: BorderSide(color: elegida ? const Color(0xFF002856) : ColoresAlta.grisBorde),
+              side: BorderSide(color: elegida ? context.colores.navy : context.colores.bordeInput),
             ),
             child: InkWell(
               key: ClavesHistorialDeLaCasa.filtro(filtro),
@@ -309,7 +310,7 @@ class _OpcionDelFiltro extends StatelessWidget {
                     fontFamily: 'Inter',
                     fontSize: 14,
                     fontWeight: elegida ? FontWeight.w600 : FontWeight.w500,
-                    color: elegida ? Colors.white : ColoresAlta.tinta,
+                    color: elegida ? context.colores.sobreNavy : context.colores.tinta,
                   ),
                 ),
               ),
@@ -339,30 +340,37 @@ class FilaDelHistorialDeLaCasa extends StatelessWidget {
 
   /// El símbolo, el color y la forma de cada tipo, los del mapa: círculo para lo que pasó en la
   /// visita y cuadrado redondeado para lo que se vendió o se cobró.
-  static ({String glyph, Color fondo, bool circulo}) _simbolo(EventoDeLaCasa e) => switch (e) {
+  static ({String glyph, Color fondo, bool circulo}) _simbolo(
+    BuildContext context,
+    EventoDeLaCasa e,
+  ) => switch (e) {
     VisitaDeLaCasa(:final resultado) => switch (resultado) {
-      TipoResultadoVisita.entrevista => (glyph: '✓', fondo: ColoresAlta.verde, circulo: true),
-      TipoResultadoVisita.noContesto => (glyph: '–', fondo: const Color(0xFF6B7688), circulo: true),
-      TipoResultadoVisita.rechazo => (glyph: '✕', fondo: ColoresAlta.rojo, circulo: true),
-      TipoResultadoVisita.cobranza => (glyph: r'$', fondo: ColoresAlta.azul, circulo: false),
-      TipoResultadoVisita.venta => (glyph: '★', fondo: ColoresAlta.verde, circulo: false),
+      TipoResultadoVisita.entrevista => (glyph: '✓', fondo: context.colores.exito, circulo: true),
+      TipoResultadoVisita.noContesto => (
+        glyph: '–',
+        fondo: context.colores.grisEstado,
+        circulo: true,
+      ),
+      TipoResultadoVisita.rechazo => (glyph: '✕', fondo: context.colores.error, circulo: true),
+      TipoResultadoVisita.cobranza => (glyph: r'$', fondo: context.colores.azul, circulo: false),
+      TipoResultadoVisita.venta => (glyph: '★', fondo: context.colores.exito, circulo: false),
     },
-    VentaDeLaCasa() => (glyph: '★', fondo: ColoresAlta.verde, circulo: false),
-    CobroDeLaCasa() => (glyph: r'$', fondo: ColoresAlta.azul, circulo: false),
+    VentaDeLaCasa() => (glyph: '★', fondo: context.colores.exito, circulo: false),
+    CobroDeLaCasa() => (glyph: r'$', fondo: context.colores.azul, circulo: false),
   };
 
   @override
   Widget build(BuildContext context) {
-    final simbolo = _simbolo(evento);
+    final simbolo = _simbolo(context, evento);
     final sub = FormatoHistorialDeLaCasa.subtitulo(evento);
     final cuadro = Container(
       width: double.infinity,
       constraints: const BoxConstraints(minHeight: 54),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE3E7EE)),
+        border: Border.all(color: context.colores.borde),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,8 +387,8 @@ class FilaDelHistorialDeLaCasa extends StatelessWidget {
               ),
               child: Text(
                 simbolo.glyph,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.colores.sobreNavy,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   height: 1,
@@ -397,11 +405,11 @@ class FilaDelHistorialDeLaCasa extends StatelessWidget {
                   FormatoHistorialDeLaCasa.antetitulo(evento, ahora),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'JetBrainsMono',
                     fontSize: 10,
                     letterSpacing: 1.4,
-                    color: ColoresAlta.gris,
+                    color: context.colores.grisFuerte,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -416,16 +424,16 @@ class FilaDelHistorialDeLaCasa extends StatelessWidget {
                     sub,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: ColoresAlta.gris, height: 1.3),
+                    style: TextStyle(fontSize: 13, color: context.colores.grisFuerte, height: 1.3),
                   ),
               ],
             ),
           ),
           if (alTocar != null)
-            const Padding(
-              padding: EdgeInsets.only(left: 8, top: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 8, top: 4),
               child: ExcludeSemantics(
-                child: Icon(Icons.chevron_right, color: ColoresAlta.gris, size: 22),
+                child: Icon(Icons.chevron_right, color: context.colores.grisFuerte, size: 22),
               ),
             ),
         ],
@@ -462,7 +470,7 @@ class _CargandoHistorial extends StatelessWidget {
               Container(
                 height: 64,
                 decoration: BoxDecoration(
-                  color: ColoresAlta.grisFondo,
+                  color: context.colores.borde,
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),

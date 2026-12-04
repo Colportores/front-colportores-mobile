@@ -3,7 +3,6 @@
 import 'dart:io';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/resultado_alta_ubicacion.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/situacion_mapa.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/fuente_mapa.dart';
@@ -17,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'alta_ubicacion_falsos.dart';
+import 'tema_de_prueba.dart';
 
 /// Carga las fuentes del proyecto. Sin esto `flutter_test` pinta cada letra como un cuadrado (Ahem) y
 /// las medidas de texto no valen; con esto el texto antialiasado hace que `textContrastGuideline`
@@ -94,7 +94,7 @@ Future<List<SalidaAltaUbicacion?>> montarAlta(
         ),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/item_agenda.dart' show ItemAgenda;
 import '../../../agenda/presentation/formato_agenda.dart' show TextosAgenda;
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart'
@@ -38,10 +39,9 @@ import 'hoja_con_quien.dart' show mostrarHojaConQuienParaProgramar;
 import 'hoja_depto.dart' show SalidaHojaDepto, VerDeptoElegido, mostrarHojaDepto;
 import 'hoja_ubicacion.dart' show abridorEdicionUbicacionProvider;
 import 'pestanas_hoja_casa.dart';
-import 'piezas_alta.dart' show AvisoAlta, ColoresAlta;
+import 'piezas_alta.dart' show AvisoAlta;
 import 'piezas_fuera_del_area.dart' show EtiquetaFueraDelArea;
 import 'piezas_hoja_casa.dart';
-import 'piezas_lista_ubicaciones.dart' show ColoresLista;
 import 'piezas_mapa_ubicaciones.dart' show ClavesMapaUbicaciones;
 import 'visitas_agendadas_de_la_casa.dart';
 
@@ -491,7 +491,7 @@ class _HojaCasaState extends ConsumerState<HojaCasa> with BajasDePersonasDelEspa
             AvisoHojaCasa.dadaDeBaja(alReactivar: widget.alReactivar, tipo: ubicacion.tipo),
           if (lejos && distancia != null) AvisoHojaCasa.lejos(metros: distancia),
           if (_falla != null)
-            AvisoAlta(key: _claveFalla, color: ColoresAlta.rojo, glyph: '!', texto: _falla!),
+            AvisoAlta(key: _claveFalla, color: context.colores.error, glyph: '!', texto: _falla!),
           // Las cobranzas de otra casa que se cobran en esta ubicación (su alternativa, vista 22D·01): no
           // son de ningún depto, así que se ven acá, en la lista, y no solo al abrir uno.
           if (widget.colportorId != null && !item.esBaja && paso == PasoDeptos.existente)
@@ -841,14 +841,14 @@ class _Cabecera extends StatelessWidget {
                     onTap: alVolver,
                     radius: 24,
                     // 48×48 dp: la zona de toque mínima (QA #705).
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 48,
                       height: 48,
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
                           '‹',
-                          style: TextStyle(fontSize: 30, height: 1, color: ColoresLista.tinta),
+                          style: TextStyle(fontSize: 30, height: 1, color: context.colores.texto),
                         ),
                       ),
                     ),
@@ -873,12 +873,12 @@ class _Cabecera extends StatelessWidget {
                       child: Text(
                         direccion,
                         key: ClavesHojaCasa.titulo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'SourceSerif4',
                           fontSize: 22,
                           fontWeight: FontWeight.w600,
                           height: 1.2,
-                          color: ColoresLista.tinta,
+                          color: context.colores.texto,
                         ),
                       ),
                     ),
@@ -895,7 +895,7 @@ class _Cabecera extends StatelessWidget {
                           label: Text(TextosHojaCasa.editar(tipo)),
                           style: TextButton.styleFrom(
                             minimumSize: const Size(48, 48),
-                            foregroundColor: ColoresAlta.azul,
+                            foregroundColor: context.colores.azul,
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             // El texto del tema (con su tipografía): un `TextStyle` suelto caería en
                             // la de sistema, más ancha.
@@ -918,10 +918,10 @@ class _Cabecera extends StatelessWidget {
                   key: ClavesMapaUbicaciones.cerrarVistaPrevia,
                   onTap: alCerrar,
                   radius: 24,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 48,
                     height: 48,
-                    child: Icon(Icons.close, size: 20, color: ColoresLista.grisTexto),
+                    child: Icon(Icons.close, size: 20, color: context.colores.tinta),
                   ),
                 ),
               ),
@@ -932,11 +932,11 @@ class _Cabecera extends StatelessWidget {
           Text(
             subtitulo,
             key: ClavesHojaCasa.subtitulo,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 14,
               height: 1.4,
-              color: ColoresLista.grisTexto,
+              color: context.colores.tinta,
             ),
           ),
       ],
@@ -1033,7 +1033,7 @@ class _Resumen extends ConsumerWidget {
             alVolverAlMapa: alVolverAlMapa,
           ),
         if (falla != null)
-          AvisoAlta(key: claveFalla, color: ColoresAlta.rojo, glyph: '!', texto: falla!),
+          AvisoAlta(key: claveFalla, color: context.colores.error, glyph: '!', texto: falla!),
         if (alRegistrarVisita != null)
           BotonRegistrarVisita(alPresionar: alRegistrarVisita!, ocupado: ocupado),
         if (alAgendar != null) BotonAgendarDeLaCasa(alPresionar: alAgendar!, ocupado: ocupado),
@@ -1132,7 +1132,7 @@ class _Arriba extends ConsumerWidget {
         if (colportorId != null && !item.esBaja)
           AvisoErrorVisitasAgendadas(colportorId: colportorId!, ubicacionId: item.ubicacion.id),
         if (falla != null)
-          AvisoAlta(key: claveFalla, color: ColoresAlta.rojo, glyph: '!', texto: falla!),
+          AvisoAlta(key: claveFalla, color: context.colores.error, glyph: '!', texto: falla!),
         // El mismo orden que el resumen (23B·10): la lista, «Registrar visita» y «+ Agendar».
         if (colportorId != null && !item.esBaja)
           VisitasAgendadasDeLaCasa(
@@ -1253,7 +1253,7 @@ class _ResumenDelDepto extends ConsumerWidget {
         if (colportorId != null && !item.esBaja)
           AvisoErrorVisitasAgendadas(colportorId: colportorId!, ubicacionId: item.ubicacion.id),
         if (falla != null)
-          AvisoAlta(key: claveFalla, color: ColoresAlta.rojo, glyph: '!', texto: falla!),
+          AvisoAlta(key: claveFalla, color: context.colores.error, glyph: '!', texto: falla!),
         if (alRegistrarVisita != null)
           BotonRegistrarVisita(alPresionar: alRegistrarVisita!, ocupado: ocupado),
         FilaNotaDelDepto(
@@ -1263,14 +1263,14 @@ class _ResumenDelDepto extends ConsumerWidget {
         ),
         Semantics(
           header: true,
-          child: const Text(
+          child: Text(
             TextosDeptosDeLaCasa.personas,
             key: ClavesDeptosDeLaCasa.personas,
             style: TextStyle(
               fontFamily: 'JetBrainsMono',
               fontSize: 11,
               letterSpacing: 1.4,
-              color: ColoresAlta.gris,
+              color: context.colores.grisFuerte,
             ),
           ),
         ),

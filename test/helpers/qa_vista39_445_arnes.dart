@@ -7,7 +7,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/contexto_de_la_casa.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/lista_ubicaciones.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/persona_del_espacio.dart';
@@ -25,6 +24,7 @@ import '../widget/mapa/personas_arnes.dart' show asentar, contextoActivo;
 import 'hoja_casa_falsos.dart';
 import 'lista_ubicaciones_falsos.dart' show ahoraLista;
 import 'persona_falsos.dart';
+import 'tema_de_prueba.dart';
 
 export 'qa_baja_205_arnes.dart' show cargarFuentes205;
 
@@ -113,7 +113,7 @@ Future<Montaje445> montarHoja445(
         ...otros,
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: RepaintBoundary(key: raizCaptura445, child: child!),

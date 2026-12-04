@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/logging/app_logger.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../../domain/services/armador_candidatas_alternativa.dart';
@@ -168,14 +169,14 @@ class _ElegirUbicacionAlternativaPageState extends ConsumerState<ElegirUbicacion
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                 children: [
-                  const Text(
+                  Text(
                     TextosUbicacionAlternativa.selectorRotulo,
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10,
                       letterSpacing: 2,
                       fontWeight: FontWeight.w500,
-                      color: ColoresAlta.azul,
+                      color: context.colores.azul,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -207,7 +208,7 @@ class _ElegirUbicacionAlternativaPageState extends ConsumerState<ElegirUbicacion
                     KeyedSubtree(
                       key: ClavesAlternativa.selectorError,
                       child: AvisoAlta(
-                        color: ColoresAlta.rojo,
+                        color: context.colores.error,
                         glyph: '!',
                         texto: TextosUbicacionAlternativa.noPudimosLeerUbicaciones,
                         acciones: Align(
@@ -217,7 +218,7 @@ class _ElegirUbicacionAlternativaPageState extends ConsumerState<ElegirUbicacion
                             onPressed: _reintentar,
                             style: TextButton.styleFrom(
                               minimumSize: const Size(48, 48),
-                              foregroundColor: ColoresAlta.azul,
+                              foregroundColor: context.colores.azul,
                               textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                             ),
                             child: const Text(TextosUbicacionAlternativa.reintentar),
@@ -247,11 +248,11 @@ class _ElegirUbicacionAlternativaPageState extends ConsumerState<ElegirUbicacion
                             ? TextosUbicacionAlternativa.listaPorCercania
                             : TextosUbicacionAlternativa.lista,
                         key: ClavesAlternativa.selectorRotulo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 10,
                           letterSpacing: 1.4,
-                          color: ColoresAlta.gris,
+                          color: context.colores.grisFuerte,
                         ),
                       ),
                     ),
@@ -286,7 +287,7 @@ class _ElegirUbicacionAlternativaPageState extends ConsumerState<ElegirUbicacion
                         key: ClavesAlternativa.selectorRegistrarMas,
                         onPressed: () => unawaited(_registrar()),
                         style: TextButton.styleFrom(
-                          foregroundColor: ColoresAlta.azul,
+                          foregroundColor: context.colores.azul,
                           minimumSize: const Size.fromHeight(48),
                           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                         ),
@@ -321,13 +322,13 @@ class _CampoDeBusqueda extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.only(left: 14),
       decoration: BoxDecoration(
-        color: habilitado ? Colors.white : ColoresAlta.grisFondo.withValues(alpha: .5),
-        border: Border.all(color: ColoresAlta.grisBorde, width: 1.5),
+        color: habilitado ? context.colores.sobreNavy : context.colores.borde.withValues(alpha: .5),
+        border: Border.all(color: context.colores.bordeInput, width: 1.5),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const ExcludeSemantics(child: Icon(Icons.search, size: 20, color: ColoresAlta.gris)),
+          ExcludeSemantics(child: Icon(Icons.search, size: 20, color: context.colores.grisFuerte)),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -339,7 +340,7 @@ class _CampoDeBusqueda extends StatelessWidget {
               style: theme.textTheme.bodyLarge,
               decoration: InputDecoration(
                 hintText: TextosUbicacionAlternativa.buscar,
-                hintStyle: theme.textTheme.bodyLarge?.copyWith(color: ColoresAlta.gris),
+                hintStyle: theme.textTheme.bodyLarge?.copyWith(color: context.colores.grisFuerte),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 disabledBorder: InputBorder.none,
@@ -388,7 +389,7 @@ class _Cargando extends StatelessWidget {
                 height: 64,
                 margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(
-                  color: ColoresAlta.grisFondo.withValues(alpha: .6),
+                  color: context.colores.borde.withValues(alpha: .6),
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
@@ -429,11 +430,8 @@ class _Mensaje extends StatelessWidget {
                 width: 56,
                 height: 56,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: ColoresAlta.grisFondo,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(glifo, style: const TextStyle(fontSize: 22, color: ColoresAlta.tinta)),
+                decoration: BoxDecoration(color: context.colores.borde, shape: BoxShape.circle),
+                child: Text(glifo, style: TextStyle(fontSize: 22, color: context.colores.tinta)),
               ),
             ),
             const SizedBox(height: 14),
@@ -484,7 +482,9 @@ class _FilaDeUbicacion extends StatelessWidget {
           distancia == null || distancia.isEmpty ? null : distancia,
           esActual: esActual,
         ),
-        derecha: const ExcludeSemantics(child: Icon(Icons.chevron_right, color: Color(0xFF90A0B7))),
+        derecha: ExcludeSemantics(
+          child: Icon(Icons.chevron_right, color: context.colores.placeholder),
+        ),
         alTocar: alElegir,
       ),
     );

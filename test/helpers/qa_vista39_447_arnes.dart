@@ -9,7 +9,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/nota_ubicacion.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/hoja_casa_providers.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/personas_providers.dart';
@@ -29,6 +28,7 @@ import 'lista_ubicaciones_falsos.dart' show ahoraLista;
 import 'nota_ubicacion_falsos.dart';
 import 'persona_falsos.dart';
 import 'qa_vista39_445_arnes.dart' show contextoC02;
+import 'tema_de_prueba.dart';
 
 export '../widget/mapa/notas_lugar_arnes.dart'
     show asentarLugar, escribirYGuardarLugar, borrarPorMenuLugar, abrirOpcionesLugar;
@@ -91,7 +91,7 @@ Future<Montaje447> montarHoja447(
         ...overridesLugar(r),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: RepaintBoundary(key: raizCaptura447, child: child!),

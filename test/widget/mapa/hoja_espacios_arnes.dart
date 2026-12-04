@@ -3,7 +3,6 @@
 // `espacios_falsos.dart`, y deja a mano las búsquedas más usadas.
 import 'dart:async';
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/espacio.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/ubicacion.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/modificar_ubicacion_page.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/espacios_falsos.dart';
 import '../../helpers/modificar_ubicacion_falsos.dart';
+import '../../helpers/tema_de_prueba.dart';
 
 /// Lo que un test de la hoja necesita después de montarla.
 final class MontajeHoja {
@@ -132,7 +132,7 @@ Future<MontajeHoja> montarHoja(
         ...extras,
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/usecases/ubicacion_alternativa_use_cases.dart';
 import '../providers/ubicacion_alternativa_providers.dart';
 import '../textos_baja_persona.dart' show mensajeDeFallaDePersona;
@@ -30,7 +31,7 @@ Future<bool?> mostrarHojaQuitarAlternativa(
   isScrollControlled: true,
   // Sin arrastrar para cerrar: mientras se escribe la hoja no se puede cerrar de costado.
   enableDrag: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -141,7 +142,7 @@ class _HojaQuitarAlternativaState extends ConsumerState<HojaQuitarAlternativa> {
                     height: 5,
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF90A0B7),
+                      color: context.colores.placeholder,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -169,7 +170,7 @@ class _HojaQuitarAlternativaState extends ConsumerState<HojaQuitarAlternativa> {
                         widget.cuerpo,
                         style: Theme.of(
                           context,
-                        ).textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta, height: 1.5),
+                        ).textTheme.bodyMedium?.copyWith(color: context.colores.tinta, height: 1.5),
                       ),
                       if (_falla != null) ...[
                         const SizedBox(height: 12),
@@ -177,7 +178,11 @@ class _HojaQuitarAlternativaState extends ConsumerState<HojaQuitarAlternativa> {
                           key: _claveDelAviso,
                           child: KeyedSubtree(
                             key: ClavesAlternativa.hojaQuitarError,
-                            child: AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: _falla!),
+                            child: AvisoAlta(
+                              color: context.colores.error,
+                              glyph: '!',
+                              texto: _falla!,
+                            ),
                           ),
                         ),
                       ],
@@ -190,23 +195,26 @@ class _HojaQuitarAlternativaState extends ConsumerState<HojaQuitarAlternativa> {
                 key: ClavesAlternativa.hojaQuitarConfirmar,
                 onPressed: _quitando ? null : () => unawaited(_quitar()),
                 style: FilledButton.styleFrom(
-                  backgroundColor: ColoresAlta.rojo,
-                  disabledBackgroundColor: ColoresAlta.rojo.withValues(alpha: .85),
-                  disabledForegroundColor: Colors.white,
+                  backgroundColor: context.colores.error,
+                  disabledBackgroundColor: context.colores.error.withValues(alpha: .85),
+                  disabledForegroundColor: context.colores.sobreNavy,
                   minimumSize: const Size.fromHeight(52),
                 ),
                 child: _quitando
-                    ? const Row(
+                    ? Row(
                         mainAxisSize: MainAxisSize.min,
                         spacing: 10,
                         children: [
                           ExcludeSemantics(
                             child: SizedBox.square(
                               dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: context.colores.sobreNavy,
+                              ),
                             ),
                           ),
-                          Flexible(
+                          const Flexible(
                             child: Text(
                               TextosUbicacionAlternativa.quitando,
                               textAlign: TextAlign.center,
@@ -224,7 +232,7 @@ class _HojaQuitarAlternativaState extends ConsumerState<HojaQuitarAlternativa> {
                 key: ClavesAlternativa.hojaQuitarCancelar,
                 onPressed: _quitando ? null : _cancelar,
                 style: TextButton.styleFrom(
-                  foregroundColor: ColoresAlta.azul,
+                  foregroundColor: context.colores.azul,
                   minimumSize: const Size.fromHeight(48),
                   textStyle: const TextStyle(
                     fontFamily: 'Inter',

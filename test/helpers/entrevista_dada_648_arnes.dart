@@ -2,7 +2,6 @@
 // #648): monta «✓ Registrar visita» (`FlujoRegistrarVisita.abrir`) con los dos ganchos enchufados a
 // sus flujos reales, como los enchufa `main.dart`, la entrevista en curso en memoria, la venta de verdad
 // con fakes y el aviso fijo del mapa.
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/presentation/flujo_entrevista_dada.dart';
 import 'package:colportores_mobile/features/agenda/presentation/flujo_vender_desde_la_casa.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/entrevista_providers.dart';
@@ -29,6 +28,7 @@ import 'entrevista_falsos.dart';
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
 import 'qa_vista39_venta_428_arnes.dart' show AgendaDeTodo428;
+import 'tema_de_prueba.dart';
 import 'venta_ui_falsos.dart';
 
 /// Cuándo fue la última entrevista dada de cada vínculo (`espacio_persona.id`), y si leerla falla.
@@ -126,7 +126,7 @@ final class Arnes648 {
         ],
         child: MaterialApp(
           navigatorKey: navegador,
-          theme: temaClaro(),
+          theme: temaDeLasPruebas(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
             child: child!,

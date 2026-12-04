@@ -3,10 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../formato_ubicaciones.dart';
 import '../providers/alta_ubicacion_notifier.dart' show CampoDireccion, FuenteCampo;
-import 'piezas_alta.dart';
 
 /// Los campos de la ficha de una ubicación que comparten el alta (vista 03) y la edición (vista 07):
 /// el tipo, la ciudad y la calle y el número. Los dos arman la misma hoja con los mismos campos; lo
@@ -154,7 +154,7 @@ class _BotonTipo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final navy = Theme.of(context).colorScheme.primary;
-    final color = elegido ? Colors.white : ColoresAlta.tinta;
+    final color = elegido ? context.colores.sobreNavy : context.colores.tinta;
     final textoEtiqueta = Flexible(
       child: Text(
         etiqueta,
@@ -171,7 +171,9 @@ class _BotonTipo extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               height: 1.25,
-              color: elegido ? Colors.white.withValues(alpha: 0.85) : ColoresAlta.gris,
+              color: elegido
+                  ? context.colores.sobreNavy.withValues(alpha: 0.85)
+                  : context.colores.grisFuerte,
             ),
           );
     return Semantics(
@@ -182,10 +184,10 @@ class _BotonTipo extends StatelessWidget {
       excludeSemantics: true,
       onTap: alTocar,
       child: Material(
-        color: elegido ? navy : Colors.white,
+        color: elegido ? navy : context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: elegido ? navy : ColoresAlta.grisBorde, width: 1.5),
+          side: BorderSide(color: elegido ? navy : context.colores.bordeInput, width: 1.5),
         ),
         child: InkWell(
           onTap: alTocar,
@@ -266,11 +268,11 @@ class EtiquetaCampoUbicacion extends StatelessWidget {
         children: [
           Text(
             texto,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'JetBrainsMono',
               fontSize: 10,
               letterSpacing: 1.4,
-              color: ColoresAlta.gris,
+              color: context.colores.grisFuerte,
             ),
           ),
           ?insignia,
@@ -354,17 +356,17 @@ class CampoDireccionUbicacion extends StatelessWidget {
   Widget build(BuildContext context) {
     final editado = campo.fuente == FuenteCampo.editado;
     final Widget? insignia = switch (campo.fuente) {
-      FuenteCampo.delMapa => const InsigniaCampo(
+      FuenteCampo.delMapa => InsigniaCampo(
         icono: Icons.my_location,
         texto: TextosCampos.delMapa,
-        fondo: ColoresAlta.verdeFondo,
-        color: ColoresAlta.verde,
+        fondo: context.colores.exitoSuave,
+        color: context.colores.exito,
       ),
-      FuenteCampo.editado => const InsigniaCampo(
+      FuenteCampo.editado => InsigniaCampo(
         icono: Icons.edit_outlined,
         texto: TextosCampos.editado,
-        fondo: ColoresAlta.azulFondo,
-        color: ColoresAlta.azul,
+        fondo: context.colores.azulFondo,
+        color: context.colores.azul,
       ),
       FuenteCampo.vacio => null,
     };
@@ -397,11 +399,11 @@ class CampoDireccionUbicacion extends StatelessWidget {
             hintText: sugerencia,
             isDense: false,
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.colores.tarjeta,
             constraints: const BoxConstraints(minHeight: 48),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            border: borde(ColoresAlta.grisBorde),
-            enabledBorder: borde(editado ? ColoresAlta.azul : ColoresAlta.grisBorde),
+            border: borde(context.colores.bordeInput),
+            enabledBorder: borde(editado ? context.colores.azul : context.colores.bordeInput),
             focusedBorder: borde(Theme.of(context).colorScheme.primary),
           ),
         ),
@@ -450,9 +452,9 @@ class CampoNombreUbicacion extends StatelessWidget {
           claveCampo: claveCampo,
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           TextosCampos.nombreAviso,
-          style: TextStyle(fontSize: 12, color: ColoresAlta.gris),
+          style: TextStyle(fontSize: 12, color: context.colores.grisFuerte),
         ),
       ],
     );
@@ -492,11 +494,11 @@ class CampoCiudadUbicacion extends StatelessWidget {
         EtiquetaCampoUbicacion(
           TextosCampos.ciudadObligatoria,
           insignia: editada
-              ? const InsigniaCampo(
+              ? InsigniaCampo(
                   icono: Icons.edit_outlined,
                   texto: TextosCampos.editado,
-                  fondo: ColoresAlta.azulFondo,
-                  color: ColoresAlta.azul,
+                  fondo: context.colores.azulFondo,
+                  color: context.colores.azul,
                 )
               : null,
         ),
@@ -504,10 +506,10 @@ class CampoCiudadUbicacion extends StatelessWidget {
         Semantics(
           button: alTocar != null,
           child: Material(
-            color: Colors.white,
+            color: context.colores.tarjeta,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+              side: BorderSide(color: context.colores.bordeInput, width: 1.5),
             ),
             child: InkWell(
               onTap: alTocar,
@@ -527,7 +529,10 @@ class CampoCiudadUbicacion extends StatelessWidget {
                     children: [
                       Text(
                         nombre,
-                        style: TextStyle(fontSize: 15, color: sinValor ? ColoresAlta.gris : null),
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: sinValor ? context.colores.grisFuerte : null,
+                        ),
                       ),
                       Text.rich(
                         TextSpan(
@@ -536,14 +541,14 @@ class CampoCiudadUbicacion extends StatelessWidget {
                             if (enlace != null)
                               TextSpan(
                                 text: enlace,
-                                style: const TextStyle(
-                                  color: ColoresAlta.azul,
+                                style: TextStyle(
+                                  color: context.colores.azul,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                           ],
                         ),
-                        style: const TextStyle(fontSize: 12, color: ColoresAlta.tinta),
+                        style: TextStyle(fontSize: 12, color: context.colores.tinta),
                       ),
                     ],
                   ),

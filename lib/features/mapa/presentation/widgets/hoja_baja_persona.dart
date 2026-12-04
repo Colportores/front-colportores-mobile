@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/persona.dart';
 import '../../domain/entities/resultado_baja_persona.dart';
 import '../../domain/services/cuenta_de_persona.dart';
@@ -39,7 +40,7 @@ Future<SalidaHojaBajaPersona?> mostrarHojaBajaPersona(
   // Sin arrastrar para cerrar: mientras la baja se escribe la hoja no se puede cerrar de costado (el
   // arrastre no pasa por el `PopScope`). Las salidas son «Cancelar», el atrás y el toque afuera.
   enableDrag: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -161,7 +162,7 @@ class _HojaBajaPersonaState extends ConsumerState<HojaBajaPersona> {
       _Fase.errorRevision => (
         TextosBajaPersona.titulo(nombre),
         AvisoAlta(
-          color: ColoresAlta.rojo,
+          color: context.colores.error,
           glyph: '!',
           texto: TextosBajaPersona.noPudimosRevisar(nombre),
         ),
@@ -225,7 +226,7 @@ class _HojaBajaPersonaState extends ConsumerState<HojaBajaPersona> {
                     height: 5,
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF90A0B7),
+                      color: context.colores.placeholder,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -252,7 +253,7 @@ class _HojaBajaPersonaState extends ConsumerState<HojaBajaPersona> {
                       contenido,
                       if (_falla != null) ...[
                         const SizedBox(height: 12),
-                        AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: _falla!),
+                        AvisoAlta(color: context.colores.error, glyph: '!', texto: _falla!),
                       ],
                     ],
                   ),
@@ -276,7 +277,9 @@ class _HojaBajaPersonaState extends ConsumerState<HojaBajaPersona> {
 
   Widget _cuerpo(String texto) => Text(
     texto,
-    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta, height: 1.5),
+    style: Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(color: context.colores.tinta, height: 1.5),
   );
 
   Widget _revisando(String nombre) => Row(
@@ -290,7 +293,7 @@ class _HojaBajaPersonaState extends ConsumerState<HojaBajaPersona> {
           liveRegion: true,
           child: Text(
             TextosBajaPersona.revisando(nombre),
-            style: const TextStyle(color: ColoresAlta.tinta),
+            style: TextStyle(color: context.colores.tinta),
           ),
         ),
       ),
@@ -301,8 +304,8 @@ class _HojaBajaPersonaState extends ConsumerState<HojaBajaPersona> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       AvisoAlta(
-        color: ColoresAlta.ambarBorde,
-        colorInsignia: ColoresAlta.ambar,
+        color: context.colores.ambarBorde,
+        colorInsignia: context.colores.ambarTexto,
         glyph: '!',
         texto: TextosBajaPersona.resumenDeSaldo(nombre, cuenta),
       ),
@@ -317,23 +320,28 @@ class _HojaBajaPersonaState extends ConsumerState<HojaBajaPersona> {
     return FilledButton(
       onPressed: _enviando ? null : alTocar,
       style: FilledButton.styleFrom(
-        backgroundColor: peligro ? ColoresAlta.rojo : null,
-        disabledBackgroundColor: peligro ? ColoresAlta.rojo.withValues(alpha: .85) : null,
-        disabledForegroundColor: Colors.white,
+        backgroundColor: peligro ? context.colores.error : null,
+        disabledBackgroundColor: peligro ? context.colores.error.withValues(alpha: .85) : null,
+        disabledForegroundColor: context.colores.sobreNavy,
         minimumSize: const Size.fromHeight(52),
       ),
       child: trabajando
-          ? const Row(
+          ? Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 10,
               children: [
                 ExcludeSemantics(
                   child: SizedBox.square(
                     dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: context.colores.sobreNavy,
+                    ),
                   ),
                 ),
-                Flexible(child: Text(TextosBajaPersona.dandoDeBaja, textAlign: TextAlign.center)),
+                const Flexible(
+                  child: Text(TextosBajaPersona.dandoDeBaja, textAlign: TextAlign.center),
+                ),
               ],
             )
           : Text(etiqueta, textAlign: TextAlign.center),
@@ -343,7 +351,7 @@ class _HojaBajaPersonaState extends ConsumerState<HojaBajaPersona> {
   Widget _secundario(String etiqueta, VoidCallback alTocar) => TextButton(
     onPressed: _enviando ? null : alTocar,
     style: TextButton.styleFrom(
-      foregroundColor: ColoresAlta.azul,
+      foregroundColor: context.colores.azul,
       minimumSize: const Size.fromHeight(48),
       textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
     ),
@@ -369,9 +377,9 @@ class _CuadroDeCuenta extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ColoresAlta.grisBorde),
+        border: Border.all(color: context.colores.bordeInput),
       ),
       child: Column(
         children: [
@@ -387,7 +395,7 @@ class _CuadroDeCuenta extends StatelessWidget {
                         children: [
                           Text(
                             rotulo,
-                            style: const TextStyle(fontSize: 14, color: ColoresAlta.gris),
+                            style: TextStyle(fontSize: 14, color: context.colores.grisFuerte),
                           ),
                           Text(
                             valor,
@@ -396,7 +404,7 @@ class _CuadroDeCuenta extends StatelessWidget {
                               fontFamily: mono ? 'JetBrainsMono' : null,
                               fontSize: 14,
                               fontWeight: fuerte ? FontWeight.w700 : FontWeight.w500,
-                              color: ColoresAlta.tinta,
+                              color: context.colores.tinta,
                             ),
                           ),
                         ],
@@ -412,7 +420,7 @@ class _CuadroDeCuenta extends StatelessWidget {
                             flex: 3,
                             child: Text(
                               rotulo,
-                              style: const TextStyle(fontSize: 14, color: ColoresAlta.gris),
+                              style: TextStyle(fontSize: 14, color: context.colores.grisFuerte),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -425,7 +433,7 @@ class _CuadroDeCuenta extends StatelessWidget {
                                 fontFamily: mono ? 'JetBrainsMono' : null,
                                 fontSize: 14,
                                 fontWeight: fuerte ? FontWeight.w700 : FontWeight.w500,
-                                color: ColoresAlta.tinta,
+                                color: context.colores.tinta,
                               ),
                             ),
                           ),

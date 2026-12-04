@@ -7,7 +7,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/geocodificador_inverso.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/modificar_ubicacion_page.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/hoja_modificar.dart';
@@ -20,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'alta_ubicacion_falsos.dart';
 import 'mapa_base_falso.dart';
 import 'modificar_ubicacion_falsos.dart';
+import 'tema_de_prueba.dart';
 
 /// Los dos teléfonos chicos del QA.
 const telefono360x640 = Size(360, 640);
@@ -144,7 +144,7 @@ Future<EdicionMontada> abrirEdicion(
         mapa: montada.mapa,
       ),
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => RepaintBoundary(
           key: raizCaptura,
           child: MediaQuery(
