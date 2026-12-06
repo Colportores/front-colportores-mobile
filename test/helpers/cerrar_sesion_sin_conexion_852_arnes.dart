@@ -78,6 +78,15 @@ Future<void> cerrarSinSenal852(
   await tocar791(tester, k791(confirmar));
 }
 
+/// La app se cierra (matan el proceso) y se abre de nuevo, sin sesión y con lo que quedó guardado en el
+/// teléfono (#854): la misma sesión local, el mismo almacén de la revocación pendiente y el mismo
+/// servidor.
+Future<void> reabrir852(WidgetTester tester, Mundo791 m) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  m.container.dispose();
+  await montar791(tester, m, entrar: false);
+}
+
 /// Nada se desborda y ningún texto queda cortado con puntos suspensivos.
 void sinFallos852(WidgetTester tester) {
   sinFallos791(tester);

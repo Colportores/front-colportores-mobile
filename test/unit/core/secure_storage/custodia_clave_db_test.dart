@@ -977,6 +977,21 @@ void main() {
       },
     );
 
+    test('la revocación pendiente de un cierre sin conexión (HU-AUTH-006, #854) sobrevive a '
+        'reconstruir el almacén y al borrado de datos', () {
+      expect(CustodiaClaveDb.seConservanAlReconstruir, contains(ClaveSegura.revocacionPendiente));
+      expect(
+        CustodiaClaveDb.quedanFueraDelBorradoDeDatos,
+        contains(ClaveSegura.revocacionPendiente),
+        reason: 'borrarla dejaría viva en el servidor una sesión que la persona ya cerró',
+      );
+      expect(
+        CustodiaClaveDb.seBorranAlBorrarDatos,
+        isNot(contains(ClaveSegura.revocacionPendiente)),
+      );
+      expect(CustodiaClaveDb.seBorranAlOlvidar, isNot(contains(ClaveSegura.revocacionPendiente)));
+    });
+
     test('la cuenta de Drive del respaldo (HU-SYNC-004) sobrevive a reconstruir el almacén y se '
         'va con el borrado de datos', () {
       expect(CustodiaClaveDb.seConservanAlReconstruir, contains(ClaveSegura.respaldoDrive));

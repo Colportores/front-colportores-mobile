@@ -320,6 +320,9 @@ final class CustodiaClaveDb {
     // La baja de la cuenta ya salió y falta borrar el teléfono: recuperar los datos no la olvida
     // (HU-AUTH-013, #806).
     ClaveSegura.borradoPorTerminar,
+    // La revocación del JWT de un cierre de sesión sin conexión: recuperar los datos no la olvida
+    // (HU-AUTH-006, #854).
+    ClaveSegura.revocacionPendiente,
   };
 
   /// Los valores de [seConservanAlReconstruir] que se pueden leer. Una clave que el almacén no deja
@@ -383,6 +386,8 @@ final class CustodiaClaveDb {
   ///   que es justo el caso en que el use case le ofrece reintentar.
   /// - `sesionMigrada`: no tiene datos del usuario, y sin ella una copia vieja de la sesión que haya
   ///   quedado en SharedPreferences se volvería a migrar.
+  /// - `revocacionPendiente`: la revocación del JWT de un cierre de sesión sin conexión (#854); borrarla
+  ///   dejaría viva en el servidor una sesión que la persona ya cerró.
   ///
   /// Avanza la [GeneracionDatosLocales] antes de empezar y otra vez al terminar (también si falla):
   /// una respuesta del servidor que ya iba en camino no vuelve a escribir lo que se acaba de borrar
@@ -445,6 +450,9 @@ final class CustodiaClaveDb {
     // (`EliminarMiCuentaUseCase`): si el borrado de datos la llevara, un corte entre ese paso y el
     // cierre de la sesión dejaría a la persona sin la pantalla que lo termina (HU-AUTH-013, #806).
     ClaveSegura.borradoPorTerminar,
+    // La revocación pendiente de un cierre de sesión sin conexión tiene que salir igual: borrarla
+    // dejaría viva en el servidor una sesión que la persona ya cerró (HU-AUTH-006, #854).
+    ClaveSegura.revocacionPendiente,
   ];
 
   Uint8List _bytesAleatorios(int cantidad) =>

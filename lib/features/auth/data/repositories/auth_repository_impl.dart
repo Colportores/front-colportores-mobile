@@ -8,12 +8,15 @@ import '../../domain/entities/motivo_expiracion.dart';
 import '../../domain/entities/politica_password.dart';
 import '../../domain/entities/resultado_cierre_sesion.dart';
 import '../../domain/entities/resultado_registro.dart';
+import '../../domain/entities/revocacion_pendiente.dart';
 import '../../domain/entities/sesion.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../domain/repositories/revocacion_pendiente_repository.dart';
 import '../../domain/services/validador_email.dart';
 import '../datasources/auth_local_data_source.dart';
 import '../datasources/auth_remote_data_source.dart';
 import '../models/sesion_model.dart';
+import 'revocacion_pendiente_repository_impl.dart';
 
 /// Implementación de [AuthRepository]. Plantilla de referencia para los repositorios del proyecto:
 ///
@@ -25,11 +28,17 @@ import '../models/sesion_model.dart';
 /// Auth es la única feature cuya escritura no pasa por `sync_queue`: la sesión no es un dato de
 /// negocio que se sincronice (ADR-006), es la credencial con la que se sincroniza.
 final class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._remote, this._local, {AppLogger? logger})
-    : _log = logger ?? AppLogger.instance;
+  AuthRepositoryImpl(
+    this._remote,
+    this._local, {
+    RevocacionPendienteRepository? revocacionPendiente,
+    AppLogger? logger,
+  }) : _pendientes = revocacionPendiente ?? RevocacionPendienteEnMemoria(),
+       _log = logger ?? AppLogger.instance;
 
   final AuthRemoteDataSource _remote;
   final AuthLocalDataSource _local;
+  final RevocacionPendienteRepository _pendientes;
   final AppLogger _log;
 
   @override
@@ -201,12 +210,18 @@ final class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
-  /// Sesión cuyo JWT no se pudo revocar por falta de red (HU-AUTH-006, "Logout sin conexión").
-  ///
-  /// Vive en el repositorio (que es `keepAlive`) y no en el data source local porque hoy ese data
-  /// source también es en memoria (`main.dart`): cuando llegue el respaldado por `secure_storage`,
-  /// la pendiente se persiste ahí para sobrevivir a un reinicio de la app.
-  SesionModel? _revocacionPendiente;
+  /// Revocación del JWT que un cierre de sesión sin red dejó pendiente (HU-AUTH-006, «Logout sin
+  /// conexión»). La copia que manda está en el almacén seguro ([_pendientes]), para que sobreviva a
+  /// que se cierre la app (#854); esta es la que se usa mientras corre, y la que queda si el almacén
+  /// no deja escribir.
+  RevocacionPendiente? _revocacionPendiente;
+
+  /// Si ya se miró el almacén: leerlo en cada cambio de conexión sería gastar el Keystore en vano.
+  bool _revocacionLeida = false;
+
+  /// El reintento en curso, si hay uno: los disparos simultáneos (volvió la señal, entró la persona,
+  /// arrancó la app) lo comparten, así el servidor recibe una sola revocación.
+  Future<Either<Failure, Unit>>? _reintentoEnCurso;
 
   @override
   Future<Either<Failure, ResultadoCierreSesion>> cerrarSesion() async {
@@ -222,7 +237,14 @@ final class AuthRepositoryImpl implements AuthRepository {
         try {
           await _remote.cerrarSesion(sesion.accessToken);
         } on SinConexionException {
-          _revocacionPendiente = sesion;
+          final pendiente = RevocacionPendiente(
+            usuarioId: sesion.usuarioId,
+            accessToken: sesion.accessToken,
+          );
+          _revocacionPendiente = pendiente;
+          _revocacionLeida = true;
+          // Antes de borrar la sesión local: si matan la app en el medio, la pendiente ya está.
+          await _pendientes.guardar(pendiente);
           resultado = ResultadoCierreSesion.revocacionPendiente;
           _log.warn(LogModulo.auth, 'LOGOUT_OFFLINE', 'logout sin conexión, revocación pendiente', {
             'user_id': sesion.usuarioId,
@@ -274,7 +296,22 @@ final class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, Unit>> reintentarRevocacionPendiente() async {
+  Future<Either<Failure, Unit>> reintentarRevocacionPendiente() {
+    final enCurso = _reintentoEnCurso;
+    if (enCurso != null) return enCurso;
+    final reintento = _reintentarRevocacion();
+    _reintentoEnCurso = reintento;
+    return reintento.whenComplete(() => _reintentoEnCurso = null);
+  }
+
+  Future<Either<Failure, Unit>> _reintentarRevocacion() async {
+    if (!_revocacionLeida) {
+      // La que dejó un cierre anterior de la app. Si mientras tanto hubo otro cierre sin red, manda
+      // el nuevo (ya está en `_revocacionPendiente`).
+      final guardada = await _pendientes.leer();
+      _revocacionPendiente ??= guardada;
+      _revocacionLeida = true;
+    }
     final pendiente = _revocacionPendiente;
     if (pendiente == null) return const Right(unit);
     try {
@@ -296,7 +333,10 @@ final class AuthRepositoryImpl implements AuthRepository {
       );
     }
     // Solo si nadie la reemplazó mientras tanto (otro logout sin red durante el `await`).
-    if (identical(_revocacionPendiente, pendiente)) _revocacionPendiente = null;
+    if (identical(_revocacionPendiente, pendiente)) {
+      _revocacionPendiente = null;
+      await _pendientes.borrar();
+    }
     return const Right(unit);
   }
 

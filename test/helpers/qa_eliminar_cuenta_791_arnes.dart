@@ -18,6 +18,7 @@ import 'package:colportores_mobile/features/auth/data/datasources/fakes/asignaci
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/auth_data_sources_en_memoria.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/baja_cuenta_en_memoria.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/estado_cuenta_en_memoria.dart';
+import 'package:colportores_mobile/features/auth/data/repositories/revocacion_pendiente_repository_impl.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/estado_cuenta.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/estado_intentos_borrado.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/resumen_datos_locales.dart';
@@ -157,6 +158,10 @@ final class Mundo791 {
   final datos = DatosFalsos791();
   final sync = SincronizadorFalso791();
   final intentos = IntentosEnMemoria791();
+
+  /// La revocación que un cierre sin señal dejó pendiente (#854): vive en el «almacén» del teléfono,
+  /// así que sobrevive a una app que se cierra y se abre de nuevo con el mismo mundo.
+  final pendientes = RevocacionPendienteEnMemoria();
   final monitor = MonitorFalso791();
   final db = dbLocalYaPreparada();
   final ahora = DateTime.utc(2026, 12, 1, 12);
@@ -178,6 +183,7 @@ Future<Mundo791> montar791(
   Size tamano = chico791,
   double escala = 1,
   List<Override> extra = const [],
+  bool entrar = true,
 }) async {
   await cargarFuentes408(tester);
   tester.view.physicalSize = tamano;
@@ -196,6 +202,7 @@ Future<Mundo791> montar791(
       bajaCuentaRemoteDataSourceProvider.overrideWithValue(m.baja),
       sincronizadorManualProvider.overrideWithValue(m.sync),
       intentosBorradoRepositoryProvider.overrideWithValue(m.intentos),
+      revocacionPendienteRepositoryProvider.overrideWithValue(m.pendientes),
       monitorConectividadProvider.overrideWithValue(m.monitor),
       relojBorradoProvider.overrideWithValue(() => m.ahora),
       nombreCuentaProvider.overrideWithValue(m.nombre),
@@ -209,14 +216,17 @@ Future<Mundo791> montar791(
   addTearDown(container.dispose);
   m.container = container;
   await container.read(sesionProvider.future);
-  await container
-      .read(sesionProvider.notifier)
-      .iniciarSesion(email: correo791, password: password791);
+  // `entrar: false`: la app se abre de nuevo sin sesión (después de un cierre), sin volver a entrar.
+  if (entrar) {
+    await container
+        .read(sesionProvider.notifier)
+        .iniciarSesion(email: correo791, password: password791);
+  }
   await tester.pumpWidget(
     UncontrolledProviderScope(container: container, child: const ColportoresApp()),
   );
   await tester.pumpAndSettle();
-  if (!m.desdeSuspendida) {
+  if (entrar && !m.desdeSuspendida) {
     await tester.tap(k791('inicio_configuracion'));
     await tester.pumpAndSettle();
   }
