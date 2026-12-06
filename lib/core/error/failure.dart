@@ -1827,3 +1827,43 @@ final class FailureCompanierosNoDisponibles extends Failure {
         codigo: 'COMPANIEROS_NO_DISPONIBLES',
       );
 }
+
+// --- Mi stock y ajuste del stock propio (HU-STK-004, vista 40 C y D, #549) -------------------------
+
+/// No se pudo leer el stock (40C·07): la base local no se pudo leer. Es otra cosa que «todavía no cargaste tu
+/// stock».
+final class FailureMiStockNoDisponible extends Failure {
+  const FailureMiStockNoDisponible()
+    : super(
+        mensaje: 'No pudimos mostrar tu stock. Tus datos están guardados: probá de nuevo.',
+        codigo: 'MI_STOCK_NO_DISPONIBLE',
+      );
+}
+
+/// El ajuste no se pudo guardar en el teléfono (40D·09). No se guardó ni se encoló nada: el stock no cambió y
+/// se puede reintentar con lo mismo.
+final class FailureAjusteDeStockNoGuardado extends Failure {
+  const FailureAjusteDeStockNoGuardado({this.causa})
+    : super(
+        mensaje: 'No pudimos guardar el ajuste. Tu stock no cambió: probá de nuevo.',
+        codigo: 'AJUSTE_STOCK_NO_GUARDADO',
+      );
+
+  /// El tipo de la excepción, para el log; nunca su texto.
+  final String? causa;
+
+  @override
+  List<Object?> get props => [...super.props, causa];
+}
+
+/// El ajuste no tiene la forma que el servidor acepta (sin libro, sin motivo, con una cantidad que no sirve o
+/// que saca más de lo que hay). La pantalla no deja llegar hasta acá: es la red de seguridad.
+final class FailureAjusteDeStockInvalido extends Failure {
+  const FailureAjusteDeStockInvalido()
+    : super(
+        mensaje:
+            'Revisá el ajuste: elegí el libro y el motivo, y poné cuántos entran o salen, '
+            'sin sacar más de los que tenés.',
+        codigo: 'AJUSTE_STOCK_INVALIDO',
+      );
+}

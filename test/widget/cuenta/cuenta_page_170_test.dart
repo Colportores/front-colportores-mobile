@@ -48,10 +48,10 @@ void main() {
         }
         // Lo que se toca: tres tarjetas, la deuda con la casa editora (33B, HU-CTA-002) y las dos que abren
         // su detalle en «Mi plata» (HU-CTA-003), «+ Hacer un pedido», «Cargar ticket» y «Registrar
-        // depósito» (33A·01 ACCIONES: 37A, vista 38 y HU-CTA-004) y las filas «Mis pedidos» (37B,
+        // depósito» (33A·01 ACCIONES: 37A, vista 38 y HU-CTA-004), «Mi stock» (#549) y las filas «Mis pedidos» (37B,
         // HU-STK-009) y «Mis tickets» (38B, #388); «Depositado» no se dibuja hasta la primera bajada.
         expect(find.text('›'), findsNWidgets(4));
-        expect(find.byType(InkWell), findsNWidgets(10));
+        expect(find.byType(InkWell), findsNWidgets(11));
         expect(find.text('+ Hacer un pedido'), findsOneWidget);
         expect(find.text('Cargar ticket'), findsOneWidget);
         expect(find.text('Registrar depósito'), findsOneWidget);
@@ -60,6 +60,8 @@ void main() {
         // Las dos de transferencias de materiales (HU-STK-005, #512) también son de ACCIONES.
         expect(find.text('Pedir transferencia de materiales'), findsOneWidget);
         expect(find.text('Transferencias'), findsOneWidget);
+        // «Mi stock» (HU-STK-004, vista 40 C, #549) también es de ACCIONES.
+        expect(find.text('Mi stock'), findsOneWidget);
         expect(find.byKey(const Key('cuenta_deuda')), findsOneWidget);
       },
     );

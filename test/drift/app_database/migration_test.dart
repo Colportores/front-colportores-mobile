@@ -60,6 +60,7 @@ import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v50.dart' as v50;
 import 'generated/schema_v51.dart' as v51;
 import 'generated/schema_v52.dart' as v52;
+import 'generated/schema_v53.dart' as v53;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
@@ -3437,6 +3438,68 @@ void main() {
         final fila = await nuevo.select(nuevo.cobranzaCorreccionLocal).getSingle();
         expect(fila.estado, 'APLICADA');
         expect(fila.codigoRechazo, isNull);
+      },
+    );
+  });
+
+  test('dado lo guardado en la versión 52, cuando migra a la 53, el stock y la cola no se tocan y el historial de '
+      'movimientos nace vacío y sin nada para subir (#549)', () async {
+    // HU-STK-004 (backend-supabase 0148): solo nace `movimiento_stock`. El stock que ya bajó y lo que esperaba
+    // subir siguen como estaban (convenciones §9).
+    const stock = v52.StockData(
+      id: 'st-1',
+      usuarioId: 'col-1',
+      productoId: 'p-1',
+      cantidadDisponible: 6,
+      cantidadReservada: 0,
+      createdAt: 1,
+      updatedAt: 1,
+      syncVersion: 3,
+    );
+    const job = v52.SyncQueueData(
+      id: 'q-1',
+      clientOpId: 'op-1',
+      entity: 'entrega',
+      op: 'insert',
+      payload: '{"id":"e-1"}',
+      rowPk: 'e-1',
+      createdAt: 1758700000000,
+      state: 'PENDING',
+      code: '',
+      message: '',
+    );
+
+    await verificador.testWithDataIntegrity(
+      oldVersion: 52,
+      newVersion: 53,
+      createOld: v52.DatabaseAtV52.new,
+      createNew: v53.DatabaseAtV53.new,
+      openTestedDatabase: _abrir,
+      createItems: (batch, viejo) {
+        batch
+          ..insert(viejo.stock, stock)
+          ..insert(viejo.syncQueue, job);
+      },
+      validateItems: (nuevo) async {
+        final stocks = await nuevo.select(nuevo.stock).get();
+        expect(stocks.map((s) => s.toJson()), [stock.toJson()]);
+        final jobs = await nuevo.select(nuevo.syncQueue).get();
+        expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+        expect(await nuevo.select(nuevo.movimientoStock).get(), isEmpty);
+
+        const insertar =
+            'INSERT INTO movimiento_stock (id, usuario_id, producto_id, tipo, cantidad, created_at, '
+            'updated_at) VALUES ';
+        await nuevo.customStatement("$insertar('m-1', 'col-1', 'p-1', 'AJUSTE_ENTRADA', 10, 1, 1)");
+        final fila = await nuevo.select(nuevo.movimientoStock).getSingle();
+        expect(fila.motivo, isNull);
+        expect(fila.fecha, isNull, reason: 'sin hora del servidor: todavía no subió');
+        expect(fila.syncVersion, 0);
+        await expectLater(
+          nuevo.customStatement("$insertar('m-2', 'col-1', 'p-1', 'AJUSTE_SALIDA', 0, 1, 1)"),
+          throwsA(anything),
+          reason: 'la cantidad es mayor que cero (CHECK del servidor)',
+        );
       },
     );
   });

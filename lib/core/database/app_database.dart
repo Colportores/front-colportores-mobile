@@ -43,6 +43,7 @@ import '../../features/mapa/data/datasources/zonas_table.dart';
 import '../../features/notificaciones/data/datasources/notificacion_historial_table.dart';
 import '../../features/notificaciones/data/datasources/preferencia_de_avisos_pendiente_table.dart';
 import '../../features/notificaciones/data/datasources/preferencia_de_avisos_table.dart';
+import '../../features/stock/data/datasources/movimientos_stock_table.dart';
 import '../../features/stock/data/datasources/pedido_items_table.dart';
 import '../../features/stock/data/datasources/pedidos_casa_editora_table.dart';
 import '../../features/stock/data/datasources/stocks_table.dart';
@@ -104,6 +105,7 @@ part 'app_database.g.dart';
     PreciosGenerales,
     ParametrosGlobales,
     Stocks,
+    MovimientosStock,
     TransferenciasStock,
     TransferenciaItems,
     Ciudades,
@@ -260,10 +262,12 @@ class AppDatabase extends _$AppDatabase {
   ///   cobro (backend-supabase 0151, `CB007` a `CB009`; HU-COB-006, #422 y #587), y `cobranza_correccion_local`,
   ///   solo local: cómo estaba el cobro antes de la corrección, para decir «Antes decía…» y para devolverlo a como
   ///   estaba si el servidor la rechaza.
+  /// - 53: `movimiento_stock`, el historial del stock de la colportora: baja con el pull (lo propio) y sube el
+  ///   ajuste que ella registra desde el teléfono («Ajustar mi stock», backend-supabase 0148; HU-STK-004, #549).
   ///
   /// Al subirla: `dart run drift_dev make-migrations` congela la versión nueva en `drift_schemas/`,
   /// regenera `app_database.steps.dart` y los tests de `test/drift/` (convenciones §9).
-  static const int versionEsquema = 52;
+  static const int versionEsquema = 53;
 
   /// Versión del esquema (`PRAGMA user_version`). HU-AUTH-009 la lee para validar que la DB abrió
   /// bien; `DatabaseHelper.abrir` hace esa comprobación.
@@ -737,6 +741,12 @@ class AppDatabase extends _$AppDatabase {
     from51To52: (m, esquema) async {
       await m.addColumn(esquema.cobranza, esquema.cobranza.corregidoAt);
       await m.createTable(esquema.cobranzaCorreccionLocal);
+    },
+    // Solo crea el historial de movimientos del stock, vacío (lo llena el pull de lo propio y el ajuste que la
+    // colportora registre): nada de lo guardado cambia ni se encola al migrar.
+    from52To53: (m, esquema) async {
+      await m.createTable(esquema.movimientoStock);
+      await m.createIndex(esquema.movimientoStockUsuarioProductoIdx);
     },
   );
 }
