@@ -956,6 +956,13 @@ void main() {
       expect(find.text(const FailureDriveNoConectado().mensaje), findsNothing);
       // Debajo, la pantalla sigue en B·04 con su salida a mano.
       expect(find.text('Conectá tu Drive'), findsOneWidget);
+      expect(
+        find.text(
+          'Tu Drive quedó conectado a otra cuenta de Google, distinta de la de tu respaldo. Elegí '
+          'con cuál seguir para buscar tu copia.',
+        ),
+        findsOneWidget,
+      );
       expect(_k('base_cerrada_elegir_cuenta'), findsOneWidget);
     });
 

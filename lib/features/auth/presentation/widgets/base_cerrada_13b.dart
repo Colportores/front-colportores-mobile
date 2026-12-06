@@ -61,10 +61,10 @@ abstract final class TextosBaseCerrada {
   static const conectando = 'Conectando…';
 
   /// B·04 con el Drive en otra cuenta de Google (#847; el diseño no lo dibuja, la hoja es la de
-  /// 16E). Para confirmar: lo que se ve mientras se abre la hoja o si se la cerró sin elegir.
+  /// 16E). Textos definitivos (decisión del 06/12, mapa §2): lo que se ve mientras se abre la hoja.
   static const otraCuenta =
-      'Tu Drive quedó conectado a otra cuenta de Google que la de tu respaldo. Elegí con cuál '
-      'seguir para buscar tu copia.';
+      'Tu Drive quedó conectado a otra cuenta de Google, distinta de la de tu respaldo. Elegí '
+      'con cuál seguir para buscar tu copia.';
   static const elegirCuenta = 'Elegir la cuenta';
 
   // B·05 y B·06
