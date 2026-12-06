@@ -425,6 +425,40 @@ void main() {
       expect(_k('drive_hoja_seguir_con_la_nueva'), findsNothing);
     });
 
+    for (final tam in _tamanos) {
+      for (final escala in _escalas) {
+        testWidgets('[${_variante(tam, escala)}] al volver a la cuenta anterior sale «Listo. Tu '
+            'respaldo sigue en…» sobre B·05 y no tapa la contraseña ni «Abrir mis datos»', (
+          tester,
+        ) async {
+          final handle = tester.ensureSemantics();
+          await _hastaLaHoja(tester, tam: tam, escala: escala);
+          _drive.google.cuenta = cuentaDeAna;
+
+          await _tocar(tester, 'drive_otra_cuenta_volver');
+
+          expect(find.text('Confirmá tu contraseña'), findsOneWidget);
+          expect(find.text('Listo. Tu respaldo sigue en ana.gomez@gmail.com.'), findsOneWidget);
+          expect(_k('base_cerrada_drive_volvio'), findsOneWidget);
+          await _capturar(tester, 'b05_volvio_${_slug(_variante(tam, escala))}');
+          final aviso = tester.getRect(_k('base_cerrada_drive_volvio'));
+          for (final clave in ['base_cerrada_password', 'base_cerrada_abrir']) {
+            await tester.ensureVisible(_k(clave));
+            await tester.pump();
+            final r = tester.getRect(_k(clave));
+            // El aviso sale 4 s: si cubre el campo o el botón, hay que poder alcanzarlos igual.
+            if (r.overlaps(aviso)) {
+              await tester.pump(const Duration(seconds: 5));
+              await tester.pumpAndSettle();
+              expect(find.text('Listo. Tu respaldo sigue en ana.gomez@gmail.com.'), findsNothing);
+            }
+          }
+          expect(tester.takeException(), isNull);
+          handle.dispose();
+        });
+      }
+    }
+
     testWidgets('16E·04: sin conexión la hoja avisa «Necesitás conexión para cambiar de cuenta.», '
         '«Volver» queda apagado y se puede cerrar para volver a B·04', (tester) async {
       await _hastaLaHoja(
