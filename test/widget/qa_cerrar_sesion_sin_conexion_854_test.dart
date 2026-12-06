@@ -36,7 +36,7 @@ void main() {
   ) async {
     final m = await montar852(tester);
     await cerrarSinSenal852(tester, m);
-    final pendiente = (await m.pendientes.leer())!;
+    final pendiente = (await m.pendientes.leer())!.single;
     m.remote.simularSinConexion = false;
 
     m.monitor.controlador.add(TipoConexion.sinConexion);
@@ -50,15 +50,15 @@ void main() {
 
     expect(m.remote.revocaciones, [pendiente.accessToken], reason: 'una sola revocación');
     expect(login852, findsNothing, reason: 'entró');
-    expect(await m.pendientes.leer(), isNull);
+    expect(await m.pendientes.leer(), isEmpty);
     expect(await m.local.leerSesion(), isNotNull, reason: 'la sesión nueva queda guardada');
   });
 
-  testWidgets('QA #854: con la señal que vuelve en dos pasos (el enlace primero, internet después, '
+  testWidgets('con la señal que vuelve en dos pasos (el enlace primero, internet después, '
       'sin otro cambio de tipo de conexión) la pendiente sale sola', (tester) async {
     // `connectivity_plus` avisa el tipo de enlace, no que haya internet: Wi-Fi sin salida (portal
     // cautivo, módem reiniciando) y después internet no genera un segundo evento.
-    final m = await montar852(tester);
+    final m = await montar852(tester, conReintentoDeRevocacion: true);
     await cerrarSinSenal852(tester, m);
 
     m.monitor.controlador.add(TipoConexion.sinConexion);
@@ -72,7 +72,5 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     expect(m.remote.revocaciones, hasLength(1), reason: 'HU-AUTH-006: se reintenta sola');
-  }, skip: true); // QA #854: la pendiente solo se reintenta al cambiar el tipo de conexión, al
-  // arrancar o al entrar: con Wi-Fi sin internet que se arregla sola, queda guardada hasta el
-  // próximo arranque.
+  });
 }

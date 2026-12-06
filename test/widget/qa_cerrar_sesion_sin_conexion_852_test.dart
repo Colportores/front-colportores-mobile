@@ -92,7 +92,7 @@ void main() {
     final m = await montar852(tester);
     await cerrarSinSenal852(tester, m);
     expect(m.remote.revocaciones, isEmpty);
-    expect(await m.pendientes.leer(), isNotNull, reason: 'queda guardada al cerrar sin señal');
+    expect(await m.pendientes.leer(), isNotEmpty, reason: 'queda guardada al cerrar sin señal');
 
     m.remote.simularSinConexion = false;
     m.monitor.controlador.add(TipoConexion.sinConexion);
@@ -105,7 +105,7 @@ void main() {
       hasLength(1),
       reason: 'HU-AUTH-006: la revocación «se reintenta sola cuando vuelve la conexión»',
     );
-    expect(await m.pendientes.leer(), isNull, reason: 'si salió bien, se borra la pendiente');
+    expect(await m.pendientes.leer(), isEmpty, reason: 'si salió bien, se borra la pendiente');
     expect(login852, findsOneWidget, reason: 'sigue en el login: no hizo falta entrar');
     sinFallos852(tester);
   });
@@ -118,14 +118,14 @@ void main() {
     m.monitor.controlador.add(TipoConexion.wifi);
     await tester.pumpAndSettle(const Duration(seconds: 2));
     expect(m.remote.revocaciones, isEmpty, reason: 'el servidor sigue sin responder');
-    expect(await m.pendientes.leer(), isNotNull);
+    expect(await m.pendientes.leer(), isNotEmpty);
 
     m.remote.simularSinConexion = false;
     m.monitor.controlador.add(TipoConexion.datosMoviles);
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     expect(m.remote.revocaciones, hasLength(1));
-    expect(await m.pendientes.leer(), isNull);
+    expect(await m.pendientes.leer(), isEmpty);
   });
 
   testWidgets('la señal que parpadea no revoca dos veces', (tester) async {
@@ -152,7 +152,7 @@ void main() {
     await reabrir852(tester, m);
     expect(login852, findsOneWidget);
     expect(m.remote.revocaciones, isEmpty, reason: 'sin señal no se puede revocar');
-    expect(await m.pendientes.leer(), isNotNull, reason: 'la pendiente sobrevivió al cierre');
+    expect(await m.pendientes.leer(), isNotEmpty, reason: 'la pendiente sobrevivió al cierre');
 
     m.remote.simularSinConexion = false;
     m.monitor.controlador.add(TipoConexion.sinConexion);
@@ -161,7 +161,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     expect(m.remote.revocaciones, hasLength(1), reason: 'sale sola, aunque no entre');
-    expect(await m.pendientes.leer(), isNull);
+    expect(await m.pendientes.leer(), isEmpty);
     expect(login852, findsOneWidget);
     sinFallos852(tester);
   });
@@ -179,7 +179,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     expect(m.remote.revocaciones, hasLength(1));
-    expect(await m.pendientes.leer(), isNull);
+    expect(await m.pendientes.leer(), isEmpty);
   });
 
   testWidgets('entrar de nuevo con señal revoca la pendiente', (tester) async {
@@ -193,6 +193,6 @@ void main() {
     await tocar791(tester, k791('login_enviar'));
 
     expect(m.remote.revocaciones, hasLength(1));
-    expect(await m.pendientes.leer(), isNull);
+    expect(await m.pendientes.leer(), isEmpty);
   });
 }

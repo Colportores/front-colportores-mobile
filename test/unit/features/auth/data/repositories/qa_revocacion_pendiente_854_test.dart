@@ -92,8 +92,9 @@ void main() {
       remote.simularSinConexion = true;
       await repo.cerrarSesion();
 
-      final json = jsonDecode(almacen.contenido[ClaveSegura.revocacionPendiente]!);
-      expect((json as Map).keys.toSet(), {'usuario_id', 'access_token'});
+      final lista = jsonDecode(almacen.contenido[ClaveSegura.revocacionPendiente]!) as List;
+      expect(lista, hasLength(1));
+      expect((lista.single as Map).keys.toSet(), {'usuario_id', 'access_token'});
       expect(almacen.contenido.values.join(), isNot(contains('ana')));
     });
 
@@ -205,85 +206,66 @@ void main() {
       await repo.iniciarSesion(email: ana, password: password);
       remote.simularSinConexion = true;
       await repo.cerrarSesion();
-      final json = jsonDecode(almacen.contenido[ClaveSegura.revocacionPendiente]!) as Map;
-      expect(json['access_token'], tokenDe(ana));
+      final lista = jsonDecode(almacen.contenido[ClaveSegura.revocacionPendiente]!) as List;
+      expect((lista.single as Map)['access_token'], tokenDe(ana));
     });
 
-    test(
-      'QA #854: dos cierres sin señal seguidos de cuentas distintas (el reintento del primero '
-      'se cortó) revocan las dos sesiones',
-      () async {
-        // El almacén y el estado en memoria guardan UNA sola pendiente: la segunda pisa a la primera y
-        // el JWT de la primera nunca se revoca en el servidor.
-        final repo = repositorio();
-        await repo.iniciarSesion(email: ana, password: password);
-        remote.simularSinConexion = true;
-        await repo.cerrarSesion();
-        remote.simularSinConexion = false;
+    test('dos cierres sin señal seguidos de cuentas distintas (el reintento del primero se cortó) '
+        'revocan las dos sesiones (#856, P3)', () async {
+      // Con una sola pendiente, la segunda pisaba a la primera y su JWT nunca se revocaba.
+      final repo = repositorio();
+      await repo.iniciarSesion(email: ana, password: password);
+      remote.simularSinConexion = true;
+      await repo.cerrarSesion();
+      remote.simularSinConexion = false;
 
-        await repo.iniciarSesion(email: beto, password: password);
-        remote.fallaAlRevocar = const SinConexionException();
-        await repo.reintentarRevocacionPendiente(); // se corta la señal al revocar la de Ana
-        remote.fallaAlRevocar = null;
-        remote.simularSinConexion = true;
-        await repo.cerrarSesion(); // Beto cierra sin señal
-        remote.simularSinConexion = false;
+      await repo.iniciarSesion(email: beto, password: password);
+      remote.fallaAlRevocar = const SinConexionException();
+      await repo.reintentarRevocacionPendiente(); // se corta la señal al revocar la de Ana
+      remote.fallaAlRevocar = null;
+      remote.simularSinConexion = true;
+      await repo.cerrarSesion(); // Beto cierra sin señal
+      remote.simularSinConexion = false;
 
-        await repo.reintentarRevocacionPendiente();
-        await repo.reintentarRevocacionPendiente();
+      await repo.reintentarRevocacionPendiente();
+      await repo.reintentarRevocacionPendiente();
 
-        expect(remote.revocaciones.toSet(), {tokenDe(ana), tokenDe(beto)});
-      },
-      skip:
-          'QA #854: una sola pendiente: un segundo cierre sin señal pisa la revocación de la '
-          'primera cuenta, que no se había podido completar',
-    );
+      expect(remote.revocaciones.toSet(), {tokenDe(ana), tokenDe(beto)});
+    });
   });
 
   group('falla a mitad de la acción', () {
-    test(
-      'dado que el servidor contesta con un error pasajero (500, 429), la pendiente no se tira: '
-      'sigue guardada para la próxima vez',
-      () async {
-        final repo = repositorio();
-        await repo.iniciarSesion(email: ana, password: password);
-        remote.simularSinConexion = true;
-        await repo.cerrarSesion();
-        remote.simularSinConexion = false;
+    test('dado que el servidor contesta con un error pasajero (500, 429), la pendiente no se tira: '
+        'sigue guardada para la próxima vez', () async {
+      final repo = repositorio();
+      await repo.iniciarSesion(email: ana, password: password);
+      remote.simularSinConexion = true;
+      await repo.cerrarSesion();
+      remote.simularSinConexion = false;
 
-        remote.fallaAlRevocar = const ServidorException(status: 500);
-        await repo.reintentarRevocacionPendiente();
-        remote.fallaAlRevocar = null;
-        await repo.reintentarRevocacionPendiente();
+      remote.fallaAlRevocar = const ServidorException(status: 500);
+      await repo.reintentarRevocacionPendiente();
+      remote.fallaAlRevocar = null;
+      await repo.reintentarRevocacionPendiente();
 
-        expect(remote.revocaciones, [tokenDe(ana)], reason: 'la sesión sigue viva en el servidor');
-      },
-      skip:
-          'QA #854: un 500/429 del servidor se trata como «token rechazado» y borra la pendiente; '
-          'la sesión nunca se revoca',
-    );
+      expect(remote.revocaciones, [tokenDe(ana)], reason: 'la sesión sigue viva en el servidor');
+    });
 
-    test(
-      'dado que el almacén falló al leer al arrancar y después anda, cuando vuelve la señal la '
-      'pendiente guardada sale igual',
-      () async {
-        final primero = repositorio();
-        await primero.iniciarSesion(email: ana, password: password);
-        remote.simularSinConexion = true;
-        await primero.cerrarSesion();
-        remote.simularSinConexion = false;
+    test('dado que el almacén falló al leer al arrancar y después anda, cuando vuelve la señal la '
+        'pendiente guardada sale igual', () async {
+      final primero = repositorio();
+      await primero.iniciarSesion(email: ana, password: password);
+      remote.simularSinConexion = true;
+      await primero.cerrarSesion();
+      remote.simularSinConexion = false;
 
-        final flaco = _AlmacenQueFallaAlLeerUnaVez(almacen);
-        final reabierta = repositorio(elAlmacen: flaco);
-        await reabierta.reintentarRevocacionPendiente(); // arranque: la lectura falla
-        await reabierta.reintentarRevocacionPendiente(); // vuelve la señal: el Keystore ya anda
+      final flaco = _AlmacenQueFallaAlLeerUnaVez(almacen);
+      final reabierta = repositorio(elAlmacen: flaco);
+      await reabierta.reintentarRevocacionPendiente(); // arranque: la lectura falla
+      await reabierta.reintentarRevocacionPendiente(); // vuelve la señal: el Keystore ya anda
 
-        expect(remote.revocaciones, [tokenDe(ana)]);
-      },
-      skip:
-          'QA #854: una lectura fallida marca el almacén como «ya leído» y la pendiente guardada '
-          'no se vuelve a mirar hasta el próximo arranque',
-    );
+      expect(remote.revocaciones, [tokenDe(ana)]);
+    });
 
     test('si se corta la señal al revocar, el control no queda trabado: el próximo disparo vuelve '
         'a intentar', () async {

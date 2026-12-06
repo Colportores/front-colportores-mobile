@@ -184,6 +184,7 @@ Future<Mundo791> montar791(
   double escala = 1,
   List<Override> extra = const [],
   bool entrar = true,
+  bool conReintentoDeRevocacion = false,
 }) async {
   await cargarFuentes408(tester);
   tester.view.physicalSize = tamano;
@@ -203,6 +204,9 @@ Future<Mundo791> montar791(
       sincronizadorManualProvider.overrideWithValue(m.sync),
       intentosBorradoRepositoryProvider.overrideWithValue(m.intentos),
       revocacionPendienteRepositoryProvider.overrideWithValue(m.pendientes),
+      // El reintento programado de la revocación (#856) deja un `Timer` pendiente: solo lo quieren los
+      // tests que lo prueban (`conReintentoDeRevocacion`).
+      if (!conReintentoDeRevocacion) esperaRevocacionProvider.overrideWithValue((_, _) => () {}),
       monitorConectividadProvider.overrideWithValue(m.monitor),
       relojBorradoProvider.overrideWithValue(() => m.ahora),
       nombreCuentaProvider.overrideWithValue(m.nombre),

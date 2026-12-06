@@ -6,11 +6,13 @@ import '../../domain/entities/revocacion_pendiente.dart';
 import '../../domain/repositories/revocacion_pendiente_repository.dart';
 
 /// [RevocacionPendienteRepository] sobre el almacén seguro (`ClaveSegura.revocacionPendiente`), como
-/// un JSON `{"usuario_id": …, "access_token": …}`.
+/// una lista JSON `[{"usuario_id": …, "access_token": …}, …]`. Lo que guardó #854 (un solo objeto,
+/// sin lista) se lee como una lista de una.
 ///
-/// Serializa las operaciones: cada una espera a la anterior, así un «guardar» que sigue en vuelo no
-/// pisa a un «borrar» pedido después. Un valor que no se puede leer se trata como «no hay nada
-/// pendiente»: no se inventa un token. Los logs no llevan el token ni datos personales.
+/// Serializa las operaciones: cada una espera a la anterior, así un «agregar» que sigue en vuelo no
+/// pisa a un «quitar» pedido después, y dos «agregar» seguidos no se pisan entre sí. Un valor mal
+/// formado se trata como «no hay nada»; un almacén que falla al leer, en cambio, es «no se pudo
+/// leer» (`null`). Los logs no llevan el token ni datos personales.
 final class RevocacionPendienteRepositoryImpl implements RevocacionPendienteRepository {
   RevocacionPendienteRepositoryImpl(this._almacen, {AppLogger? logger})
     : _log = logger ?? AppLogger.instance;
@@ -26,80 +28,119 @@ final class RevocacionPendienteRepositoryImpl implements RevocacionPendienteRepo
     return resultado;
   }
 
-  @override
-  Future<RevocacionPendiente?> leer() => _encolar(() async {
+  /// Lo guardado, o `null` si el almacén falló (ya logueado).
+  Future<List<RevocacionPendiente>?> _leerGuardadas() async {
     try {
       final valor = await _almacen.leer(ClaveSegura.revocacionPendiente);
-      return valor == null ? null : _decodificar(valor);
+      return valor == null ? const [] : _decodificar(valor);
     } on Object catch (e) {
       _log.warn(
         LogModulo.auth,
         'REVOCACION_PENDIENTE_LEER',
-        'no se pudo leer la revocación pendiente',
+        'no se pudo leer las revocaciones pendientes',
         {'error': e.runtimeType.toString()},
       );
       return null;
     }
+  }
+
+  @override
+  Future<List<RevocacionPendiente>?> leer() => _encolar(_leerGuardadas);
+
+  @override
+  Future<void> agregar(RevocacionPendiente pendiente) => _encolar(() async {
+    // Si no se pudo leer, se guarda al menos esta: la que ya hubiera no se puede conservar sin leerla.
+    final guardadas = await _leerGuardadas() ?? const <RevocacionPendiente>[];
+    final lista = [
+      for (final g in guardadas)
+        if (g.accessToken != pendiente.accessToken) g,
+      pendiente,
+    ];
+    await _escribir(lista, 'REVOCACION_PENDIENTE_ESCRIBIR', 'guardar');
   });
 
   @override
-  Future<void> guardar(RevocacionPendiente pendiente) => _encolar(() async {
-    try {
-      await _almacen.escribir(ClaveSegura.revocacionPendiente, _codificar(pendiente));
-    } on Object catch (e) {
-      _log.warn(
-        LogModulo.auth,
-        'REVOCACION_PENDIENTE_ESCRIBIR',
-        'no se pudo guardar la revocación pendiente',
-        {'error': e.runtimeType.toString()},
-      );
+  Future<void> quitar(RevocacionPendiente pendiente) => _encolar(() async {
+    final guardadas = await _leerGuardadas();
+    // Sin poder leer no se sabe qué hay: se deja como está (a lo sumo se reintenta de más).
+    if (guardadas == null) return;
+    final lista = [
+      for (final g in guardadas)
+        if (g.accessToken != pendiente.accessToken) g,
+    ];
+    if (lista.length == guardadas.length) return;
+    if (lista.isEmpty) {
+      try {
+        await _almacen.borrar(ClaveSegura.revocacionPendiente);
+      } on Object catch (e) {
+        _log.warn(
+          LogModulo.auth,
+          'REVOCACION_PENDIENTE_BORRAR',
+          'no se pudo borrar la revocación pendiente',
+          {'error': e.runtimeType.toString()},
+        );
+      }
+      return;
     }
+    await _escribir(lista, 'REVOCACION_PENDIENTE_ESCRIBIR', 'actualizar');
   });
 
-  @override
-  Future<void> borrar() => _encolar(() async {
+  Future<void> _escribir(List<RevocacionPendiente> lista, String codigo, String verbo) async {
     try {
-      await _almacen.borrar(ClaveSegura.revocacionPendiente);
+      await _almacen.escribir(ClaveSegura.revocacionPendiente, _codificar(lista));
     } on Object catch (e) {
-      _log.warn(
-        LogModulo.auth,
-        'REVOCACION_PENDIENTE_BORRAR',
-        'no se pudo borrar la revocación pendiente',
-        {'error': e.runtimeType.toString()},
-      );
+      _log.warn(LogModulo.auth, codigo, 'no se pudo $verbo las revocaciones pendientes', {
+        'error': e.runtimeType.toString(),
+      });
     }
-  });
+  }
 
-  static String _codificar(RevocacionPendiente pendiente) =>
-      jsonEncode({'usuario_id': pendiente.usuarioId, 'access_token': pendiente.accessToken});
+  static String _codificar(List<RevocacionPendiente> lista) => jsonEncode([
+    for (final p in lista) {'usuario_id': p.usuarioId, 'access_token': p.accessToken},
+  ]);
 
-  static RevocacionPendiente? _decodificar(String valor) {
+  static List<RevocacionPendiente> _decodificar(String valor) {
     try {
       final json = jsonDecode(valor);
-      if (json is! Map<String, Object?>) return null;
-      final usuarioId = json['usuario_id'];
-      final accessToken = json['access_token'];
-      if (usuarioId is! String || accessToken is! String || accessToken.isEmpty) return null;
-      return RevocacionPendiente(usuarioId: usuarioId, accessToken: accessToken);
+      // El formato de #854: un solo objeto.
+      final elementos = json is List<Object?> ? json : [json];
+      return [for (final e in elementos) ?_decodificarUna(e)];
     } on FormatException {
-      return null;
+      return const [];
     }
+  }
+
+  static RevocacionPendiente? _decodificarUna(Object? json) {
+    if (json is! Map<String, Object?>) return null;
+    final usuarioId = json['usuario_id'];
+    final accessToken = json['access_token'];
+    if (usuarioId is! String || accessToken is! String || accessToken.isEmpty) return null;
+    return RevocacionPendiente(usuarioId: usuarioId, accessToken: accessToken);
   }
 }
 
 /// [RevocacionPendienteRepository] en memoria: el default de los tests y de la app sin Keystore.
 /// **No es código de producción**: `main.dart` lo reemplaza por [RevocacionPendienteRepositoryImpl].
 final class RevocacionPendienteEnMemoria implements RevocacionPendienteRepository {
-  RevocacionPendienteEnMemoria([this._pendiente]);
+  RevocacionPendienteEnMemoria([Iterable<RevocacionPendiente> iniciales = const []])
+    : _pendientes = [...iniciales];
 
-  RevocacionPendiente? _pendiente;
+  final List<RevocacionPendiente> _pendientes;
 
-  @override
-  Future<RevocacionPendiente?> leer() async => _pendiente;
-
-  @override
-  Future<void> guardar(RevocacionPendiente pendiente) async => _pendiente = pendiente;
+  /// Si es `true`, [leer] devuelve `null`, como un almacén que no se puede leer.
+  bool fallaAlLeer = false;
 
   @override
-  Future<void> borrar() async => _pendiente = null;
+  Future<List<RevocacionPendiente>?> leer() async => fallaAlLeer ? null : List.of(_pendientes);
+
+  @override
+  Future<void> agregar(RevocacionPendiente pendiente) async {
+    _pendientes
+      ..removeWhere((p) => p.accessToken == pendiente.accessToken)
+      ..add(pendiente);
+  }
+
+  @override
+  Future<void> quitar(RevocacionPendiente pendiente) async =>
+      _pendientes.removeWhere((p) => p.accessToken == pendiente.accessToken);
 }
