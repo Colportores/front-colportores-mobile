@@ -20,6 +20,8 @@ import 'package:colportores_mobile/features/mapa/presentation/widgets/piezas_ubi
 import 'package:colportores_mobile/features/mapa/presentation/widgets/visitas_agendadas_de_la_casa.dart'
     show FilaVisitaAgendada;
 import 'package:colportores_mobile/features/notificaciones/presentation/pages/pedido_permiso_notificaciones_page.dart';
+import 'package:colportores_mobile/features/tiles/domain/services/puertos_descarga.dart'
+    show TipoConexion;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -242,6 +244,17 @@ void main() {
       t,
       RepositorioDeAlquilerControlable(inicial: alquilerCon(const [])),
       tamano: _alto,
+    ),
+  );
+  probarOscuroAlto(
+    'alquiler sin conexión (38C·05)',
+    (t) => montarAlquiler(
+      t,
+      RepositorioDeAlquilerControlable(
+        inicial: alquilerCon(alquilerDelCanvas.campanias, bajadoEn: DateTime(2026, 11, 21, 21)),
+      ),
+      tamano: _alto,
+      conexion: TipoConexion.sinConexion,
     ),
   );
   probarOscuroAlto(
