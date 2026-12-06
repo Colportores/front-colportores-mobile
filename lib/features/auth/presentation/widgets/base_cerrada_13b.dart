@@ -60,6 +60,13 @@ abstract final class TextosBaseCerrada {
   /// Para confirmar: la pantalla de Google abierta.
   static const conectando = 'Conectando…';
 
+  /// B·04 con el Drive en otra cuenta de Google (#847; el diseño no lo dibuja, la hoja es la de
+  /// 16E). Textos definitivos (decisión del 06/12, mapa §2): lo que se ve mientras se abre la hoja.
+  static const otraCuenta =
+      'Tu Drive quedó conectado a otra cuenta de Google, distinta de la de tu respaldo. Elegí '
+      'con cuál seguir para buscar tu copia.';
+  static const elegirCuenta = 'Elegir la cuenta';
+
   // B·05 y B·06
   static const tituloContrasena = 'Confirmá tu contraseña';
   static const encontramos = 'Encontramos la copia de la llave. Se abre con tu contraseña.';
@@ -154,6 +161,7 @@ abstract final class TextosBaseCerrada {
   required Widget botonSoporte,
   required Widget botonCerrarSesion,
   required VoidCallback alEmpezarDeNuevo,
+  required VoidCallback alElegirLaCuenta,
   Widget? avisoSoporte,
 }) {
   final theme = Theme.of(context);
@@ -238,6 +246,33 @@ abstract final class TextosBaseCerrada {
             texto: conectando ? TextosBaseCerrada.conectando : TextosBaseCerrada.conectar,
             ocupado: conectando,
             alTocar: () => unawaited(notifier.conectarDrive()),
+          ),
+          botonSoporte,
+          botonCerrarSesion,
+        ],
+      );
+
+    case BaseCerradaOtraCuentaDeDrive():
+      return (
+        cuerpo: [
+          tituloVivo(TextosBaseCerrada.tituloConectar),
+          const PasosBaseCerrada(
+            copia: EstadoPasoBaseCerrada.enCurso,
+            contrasena: EstadoPasoBaseCerrada.pendiente,
+            respaldo: EstadoPasoBaseCerrada.pendiente,
+          ),
+          const AvisoDrive(
+            key: Key('base_cerrada_aviso'),
+            clase: ClaseAvisoDrive.info,
+            texto: TextosBaseCerrada.otraCuenta,
+          ),
+          ...soporte,
+        ],
+        acciones: [
+          FilledButton(
+            key: const Key('base_cerrada_elegir_cuenta'),
+            onPressed: alElegirLaCuenta,
+            child: const Text(TextosBaseCerrada.elegirCuenta),
           ),
           botonSoporte,
           botonCerrarSesion,

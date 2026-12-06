@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/secure_storage/envoltorio_dek.dart';
+import '../../../respaldo/domain/entities/estado_respaldo_drive.dart';
 import '../../../respaldo/domain/services/buscador_de_la_copia_de_la_llave.dart';
 import '../../../respaldo/domain/services/servicio_recuperacion.dart';
 import '../../../respaldo/presentation/providers/copia_de_la_llave_en_drive_providers.dart';
@@ -55,6 +56,16 @@ final class BaseCerradaSinPermisoDeDrive extends EstadoBaseCerrada {
 
   final Failure? aviso;
   final bool conectando;
+}
+
+/// B·04 con el Drive de la persona en **otra** cuenta de Google que la de su respaldo (#847): en vez
+/// de un aviso de error, la pantalla abre la hoja de la vista 16E («Esta no es la cuenta de tu
+/// respaldo») con las dos cuentas. [cuenta] trae la de ahora y la anterior. Al elegir, sigue la
+/// búsqueda de la copia.
+final class BaseCerradaOtraCuentaDeDrive extends EstadoBaseCerrada {
+  const BaseCerradaOtraCuentaDeDrive(this.cuenta);
+
+  final DriveCuentaPorConfirmar cuenta;
 }
 
 /// B·05 y B·06: se encontró la copia; pide la contraseña. [error] va debajo del campo (B·06, o la
@@ -174,7 +185,9 @@ class BaseCerradaNotifier extends Notifier<EstadoBaseCerrada> {
         // No hay copia (o están todas dañadas): sigue el respaldo.
         await _buscarElRespaldo(vuelta);
       case CopiaSinPermisoDeDrive():
-        state = const BaseCerradaSinPermisoDeDrive();
+        final destino = await _sinPermisoDeDrive();
+        if (!_sigue(vuelta)) return;
+        state = destino;
       case CopiaSinConexion():
         state = const BaseCerradaSinConexion();
       case CopiaBusquedaFallida():
@@ -209,13 +222,45 @@ class BaseCerradaNotifier extends Notifier<EstadoBaseCerrada> {
         state = const BaseCerradaSinConexion();
       case DriveNoQuedoConectado(:final falla):
         state = BaseCerradaSinPermisoDeDrive(aviso: falla);
-      case DriveQuedoEnOtraCuenta():
-        // Sin Drive conectado no hay cuenta anterior con la que compararla; si pasara, la búsqueda
-        // no tendría permiso: se avisa en vez de seguir (como en la vista 34).
-        state = const BaseCerradaSinPermisoDeDrive(aviso: FailureDriveNoConectado());
+      case DriveQuedoEnOtraCuenta(:final estado):
+        // Google devolvió otra cuenta que la del respaldo anterior: se la lleva a confirmar con
+        // cuál sigue (16E), en vez de un aviso de error.
+        state = BaseCerradaOtraCuentaDeDrive(estado);
       case DriveOcupado():
         state = const BaseCerradaSinPermisoDeDrive();
     }
+  }
+
+  /// Sin permiso para leer Drive: B·04, salvo que la cuenta de Drive esté por confirmar (otra cuenta
+  /// de Google que la del respaldo anterior, #847): ahí se lleva a la hoja de 16E.
+  Future<EstadoBaseCerrada> _sinPermisoDeDrive() async {
+    try {
+      final usuarioId = (await ref.read(sesionProvider.future))?.usuarioId;
+      if (usuarioId != null) {
+        final estado = await ref.read(respaldoDriveRepositoryProvider).estado(usuarioId);
+        if (estado.fold<EstadoRespaldoDrive?>((_) => null, (e) => e)
+            case final DriveCuentaPorConfirmar cuenta) {
+          return BaseCerradaOtraCuentaDeDrive(cuenta);
+        }
+      }
+    } on Object {
+      // Sin poder mirarlo, B·04: «Conectar con Google» sigue sirviendo.
+    }
+    return const BaseCerradaSinPermisoDeDrive();
+  }
+
+  /// La hoja de 16E terminó con una cuenta elegida (la anterior o la nueva): sigue la búsqueda de la
+  /// copia, ahora con el permiso de esa cuenta.
+  Future<void> cuentaDeDriveElegida() async {
+    if (_ocupado || state is! BaseCerradaOtraCuentaDeDrive) return;
+    await recuperar();
+  }
+
+  /// La hoja de 16E se cerró sin elegir, o la persona desconectó el Drive: vuelve a B·04, donde
+  /// «Conectar con Google» sigue a mano.
+  void cuentaDeDriveSinElegir() {
+    if (_ocupado || state is! BaseCerradaOtraCuentaDeDrive) return;
+    state = const BaseCerradaSinPermisoDeDrive();
   }
 
   /// «Abrir mis datos» (B·05 y B·06): prueba [password] con cada copia contra la base del teléfono.
@@ -274,16 +319,17 @@ class BaseCerradaNotifier extends Notifier<EstadoBaseCerrada> {
     }
     if (!_sigue(vuelta)) return;
     _copias = const [];
-    state = switch (busqueda) {
+    final siguiente = switch (busqueda) {
       RespaldoEncontrado(:final respaldo) => BaseCerradaRestaurar(respaldo.fecha),
       VariosRespaldosEnDrive(:final respaldos) when respaldos.isNotEmpty => BaseCerradaRestaurar(
         respaldos.map((r) => r.fecha).reduce((a, b) => a.isAfter(b) ? a : b),
       ),
       VariosRespaldosEnDrive() || SinRespaldoEnDrive() => const BaseCerradaSinRespaldo(),
-      DriveSinPermiso() => const BaseCerradaSinPermisoDeDrive(),
+      DriveSinPermiso() => await _sinPermisoDeDrive(),
       BusquedaSinConexion() => const BaseCerradaSinConexion(),
       BusquedaFallida() => const BaseCerradaFallo(),
     };
+    if (_sigue(vuelta)) state = siguiente;
   }
 
   /// «Restaurar el respaldo» (B·08). Tocarlo es el sí: borra la base que no abre y prepara una nueva
