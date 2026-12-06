@@ -212,13 +212,14 @@ Auditoria839 auditar839(WidgetTester tester, Captura839 c, {bool contraste = tru
       .byWidgetPredicate((w) => w is ModalBarrier && w.color != null && w.color!.a > 0)
       .evaluate()
       .isNotEmpty;
-  final hojas = <Rect>[
+  final hojasRender = <RenderBox>[
     if (conCortina)
       for (final e in find.byWidgetPredicate((w) => w is BottomSheet || w is Dialog).evaluate())
-        MatrixUtils.transformRect(
-          (e.renderObject! as RenderBox).getTransformTo(null),
-          Offset.zero & (e.renderObject! as RenderBox).size,
-        ),
+        e.renderObject! as RenderBox,
+  ];
+  final hojas = <Rect>[
+    for (final r in hojasRender)
+      MatrixUtils.transformRect(r.getTransformTo(null), Offset.zero & r.size),
   ];
 
   // 1. Contraste de cada texto e ícono contra el fondo realmente pintado.
@@ -248,7 +249,15 @@ Auditoria839 auditar839(WidgetTester tester, Captura839 c, {bool contraste = tru
     o.visitChildren(visitar);
   }
 
-  if (contraste) visitar(vista);
+  // Con una hoja abierta solo se recorre el subárbol de la hoja: el texto de la pantalla de abajo
+  // queda en el árbol y su caja puede caer dentro de la hoja sin verse (falso positivo de la 1.ª pasada).
+  if (contraste) {
+    if (hojasRender.isNotEmpty) {
+      hojasRender.forEach(visitar);
+    } else {
+      visitar(vista);
+    }
+  }
 
   // 2. Bloques claros uniformes de 12×12 que no son un relleno de la paleta oscura.
   final conocidos = coloresDeLaPaletaOscura839();
