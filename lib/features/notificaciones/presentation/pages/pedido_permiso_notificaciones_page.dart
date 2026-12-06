@@ -185,12 +185,12 @@ class _PedidoPermisoNotificacionesPageState extends ConsumerState<PedidoPermisoN
                             ),
                           ),
                           child: _pidiendo
-                              ? const SizedBox.square(
+                              ? SizedBox.square(
                                   dimension: 20,
                                   child: CircularProgressIndicator(
-                                    key: Key('permiso_notificaciones_pidiendo'),
+                                    key: const Key('permiso_notificaciones_pidiendo'),
                                     strokeWidth: 2.5,
-                                    color: Colors.white,
+                                    color: esquema.onPrimary,
                                     semanticsLabel: 'Esperando tu respuesta',
                                   ),
                                 )

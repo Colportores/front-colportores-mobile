@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../jornada/presentation/formato_jornada.dart';
 import '../../../mapa/presentation/widgets/piezas_alta.dart';
 import '../providers/entrevista_providers.dart';
@@ -82,10 +83,10 @@ class _AvisoEntrevistaEnCursoState extends ConsumerState<AvisoEntrevistaEnCurso>
       label: '$texto. ${TextosEntrevista.volverALaEntrevista}',
       onTap: _abrir,
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: ColoresAlta.verde, width: 1.5),
+          side: BorderSide(color: context.colores.exito, width: 1.5),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -96,11 +97,14 @@ class _AvisoEntrevistaEnCursoState extends ConsumerState<AvisoEntrevistaEnCurso>
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
               child: Row(
                 children: [
-                  const InsigniaCirculo(color: ColoresAlta.verde, glyph: '◷'),
+                  InsigniaCirculo(color: context.colores.exito, glyph: '◷'),
                   const SizedBox(width: 10),
                   Expanded(child: Text(texto, style: theme.textTheme.bodyMedium)),
                   const SizedBox(width: 8),
-                  Text('›', style: theme.textTheme.titleLarge?.copyWith(color: ColoresAlta.gris)),
+                  Text(
+                    '›',
+                    style: theme.textTheme.titleLarge?.copyWith(color: context.colores.grisFuerte),
+                  ),
                 ],
               ),
             ),

@@ -2,8 +2,7 @@
 // cambió el PR y de los artboards del canvas que sus tests no montaban (26·05, 26·06, 26·11, 15·02,
 // 18·02 a 18·05, Configuración). No mira de qué token sale cada color: mide lo que se dibuja (contraste
 // de cada texto e ícono contra su fondo pintado y bloques claros que no son de la paleta oscura).
-// Con `--dart-define=QA_CAPTURAS=true` deja un PNG por estado en `.dart_tool/qa_capturas/qa839_*`;
-// con `--dart-define=QA_HALLAZGOS=true` corre también los estados que hoy fallan (los de `skip`).
+// Con `--dart-define=QA_CAPTURAS=true` deja un PNG por estado en `.dart_tool/qa_capturas/qa839_*`.
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -49,28 +48,17 @@ import '../helpers/qa_vista25_174_arnes.dart';
 import '../helpers/qa_vista33_deposito_443_arnes.dart';
 import '../helpers/tema_oscuro_839_arnes.dart';
 
-const _hallazgos = bool.fromEnvironment('QA_HALLAZGOS');
 const _tamano = Size(390, 844);
 
-// skip: QA #839 H1 — los chips de las categorías de Precios (`ChipAgenda`) siguen con los colores del
-// tema claro: tres píldoras blancas con texto navy y la elegida navy sobre el fondo oscuro.
-const _h1 = 'QA #839: chips de Precios blancos y el elegido navy sobre fondo oscuro (ChipAgenda)';
 const _email = 'ana@example.com';
 
 String _archivo(String s) => s.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
 
-/// Un estado y su motivo de `skip` si hoy falla (`QA #839: …`): corre solo con `QA_HALLAZGOS=true`.
 typedef _Montar = Future<Future<void> Function()?> Function(WidgetTester tester);
 
 /// [contraste] en `false` donde la cortina de una hoja deja filas pintadas debajo de ella (el contraste
 /// de lo que está tapado no se mide y la auditoría lo cuenta igual): se miró cada captura.
-void _oscuro(
-  String area,
-  String nombre,
-  _Montar montar, {
-  String? hallazgo,
-  bool contraste = true,
-}) {
+void _oscuro(String area, String nombre, _Montar montar, {bool contraste = true}) {
   testWidgets(
     'dado $area · $nombre en modo oscuro, cuando se dibuja, entonces cada texto e ícono contrasta '
     'con su fondo y no hay tarjetas claras',
@@ -86,8 +74,6 @@ void _oscuro(
       expect(res.limpia, isTrue, reason: res.toString());
       await limpiar?.call();
     },
-    // skip: QA #839: ver `hallazgo` (el motivo va en el comentario: `skip` es bool).
-    skip: hallazgo != null && !_hallazgos,
   );
 }
 
@@ -221,20 +207,20 @@ void main() {
       await tester.tap(find.byKey(const Key('precios_aplicar_ciudad')));
       await asentar561(tester);
       return null;
-    }, hallazgo: _h1);
+    });
 
     _oscuro('26', '06_sin_ubicacion', (tester) async {
       final e = entorno();
       e.gps.respuesta = const Left(FailureGpsNoDisponible(motivo: MotivoSinGps.servicioApagado));
       await montar(tester, e);
       return null;
-    }, hallazgo: _h1);
+    });
 
     _oscuro('26', '02_libros', (tester) async {
       await montar(tester, entorno(repo: ConsultaDePreciosFalsa(catalogoLimite561())));
       await irA561(tester, 'libros');
       return null;
-    }, hallazgo: _h1);
+    });
 
     _oscuro('26', '03_detalle_de_una_coleccion', (tester) async {
       await montar(tester, entorno());
@@ -256,7 +242,7 @@ void main() {
       await tester.enterText(find.byKey(const Key('precios_busqueda')), 'zzzz');
       await asentar561(tester);
       return null;
-    }, hallazgo: _h1);
+    });
 
     _oscuro('26', '08_cargando', (tester) async {
       final repo = ConsultaDePreciosFalsa()..bloqueo = Completer<void>();
@@ -265,7 +251,7 @@ void main() {
         repo.bloqueo!.complete();
         await asentar561(tester);
       };
-    }, hallazgo: _h1);
+    });
 
     _oscuro('26', '10_error_al_leer', (tester) async {
       await montar(tester, entorno(repo: ConsultaDePreciosFalsa()..fallas = 1));
@@ -289,14 +275,14 @@ void main() {
     _oscuro('26', '01_colecciones', (tester) async {
       await montar(tester, entorno());
       return null;
-    }, hallazgo: _h1);
+    });
 
     _oscuro('26', '09_sin_conexion_precios_viejos', (tester) async {
       final e = entorno(conexion: TipoConexion.sinConexion);
       e.fecha.fecha = DateTime(2026, 10, 10, 9);
       await montar(tester, e);
       return null;
-    }, hallazgo: _h1);
+    });
   });
 
   // ------------------------------------------------------------------ 15 y 18 · auth

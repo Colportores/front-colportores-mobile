@@ -583,7 +583,7 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final gris = theme.extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris = theme.extension<ColoresColportaje>()?.gris ?? context.colores.grisFuerte;
     final contexto = ref.watch(contextoEspacioProvider(widget.espacioId));
     final personas = widget.espacioPersonaId == null
         ? null
@@ -625,13 +625,13 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
+                      Text(
                         TextosAgendarVisita.rotulo,
                         style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 10,
                           letterSpacing: 1.6,
-                          color: ColoresAlta.gris,
+                          color: context.colores.grisFuerte,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -647,7 +647,7 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
                       if (contexto.hasError || casaAusente) ...[
                         const SizedBox(height: 12),
                         AvisoAlta(
-                          color: ColoresAlta.rojo,
+                          color: context.colores.error,
                           glyph: '!',
                           texto: contexto.hasError
                               ? TextosAgendarVisita.noPudimosLeer
@@ -674,7 +674,7 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
                           child: KeyedSubtree(
                             key: _claveAvisoFalla,
                             child: AvisoAlta(
-                              color: ColoresAlta.rojo,
+                              color: context.colores.error,
                               glyph: '!',
                               texto: _textoFalla,
                             ),
@@ -686,8 +686,8 @@ class _AgendarVisitaPageState extends ConsumerState<AgendarVisitaPage> with Widg
                         KeyedSubtree(
                           key: ClavesAgendarVisita.avisoSinPermiso,
                           child: AvisoAlta(
-                            color: ColoresAlta.ambarBorde,
-                            colorInsignia: ColoresAlta.ambar,
+                            color: context.colores.ambarBorde,
+                            colorInsignia: context.colores.ambarTexto,
                             glyph: '!',
                             texto: _falloAlActivar
                                 ? TextosAgendarVisita.noPudimosActivar

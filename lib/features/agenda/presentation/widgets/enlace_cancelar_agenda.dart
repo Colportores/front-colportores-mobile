@@ -101,7 +101,7 @@ class _EnlaceCancelarAgendaState extends State<EnlaceCancelarAgenda> {
       child: TextButton(
         onPressed: () => unawaited(_tocar()),
         style: TextButton.styleFrom(
-          foregroundColor: ColoresColportaje.unica.gris,
+          foregroundColor: context.colores.gris,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           textStyle: const TextStyle(

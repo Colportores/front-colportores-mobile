@@ -56,6 +56,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     required this.accionAvisoOscuro,
     required this.glifoSobreAmbar,
     required this.textoDeAviso,
+    required this.exitoAviso,
+    required this.ambarAviso,
     required this.ambarFuerte,
     required this.sobreAmbarFuerte,
     required this.sobreAmbarAviso,
@@ -199,6 +201,14 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   /// crema `#FAFAF7` que el claro ya daba (`onInverseSurface`) y que también se lee sobre [avisoOscuro].
   final Color textoDeAviso;
 
+  /// El fondo apenas verde del aviso de éxito de «Pedir pedido» (`#F3F8EF` en el claro); en el oscuro
+  /// es [exitoFondo].
+  final Color exitoAviso;
+
+  /// El fondo casi blanco con un toque ámbar del aviso de advertencia de las notificaciones (`#FFFDF6`
+  /// en el claro); en el oscuro es [ambarFondo].
+  final Color ambarAviso;
+
   /// El ámbar de «hay algo pendiente»: el texto, el borde y el relleno de la marca del aviso de lo que
   /// falta subir (`#8A6A22` en el claro, 5:1 sobre blanco) y el ámbar de relleno en el oscuro.
   final Color ambarFuerte;
@@ -274,6 +284,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     accionAvisoOscuro: Color(0xFFC9D6EA),
     glifoSobreAmbar: Color(0xFF0E1A2B),
     textoDeAviso: Color(0xFFFAFAF7),
+    exitoAviso: Color(0xFFF3F8EF),
+    ambarAviso: Color(0xFFFFFDF6),
     ambarFuerte: Color(0xFF8A6A22),
     sobreAmbarFuerte: Color(0xFFFFFFFF),
     sobreAmbarAviso: Color(0xFFFFFDF6),
@@ -327,6 +339,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     accionAvisoOscuro: Color(0xFFB9D3F2),
     glifoSobreAmbar: Color(0xFF0E1A2B),
     textoDeAviso: Color(0xFFFAFAF7),
+    exitoAviso: Color(0xFF173B2B),
+    ambarAviso: Color(0xFF3A2F14),
     ambarFuerte: Color(0xFFE0B43C),
     sobreAmbarFuerte: Color(0xFF0E1A2B),
     sobreAmbarAviso: Color(0xFF0E1A2B),
@@ -378,6 +392,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     Color? accionAvisoOscuro,
     Color? glifoSobreAmbar,
     Color? textoDeAviso,
+    Color? exitoAviso,
+    Color? ambarAviso,
     Color? ambarFuerte,
     Color? sobreAmbarFuerte,
     Color? sobreAmbarAviso,
@@ -427,6 +443,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       accionAvisoOscuro: accionAvisoOscuro ?? this.accionAvisoOscuro,
       glifoSobreAmbar: glifoSobreAmbar ?? this.glifoSobreAmbar,
       textoDeAviso: textoDeAviso ?? this.textoDeAviso,
+      exitoAviso: exitoAviso ?? this.exitoAviso,
+      ambarAviso: ambarAviso ?? this.ambarAviso,
       ambarFuerte: ambarFuerte ?? this.ambarFuerte,
       sobreAmbarFuerte: sobreAmbarFuerte ?? this.sobreAmbarFuerte,
       sobreAmbarAviso: sobreAmbarAviso ?? this.sobreAmbarAviso,
@@ -481,6 +499,8 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       accionAvisoOscuro: Color.lerp(accionAvisoOscuro, other.accionAvisoOscuro, t)!,
       glifoSobreAmbar: Color.lerp(glifoSobreAmbar, other.glifoSobreAmbar, t)!,
       textoDeAviso: Color.lerp(textoDeAviso, other.textoDeAviso, t)!,
+      exitoAviso: Color.lerp(exitoAviso, other.exitoAviso, t)!,
+      ambarAviso: Color.lerp(ambarAviso, other.ambarAviso, t)!,
       ambarFuerte: Color.lerp(ambarFuerte, other.ambarFuerte, t)!,
       sobreAmbarFuerte: Color.lerp(sobreAmbarFuerte, other.sobreAmbarFuerte, t)!,
       sobreAmbarAviso: Color.lerp(sobreAmbarAviso, other.sobreAmbarAviso, t)!,

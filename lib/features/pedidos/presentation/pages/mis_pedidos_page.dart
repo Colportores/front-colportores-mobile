@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/pedido.dart';
 import '../providers/pedidos_providers.dart';
 import '../textos_pedidos.dart';
@@ -115,15 +116,17 @@ class _MisPedidosPageState extends ConsumerState<MisPedidosPage> {
                             onSelected: (_) => setState(() => _filtro = f),
                             showCheckmark: false,
                             materialTapTargetSize: MaterialTapTargetSize.padded,
-                            selectedColor: const Color(0xFF002856),
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: Color(0xFFE3E7EE), width: 1.5),
+                            selectedColor: context.colores.navy,
+                            backgroundColor: context.colores.tarjeta,
+                            side: BorderSide(color: context.colores.borde, width: 1.5),
                             shape: const StadiumBorder(),
                             labelStyle: TextStyle(
                               fontFamily: 'Inter',
                               fontWeight: FontWeight.w600,
                               fontSize: 14,
-                              color: f == _filtro ? Colors.white : const Color(0xFF0E1A2B),
+                              color: f == _filtro
+                                  ? context.colores.sobreNavy
+                                  : context.colores.texto,
                             ),
                           ),
                         ),
@@ -131,12 +134,12 @@ class _MisPedidosPageState extends ConsumerState<MisPedidosPage> {
                   ),
                   const SizedBox(height: 10),
                   if (visibles.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Text(
                         TextosPedidos.sinPedidosEnElFiltro,
-                        key: Key('pedidos_filtro_vacio'),
-                        style: TextStyle(fontSize: 14, color: Color(0xFF5B6B82)),
+                        key: const Key('pedidos_filtro_vacio'),
+                        style: TextStyle(fontSize: 14, color: context.colores.gris),
                       ),
                     )
                   else
