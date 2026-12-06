@@ -10,6 +10,9 @@ import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/mensaje_para.dart';
 import '../../../../core/theme/colores_colportaje.dart';
+import '../../../respaldo/domain/entities/estado_respaldo_drive.dart';
+import '../../../respaldo/presentation/textos_respaldo_drive.dart';
+import '../../../respaldo/presentation/widgets/hojas_drive.dart';
 import '../../domain/usecases/inicializar_db_local_use_case.dart';
 import '../providers/base_cerrada_notifier.dart';
 import '../providers/preparacion_db_local_notifier.dart';
@@ -185,6 +188,9 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
   /// La hoja de «Empezar de nuevo» (B·10) abierta (o abriéndose): guarda contra el doble toque.
   bool _confirmandoEmpezar = false;
 
+  /// La hoja de 16E está abierta (B·04 con el Drive en otra cuenta).
+  bool _eligiendoCuenta = false;
+
   @override
   void didUpdateWidget(PreparacionDbLocalPage anterior) {
     super.didUpdateWidget(anterior);
@@ -298,6 +304,39 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
         MaterialPageRoute<void>(builder: (_) => RecuperacionPasswordPage(emailInicial: email)),
       ),
     );
+  }
+
+  /// B·04 con el Drive en otra cuenta (#847): abre la hoja de 16E («Esta no es la cuenta de tu
+  /// respaldo»). Al elegir una cuenta sigue la búsqueda de la copia; si se la cierra sin elegir o se
+  /// desconecta, vuelve a B·04. Un segundo toque mientras está abierta no abre otra.
+  Future<void> _elegirLaCuentaDeDrive(DriveCuentaPorConfirmar cuenta) async {
+    if (_eligiendoCuenta) return;
+    _eligiendoCuenta = true;
+    final ResultadoOtraCuentaDrive? salida;
+    try {
+      salida = await mostrarHojaOtraCuentaDrive(context, cuenta: cuenta, paraRecuperar: true);
+    } finally {
+      _eligiendoCuenta = false;
+    }
+    if (!mounted) return;
+    final notifier = ref.read(baseCerradaProvider.notifier);
+    switch (salida) {
+      case VolvioALaCuentaAnterior(:final correo):
+        // El aviso de 16E·03: la hoja se cierra y sigue la contraseña (B·05); el respaldo no se movió.
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              key: const Key('base_cerrada_drive_volvio'),
+              content: Text(TextosRespaldoDrive.volvioALaAnterior(correo)),
+            ),
+          );
+        unawaited(notifier.cuentaDeDriveElegida());
+      case SiguioConLaCuentaNueva():
+        unawaited(notifier.cuentaDeDriveElegida());
+      case DesconectoElDrive() || null:
+        notifier.cuentaDeDriveSinElegir();
+    }
   }
 
   /// «Empezar de nuevo» (B·09): la hoja pregunta si se borran los datos del teléfono (B·10) y recién
@@ -641,9 +680,16 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
   /// «No pudimos abrir tus datos» (vista 13, B·02 a B·11; HU-AUTH-009, «Base cerrada»): los pasos
   /// los lleva `BaseCerradaNotifier` y los dibuja `piezasBaseCerrada`.
   _VistaPreparacion _sinRecuperacion(ThemeData theme, Failure falla) {
+    final estado = ref.watch(baseCerradaProvider);
+    // Con el Drive en otra cuenta, la hoja de 16E se abre sola al llegar a ese paso.
+    ref.listen(baseCerradaProvider, (anterior, actual) {
+      if (actual is BaseCerradaOtraCuentaDeDrive && anterior is! BaseCerradaOtraCuentaDeDrive) {
+        unawaited(_elegirLaCuentaDeDrive(actual.cuenta));
+      }
+    });
     final piezas = piezasBaseCerrada(
       context: context,
-      estado: ref.watch(baseCerradaProvider),
+      estado: estado,
       notifier: ref.read(baseCerradaProvider.notifier),
       password: _password,
       titulo: (texto) => _titulo(theme, texto),
@@ -654,6 +700,11 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
         null => null,
       },
       alEmpezarDeNuevo: () => unawaited(_confirmarEmpezarDeNuevo()),
+      alElegirLaCuenta: () {
+        if (estado case BaseCerradaOtraCuentaDeDrive(:final cuenta)) {
+          unawaited(_elegirLaCuentaDeDrive(cuenta));
+        }
+      },
     );
     return _VistaPreparacion(
       eyebrow: TextosBaseCerrada.eyebrow,
