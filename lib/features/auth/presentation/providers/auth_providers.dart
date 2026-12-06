@@ -18,12 +18,14 @@ import '../../data/repositories/auth_repository_impl.dart';
 import '../../data/repositories/bloqueo_reenvio_verificacion_repository_impl.dart';
 import '../../data/repositories/cierre_forzado_repository_impl.dart';
 import '../../data/repositories/datos_locales_repository_impl.dart';
+import '../../data/repositories/revocacion_pendiente_repository_impl.dart';
 import '../../data/repositories/ultimo_correo_repository_impl.dart';
 import '../../data/repositories/ultimo_envio_recuperacion_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/repositories/bloqueo_reenvio_verificacion_repository.dart';
 import '../../domain/repositories/cierre_forzado_repository.dart';
 import '../../domain/repositories/datos_locales_repository.dart';
+import '../../domain/repositories/revocacion_pendiente_repository.dart';
 import '../../domain/repositories/ultimo_correo_repository.dart';
 import '../../domain/repositories/ultimo_envio_recuperacion_repository.dart';
 import '../../domain/services/reloj_sesion.dart';
@@ -73,10 +75,19 @@ AuthLocalDataSource authLocalDataSource(Ref ref) {
   throw UnimplementedError('authLocalDataSourceProvider se sobreescribe en main.dart');
 }
 
+/// La revocación del JWT que un «Cerrar sesión» sin conexión dejó pendiente (HU-AUTH-006, #854): se
+/// reintenta sola al volver la señal, al arrancar la app y al iniciar sesión, aunque la app se haya
+/// cerrado entre medio. En el equipo, `main.dart` lo sobreescribe con el almacén seguro; por defecto
+/// (tests), en memoria.
+@Riverpod(keepAlive: true)
+RevocacionPendienteRepository revocacionPendienteRepository(Ref ref) =>
+    RevocacionPendienteEnMemoria();
+
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) => AuthRepositoryImpl(
   ref.watch(authRemoteDataSourceProvider),
   ref.watch(authLocalDataSourceProvider),
+  revocacionPendiente: ref.watch(revocacionPendienteRepositoryProvider),
 );
 
 // Los casos de uso que usa `SesionNotifier` son `keepAlive` porque él lo es: un provider que vive
