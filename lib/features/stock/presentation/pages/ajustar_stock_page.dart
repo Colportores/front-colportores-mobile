@@ -78,11 +78,20 @@ class _AjustarStockPageState extends ConsumerState<AjustarStockPage> {
   var _cerrando = false;
   var _preguntando = false;
 
+  /// El desplazamiento del formulario: tras una falla vuelve arriba, donde está el aviso.
+  final _desplazamiento = ScrollController();
+
   @override
   void initState() {
     super.initState();
     _ajusteId = ref.read(generadorIdAjusteProvider)();
     _productoId = widget.productoId;
+  }
+
+  @override
+  void dispose() {
+    _desplazamiento.dispose();
+    super.dispose();
   }
 
   bool get _hayAlgoEscrito => _cantidad > 0 || _motivo != null;
@@ -174,17 +183,22 @@ class _AjustarStockPageState extends ConsumerState<AjustarStockPage> {
         ),
       );
       if (!mounted) return;
-      resultado.fold((falla) => setState(() => _falla = falla), (_) {
+      resultado.fold((falla) => _fallo(falla), (_) {
         _cerrando = true;
         Navigator.of(context).pop(TextosStock.ajusteGuardado(p.nombre, _queda(p)));
       });
     } on Object {
-      if (mounted) {
-        setState(() => _falla = const FailureAjusteDeStockNoGuardado(causa: 'excepcion'));
-      }
+      if (mounted) _fallo(const FailureAjusteDeStockNoGuardado(causa: 'excepcion'));
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
+  }
+
+  /// El guardado falló: el aviso va arriba de todo y, con la letra grande, el formulario es más alto que la
+  /// pantalla y quien tocó el botón está abajo; se lleva el desplazamiento al aviso para que lo vea (QA #549, H1).
+  void _fallo(Failure falla) {
+    setState(() => _falla = falla);
+    if (_desplazamiento.hasClients) _desplazamiento.jumpTo(0);
   }
 
   Future<void> _atras() async {
@@ -224,6 +238,7 @@ class _AjustarStockPageState extends ConsumerState<AjustarStockPage> {
             children: [
               Expanded(
                 child: ListView(
+                  controller: _desplazamiento,
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [

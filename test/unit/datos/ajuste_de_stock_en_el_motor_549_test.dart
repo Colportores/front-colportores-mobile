@@ -8,6 +8,7 @@ import 'package:colportores_mobile/core/database/app_database.dart';
 import 'package:colportores_mobile/core/sync/encolador_sync.dart' show OperacionSync;
 import 'package:colportores_mobile/datos/drift_job_store.dart';
 import 'package:colportores_mobile/datos/drift_local_store.dart';
+import 'package:colportores_mobile/datos/drift_sync_meta.dart';
 import 'package:colportores_mobile/datos/encolador_sync_motor.dart';
 import 'package:colportores_mobile/datos/sync_queue_table.dart';
 import 'package:colportores_mobile/features/stock/data/datasources/ajuste_de_stock_local_data_source_drift.dart';
@@ -85,6 +86,7 @@ void main() {
       jobs: DriftJobStore(db),
       store: DriftLocalStore(db, entidades: entidadesQueEscribeElMotor),
       connectivity: red,
+      meta: DriftSyncMeta(db),
     );
     await db
         .into(db.productos)

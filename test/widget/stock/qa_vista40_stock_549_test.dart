@@ -516,7 +516,7 @@ void main() {
         'QA #549 H1 · ${t.nombre} · 2,0×: el aviso «No pudimos guardar el ajuste» queda a la vista tras fallar',
         (tester) async {
           // Con la letra grande el formulario es más alto que la pantalla: quien eligió el motivo está abajo
-          // y el aviso rojo va arriba de todo, fuera de vista; solo cambia el botón a «Reintentar».
+          // y el aviso rojo va arriba de todo. Tras la falla el desplazamiento vuelve al aviso (arreglado).
           await montarEstado858(tester, '40D·09', tamano: t.tamano, escala: 2);
           await tester.pump(const Duration(milliseconds: 300));
           final aviso = find.byKey(const Key('ajustar_error'));
@@ -534,7 +534,6 @@ void main() {
             reason: 'aviso en $r, pantalla ${t.tamano}',
           );
         },
-        skip: _omitirHallazgos,
       );
     }
   });

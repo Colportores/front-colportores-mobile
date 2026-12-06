@@ -3,6 +3,7 @@
 import 'dart:convert';
 
 import 'package:colportores_mobile/core/database/app_database.dart';
+import 'package:colportores_mobile/datos/drift_sync_meta.dart';
 import 'package:colportores_mobile/datos/sync_queue_table.dart';
 import 'package:colportores_mobile/features/stock/data/datasources/mi_stock_local_data_source.dart';
 import 'package:colportores_mobile/features/stock/data/datasources/stock_sin_reflejar.dart';
@@ -97,6 +98,7 @@ void main() {
     String estado, {
     String op = 'insert',
     Map<String, Object?> payload = const {},
+    DateTime? hecho,
   }) => db
       .into(db.syncQueue)
       .insert(
@@ -109,6 +111,7 @@ void main() {
           rowPk: Value(fila),
           createdAt: _t0.add(Duration(seconds: cola)),
           state: estado,
+          doneAt: Value(hecho),
         ),
       );
 
@@ -309,6 +312,118 @@ void main() {
         await trabajo('entrega', 'e-1', EstadoJob.pending, op: 'update');
 
         expect(await neto(), -3);
+      },
+    );
+  });
+
+  group('entre el push y el pull (el servidor ya lo aplicó, el stock todavía no bajó)', () {
+    final bajada = _t0.add(const Duration(minutes: 10));
+
+    Future<void> bajoEn(DateTime cuando) => DriftSyncMeta(db).write(lastPullAt: cuando);
+
+    test(
+      'dado una entrega de 3 con el stock en 9 y el job subido después de la última bajada, cuando miro, sigue en 6',
+      () async {
+        await bajoEn(bajada);
+        await stockDelServidor(9);
+        await venta();
+        await entrega('e-1');
+        await trabajo(
+          'entrega',
+          'e-1',
+          EstadoJob.done,
+          payload: payloadDeEntrega(),
+          hecho: bajada.add(const Duration(minutes: 1)),
+        );
+
+        expect(await neto(), -3);
+        expect((await MiStockLocalDataSource(db).observar(_yo).first).single.tengo, 6);
+      },
+    );
+
+    test(
+      'dado que el pull bajó después de que subió, cuando miro, el stock del servidor ya la trae y no se resta de nuevo',
+      () async {
+        await bajoEn(bajada);
+        await stockDelServidor(6);
+        await venta();
+        await entrega('e-1');
+        await trabajo(
+          'entrega',
+          'e-1',
+          EstadoJob.done,
+          payload: payloadDeEntrega(),
+          hecho: bajada.subtract(const Duration(minutes: 1)),
+        );
+
+        expect(await neto(), 0);
+        expect((await MiStockLocalDataSource(db).observar(_yo).first).single.tengo, 6);
+      },
+    );
+
+    test('dado que nunca bajó nada, cuando miro, lo que subió cuenta', () async {
+      await venta();
+      await entrega('e-1');
+      await trabajo('entrega', 'e-1', EstadoJob.done, payload: payloadDeEntrega(), hecho: _t0);
+
+      expect(await neto(), -3);
+    });
+
+    test(
+      'dado un ajuste de +10 subido y sin bajar, cuando miro, el stock dice 10 y «Ajustaste hoy: +10»',
+      () async {
+        await bajoEn(bajada);
+        await db
+            .into(db.movimientosStock)
+            .insert(
+              MovimientosStockCompanion.insert(
+                id: 'a-1',
+                usuarioId: _yo,
+                productoId: 'p-1',
+                tipo: 'AJUSTE_ENTRADA',
+                cantidad: 10,
+                motivo: const Value('STOCK_INICIAL'),
+                createdAt: _t0,
+                updatedAt: _t0,
+              ),
+            );
+        await trabajo(
+          'movimiento_stock',
+          'a-1',
+          EstadoJob.done,
+          hecho: bajada.add(const Duration(minutes: 1)),
+        );
+
+        final p = (await MiStockLocalDataSource(db, ahora: () => _t0).observar(_yo).first).single;
+        expect((p.tengo, p.delServidor), (10, null));
+        expect(p.ajusteDeHoy?.conSigno, 10);
+      },
+    );
+
+    test(
+      'dado que la entrega ya estaba reflejada y se deshace y sube después, cuando miro, devuelve lo que falta',
+      () async {
+        await bajoEn(bajada);
+        await stockDelServidor(6);
+        await venta();
+        await entrega('e-1', baja: _t0);
+        await trabajo(
+          'entrega',
+          'e-1',
+          EstadoJob.done,
+          payload: payloadDeEntrega(),
+          hecho: bajada.subtract(const Duration(minutes: 5)),
+        );
+        await trabajo(
+          'entrega',
+          'e-1',
+          EstadoJob.done,
+          op: 'update',
+          payload: {'deleted_at': 'x'},
+          hecho: bajada.add(const Duration(minutes: 1)),
+        );
+
+        expect(await neto(), 3);
       },
     );
   });
