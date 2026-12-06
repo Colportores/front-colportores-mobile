@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/core/sync/modo_ahorro_providers.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/respaldo/domain/entities/estado_respaldo_drive.dart';
 import 'package:colportores_mobile/features/respaldo/presentation/providers/respaldo_drive_providers.dart';
 import 'package:colportores_mobile/features/sincronizacion/data/repositories/modo_ahorro_repository_impl.dart';
@@ -19,6 +18,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'tema_de_prueba.dart';
 
 /// El motor de sync visto desde la pantalla, controlado por el test.
 final class ServicioSincronizacionFalso implements ServicioSincronizacion {
@@ -223,7 +224,7 @@ Future<void> abrirSincronizacion(
       key: UniqueKey(),
       overrides: telefono.overrides,
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,

@@ -58,6 +58,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     required this.textoDeAviso,
     required this.exitoAviso,
     required this.ambarAviso,
+    required this.ambarFuerte,
+    required this.sobreAmbarFuerte,
+    required this.sobreAmbarAviso,
+    required this.ambarDrive,
+    required this.errorFondoMapas,
+    required this.errorTintaMapas,
   });
 
   /// Texto atenuado / labels de campo.
@@ -203,6 +209,31 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
   /// en el claro); en el oscuro es [ambarFondo].
   final Color ambarAviso;
 
+  /// El ámbar de «hay algo pendiente»: el texto, el borde y el relleno de la marca del aviso de lo que
+  /// falta subir (`#8A6A22` en el claro, 5:1 sobre blanco) y el ámbar de relleno en el oscuro.
+  final Color ambarFuerte;
+
+  /// Lo que se dibuja encima de un relleno [ambarFuerte] (el número del aviso): blanco en el claro y
+  /// el fondo oscuro en el oscuro.
+  final Color sobreAmbarFuerte;
+
+  /// El fondo del aviso ámbar de Precios y lo que se dibuja encima de un relleno [ambarBorde] (su
+  /// signo de exclamación y el del enlace vencido): el blanco cálido del canvas en el claro y el fondo
+  /// oscuro en el oscuro.
+  final Color sobreAmbarAviso;
+
+  /// La marca del aviso ámbar de Drive (`#8A6A12` en el claro, apenas más oscura que [ambarFuerte]);
+  /// en el oscuro, el ámbar de relleno (lo que va encima es [sobreAmbarFuerte]).
+  final Color ambarDrive;
+
+  /// El fondo del aviso de error de «Mapas sin conexión» (`#FBE9E6` en el claro); en el oscuro,
+  /// [errorFondo].
+  final Color errorFondoMapas;
+
+  /// El texto y la acción de ese aviso (`#8A1C12` en el claro, 7,9:1 sobre [errorFondoMapas]); en el
+  /// oscuro, [error].
+  final Color errorTintaMapas;
+
   static const _gris = Color(0xFF5B6B82);
   static const _placeholder = Color(0xFF90A0B7);
   static const _borde = Color(0xFFE3E7EE);
@@ -255,6 +286,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     textoDeAviso: Color(0xFFFAFAF7),
     exitoAviso: Color(0xFFF3F8EF),
     ambarAviso: Color(0xFFFFFDF6),
+    ambarFuerte: Color(0xFF8A6A22),
+    sobreAmbarFuerte: Color(0xFFFFFFFF),
+    sobreAmbarAviso: Color(0xFFFFFDF6),
+    ambarDrive: Color(0xFF8A6A12),
+    errorFondoMapas: Color(0xFFFBE9E6),
+    errorTintaMapas: Color(0xFF8A1C12),
   );
 
   /// La paleta del tema oscuro (#829), sobre el fondo `#0E1A2B`: `gris` 8,6:1 y sobre la superficie
@@ -304,6 +341,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     textoDeAviso: Color(0xFFFAFAF7),
     exitoAviso: Color(0xFF173B2B),
     ambarAviso: Color(0xFF3A2F14),
+    ambarFuerte: Color(0xFFE0B43C),
+    sobreAmbarFuerte: Color(0xFF0E1A2B),
+    sobreAmbarAviso: Color(0xFF0E1A2B),
+    ambarDrive: Color(0xFFE0B43C),
+    errorFondoMapas: Color(0xFF3B2127),
+    errorTintaMapas: Color(0xFFFF9E97),
   );
 
   @override
@@ -351,6 +394,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
     Color? textoDeAviso,
     Color? exitoAviso,
     Color? ambarAviso,
+    Color? ambarFuerte,
+    Color? sobreAmbarFuerte,
+    Color? sobreAmbarAviso,
+    Color? ambarDrive,
+    Color? errorFondoMapas,
+    Color? errorTintaMapas,
   }) {
     return ColoresColportaje(
       gris: gris ?? this.gris,
@@ -396,6 +445,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       textoDeAviso: textoDeAviso ?? this.textoDeAviso,
       exitoAviso: exitoAviso ?? this.exitoAviso,
       ambarAviso: ambarAviso ?? this.ambarAviso,
+      ambarFuerte: ambarFuerte ?? this.ambarFuerte,
+      sobreAmbarFuerte: sobreAmbarFuerte ?? this.sobreAmbarFuerte,
+      sobreAmbarAviso: sobreAmbarAviso ?? this.sobreAmbarAviso,
+      ambarDrive: ambarDrive ?? this.ambarDrive,
+      errorFondoMapas: errorFondoMapas ?? this.errorFondoMapas,
+      errorTintaMapas: errorTintaMapas ?? this.errorTintaMapas,
     );
   }
 
@@ -446,6 +501,12 @@ class ColoresColportaje extends ThemeExtension<ColoresColportaje> {
       textoDeAviso: Color.lerp(textoDeAviso, other.textoDeAviso, t)!,
       exitoAviso: Color.lerp(exitoAviso, other.exitoAviso, t)!,
       ambarAviso: Color.lerp(ambarAviso, other.ambarAviso, t)!,
+      ambarFuerte: Color.lerp(ambarFuerte, other.ambarFuerte, t)!,
+      sobreAmbarFuerte: Color.lerp(sobreAmbarFuerte, other.sobreAmbarFuerte, t)!,
+      sobreAmbarAviso: Color.lerp(sobreAmbarAviso, other.sobreAmbarAviso, t)!,
+      ambarDrive: Color.lerp(ambarDrive, other.ambarDrive, t)!,
+      errorFondoMapas: Color.lerp(errorFondoMapas, other.errorFondoMapas, t)!,
+      errorTintaMapas: Color.lerp(errorTintaMapas, other.errorTintaMapas, t)!,
     );
   }
 }

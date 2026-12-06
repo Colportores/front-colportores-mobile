@@ -80,7 +80,7 @@ Future<bool?> mostrarHojaCerrarSesion(
   isScrollControlled: true,
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -271,6 +271,7 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
                 _Aviso(
                   key: const Key('configuracion_error_cierre'),
                   color: theme.colorScheme.error,
+                  sobre: theme.colorScheme.onError,
                   marca: '!',
                   texto: TextosCerrarSesion.errorCierre,
                 )
@@ -280,7 +281,8 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
                 if (fotosGuardadas)
                   _Aviso(
                     key: const Key('configuracion_aviso_fotos_suspendida'),
-                    color: const Color(0xFF8A6A22),
+                    color: colores.ambarFuerte,
+                    sobre: colores.sobreAmbarFuerte,
                     marca: '$_fotos',
                     texto: TextosCerrarSesion.fotosCuentaSuspendida(_fotos),
                   )
@@ -288,20 +290,23 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
                   _Aviso(
                     key: const Key('configuracion_aviso_fotos'),
                     color: theme.colorScheme.error,
+                    sobre: theme.colorScheme.onError,
                     marca: '$_fotos',
                     texto: FlujoBorrado.fotosSinSubir(_fotos),
                   ),
                 if (sinRevisar)
-                  const _Aviso(
-                    key: Key('configuracion_aviso_sin_revisar'),
-                    color: Color(0xFF8A6A22),
+                  _Aviso(
+                    key: const Key('configuracion_aviso_sin_revisar'),
+                    color: colores.ambarFuerte,
+                    sobre: colores.sobreAmbarFuerte,
                     marca: '?',
                     texto: TextosCerrarSesion.sinRevisar,
                   )
                 else if (pendientes != null && pendientes > 0)
                   _Aviso(
                     key: const Key('configuracion_aviso_pendientes'),
-                    color: const Color(0xFF8A6A22),
+                    color: colores.ambarFuerte,
+                    sobre: colores.sobreAmbarFuerte,
                     marca: '$pendientes',
                     texto: TextosCerrarSesion.advertenciaPendientes(
                       pendientes,
@@ -309,16 +314,18 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
                     ),
                   ),
               ] else if (sinRevisar)
-                const _Aviso(
-                  key: Key('configuracion_aviso_sin_revisar'),
-                  color: Color(0xFF8A6A22),
+                _Aviso(
+                  key: const Key('configuracion_aviso_sin_revisar'),
+                  color: colores.ambarFuerte,
+                  sobre: colores.sobreAmbarFuerte,
                   marca: '?',
                   texto: TextosCerrarSesion.sinRevisar,
                 )
               else if (pendientes != null && pendientes > 0)
                 _Aviso(
                   key: const Key('configuracion_aviso_pendientes'),
-                  color: const Color(0xFF8A6A22),
+                  color: colores.ambarFuerte,
+                  sobre: colores.sobreAmbarFuerte,
                   marca: '$pendientes',
                   texto: TextosCerrarSesion.advertenciaPendientes(
                     pendientes,
@@ -378,9 +385,17 @@ class _TodoSincronizado extends StatelessWidget {
 
 /// Aviso con marca (número de pendientes o «!») y borde del color del aviso.
 class _Aviso extends StatelessWidget {
-  const _Aviso({super.key, required this.color, required this.marca, required this.texto});
+  const _Aviso({
+    super.key,
+    required this.color,
+    required this.sobre,
+    required this.marca,
+    required this.texto,
+  });
 
+  /// El borde del aviso y el relleno de su marca; [sobre] es lo que se dibuja encima.
   final Color color;
+  final Color sobre;
   final String marca;
   final String texto;
 
@@ -405,10 +420,7 @@ class _Aviso extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-                child: Text(
-                  marca,
-                  style: theme.textTheme.labelLarge?.copyWith(color: Colors.white),
-                ),
+                child: Text(marca, style: theme.textTheme.labelLarge?.copyWith(color: sobre)),
               ),
             ),
             Expanded(child: Text(texto, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45))),
@@ -446,9 +458,12 @@ class _Boton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 10,
             children: [
-              const SizedBox.square(
+              SizedBox.square(
                 dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
               ),
               Flexible(child: Text(texto, textAlign: TextAlign.center)),
             ],
@@ -463,7 +478,7 @@ class _Boton extends StatelessWidget {
               minimumSize: minimo,
               shape: forma,
               disabledBackgroundColor: tema.colorScheme.primary.withValues(alpha: .85),
-              disabledForegroundColor: Colors.white,
+              disabledForegroundColor: tema.colorScheme.onPrimary,
             ),
             child: contenido,
           )

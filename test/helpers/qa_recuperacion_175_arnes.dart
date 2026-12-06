@@ -7,7 +7,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/auth/presentation/providers/sesion_notifier.dart';
 import 'package:colportores_mobile/features/respaldo/domain/repositories/recuperacion_resuelta_repository.dart';
 import 'package:colportores_mobile/features/respaldo/domain/services/servicio_recuperacion.dart';
@@ -25,6 +24,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'qa_vista23_408_arnes.dart' show cargarFuentes408, conCapturas408, usarFuentesReales408;
 import 'recuperacion_arnes.dart';
 import 'respaldo_drive_falsos.dart';
+import 'tema_de_prueba.dart';
 
 export 'qa_vista23_408_arnes.dart' show conCapturas408, usarFuentesReales408;
 export 'recuperacion_arnes.dart';
@@ -263,7 +263,7 @@ Future<void> abrirAsistente175(
         sesionProvider.overrideWith(() => SesionFijaParaRecuperacion(sesionDePrueba())),
       ],
       child: MaterialApp(
-        theme: temaClaro().copyWith(splashFactory: NoSplash.splashFactory),
+        theme: temaDeLasPruebas().copyWith(splashFactory: NoSplash.splashFactory),
         home: const RecuperacionPage(),
       ),
     ),

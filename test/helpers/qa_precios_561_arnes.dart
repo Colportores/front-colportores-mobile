@@ -6,7 +6,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/catalogo/domain/entities/catalogo_local.dart';
 import 'package:colportores_mobile/features/catalogo/presentation/pages/precios_page.dart';
 import 'package:colportores_mobile/features/catalogo/presentation/providers/precios_providers.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'alta_ubicacion_falsos.dart';
 import 'precios_falsos.dart';
+import 'tema_de_prueba.dart';
 import 'ubicacion_colportor_falsos.dart';
 
 const conCapturas561 = bool.fromEnvironment('QA_CAPTURAS');
@@ -153,10 +153,13 @@ CatalogoLocal catalogoLimite561() {
 
 /// Todo lo que el test controla de la pantalla.
 final class Entorno561 {
-  Entorno561({ConsultaDePreciosFalsa? repo})
+  Entorno561({ConsultaDePreciosFalsa? repo, this.conexion = TipoConexion.wifi})
     : repo = repo ?? ConsultaDePreciosFalsa(catalogoLimite561());
 
   final ConsultaDePreciosFalsa repo;
+
+  /// La conexión del teléfono (con `sinConexion` sale el aviso de «precios guardados»).
+  final TipoConexion conexion;
   final fuente = FuenteDeCiudadesFalsa();
   final gps = GpsFalso();
   final alta = CiudadesFalsas();
@@ -171,7 +174,7 @@ final class Entorno561 {
     proveedorGpsProvider.overrideWithValue(gps),
     ubicacionColportorDeGps(gps),
     ciudadesParaAltaProvider.overrideWithValue(alta),
-    conexionProvider.overrideWith((ref) => Stream.value(TipoConexion.wifi)),
+    conexionProvider.overrideWith((ref) => Stream.value(conexion)),
   ];
 }
 
@@ -197,7 +200,7 @@ Future<void> montar561(
       child: RepaintBoundary(
         key: raizCaptura561,
         child: MaterialApp(
-          theme: temaClaro(),
+          theme: temaDeLasPruebas(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
             child: child!,

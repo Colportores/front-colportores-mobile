@@ -6,13 +6,13 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/configuracion/presentation/widgets/hoja_cerrar_sesion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'qa_vista23_408_arnes.dart' show cargarFuentes408, conCapturas408;
+import 'tema_de_prueba.dart';
 
 export 'qa_vista23_408_arnes.dart' show conCapturas408, usarFuentesReales408;
 
@@ -74,7 +74,7 @@ Future<void> abrir828(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     MaterialApp(
-      theme: temaClaro(),
+      theme: temaDeLasPruebas(),
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(

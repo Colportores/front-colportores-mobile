@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/ciudad_consultable.dart';
 import '../formato_precios.dart';
-import 'piezas_precios.dart';
 
 const _scrim = Color(0x730E1A2B);
 
@@ -20,7 +20,7 @@ Future<CiudadConsultable?> mostrarHojaOtraCiudad(
 }) => mostrarHojaInferior<CiudadConsultable>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   barrierColor: _scrim,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -68,16 +68,16 @@ class _HojaOtraCiudadState extends State<HojaOtraCiudad> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 10, bottom: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 8),
               child: Center(
                 child: SizedBox(
                   width: 40,
                   height: 4,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Color(0xFFCFD6E1),
-                      borderRadius: BorderRadius.all(Radius.circular(2)),
+                      color: context.colores.bordeInput,
+                      borderRadius: const BorderRadius.all(Radius.circular(2)),
                     ),
                   ),
                 ),
@@ -114,11 +114,11 @@ class _HojaOtraCiudadState extends State<HojaOtraCiudad> {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(22, 8, 22, 0),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
               child: Text(
                 TextosPrecios.hojaOtraCiudadNota,
-                style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: ColoresPrecios.gris),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: context.colores.gris),
               ),
             ),
             Padding(
@@ -127,7 +127,7 @@ class _HojaOtraCiudadState extends State<HojaOtraCiudad> {
                 key: const Key('precios_aplicar_ciudad'),
                 onPressed: _elegida == null ? null : _aplicar,
                 style: FilledButton.styleFrom(
-                  backgroundColor: ColoresPrecios.navy,
+                  backgroundColor: context.colores.navy,
                   minimumSize: const Size.fromHeight(56),
                 ),
                 child: const Text(TextosPrecios.hojaOtraCiudadAccion),
@@ -177,17 +177,21 @@ class _OpcionDeCiudad extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: elegida ? ColoresPrecios.navy : Colors.white,
+                      color: elegida ? context.colores.navy : context.colores.tarjeta,
                       border: Border.all(
-                        color: elegida ? ColoresPrecios.navy : ColoresPrecios.gris,
+                        color: elegida ? context.colores.navy : context.colores.gris,
                         width: 2,
                       ),
                     ),
                     child: elegida
-                        ? const Text(
+                        ? Text(
                             '●',
                             textScaler: TextScaler.noScaling,
-                            style: TextStyle(color: Colors.white, fontSize: 9, height: 1),
+                            style: TextStyle(
+                              color: context.colores.sobreNavy,
+                              fontSize: 9,
+                              height: 1,
+                            ),
                           )
                         : null,
                   ),
@@ -206,10 +210,10 @@ class _OpcionDeCiudad extends StatelessWidget {
                         ),
                         Text(
                           subtitulo,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 12.5,
-                            color: ColoresPrecios.tinta,
+                            color: context.colores.tinta,
                           ),
                         ),
                       ],

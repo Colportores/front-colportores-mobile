@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cuenta/presentation/providers/cuenta_providers.dart';
 import 'package:colportores_mobile/features/depositos/domain/repositories/deposito_repository.dart';
 import 'package:colportores_mobile/features/depositos/presentation/pages/registrar_deposito_page.dart';
@@ -25,6 +24,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'deposito_arnes.dart';
+import 'tema_de_prueba.dart';
 import 'tickets_falsos.dart';
 
 export 'deposito_arnes.dart';
@@ -143,7 +143,7 @@ Future<List<bool>> montar443(
         campania: campania,
       ),
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

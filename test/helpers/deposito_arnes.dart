@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
 import 'package:colportores_mobile/core/domain/transaccion_local.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cuenta/presentation/providers/cuenta_providers.dart';
 import 'package:colportores_mobile/features/depositos/domain/entities/campania_para_el_pago.dart';
 import 'package:colportores_mobile/features/depositos/domain/entities/deposito.dart';
@@ -27,6 +26,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'cuenta_arnes.dart';
+import 'tema_de_prueba.dart';
 import 'tickets_falsos.dart';
 
 /// 10/11/2026 12:00 en Montevideo.
@@ -220,7 +220,7 @@ Future<List<bool>> montarDeposito(
     ProviderScope(
       overrides: arnes.overrides,
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

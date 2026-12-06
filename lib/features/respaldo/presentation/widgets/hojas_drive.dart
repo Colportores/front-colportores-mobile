@@ -28,7 +28,7 @@ Future<ResultadoConexionDrive?> mostrarHojaConectarDrive(
   isScrollControlled: true,
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -41,7 +41,7 @@ Future<bool?> mostrarHojaDesconectarDrive(BuildContext context) => mostrarHojaIn
   isScrollControlled: true,
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -100,7 +100,7 @@ Future<ResultadoOtraCuentaDrive?> mostrarHojaOtraCuentaDrive(
   isScrollControlled: true,
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -563,7 +563,7 @@ class _FilasDeCuentas extends StatelessWidget {
     final letraGrande = MediaQuery.textScalerOf(context).scale(10) >= 13;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colores.tarjeta,
         border: Border.all(color: colores.borde),
         borderRadius: BorderRadius.circular(14),
       ),
@@ -696,7 +696,7 @@ class _BotonHoja extends StatelessWidget {
                 dimension: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: principal ? Colors.white : tema.colorScheme.primary,
+                  color: principal ? tema.colorScheme.onPrimary : tema.colorScheme.primary,
                 ),
               ),
               Flexible(child: Text(texto, textAlign: TextAlign.center)),
@@ -727,7 +727,7 @@ class _BotonHoja extends StatelessWidget {
         disabledBackgroundColor: apagadoSinCarga
             ? colores.placeholder
             : base.withValues(alpha: .85),
-        disabledForegroundColor: Colors.white,
+        disabledForegroundColor: tema.colorScheme.onPrimary,
       ),
       child: contenido,
     );

@@ -39,9 +39,13 @@ void usarTemaOscuroEnElTest() {
   addTearDown(() => temaDeLasPruebas = temaClaro);
 }
 
+/// Más colores claros que un test quiere prohibir en modo oscuro (los que otro cambio sacó de las
+/// pantallas; #839): se suman a [coloresClarosFijos] en el `main()` del test.
+Map<int, String> coloresClarosExtra = const {};
+
 void _mirar(String donde, Color? c, List<String> halladas) {
   if (c == null) return;
-  final nombre = coloresClarosFijos[c.toARGB32()];
+  final nombre = coloresClarosFijos[c.toARGB32()] ?? coloresClarosExtra[c.toARGB32()];
   if (nombre != null && c.a > 0.99) {
     halladas.add('$donde: $nombre (#${c.toARGB32().toRadixString(16)})');
   }
