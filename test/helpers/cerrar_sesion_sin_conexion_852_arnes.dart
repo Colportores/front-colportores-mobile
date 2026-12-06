@@ -53,12 +53,19 @@ Future<Mundo791> montar852(
   Size tamano = chico791,
   double escala = 1,
   bool oscuro = false,
+  bool conReintentoDeRevocacion = false,
 }) async {
   tester.platformDispatcher.platformBrightnessTestValue = oscuro
       ? Brightness.dark
       : Brightness.light;
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-  return montar791(tester, mundo ?? Mundo791(), tamano: tamano, escala: escala);
+  return montar791(
+    tester,
+    mundo ?? Mundo791(),
+    tamano: tamano,
+    escala: escala,
+    conReintentoDeRevocacion: conReintentoDeRevocacion,
+  );
 }
 
 /// Abre la hoja «¿Cerrar sesión?» desde Configuración (o desde la pantalla de la cuenta suspendida).
@@ -81,10 +88,14 @@ Future<void> cerrarSinSenal852(
 /// La app se cierra (matan el proceso) y se abre de nuevo, sin sesión y con lo que quedó guardado en el
 /// teléfono (#854): la misma sesión local, el mismo almacén de la revocación pendiente y el mismo
 /// servidor.
-Future<void> reabrir852(WidgetTester tester, Mundo791 m) async {
+Future<void> reabrir852(
+  WidgetTester tester,
+  Mundo791 m, {
+  bool conReintentoDeRevocacion = false,
+}) async {
   await tester.pumpWidget(const SizedBox.shrink());
   m.container.dispose();
-  await montar791(tester, m, entrar: false);
+  await montar791(tester, m, entrar: false, conReintentoDeRevocacion: conReintentoDeRevocacion);
 }
 
 /// Nada se desborda y ningún texto queda cortado con puntos suspensivos.

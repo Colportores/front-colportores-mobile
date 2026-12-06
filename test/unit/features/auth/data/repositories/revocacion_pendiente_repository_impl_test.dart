@@ -41,48 +41,82 @@ void main() {
     repo = RevocacionPendienteRepositoryImpl(almacen, logger: loggerMudo());
   });
 
-  test('dado que no se guardó nada, cuando se lee, no hay revocación pendiente', () async {
-    expect(await repo.leer(), isNull);
-  });
+  test(
+    'dado que no se guardó nada, cuando se lee, no hay ninguna pendiente (y no es una falla)',
+    () async {
+      expect(await repo.leer(), isEmpty);
+    },
+  );
 
   test('dado una revocación guardada, cuando la app se abre de nuevo, la lee igual', () async {
-    await repo.guardar(pendiente);
+    await repo.agregar(pendiente);
 
     expect(almacen.contenido.keys, [ClaveSegura.revocacionPendiente]);
     final reabierto = RevocacionPendienteRepositoryImpl(almacen, logger: loggerMudo());
-    expect(await reabierto.leer(), pendiente);
+    expect(await reabierto.leer(), [pendiente]);
   });
 
-  test('guardar otra reemplaza a la anterior', () async {
-    await repo.guardar(pendiente);
-    await repo.guardar(otra);
+  test('agregar otra de otra cuenta no pisa a la anterior: quedan las dos (#856)', () async {
+    await repo.agregar(pendiente);
+    await repo.agregar(otra);
 
-    expect(await repo.leer(), otra);
+    expect(await repo.leer(), [pendiente, otra]);
   });
 
-  test('borrar la olvida, y borrar sin nada guardado no falla', () async {
-    await repo.guardar(pendiente);
-    await repo.borrar();
-    expect(await repo.leer(), isNull);
+  test('agregar la misma (el mismo token) dos veces no la repite', () async {
+    await repo.agregar(pendiente);
+    await repo.agregar(pendiente);
+
+    expect(await repo.leer(), [pendiente]);
+  });
+
+  test('quitar saca solo esa, y al quitar la última no queda nada guardado', () async {
+    await repo.agregar(pendiente);
+    await repo.agregar(otra);
+
+    await repo.quitar(pendiente);
+    expect(await repo.leer(), [otra]);
+
+    await repo.quitar(otra);
+    expect(await repo.leer(), isEmpty);
     expect(almacen.contenido, isEmpty);
+  });
 
-    await expectLater(repo.borrar(), completes);
+  test('quitar una que no está, o sin nada guardado, no falla ni toca lo demás', () async {
+    await expectLater(repo.quitar(pendiente), completes);
+
+    await repo.agregar(otra);
+    await repo.quitar(pendiente);
+
+    expect(await repo.leer(), [otra]);
   });
 
   test('no toca el correo de la última cuenta que está al lado', () async {
     await almacen.escribir(ClaveSegura.ultimoCorreo, 'ana@example.com');
 
-    await repo.guardar(pendiente);
-    await repo.borrar();
+    await repo.agregar(pendiente);
+    await repo.quitar(pendiente);
 
     expect(almacen.contenido, {ClaveSegura.ultimoCorreo: 'ana@example.com'});
+  });
+
+  test('lo que guardó #854 (un solo objeto, sin lista) se lee como una pendiente', () async {
+    await almacen.escribir(
+      ClaveSegura.revocacionPendiente,
+      '{"usuario_id":"u-1","access_token":"jwt-de-marta"}',
+    );
+
+    expect(await repo.leer(), [pendiente]);
+
+    await repo.agregar(otra);
+    expect(await repo.leer(), [pendiente, otra], reason: 'se pasa a la lista sin perder la vieja');
   });
 
   group('un valor guardado que no se puede leer es «no hay nada pendiente»', () {
     for (final (nombre, valor) in const [
       ('en blanco', '  '),
       ('que no es JSON', 'jwt-suelto'),
-      ('que no es un objeto', '["a","b"]'),
+      ('que no es una lista de objetos', '["a","b"]'),
       ('sin el token', '{"usuario_id":"u-1"}'),
       ('con el token vacío', '{"usuario_id":"u-1","access_token":""}'),
       ('con el token de otro tipo', '{"usuario_id":"u-1","access_token":7}'),
@@ -91,51 +125,83 @@ void main() {
       test(nombre, () async {
         await almacen.escribir(ClaveSegura.revocacionPendiente, valor);
 
-        expect(await repo.leer(), isNull);
+        expect(await repo.leer(), isEmpty);
       });
     }
+
+    test('y de una lista se descartan los elementos rotos y se conservan los buenos', () async {
+      await almacen.escribir(
+        ClaveSegura.revocacionPendiente,
+        '[{"usuario_id":"u-1"},{"usuario_id":"u-2","access_token":"jwt-de-otra"}]',
+      );
+
+      expect(await repo.leer(), [otra]);
+    });
 
     test('y una nueva lo reemplaza', () async {
       await almacen.escribir(ClaveSegura.revocacionPendiente, 'basura');
 
-      await repo.guardar(pendiente);
+      await repo.agregar(pendiente);
 
-      expect(await repo.leer(), pendiente);
+      expect(await repo.leer(), [pendiente]);
     });
   });
 
-  test('guardar y borrar sin esperar: gana el borrado, aunque el guardado tarde', () async {
+  test('agregar y quitar sin esperar: gana el quitado, aunque el agregado tarde', () async {
     final lento = _AlmacenLento();
     final repoLento = RevocacionPendienteRepositoryImpl(lento, logger: loggerMudo());
 
-    final guardado = repoLento.guardar(pendiente);
-    final borrado = repoLento.borrar();
-    await Future.wait([guardado, borrado]);
+    final agregado = repoLento.agregar(pendiente);
+    final quitado = repoLento.quitar(pendiente);
+    await Future.wait([agregado, quitado]);
 
-    expect(await repoLento.leer(), isNull);
+    expect(await repoLento.leer(), isEmpty);
+  });
+
+  test('dos agregados sin esperar no se pisan: quedan las dos', () async {
+    final lento = _AlmacenLento();
+    final repoLento = RevocacionPendienteRepositoryImpl(lento, logger: loggerMudo());
+
+    await Future.wait([repoLento.agregar(pendiente), repoLento.agregar(otra)]);
+
+    expect(await repoLento.leer(), [pendiente, otra]);
   });
 
   group('con el almacén roto nunca lanza', () {
     setUp(() => almacen.simularFalla = true);
 
-    test('leer devuelve null', () async {
+    test('leer devuelve null: «no se pudo leer» no es «no hay nada» (#856)', () async {
       expect(await repo.leer(), isNull);
     });
 
-    test('guardar y borrar terminan sin error', () async {
-      await expectLater(repo.guardar(pendiente), completes);
-      await expectLater(repo.borrar(), completes);
+    test('agregar y quitar terminan sin error', () async {
+      await expectLater(repo.agregar(pendiente), completes);
+      await expectLater(repo.quitar(pendiente), completes);
+    });
+
+    test('quitar con el almacén que no se puede leer no borra lo que hubiera', () async {
+      almacen.simularFalla = false;
+      await repo.agregar(pendiente);
+      almacen.simularFalla = true;
+      await repo.quitar(pendiente);
+      almacen.simularFalla = false;
+
+      expect(await repo.leer(), [pendiente]);
     });
   });
 
-  test('la versión en memoria guarda, lee y borra', () async {
+  test('la versión en memoria agrega, lee y quita', () async {
     final memoria = RevocacionPendienteEnMemoria();
-    expect(await memoria.leer(), isNull);
+    expect(await memoria.leer(), isEmpty);
 
-    await memoria.guardar(pendiente);
-    expect(await memoria.leer(), pendiente);
+    await memoria.agregar(pendiente);
+    await memoria.agregar(otra);
+    expect(await memoria.leer(), [pendiente, otra]);
 
-    await memoria.borrar();
+    await memoria.quitar(pendiente);
+    expect(await memoria.leer(), [otra]);
+
+    memoria.fallaAlLeer = true;
     expect(await memoria.leer(), isNull);
   });
 }

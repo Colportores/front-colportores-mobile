@@ -111,6 +111,12 @@ class ColportoresApp extends ConsumerWidget {
     // ni una vez (el arranque), lo único apilado puede ser esa pantalla.
     ref.listen(avisoSesionProvider, (previous, next) {
       if (next == null) return;
+      // El cierre sin conexión se completó (#856): es el mismo aviso con otro texto, no uno nuevo. Si
+      // la persona está en el registro o recuperando la contraseña, vaciar la pila le tiraría lo que
+      // tipeó; el login lo muestra cuando vuelva.
+      if (previous is FailureCierreSesionSinConexion && next is FailureCierreSesionCompletado) {
+        return;
+      }
       if (!ref.read(sesionProvider).hasValue) return;
       navigatorKeyColportores.currentState?.popUntil((route) => route.isFirst);
     });
@@ -224,6 +230,8 @@ class _RevisionAlVolverState extends ConsumerState<_RevisionAlVolver> {
     _ciclo = AppLifecycleListener(
       onResume: () {
         unawaited(ref.read(sesionProvider.notifier).revisarVigencia());
+        // HU-AUTH-006 (#856): una revocación que quedó pendiente de un cierre sin señal se reintenta.
+        ref.read(sesionProvider.notifier).alVolverAlFrente();
         // Las notificaciones pudieron activarse o apagarse en los ajustes del teléfono (HU-NOT-001).
         if (ref.read(notificacionesProvider.exists)) {
           unawaited(ref.read(notificacionesProvider.notifier).refrescar());

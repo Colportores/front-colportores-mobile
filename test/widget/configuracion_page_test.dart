@@ -240,6 +240,8 @@ Future<ProviderContainer> _montar(
       // HU-AUTH-009 (#27): la DB local se prepara antes de la pantalla principal; acá ya está.
       dbLocalRepositoryProvider.overrideWithValue(dbLocalYaPreparada()),
       authRemoteDataSourceProvider.overrideWithValue(_remote),
+      // El reintento programado de la revocación (#856) dejaría un `Timer` pendiente al terminar.
+      esperaRevocacionProvider.overrideWithValue((_, _) => () {}),
       authLocalDataSourceProvider.overrideWithValue(local ?? AuthLocalDataSourceEnMemoria()),
       datosLocalesRepositoryProvider.overrideWithValue(_datos),
     ],

@@ -101,6 +101,15 @@ final class FailureCierreSesionSinConexion extends Failure {
       );
 }
 
+/// La revocación que había quedado pendiente de un cierre de sesión sin conexión ya se hizo en el
+/// servidor (HU-AUTH-006, front-colportores-mobile#856): el aviso del login pasa de «Se va a cerrar
+/// por completo cuando haya conexión» a esto, para que la persona sepa que ya está. El texto es el de
+/// la decisión del orquestador del 06/12 (#856).
+final class FailureCierreSesionCompletado extends Failure {
+  const FailureCierreSesionCompletado()
+    : super(mensaje: 'Tu sesión se cerró por completo.', codigo: 'AUTH_CIERRE_COMPLETADO');
+}
+
 /// Se borraron los datos de este teléfono pero no se pudo borrar el backup en Drive (HU-AUTH-010,
 /// nota del canvas de la vista 19): el login lo muestra como aviso, para que quien salió de la
 /// pantalla de falla sepa que el backup remoto sigue ahí y qué hacer.
