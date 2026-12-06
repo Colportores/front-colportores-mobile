@@ -622,8 +622,8 @@ void main() {
       expect(find.text('Conectá tu Drive'), findsOneWidget);
       expect(
         find.text(
-          'Tu Drive quedó conectado a otra cuenta de Google que la de tu respaldo. Elegí con '
-          'cuál seguir para buscar tu copia.',
+          'Tu Drive quedó conectado a otra cuenta de Google, distinta de la de tu respaldo. Elegí '
+          'con cuál seguir para buscar tu copia.',
         ),
         findsOneWidget,
       );
