@@ -84,27 +84,115 @@ void main() {
     sinFallos852(tester);
   });
 
-  // QA #852: la revocación pendiente solo se reintenta al iniciar sesión o arrancar la app, no al volver
-  // la señal (HU-AUTH-006: «se reintenta sola cuando vuelve la conexión»; preexistente al PR).
-  testWidgets(
-    'QA #852: con señal otra vez, la revocación pendiente sale sola, sin tener que entrar',
-    skip: true,
-    (tester) async {
-      final m = await montar852(tester);
-      await cerrarSinSenal852(tester, m);
-      expect(m.remote.revocaciones, isEmpty);
+  // HU-AUTH-006: «la revocación del JWT queda pendiente y se reintenta sola cuando vuelve la conexión»
+  // (seguimiento #854). La pendiente vive en el almacén seguro: sobrevive a que se cierre la app.
+  testWidgets('con señal otra vez, la revocación pendiente sale sola, sin tener que entrar', (
+    tester,
+  ) async {
+    final m = await montar852(tester);
+    await cerrarSinSenal852(tester, m);
+    expect(m.remote.revocaciones, isEmpty);
+    expect(await m.pendientes.leer(), isNotNull, reason: 'queda guardada al cerrar sin señal');
 
-      m.remote.simularSinConexion = false;
-      m.monitor.controlador.add(TipoConexion.sinConexion);
+    m.remote.simularSinConexion = false;
+    m.monitor.controlador.add(TipoConexion.sinConexion);
+    await tester.pump();
+    m.monitor.controlador.add(TipoConexion.wifi);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(
+      m.remote.revocaciones,
+      hasLength(1),
+      reason: 'HU-AUTH-006: la revocación «se reintenta sola cuando vuelve la conexión»',
+    );
+    expect(await m.pendientes.leer(), isNull, reason: 'si salió bien, se borra la pendiente');
+    expect(login852, findsOneWidget, reason: 'sigue en el login: no hizo falta entrar');
+    sinFallos852(tester);
+  });
+
+  testWidgets('si la señal vuelve pero el servidor todavía no contesta, sigue pendiente y sale '
+      'en la próxima vuelta de la señal', (tester) async {
+    final m = await montar852(tester);
+    await cerrarSinSenal852(tester, m);
+
+    m.monitor.controlador.add(TipoConexion.wifi);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(m.remote.revocaciones, isEmpty, reason: 'el servidor sigue sin responder');
+    expect(await m.pendientes.leer(), isNotNull);
+
+    m.remote.simularSinConexion = false;
+    m.monitor.controlador.add(TipoConexion.datosMoviles);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(m.remote.revocaciones, hasLength(1));
+    expect(await m.pendientes.leer(), isNull);
+  });
+
+  testWidgets('la señal que parpadea no revoca dos veces', (tester) async {
+    final m = await montar852(tester);
+    await cerrarSinSenal852(tester, m);
+    m.remote.simularSinConexion = false;
+
+    for (final tipo in [TipoConexion.wifi, TipoConexion.sinConexion, TipoConexion.wifi]) {
+      m.monitor.controlador.add(tipo);
       await tester.pump();
-      m.monitor.controlador.add(TipoConexion.wifi);
-      await tester.pumpAndSettle(const Duration(seconds: 2));
+    }
+    await tester.pumpAndSettle(const Duration(seconds: 2));
 
-      expect(
-        m.remote.revocaciones,
-        hasLength(1),
-        reason: 'HU-AUTH-006: la revocación «se reintenta sola cuando vuelve la conexión»',
-      );
-    },
-  );
+    expect(m.remote.revocaciones, hasLength(1));
+  });
+
+  testWidgets('con la app cerrada y abierta de nuevo sin señal, la pendiente sigue, y sale cuando '
+      'vuelve la señal sin entrar', (tester) async {
+    final m = await montar852(tester);
+    await cerrarSinSenal852(tester, m);
+    expect(m.remote.revocaciones, isEmpty);
+
+    // La app se cierra (matan el proceso) y se abre otra vez, todavía sin señal.
+    await reabrir852(tester, m);
+    expect(login852, findsOneWidget);
+    expect(m.remote.revocaciones, isEmpty, reason: 'sin señal no se puede revocar');
+    expect(await m.pendientes.leer(), isNotNull, reason: 'la pendiente sobrevivió al cierre');
+
+    m.remote.simularSinConexion = false;
+    m.monitor.controlador.add(TipoConexion.sinConexion);
+    await tester.pump();
+    m.monitor.controlador.add(TipoConexion.wifi);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(m.remote.revocaciones, hasLength(1), reason: 'sale sola, aunque no entre');
+    expect(await m.pendientes.leer(), isNull);
+    expect(login852, findsOneWidget);
+    sinFallos852(tester);
+  });
+
+  testWidgets('con la app abierta de nuevo y con señal, la pendiente sale al arrancar', (
+    tester,
+  ) async {
+    final m = await montar852(tester);
+    await cerrarSinSenal852(tester, m);
+    // La señal vuelve, pero la app se cierra antes de enterarse.
+    m.remote.simularSinConexion = false;
+    expect(m.remote.revocaciones, isEmpty);
+
+    await reabrir852(tester, m);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(m.remote.revocaciones, hasLength(1));
+    expect(await m.pendientes.leer(), isNull);
+  });
+
+  testWidgets('entrar de nuevo con señal revoca la pendiente', (tester) async {
+    final m = await montar852(tester);
+    await cerrarSinSenal852(tester, m);
+    m.remote.simularSinConexion = false;
+
+    await tester.enterText(k791('login_email'), correo791);
+    await tester.enterText(k791('login_password'), password791);
+    await tester.pump();
+    await tocar791(tester, k791('login_enviar'));
+
+    expect(m.remote.revocaciones, hasLength(1));
+    expect(await m.pendientes.leer(), isNull);
+  });
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/database/database_providers.dart';
 import '../../../../core/database/sesion_usuario_providers.dart';
 import '../../../../core/error/failure.dart';
@@ -10,6 +11,7 @@ import '../../../../core/logging/app_logger.dart';
 import '../../../../core/notificaciones/notificaciones_providers.dart';
 import '../../../../core/sync/sync_providers.dart';
 import '../../../../core/usecases/use_case.dart';
+import '../../../tiles/domain/services/puertos_descarga.dart';
 import '../../domain/entities/cierre_forzado.dart';
 import '../../domain/entities/motivo_expiracion.dart';
 import '../../domain/entities/resultado_cierre_sesion.dart';
@@ -63,6 +65,13 @@ class SesionNotifier extends _$SesionNotifier {
         .watch(observarExpiracionesSesionUseCaseProvider)(const NoParams())
         .listen((motivo) => unawaited(_alExpirar(motivo)));
     ref.onDispose(expiraciones.cancel);
+    // HU-AUTH-006 («Logout sin conexión», #854): la revocación que un cierre sin señal dejó pendiente
+    // «se reintenta sola cuando vuelve la conexión», aunque la persona no vuelva a entrar.
+    ref.listen(conexionProvider, (_, nueva) {
+      final conexion = nueva.value;
+      if (conexion == null || conexion == TipoConexion.sinConexion) return;
+      _reintentarRevocacionPendiente();
+    });
     listenSelf((_, estado) {
       final motivo = _vencimientoTemprano;
       if (motivo == null || (estado.isLoading && !estado.hasValue)) return;
