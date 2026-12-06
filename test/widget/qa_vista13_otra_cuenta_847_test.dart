@@ -411,7 +411,7 @@ void main() {
       expect(find.text('¿Seguir con la cuenta nueva?'), findsOneWidget);
       expect(
         find.text(
-          'Desde esta noche el respaldo se guarda en ana.casa@gmail.com. El anterior queda en '
+          'Vamos a buscar tu copia en ana.casa@gmail.com. El anterior queda en '
           'ana.gomez@gmail.com: no se borra, pero deja de actualizarse.',
         ),
         findsOneWidget,

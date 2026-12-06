@@ -11,6 +11,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/mensaje_para.dart';
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../respaldo/domain/entities/estado_respaldo_drive.dart';
+import '../../../respaldo/presentation/textos_respaldo_drive.dart';
 import '../../../respaldo/presentation/widgets/hojas_drive.dart';
 import '../../domain/usecases/inicializar_db_local_use_case.dart';
 import '../providers/base_cerrada_notifier.dart';
@@ -320,7 +321,18 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
     if (!mounted) return;
     final notifier = ref.read(baseCerradaProvider.notifier);
     switch (salida) {
-      case VolvioALaCuentaAnterior() || SiguioConLaCuentaNueva():
+      case VolvioALaCuentaAnterior(:final correo):
+        // El aviso de 16E·03: la hoja se cierra y sigue la contraseña (B·05); el respaldo no se movió.
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              key: const Key('base_cerrada_drive_volvio'),
+              content: Text(TextosRespaldoDrive.volvioALaAnterior(correo)),
+            ),
+          );
+        unawaited(notifier.cuentaDeDriveElegida());
+      case SiguioConLaCuentaNueva():
         unawaited(notifier.cuentaDeDriveElegida());
       case DesconectoElDrive() || null:
         notifier.cuentaDeDriveSinElegir();

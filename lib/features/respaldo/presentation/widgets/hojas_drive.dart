@@ -470,7 +470,12 @@ class _HojaOtraCuentaDriveState extends ConsumerState<HojaOtraCuentaDrive> {
         hijos: [
           Text(
             confirmando
-                ? TextosRespaldoDrive.textoSeguirConLaNueva(anterior: anterior, nueva: nueva)
+                ? (widget.paraRecuperar
+                      ? TextosRespaldoDrive.textoSeguirConLaNuevaAlRecuperar(
+                          anterior: anterior,
+                          nueva: nueva,
+                        )
+                      : TextosRespaldoDrive.textoSeguirConLaNueva(anterior: anterior, nueva: nueva))
                 : TextosRespaldoDrive.textoOtraCuenta(anterior: anterior, nueva: nueva),
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
           ),

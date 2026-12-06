@@ -979,6 +979,33 @@ void main() {
       expect(primero.llamadas, 0, reason: 'el teléfono no abre: no sube un primer respaldo');
     });
 
+    testWidgets('dado que vuelve a la cuenta anterior, entonces avisa «Listo. Tu respaldo sigue en '
+        '…» y pide la contraseña', (tester) async {
+      await hastaLaHoja(tester);
+      _drive.google.cuenta = cuentaDeAna;
+
+      await _tocar(tester, 'drive_otra_cuenta_volver');
+
+      expect(find.text('Listo. Tu respaldo sigue en ana.gomez@gmail.com.'), findsOneWidget);
+      expect(find.text('Confirmá tu contraseña'), findsOneWidget);
+    });
+
+    testWidgets('dado que va a seguir con la cuenta nueva, entonces el paso de confirmar dice que '
+        'busca la copia, sin «Desde esta noche»', (tester) async {
+      await hastaLaHoja(tester);
+
+      await _tocar(tester, 'drive_otra_cuenta_seguir');
+
+      expect(
+        find.text(
+          'Vamos a buscar tu copia en ana.casa@gmail.com. El anterior queda en '
+          'ana.gomez@gmail.com: no se borra, pero deja de actualizarse.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Desde esta noche'), findsNothing);
+    });
+
     testWidgets('dado que sigue con la cuenta nueva, entonces la confirma sin primer respaldo y '
         'sigue la búsqueda de la copia', (tester) async {
       final c = await hastaLaHoja(tester);
