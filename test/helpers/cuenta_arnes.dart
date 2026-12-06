@@ -3,7 +3,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cuenta/domain/entities/detalle_de_mi_plata.dart';
 import 'package:colportores_mobile/features/cuenta/domain/entities/resumen_de_cuenta.dart';
 import 'package:colportores_mobile/features/cuenta/domain/repositories/detalle_de_mi_plata_repository.dart';
@@ -18,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'tema_de_prueba.dart';
 
 /// Una cifra con lo que hay y lo que cambió.
 CifraDeCuenta cifra(int pesos, {int? variacion}) => CifraDeCuenta(
@@ -108,7 +109,7 @@ Widget _arbol(
   child: RepaintBoundary(
     key: boundary,
     child: MaterialApp(
-      theme: temaClaro(),
+      theme: temaDeLasPruebas(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
         child: child!,
@@ -237,7 +238,7 @@ Future<void> montarCuentaConDetalle(
         detalleDeMiPlataRepositoryProvider.overrideWithValue(detalle),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,
@@ -264,7 +265,7 @@ Future<void> montarMiPlata(
     ProviderScope(
       overrides: [detalleDeMiPlataRepositoryProvider.overrideWithValue(detalle)],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

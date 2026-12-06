@@ -546,7 +546,7 @@ class _ModificarAgendaPageState extends ConsumerState<ModificarAgendaPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final gris = theme.extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris = theme.extension<ColoresColportaje>()?.gris ?? context.colores.grisFuerte;
     final agenda = widget.detalle.agenda;
     final contexto = ref.watch(contextoEspacioProvider(agenda.espacioId));
     final personas = agenda.espacioPersonaId == null
@@ -592,11 +592,11 @@ class _ModificarAgendaPageState extends ConsumerState<ModificarAgendaPage> {
                         widget.desdeLaCasa
                             ? TextosCobranzaAlternativa.desdeLaCasaRotulo
                             : TextosDetalleAgenda.modificarRotulo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 10,
                           letterSpacing: 1.6,
-                          color: ColoresAlta.gris,
+                          color: context.colores.grisFuerte,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -625,7 +625,7 @@ class _ModificarAgendaPageState extends ConsumerState<ModificarAgendaPage> {
                         KeyedSubtree(
                           key: ClavesModificarAgenda.avisoCasa,
                           child: AvisoAlta(
-                            color: ColoresAlta.rojo,
+                            color: context.colores.error,
                             glyph: '!',
                             texto: TextosDetalleAgenda.noPudimosLeerLaCasa,
                             acciones: EnlaceAlta(
@@ -650,7 +650,7 @@ class _ModificarAgendaPageState extends ConsumerState<ModificarAgendaPage> {
                           child: KeyedSubtree(
                             key: _claveAvisoFalla,
                             child: AvisoAlta(
-                              color: ColoresAlta.rojo,
+                              color: context.colores.error,
                               glyph: '!',
                               texto: _textoFalla,
                             ),
@@ -673,7 +673,7 @@ class _ModificarAgendaPageState extends ConsumerState<ModificarAgendaPage> {
                             KeyedSubtree(
                               key: ClavesModificarAgenda.avisoVincular,
                               child: AvisoAlta(
-                                color: ColoresAlta.rojo,
+                                color: context.colores.error,
                                 glyph: '!',
                                 texto: _fallaAlVincular!,
                               ),
@@ -688,7 +688,7 @@ class _ModificarAgendaPageState extends ConsumerState<ModificarAgendaPage> {
                                   : () => unawaited(_cobrarEnOtroLugar()),
                               style: TextButton.styleFrom(
                                 minimumSize: const Size(48, 48),
-                                foregroundColor: ColoresAlta.azul,
+                                foregroundColor: context.colores.azul,
                               ),
                               child: const Text(TextosCobranzaAlternativa.cobrarEnOtroLugar),
                             ),

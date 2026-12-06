@@ -18,7 +18,7 @@ class TarjetaPreferencia extends StatelessWidget {
       color: theme.colorScheme.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
+        side: BorderSide(color: context.colores.borde),
         borderRadius: BorderRadius.circular(14),
       ),
       child: hijo,
@@ -61,13 +61,13 @@ class InterruptorPreferencia extends StatelessWidget {
       subtitle: detalle == null
           ? null
           : Text(detalle!, style: theme.textTheme.bodySmall?.copyWith(color: colores.gris)),
-      activeThumbColor: Colors.white,
+      activeThumbColor: theme.colorScheme.onPrimary,
       activeTrackColor: theme.colorScheme.primary,
-      inactiveThumbColor: Colors.white,
-      inactiveTrackColor: const Color(0xFF90A0B7),
+      inactiveThumbColor: colores.tarjeta,
+      inactiveTrackColor: context.colores.placeholder,
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (estados) =>
-            estados.contains(WidgetState.selected) ? Colors.transparent : const Color(0xFF5B6B82),
+            estados.contains(WidgetState.selected) ? Colors.transparent : context.colores.gris,
       ),
     );
   }
@@ -236,7 +236,7 @@ class CargandoPreferencias extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: const Color(0xFFEDEBE4),
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );

@@ -5,7 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
-import '../../../mapa/presentation/widgets/piezas_alta.dart' show AvisoAlta, ColoresAlta;
+import '../../../../core/theme/colores_colportaje.dart';
+import '../../../mapa/presentation/widgets/piezas_alta.dart' show AvisoAlta;
 import '../../domain/entities/tipo_agenda.dart';
 import '../../domain/usecases/cancelar_agenda_use_case.dart';
 import '../providers/cancelar_agenda_providers.dart';
@@ -28,7 +29,7 @@ Future<ResultadoCancelarAgenda?> mostrarHojaCancelarAgenda(
   // costado (el arrastre no pasa por el `PopScope`). Las salidas son «Volver», el atrás y el toque
   // afuera.
   enableDrag: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -124,7 +125,7 @@ class _HojaCancelarAgendaState extends ConsumerState<HojaCancelarAgenda> {
                     height: 5,
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF90A0B7),
+                      color: context.colores.placeholder,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -151,7 +152,7 @@ class _HojaCancelarAgendaState extends ConsumerState<HojaCancelarAgenda> {
                         TextosCancelarAgenda.cuerpo(widget.tipo),
                         style: Theme.of(
                           context,
-                        ).textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta, height: 1.5),
+                        ).textTheme.bodyMedium?.copyWith(color: context.colores.tinta, height: 1.5),
                       ),
                     ],
                   ),
@@ -162,7 +163,7 @@ class _HojaCancelarAgendaState extends ConsumerState<HojaCancelarAgenda> {
               if (_falla != null) ...[
                 const SizedBox(height: 12),
                 AvisoAlta(
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   glyph: '!',
                   texto: _falla!,
                   // Tope: con texto enorme en una pantalla chica el aviso no deja sin lugar a los
@@ -188,26 +189,29 @@ class _HojaCancelarAgendaState extends ConsumerState<HojaCancelarAgenda> {
     return FilledButton(
       onPressed: _enviando ? null : () => unawaited(_cancelar()),
       style: FilledButton.styleFrom(
-        backgroundColor: ColoresAlta.rojo,
-        disabledBackgroundColor: ColoresAlta.rojo.withValues(alpha: .85),
-        disabledForegroundColor: Colors.white,
+        backgroundColor: context.colores.error,
+        disabledBackgroundColor: context.colores.error.withValues(alpha: .85),
+        disabledForegroundColor: context.colores.sobreError,
         minimumSize: const Size.fromHeight(52),
       ),
       child: _enviando
           // Región viva: el lector anuncia «Cancelando…» cuando el botón cambia (QA #455).
           ? Semantics(
               liveRegion: true,
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 10,
                 children: [
                   ExcludeSemantics(
                     child: SizedBox.square(
                       dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: context.colores.sobreError,
+                      ),
                     ),
                   ),
-                  Flexible(
+                  const Flexible(
                     child: Text(TextosCancelarAgenda.cancelando, textAlign: TextAlign.center),
                   ),
                 ],
@@ -220,8 +224,8 @@ class _HojaCancelarAgendaState extends ConsumerState<HojaCancelarAgenda> {
   Widget _secundario() => OutlinedButton(
     onPressed: _enviando ? null : _cerrar,
     style: OutlinedButton.styleFrom(
-      foregroundColor: ColoresAlta.tinta,
-      side: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+      foregroundColor: context.colores.tinta,
+      side: BorderSide(color: context.colores.bordeInput, width: 1.5),
       minimumSize: const Size.fromHeight(52),
       textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
     ),

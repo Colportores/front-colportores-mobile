@@ -315,7 +315,7 @@ class _ConAviso extends StatelessWidget {
       child: KeyedSubtree(
         key: ClavesDetalleAgenda.aviso,
         child: AvisoAlta(
-          color: ColoresAlta.rojo,
+          color: context.colores.error,
           glyph: '!',
           texto: texto,
           acciones: alReintentar == null
@@ -365,7 +365,7 @@ class _Cuerpo extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final agenda = detalle.agenda;
-    final gris = theme.extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris = theme.extension<ColoresColportaje>()?.gris ?? context.colores.grisFuerte;
     final casa = ref.watch(contextoEspacioProvider(agenda.espacioId));
     final contexto = casa.asData?.value;
     final personas = agenda.espacioPersonaId == null
@@ -382,7 +382,7 @@ class _Cuerpo extends ConsumerWidget {
     final ubicacionId = contexto?.ubicacion.id;
 
     final subtitulo = _subtitulo(contexto, _persona(personas, agenda.espacioPersonaId));
-    final estado = _estado(detalle);
+    final estado = _estado(context, detalle);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -392,10 +392,10 @@ class _Cuerpo extends ConsumerWidget {
           if (fallaAlEntregar && esEntrega && programada) ...[
             Semantics(
               liveRegion: true,
-              child: const KeyedSubtree(
+              child: KeyedSubtree(
                 key: ClavesDetalleAgenda.avisoEntrega,
                 child: AvisoAlta(
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   glyph: '!',
                   texto: TextosEntregaDiferida.noPudimosMarcar,
                 ),
@@ -403,13 +403,13 @@ class _Cuerpo extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
-          const Text(
+          Text(
             TextosDetalleAgenda.rotulo,
             style: TextStyle(
               fontFamily: 'JetBrainsMono',
               fontSize: 10,
               letterSpacing: 1.6,
-              color: ColoresAlta.gris,
+              color: context.colores.grisFuerte,
             ),
           ),
           const SizedBox(height: 6),
@@ -430,7 +430,7 @@ class _Cuerpo extends ConsumerWidget {
             KeyedSubtree(
               key: ClavesDetalleAgenda.avisoCerrada,
               child: AvisoAlta(
-                color: ColoresAlta.azul,
+                color: context.colores.azul,
                 glyph: 'i',
                 texto: agenda.estado == EstadoAgenda.cancelada
                     ? TextosDetalleAgenda.estaCancelada
@@ -480,9 +480,9 @@ class _Cuerpo extends ConsumerWidget {
                 key: ClavesDetalleAgenda.verLasCuotas,
                 onPressed: alVerLasCuotas,
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: const Text(
+                child: Text(
                   TextosCuotas.verLasCuotas,
-                  style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAlta.azul),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
                 ),
               ),
             ),
@@ -494,7 +494,7 @@ class _Cuerpo extends ConsumerWidget {
               KeyedSubtree(
                 key: ClavesDetalleAgenda.avisoCasa,
                 child: AvisoAlta(
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   glyph: '!',
                   texto: casa.hasError
                       ? TextosDetalleAgenda.noPudimosLeerLaCasa
@@ -580,7 +580,7 @@ class _Cuerpo extends ConsumerWidget {
     return [nombre, donde].where((t) => t.isNotEmpty).join(' · ');
   }
 
-  static ({String texto, Color? color}) _estado(DetalleDeAgenda d) {
+  static ({String texto, Color? color}) _estado(BuildContext context, DetalleDeAgenda d) {
     final resultado = d.visita == null
         ? null
         : TextosDetalleAgenda.resultado(d.visita!.tipoResultado);
@@ -590,7 +590,7 @@ class _Cuerpo extends ConsumerWidget {
         texto: resultado == null
             ? TextosDetalleAgenda.cumplida
             : '${TextosDetalleAgenda.cumplida} · $resultado',
-        color: ColoresAlta.verde,
+        color: context.colores.exito,
       ),
       EstadoAgenda.noCumplida => (
         texto: resultado == null
@@ -635,11 +635,11 @@ class _FilaDato extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final gris = theme.extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris = theme.extension<ColoresColportaje>()?.gris ?? context.colores.grisFuerte;
     final apilado = MediaQuery.textScalerOf(context).scale(14) > 20;
     final estiloEtiqueta = theme.textTheme.bodyMedium?.copyWith(color: gris);
     final estiloValor = theme.textTheme.bodyMedium?.copyWith(
-      color: color ?? ColoresAlta.tinta,
+      color: color ?? context.colores.tinta,
       fontWeight: negrita ? FontWeight.w600 : FontWeight.w400,
     );
     return MergeSemantics(
@@ -647,7 +647,7 @@ class _FilaDato extends StatelessWidget {
         key: clave,
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          border: ultima ? null : const Border(bottom: BorderSide(color: ColoresAlta.grisBorde)),
+          border: ultima ? null : Border(bottom: BorderSide(color: context.colores.bordeInput)),
         ),
         child: apilado
             ? Column(

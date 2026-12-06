@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../mapa/domain/entities/estado_ubicacion_alternativa.dart';
 import '../../../mapa/domain/entities/ubicacion.dart';
 import '../../../mapa/presentation/formato_ubicaciones.dart';
@@ -119,7 +120,7 @@ class SeccionDondeCobrar extends StatelessWidget {
       return KeyedSubtree(
         key: ClavesDondeCobrar.error,
         child: AvisoAlta(
-          color: ColoresAlta.rojo,
+          color: context.colores.error,
           glyph: '!',
           texto: TextosCobranzaAlternativa.noPudimosLeer,
           acciones: Align(
@@ -160,7 +161,7 @@ class SeccionDondeCobrar extends StatelessWidget {
       titulo = TextosCobranzaAlternativa.suCasa;
       detalle = casa;
     }
-    final aviso = _avisoDeBaja();
+    final aviso = _avisoDeBaja(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -189,7 +190,7 @@ class SeccionDondeCobrar extends StatelessWidget {
   }
 
   /// 22B·04: la alternativa guardada no se puede usar y se propone la casa.
-  Widget? _avisoDeBaja() {
+  Widget? _avisoDeBaja(BuildContext context) {
     final leido = donde.leido;
     if (leido == null || !leido.requiereActualizar) return null;
     final String texto;
@@ -204,8 +205,8 @@ class SeccionDondeCobrar extends StatelessWidget {
     return KeyedSubtree(
       key: ClavesDondeCobrar.avisoDeBaja,
       child: AvisoAlta(
-        color: ColoresAlta.ambarBorde,
-        colorInsignia: ColoresAlta.ambar,
+        color: context.colores.ambarBorde,
+        colorInsignia: context.colores.ambarTexto,
         glyph: '!',
         texto: texto,
       ),
@@ -235,7 +236,7 @@ Future<LugarDeCobranza?> mostrarHojaDondeCobrar(
 }) => mostrarHojaInferior<LugarDeCobranza>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaHoja,
   builder: (_) => HojaDondeCobrar(alternativa: alternativa, casa: casa, actual: actual),
 );
@@ -277,7 +278,7 @@ class _HojaDondeCobrarState extends State<HojaDondeCobrar> {
                   height: 5,
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF90A0B7),
+                    color: context.colores.placeholder,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -373,10 +374,10 @@ class _Opcion extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 64),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: elegida ? ColoresAlta.azulFondo : Colors.white,
+            color: elegida ? context.colores.azulFondo : context.colores.tarjeta,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: elegida ? ColoresAlta.azul : ColoresAlta.grisBorde,
+              color: elegida ? context.colores.azul : context.colores.bordeInput,
               width: elegida ? 2 : 1,
             ),
           ),
@@ -388,14 +389,14 @@ class _Opcion extends StatelessWidget {
                 height: 32,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: destacada ? ColoresAlta.azul : ColoresAlta.grisFondo,
+                  color: destacada ? context.colores.azul : context.colores.borde,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   glifo,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: destacada ? Colors.white : ColoresAlta.tinta,
+                    color: destacada ? context.colores.sobreNavy : context.colores.tinta,
                   ),
                 ),
               ),
@@ -407,23 +408,27 @@ class _Opcion extends StatelessWidget {
                   children: [
                     Text(
                       titulo,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: ColoresAlta.tinta,
+                        color: context.colores.tinta,
                       ),
                     ),
                     Text(
                       detalle,
-                      style: const TextStyle(fontSize: 13, color: ColoresAlta.gris, height: 1.35),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.colores.grisFuerte,
+                        height: 1.35,
+                      ),
                     ),
                   ],
                 ),
               ),
               if (elegida) ...[
                 const SizedBox(width: 8),
-                const ExcludeSemantics(
-                  child: Icon(Icons.check_circle, color: ColoresAlta.azul, size: 22),
+                ExcludeSemantics(
+                  child: Icon(Icons.check_circle, color: context.colores.azul, size: 22),
                 ),
               ],
             ],

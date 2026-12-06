@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/deuda_con_la_casa.dart';
 import '../textos_deuda.dart';
-import 'piezas_cuenta.dart';
 
 /// El encabezado de la deuda con la casa editora: «‹ MI CUENTA» y el título (33B).
 class CabeceraDeuda extends StatelessWidget {
@@ -24,9 +24,9 @@ class CabeceraDeuda extends StatelessWidget {
                 onPressed: alVolver,
                 tooltip: TextosDeuda.volver,
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.chevron_left, color: ColoresCuenta.navy),
+                icon: Icon(Icons.chevron_left, color: context.colores.navy),
               ),
-              const Expanded(
+              Expanded(
                 child: ExcludeSemantics(
                   child: Text(
                     TextosDeuda.eyebrow,
@@ -34,7 +34,7 @@ class CabeceraDeuda extends StatelessWidget {
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10,
                       letterSpacing: 2,
-                      color: ColoresCuenta.navy,
+                      color: context.colores.navy,
                     ),
                   ),
                 ),
@@ -71,10 +71,10 @@ class TotalDeLaDeuda extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = deuda.aFavor
-        ? ColoresCuenta.verde
+        ? context.colores.exito
         : deuda.deudaTotalCentavos > 0
-        ? ColoresCuenta.rojo
-        : ColoresCuenta.tinta;
+        ? context.colores.error
+        : context.colores.texto;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 4),
       child: Semantics(
@@ -87,13 +87,13 @@ class TotalDeLaDeuda extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 4,
           children: [
-            const Text(
+            Text(
               TextosDeuda.total,
               style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 10,
                 letterSpacing: 1.4,
-                color: ColoresCuenta.gris,
+                color: context.colores.gris,
               ),
             ),
             // Con el texto al 200 % un monto largo no entra en una línea: se achica antes que
@@ -114,14 +114,14 @@ class TotalDeLaDeuda extends StatelessWidget {
               ),
             ),
             if (deuda.aFavor)
-              const Text(
+              Text(
                 TextosDeuda.aFavorExplica,
-                key: Key('deuda_a_favor_explica'),
+                key: const Key('deuda_a_favor_explica'),
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13,
                   height: 1.45,
-                  color: Color(0xFF2A3A52),
+                  color: context.colores.tinta,
                 ),
               ),
           ],
@@ -145,11 +145,11 @@ class RotuloDeSeccionDeuda extends StatelessWidget {
         header: true,
         child: Text(
           texto,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'JetBrainsMono',
             fontSize: 10,
             letterSpacing: 1.4,
-            color: ColoresCuenta.gris,
+            color: context.colores.gris,
           ),
         ),
       ),
@@ -175,9 +175,9 @@ class TarjetaDePedidoConSaldo extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 60),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ColoresCuenta.borde),
+          border: Border.all(color: context.colores.borde),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -188,17 +188,17 @@ class TarjetaDePedidoConSaldo extends StatelessWidget {
               height: 36,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: ColoresCuenta.azulFondo,
+                color: context.colores.azulFondo,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Text(
+              child: Text(
                 '▤',
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   height: 1,
-                  color: ColoresCuenta.navy,
+                  color: context.colores.navy,
                 ),
               ),
             ),
@@ -209,39 +209,39 @@ class TarjetaDePedidoConSaldo extends StatelessWidget {
                 children: [
                   Text(
                     FormatoDeuda.rotuloDelPedido(pedido),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 11,
                       letterSpacing: 0.44,
-                      color: ColoresCuenta.gris,
+                      color: context.colores.gris,
                     ),
                   ),
                   Text(
                     FormatoDeuda.saldo(pedido),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: ColoresCuenta.tinta,
+                      color: context.colores.texto,
                     ),
                   ),
                   if (productos.isNotEmpty)
                     Text(
                       productos,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13,
                         height: 1.4,
-                        color: Color(0xFF2A3A52),
+                        color: context.colores.tinta,
                       ),
                     ),
                   Text(
                     FormatoDeuda.montoYPagado(pedido),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 12.5,
                       height: 1.4,
-                      color: ColoresCuenta.gris,
+                      color: context.colores.gris,
                     ),
                   ),
                 ],
@@ -266,11 +266,11 @@ class SinDeudaConLaCasa extends StatelessWidget {
         container: true,
         excludeSemantics: true,
         label: TextosDeuda.sinDeuda,
-        child: const Column(
+        child: Column(
           spacing: 12,
           children: [
             DecoratedBox(
-              decoration: BoxDecoration(color: ColoresCuenta.verdeFondo, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: context.colores.exitoFondo, shape: BoxShape.circle),
               child: SizedBox(
                 width: 72,
                 height: 72,
@@ -281,13 +281,13 @@ class SinDeudaConLaCasa extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w600,
-                      color: ColoresCuenta.verde,
+                      color: context.colores.exito,
                     ),
                   ),
                 ),
               ),
             ),
-            Text(
+            const Text(
               TextosDeuda.sinDeuda,
               key: Key('deuda_sin_deuda'),
               textAlign: TextAlign.center,
@@ -326,11 +326,11 @@ class NotaDeLaDeuda extends StatelessWidget {
         child: Text(
           texto,
           key: claveDelTexto,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 13,
             height: 1.45,
-            color: ColoresCuenta.gris,
+            color: context.colores.gris,
           ),
         ),
       ),
@@ -348,7 +348,7 @@ class EsqueletoDeuda extends StatelessWidget {
       key: Key(clave),
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresCuenta.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
