@@ -308,6 +308,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final Failure? aviso = vencidaSinConexion
         ? const FailureSesionVencidaSinConexion()
         : ref.watch(avisoSesionProvider);
+    // 17-A02 y 16A·05 son estados «sin conexión»: sin ✕, porque no son un aviso que se descarta (el
+    // primero dura mientras no haya señal; el segundo, hasta que se inicia sesión de nuevo).
+    final avisoFijo = vencidaSinConexion || aviso is FailureCierreSesionSinConexion;
     // Volvió la señal: lo que dijo un intento anterior ya no vale.
     ref.listen(conexionProvider, (anterior, actual) {
       if (!_ultimoIntentoSinConexion) return;
@@ -334,7 +337,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         _AvisoSesion(
                           key: _claveAvisoSesion,
                           aviso: aviso,
-                          alCerrar: vencidaSinConexion
+                          alCerrar: avisoFijo
                               ? null
                               : ref.read(avisoSesionProvider.notifier).descartar,
                         ),
@@ -522,7 +525,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 ///
 /// 17-A02 (vencida y sin conexión, #248) es otro caso de [aviso] ([FailureSesionVencidaSinConexion]):
 /// sin ✕ ([alCerrar] `null`, porque dura mientras no haya señal), con borde de trazos y el círculo
-/// lleno con una ✕.
+/// lleno con una ✕. 16A·05 (cerraste sesión sin conexión, [FailureCierreSesionSinConexion], #852)
+/// tiene el mismo aspecto y tampoco lleva ✕.
 class _AvisoSesion extends StatelessWidget {
   const _AvisoSesion({super.key, required this.aviso, required this.alCerrar});
 
@@ -533,12 +537,15 @@ class _AvisoSesion extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colores = theme.extension<ColoresColportaje>()!;
-    final sinConexion = aviso is FailureSesionVencidaSinConexion;
-    // El canvas pinta el aviso de 17-A02 en el gris de texto (#2A3A52), no en el azul de enlaces.
+    // 17-A02 (vencida y sin conexión) y 16A·05 (cerraste sesión sin conexión) comparten el aspecto
+    // neutro del canvas: borde de trazos gris y el círculo lleno con una ✕.
+    final sinConexion =
+        aviso is FailureSesionVencidaSinConexion || aviso is FailureCierreSesionSinConexion;
+    // El canvas pinta estos avisos en el gris de texto (#2A3A52), no en el azul de enlaces.
     final tinta = sinConexion ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.secondary;
     final icono = switch (aviso) {
       FailureSesionRevocada() => Icons.priority_high,
-      FailureSesionVencidaSinConexion() => Icons.close,
+      FailureSesionVencidaSinConexion() || FailureCierreSesionSinConexion() => Icons.close,
       _ => Icons.timer_outlined,
     };
     final caja = Container(
