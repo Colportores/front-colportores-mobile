@@ -80,6 +80,8 @@ Future<ProviderContainer> _montar(WidgetTester tester, {String email = 'ana@exam
     overrides: [
       dbLocalRepositoryProvider.overrideWithValue(dbLocalYaPreparada()),
       authRemoteDataSourceProvider.overrideWithValue(_remote),
+      // El reintento programado de la revocación (#856) dejaría un `Timer` pendiente al terminar.
+      esperaRevocacionProvider.overrideWithValue((_, _) => () {}),
       authLocalDataSourceProvider.overrideWithValue(_local),
       datosLocalesRepositoryProvider.overrideWithValue(_datos),
     ],

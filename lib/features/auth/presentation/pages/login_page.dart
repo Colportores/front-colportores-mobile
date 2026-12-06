@@ -546,6 +546,7 @@ class _AvisoSesion extends StatelessWidget {
     final icono = switch (aviso) {
       FailureSesionRevocada() => Icons.priority_high,
       FailureSesionVencidaSinConexion() || FailureCierreSesionSinConexion() => Icons.close,
+      FailureCierreSesionCompletado() => Icons.check,
       _ => Icons.timer_outlined,
     };
     final caja = Container(

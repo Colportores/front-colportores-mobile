@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -82,6 +85,14 @@ AuthLocalDataSource authLocalDataSource(Ref ref) {
 @Riverpod(keepAlive: true)
 RevocacionPendienteRepository revocacionPendienteRepository(Ref ref) =>
     RevocacionPendienteEnMemoria();
+
+/// Cómo se deja programado el próximo reintento de la revocación pendiente (#856): después de la espera
+/// llama a `alCumplirse`, y lo que devuelve cancela la espera. Un provider porque un `Timer` que queda
+/// pendiente rompe los `testWidgets` que no lo prueban: esos lo reemplazan por uno que no programa nada.
+final esperaRevocacionProvider = Provider<void Function() Function(Duration, void Function())>(
+  (ref) =>
+      (espera, alCumplirse) => Timer(espera, alCumplirse).cancel,
+);
 
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) => AuthRepositoryImpl(
