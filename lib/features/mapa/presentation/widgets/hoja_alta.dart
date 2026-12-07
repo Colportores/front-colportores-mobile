@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/mensaje_para.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/resultado_alta_ubicacion.dart';
 import '../formato_ubicaciones.dart';
 import '../providers/alta_ubicacion_notifier.dart';
@@ -203,7 +204,7 @@ class _HojaAltaState extends ConsumerState<HojaAlta> {
     _medida = MedidaDeLaHoja.maybeOf(context);
     WidgetsBinding.instance.addPostFrameCallback((_) => _medir());
     final estiloMotivo = theme.textTheme.bodyMedium?.copyWith(
-      color: ColoresAlta.gris,
+      color: context.colores.grisFuerte,
       fontSize: 12.5,
     );
 
@@ -320,8 +321,8 @@ class _HojaAltaState extends ConsumerState<HojaAlta> {
                 if (estado.necesitaDecisionPrecision) ...[
                   const SizedBox(height: 14),
                   AvisoAlta(
-                    color: ColoresAlta.ambarBorde,
-                    colorInsignia: ColoresAlta.ambar,
+                    color: context.colores.ambarBorde,
+                    colorInsignia: context.colores.ambarTexto,
                     glyph: '!',
                     texto: AltaConBajaPrecision.aviso,
                     acciones: Row(
@@ -416,7 +417,7 @@ class _HojaAltaState extends ConsumerState<HojaAlta> {
                   const SizedBox(height: 14),
                   AvisoAlta(
                     key: _claveFalla,
-                    color: ColoresAlta.rojo,
+                    color: context.colores.error,
                     glyph: '!',
                     texto: mensajeFallaAlta(estado.falla!),
                   ),
@@ -465,8 +466,8 @@ class _HojaAltaState extends ConsumerState<HojaAlta> {
             onPressed: estado.puedeRegistrar ? widget.alRegistrar : null,
             style: FilledButton.styleFrom(
               backgroundColor: theme.colorScheme.primary,
-              disabledBackgroundColor: ColoresAlta.grisFondo,
-              disabledForegroundColor: ColoresAlta.gris,
+              disabledBackgroundColor: context.colores.borde,
+              disabledForegroundColor: context.colores.grisFuerte,
               minimumSize: const Size.fromHeight(_alturaMinimaBoton),
             ),
             child: Text(
@@ -544,13 +545,13 @@ class _Encabezado extends StatelessWidget {
     final Color colorPrecision;
     final String? textoPrecision;
     if (punto == null) {
-      colorPrecision = ColoresAlta.gris;
+      colorPrecision = context.colores.grisFuerte;
       textoPrecision = null;
     } else if (precision == null) {
-      colorPrecision = ColoresAlta.tinta;
+      colorPrecision = context.colores.tinta;
       textoPrecision = TextosAlta.marcadoAMano;
     } else {
-      colorPrecision = estado.esImpreciso ? ColoresAlta.ambar : ColoresAlta.verde;
+      colorPrecision = estado.esImpreciso ? context.colores.ambarTexto : context.colores.exito;
       textoPrecision = '±${precision.round()} m';
     }
     return Column(
@@ -645,8 +646,8 @@ class _AvisoCiudad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AvisoAlta(
-      color: ColoresAlta.ambarBorde,
-      colorInsignia: ColoresAlta.ambar,
+      color: context.colores.ambarBorde,
+      colorInsignia: context.colores.ambarTexto,
       glyph: '!',
       texto: sinCiudades ? TextosAlta.sinCiudades : TextosAlta.ciudadesNoLeidas,
       acciones: Align(

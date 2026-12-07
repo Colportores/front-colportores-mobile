@@ -8,7 +8,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/visita.dart'
     show TipoResultadoVisita;
 import 'package:colportores_mobile/features/cobranzas/domain/entities/cobranza.dart'
@@ -35,6 +34,7 @@ import 'hoja_casa_falsos.dart';
 import 'lista_ubicaciones_falsos.dart' show ahoraLista;
 import 'persona_falsos.dart';
 import 'qa_vista39_445_arnes.dart' show contextoC02;
+import 'tema_de_prueba.dart';
 
 export 'qa_baja_205_arnes.dart' show cargarFuentes205;
 export 'qa_vista39_445_arnes.dart' show t320x568, t360x640, t412x915;
@@ -280,7 +280,7 @@ Future<Montaje446> montarHoja446(
         ),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: RepaintBoundary(key: raizCaptura446, child: child!),

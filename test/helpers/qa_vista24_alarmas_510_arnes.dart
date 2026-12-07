@@ -6,7 +6,6 @@ import 'dart:async';
 
 import 'package:colportores_mobile/core/notificaciones/permiso_alarmas_exactas.dart';
 import 'package:colportores_mobile/core/notificaciones/permiso_notificaciones_sistema.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/recordatorio_de_visita.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/tipo_agenda.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/sesion.dart';
@@ -19,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'notificaciones_arnes.dart';
+import 'tema_de_prueba.dart';
 
 typedef Tamano = ({String nombre, double ancho, double alto});
 
@@ -98,7 +98,7 @@ Future<void> montar617(
     ProviderScope(
       key: UniqueKey(),
       overrides: [...t.overrides, sesionProvider.overrideWith(SesionFija.new)],
-      child: MaterialApp(theme: temaClaro(), home: const NotificacionesPage()),
+      child: MaterialApp(theme: temaDeLasPruebas(), home: const NotificacionesPage()),
     ),
   );
   if (esperar) {

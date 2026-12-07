@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/marcador_mapa.dart';
 import '../../domain/services/proyeccion_mercator.dart';
 import '../../domain/value_objects/area_mapa.dart';
@@ -257,13 +258,13 @@ class _RotuloAntes extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(99),
         boxShadow: const [BoxShadow(color: Color(0x330E1A2B), blurRadius: 3, offset: Offset(0, 1))],
       ),
-      child: const Text(
+      child: Text(
         'Antes',
-        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: ColoresAlta.tinta),
+        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: context.colores.tinta),
       ),
     );
   }
@@ -285,7 +286,8 @@ class _LineaPunteada extends CustomPainter {
     if (!largo.isFinite || largo < 1) return;
     final direccion = (hasta - desde) / largo;
     final pincel = Paint()
-      ..color = ColoresAlta.gris
+      // Va sobre el mapa, que sigue claro hasta la decisión «Mapa oscuro»: color fijo.
+      ..color = const Color(0xFF4A5A72)
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
     for (var d = 0.0; d < largo; d += _trazo + _hueco) {

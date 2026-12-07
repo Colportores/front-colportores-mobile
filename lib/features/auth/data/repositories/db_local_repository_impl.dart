@@ -49,12 +49,23 @@ final class DbLocalRepositoryImpl implements DbLocalRepository {
 
   /// Un envoltorio desactualizado va al log como warn cada vez que se mira: es un re-envoltorio que
   /// se salteó (#125) y que sigue pendiente hasta el próximo login con contraseña de esa cuenta.
+  ///
+  /// La copia de la llave se mira sin la contraseña (`CustodiaClaveDb.estructuraEnvoltorio`): una
+  /// que no se puede leer o interpretar sale dañada (ADR-006); una de una versión posterior, no. De
+  /// una dañada no se lee la marca de desactualizado: hay que rehacerla igual.
   @override
   Future<Either<Failure, EstadoDbLocal>> estado() => _intentar('estado', () async {
     final archivoExiste = await _helper.existe();
-    final envoltorioExiste = await _custodia.hayEnvoltorioPorPassword();
+    final estructura = await _custodia.estructuraEnvoltorio();
+    final envoltorioExiste = estructura != EstructuraEnvoltorio.ausente;
+    final envoltorioDanado = estructura == EstructuraEnvoltorio.danada;
+    if (envoltorioDanado) {
+      _log.warn(LogModulo.db, 'ENVOLTORIO_DANADO', 'la copia de la llave no se puede leer');
+    }
     String? desactualizadoPara;
-    if (envoltorioExiste) desactualizadoPara = await _custodia.envoltorioDesactualizadoPara();
+    if (envoltorioExiste && !envoltorioDanado) {
+      desactualizadoPara = await _custodia.envoltorioDesactualizadoPara();
+    }
     if (desactualizadoPara != null) {
       _log.warn(
         LogModulo.db,
@@ -69,6 +80,7 @@ final class DbLocalRepositoryImpl implements DbLocalRepository {
       envoltorioExiste: envoltorioExiste,
       envoltorioDesactualizadoPara: desactualizadoPara,
       abierta: _helper.abierta,
+      envoltorioDanado: envoltorioDanado,
     );
   });
 
@@ -153,6 +165,12 @@ final class DbLocalRepositoryImpl implements DbLocalRepository {
   @override
   Future<Either<Failure, ClaveDb>> desenvolverConPassword(String password) =>
       _intentar('desenvolver', () => _custodia.desenvolverConPassword(password));
+
+  @override
+  Future<Either<Failure, ClaveDb>> abrirEnvoltorioDeDrive(
+    EnvoltorioDek envoltorio,
+    String password,
+  ) => _intentar('abrir_envoltorio_drive', () => _custodia.abrirEnvoltorio(envoltorio, password));
 
   @override
   Future<Either<Failure, Unit>> reconstruirAlmacen(ClaveDb dek) =>

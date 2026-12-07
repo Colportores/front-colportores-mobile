@@ -121,10 +121,10 @@ class InsigniaTipoUbicacion extends StatelessWidget {
         height: 30,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: ColoresLista.azulFondo,
-          border: Border.all(color: ColoresLista.grisBorde, width: 1.5),
+          color: context.colores.azulFondo,
+          border: Border.all(color: context.colores.bordeInput, width: 1.5),
         ),
-        child: Icon(icono, size: 17, color: ColoresLista.grisTexto),
+        child: Icon(icono, size: 17, color: context.colores.tinta),
       ),
     );
   }
@@ -137,11 +137,11 @@ class InsigniaBaja extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ExcludeSemantics(
+    return ExcludeSemantics(
       child: SizedBox(
         width: 30,
         height: 30,
-        child: CustomPaint(painter: _CirculoPunteado(color: Color(0xFF5B6B82))),
+        child: CustomPaint(painter: _CirculoPunteado(color: context.colores.gris)),
       ),
     );
   }
@@ -218,7 +218,7 @@ class FilaUbicacionLista extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const colores = ColoresColportaje.unica;
+    final colores = context.colores;
     final esBaja = item.esBaja;
     final reactivable = esBaja && alReactivar != null;
     final alPresionar = reactivable ? alReactivar : alTocar;
@@ -231,7 +231,7 @@ class FilaUbicacionLista extends StatelessWidget {
       style: TextStyle(
         fontFamily: 'JetBrainsMono',
         fontSize: 12,
-        color: esBaja ? colores.gris : ColoresLista.grisTexto,
+        color: esBaja ? colores.gris : context.colores.tinta,
       ),
     );
 
@@ -259,7 +259,7 @@ class FilaUbicacionLista extends StatelessWidget {
                     FormatoUbicaciones.direccion(item.ubicacion),
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: esBaja ? ColoresLista.grisTexto : null,
+                      color: esBaja ? context.colores.tinta : null,
                     ),
                   ),
                   if (esBaja) const _EtiquetaBaja(),
@@ -284,8 +284,8 @@ class FilaUbicacionLista extends StatelessWidget {
         // En el canvas la «›» quiere decir «se abre»: sin destino (o en una baja) no se muestra.
         if (tocable && !esBaja && conFlecha) ...[
           const SizedBox(width: 12),
-          const ExcludeSemantics(
-            child: Text('›', style: TextStyle(color: ColoresLista.chevron, fontSize: 18)),
+          ExcludeSemantics(
+            child: Text('›', style: TextStyle(color: context.colores.placeholder, fontSize: 18)),
           ),
         ],
       ],
@@ -299,11 +299,11 @@ class FilaUbicacionLista extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(seleccionada ? 20 - barra : 20, 8, 20, 8),
       decoration: BoxDecoration(
         color: seleccionada
-            ? ColoresLista.azulFondo
-            : (esBaja ? ColoresLista.filaBaja : Colors.white),
+            ? context.colores.azulFondo
+            : (esBaja ? context.colores.rellenoSuave : context.colores.tarjeta),
         border: Border(
           left: seleccionada
-              ? const BorderSide(color: ColoresLista.azul, width: barra)
+              ? BorderSide(color: context.colores.azul, width: barra)
               : BorderSide.none,
           bottom: BorderSide(color: colores.borde),
         ),
@@ -334,17 +334,17 @@ class _EtiquetaBaja extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: ColoresColportaje.unica.gris,
+        color: context.colores.gris,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: const Text(
+      child: Text(
         'BAJA',
         style: TextStyle(
           fontFamily: 'JetBrainsMono',
           fontSize: 10,
           letterSpacing: 1,
           fontWeight: FontWeight.w500,
-          color: Colors.white,
+          color: context.colores.sobreNavy,
         ),
       ),
     );
@@ -402,10 +402,10 @@ class BotonFiltrosLista extends StatelessWidget {
                         ),
                         child: Text(
                           '$cantidad',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 11.5,
-                            color: Colors.white,
+                            color: context.colores.sobreNavy,
                           ),
                         ),
                       ),
@@ -446,7 +446,7 @@ class ChipFiltroLista extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 36),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
-                  color: ColoresLista.azulFondo,
+                  color: context.colores.azulFondo,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(

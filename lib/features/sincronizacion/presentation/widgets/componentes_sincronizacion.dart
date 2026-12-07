@@ -4,14 +4,6 @@ import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/presentation/widgets/borde_discontinuo.dart';
 import '../../../auth/presentation/widgets/icono_sin_conexion.dart';
 
-/// El ámbar de las operaciones que esperan (canvas `#A98330`), oscurecido para que el número blanco
-/// llegue a 4,5:1 (AA); el mismo que la marca de pendientes de «¿Cerrar sesión?».
-const colorPendientes = Color(0xFF8A6A22);
-
-/// El verde de lo que está al día.
-const _verdeAlDia = Color(0xFF1F6E3A);
-const _fondoAlDia = Color(0xFFDDE8D3);
-
 /// Cómo se ve el cuadrado de la izquierda de una tarjeta.
 enum GlifoTarjeta { alDia, pendientes, error, actualizando }
 
@@ -107,9 +99,13 @@ class _Cuadrado extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colores = theme.extension<ColoresColportaje>() ?? ColoresColportaje.unica;
+    // El ámbar de las operaciones que esperan (canvas `#A98330`) se oscureció para que el número
+    // blanco llegue a 4,5:1 (AA): es el mismo `ambarFuerte` de la marca de pendientes de «¿Cerrar
+    // sesión?».
     final (fondo, frente) = switch (glifo) {
-      GlifoTarjeta.alDia => (_fondoAlDia, _verdeAlDia),
-      GlifoTarjeta.pendientes => (colorPendientes, Colors.white),
+      GlifoTarjeta.alDia => (colores.exitoFondo, colores.exito),
+      GlifoTarjeta.pendientes => (colores.ambarFuerte, colores.sobreAmbarFuerte),
       GlifoTarjeta.error => (theme.colorScheme.error, theme.colorScheme.onError),
       GlifoTarjeta.actualizando => (theme.colorScheme.surface, theme.colorScheme.primary),
     };
@@ -217,7 +213,7 @@ class _Fila extends StatelessWidget {
     final color = fila.alerta
         ? theme.colorScheme.error
         : fila.destacada
-        ? colorPendientes
+        ? colores.ambarFuerte
         : theme.colorScheme.onSurface;
     final rotulo = Text(
       fila.rotulo,
@@ -337,7 +333,7 @@ class AvisoSincronizacion extends StatelessWidget {
     final esquema = theme.colorScheme;
     final (borde, fondo) = switch (tono) {
       TonoAvisoSincronizacion.info => (esquema.onSurfaceVariant, esquema.surfaceContainerHighest),
-      TonoAvisoSincronizacion.advertencia => (colorPendientes, const Color(0xFFFFFDF6)),
+      TonoAvisoSincronizacion.advertencia => (colores.ambarFuerte, colores.sobreAmbarAviso),
       TonoAvisoSincronizacion.error => (esquema.error, esquema.surfaceContainerHighest),
       TonoAvisoSincronizacion.sinConexion => (colores.gris, esquema.surfaceContainerHighest),
     };

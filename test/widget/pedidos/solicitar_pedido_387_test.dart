@@ -390,7 +390,7 @@ void main() {
 
         expect(_t('Pedido enviado'), findsOneWidget);
         expect(_t('Tu coordinador lo tiene que autorizar'), findsOneWidget);
-        expect(_t('Te avisamos cuando lo autorice o lo despachen.'), findsOneWidget);
+        expect(_t('Te avisamos cuando lo autorice.'), findsOneWidget);
         expect(_t('26 productos'), findsOneWidget);
         expect(_t(r'$ 11.840'), findsOneWidget);
         expect(_t('Ver mis pedidos'), findsOneWidget);

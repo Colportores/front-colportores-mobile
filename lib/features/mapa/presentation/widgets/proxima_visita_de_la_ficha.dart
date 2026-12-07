@@ -3,17 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/item_agenda.dart';
 import '../../../agenda/domain/entities/tipo_agenda.dart';
 import '../../../agenda/presentation/formato_agenda.dart';
 import '../../../agenda/presentation/providers/consulta_agenda_providers.dart';
 import '../../../agenda/presentation/providers/detalle_agenda_providers.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
 import '../../../notificaciones/domain/entities/preferencias_recordatorios.dart';
 import '../../domain/entities/estado_casa.dart';
 import '../textos_ficha_persona.dart';
 import 'estados_hoja_casa.dart';
-import 'piezas_alta.dart' show ColoresAlta;
 import 'piezas_ficha_persona.dart';
 import 'piezas_lista_ubicaciones.dart' show InsigniaEstadoCasa;
 
@@ -190,30 +189,26 @@ class TarjetaProximaVisita extends StatelessWidget {
             children: [
               Text(
                 titulo,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: ColoresAgenda.tinta,
+                  color: context.colores.tinta,
                 ),
               ),
               if (detalle != null)
                 Text(
                   detalle,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: ColoresAgenda.gris,
-                  ),
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.gris),
                 ),
               if (vencida)
-                const Text(
+                Text(
                   TextosAgenda.pasoLaHora,
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: ColoresAgenda.rojo,
+                    color: context.colores.error,
                   ),
                 ),
             ],
@@ -221,7 +216,7 @@ class TarjetaProximaVisita extends StatelessWidget {
         ),
         if (alTocar != null) ...[
           const SizedBox(width: 8),
-          const Text('›', style: TextStyle(color: Color(0xFF90A0B7), fontSize: 18)),
+          Text('›', style: TextStyle(color: context.colores.placeholder, fontSize: 18)),
         ],
       ],
     );
@@ -234,10 +229,10 @@ class TarjetaProximaVisita extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 64),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: vencida ? ColoresAlta.ambarBorde : const Color(0xFFE3E7EE),
+            color: vencida ? context.colores.ambarBorde : context.colores.borde,
             width: 1.5,
           ),
         ),

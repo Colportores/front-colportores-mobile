@@ -52,9 +52,10 @@ final class InicializarDbLocalParams extends Equatable {
 
   /// Contraseña con la que el usuario acaba de autenticarse, o `null` si no hay (sesión
   /// restaurada al abrir la app). Toda cuenta tiene contraseña y toda DB nace con la DEK envuelta
-  /// con ella (ADR-006): sin [password], no se crea la DB ni se da por lista una que no tiene
-  /// envoltorio. Devuelve [FailurePasswordParaProteger] sin tocar nada, y la UI pide la contraseña
-  /// (revisión del PR #130).
+  /// con ella (ADR-006): sin [password] no se crea la DB, devuelve [FailurePasswordParaProteger]
+  /// sin tocar nada y la UI pide la contraseña (revisión del PR #130). Una DB que ya existe abre
+  /// igual sin ella aunque su copia de la llave falte o esté dañada: ese pedido nunca impide
+  /// trabajar (HU-AUTH-009, «Copia llave»); lo hace «Hoy» con la DB abierta.
   final String? password;
 
   /// El usuario ya aceptó seguir con un Keystore por software (S10): la UI lo pasa en `true`
@@ -91,14 +92,15 @@ final class InicializarDbLocalParams extends Equatable {
 ///
 /// **DB existente** (marca puesta y archivo en disco): lee la DEK del almacén seguro y abre, sin
 /// Argon2id y sin contraseña. Si algo falla **no se borra nada**: la DB tiene datos del usuario.
-/// Si el login fue con contraseña y el equipo no tiene envoltorio (se perdió), lo arma antes de
-/// abrir; si eso falla, abre igual. Si el envoltorio quedó **desactualizado** por un cambio de
+/// Si el login fue con contraseña y la copia de la llave falta o está dañada, la arma antes de
+/// abrir; si eso falla, abre igual. Sin contraseña abre igual (el pedido nunca impide trabajar:
+/// la copia la rehace `RehacerCopiaDeLaLlaveUseCase` desde «Hoy»). Si el envoltorio quedó **desactualizado** por un cambio de
 /// contraseña que no llegó a re-envolver (HU-AUTH-005, #125) y el login es de esa cuenta, lo
 /// renueva con la contraseña del login **después** de abrir, cuando ya se sabe que la DEK del
 /// almacén es la buena. Si el login es de otra cuenta, no lo toca.
 /// Si el almacén falla o perdió la DEK rige la recuperación guiada: con envoltorio por contraseña,
-/// [FailureAlmacenSeguroRecuperable] (sigue `RecuperarDbLocalConPasswordUseCase`); sin él,
-/// [FailureAlmacenSeguroSinRecuperacion] (la UI ofrece "empezar de nuevo" y pregunta).
+/// [FailureAlmacenSeguroRecuperable] (sigue `RecuperarDbLocalConPasswordUseCase`); sin él o con
+/// uno dañado, [FailureAlmacenSeguroSinRecuperacion] (la base que no abre: «Recuperar mis datos»).
 ///
 /// **Primer login** (o dispositivo que hay que tratar como nuevo):
 /// 1. Verifica el bloqueo de pantalla; sin él no sigue ([FailureSinBloqueoPantalla]).
@@ -230,18 +232,14 @@ final class InicializarDbLocalUseCase
     if (leida case Left(value: final falla)) return Left(falla);
     final dek = leida._valor!;
 
+    // Sin contraseña y con la copia de la llave caída (falta o está dañada) se abre igual: el pedido
+    // de la contraseña nunca impide trabajar (HU-AUTH-009, «Copia llave», decisión del 09/10). Con
+    // la DB abierta, «Hoy» lo pide con su franja y lo rehace `RehacerCopiaDeLaLlaveUseCase`.
     final password = params.password;
-    if (password == null && !estado.envoltorioExiste) {
-      // Abriría sin envoltorio una cuenta que tiene contraseña: primero, la contraseña.
-      dek.destruir();
-      return Left(
-        FailurePasswordParaProteger(porPreparacionInterrumpida: params.descartaInterrumpida),
-      );
-    }
-    if (password != null && !estado.envoltorioExiste) {
-      // Login con contraseña en un equipo sin envoltorio: se arma ahora, así hay con qué recuperar
-      // si el Keystore falla. Si no se puede, igual se abre: la DB está bien y el envoltorio se
-      // vuelve a intentar en el próximo login (la falla ya quedó en el log).
+    if (password != null && estado.copiaDeLaLlaveCaida) {
+      // Login con contraseña en un equipo sin envoltorio, o con uno dañado: se arma ahora, así hay
+      // con qué recuperar si el Keystore falla. Si no se puede, igual se abre: la DB está bien y la
+      // copia se vuelve a pedir desde «Hoy» (la falla ya quedó en el log).
       params.alAvanzar?.call(PasoInicializacionDb.protegiendoClave);
       await _repository.envolverConPassword(dek, password);
     }
@@ -343,10 +341,13 @@ final class InicializarDbLocalUseCase
   }
 
   /// El almacén no tiene la DEK (o no responde) con la DB en disco: recuperación guiada de
-  /// ADR-006. Nada se borra acá.
-  static Failure _sinDek(EstadoDbLocal estado) => estado.envoltorioExiste
-      ? const FailureAlmacenSeguroRecuperable()
-      : const FailureAlmacenSeguroSinRecuperacion();
+  /// ADR-006. Nada se borra acá. Con la copia de la llave del teléfono caída (falta o está dañada)
+  /// es la base que no abre («Base cerrada»): la recuperación prueba la copia del respaldo de Drive.
+  /// Un envoltorio de una versión posterior no está dañado: sigue siendo recuperable (y la
+  /// recuperación pide actualizar la app).
+  static Failure _sinDek(EstadoDbLocal estado) => estado.copiaDeLaLlaveCaida
+      ? const FailureAlmacenSeguroSinRecuperacion()
+      : const FailureAlmacenSeguroRecuperable();
 
   /// Deja el dispositivo limpio tras un primer login fallido y devuelve la falla original. Si la
   /// limpieza también falla, igual se devuelve la original (es la que explica qué pasó); lo que

@@ -212,6 +212,127 @@ void main() {
     expect(_derecha(await repo.desenvolverConPassword('NuevaClave1')).bytes, dek.bytes);
   });
 
+  group('la copia de la llave dañada (HU-AUTH-009, «Copia llave»; ADR-006)', () {
+    File enDisco() => File('${directorio.path}/${ArchivoEnvoltorioDek.nombreArchivoPorDefecto}');
+
+    test('dado un envoltorio que no se puede interpretar, cuando se mira el estado, entonces '
+        'existe, está dañado (copia caída) y va un warn al log', () async {
+      final salida = _SalidaEnMemoria();
+      repo = construir(logger: AppLogger(output: salida));
+      await enDisco().writeAsString('basura');
+
+      final estado = _derecha(await repo.estado());
+
+      expect(estado.envoltorioExiste, isTrue);
+      expect(estado.envoltorioDanado, isTrue);
+      expect(estado.copiaDeLaLlaveCaida, isTrue);
+      expect(salida.lineas.join('\n'), contains('ENVOLTORIO_DANADO'));
+    });
+
+    test('dado un envoltorio dañado y marcado como desactualizado, el estado no cuenta la marca: '
+        'se rehace igual', () async {
+      final dek = _derecha(await repo.crearDek());
+      _derecha(await repo.envolverConPassword(dek, 'secreto123'));
+      _derecha(await repo.marcarEnvoltorioDesactualizado('usuario-a'));
+      await enDisco().writeAsString('{"version":1}');
+
+      final estado = _derecha(await repo.estado());
+
+      expect(estado.envoltorioDanado, isTrue);
+      expect(estado.envoltorioDesactualizado, isFalse);
+    });
+
+    test('dado un envoltorio de una versión posterior, cuando se mira el estado, entonces no está '
+        'dañado ni caído', () async {
+      final dek = _derecha(await repo.crearDek());
+      _derecha(await repo.envolverConPassword(dek, 'secreto123'));
+      final texto = await enDisco().readAsString();
+      await enDisco().writeAsString(
+        texto.replaceFirst('"v":${EnvoltorioDek.versionActual}', '"v":99'),
+      );
+
+      final estado = _derecha(await repo.estado());
+
+      expect(estado.envoltorioExiste, isTrue);
+      expect(estado.envoltorioDanado, isFalse);
+      expect(estado.copiaDeLaLlaveCaida, isFalse);
+    });
+
+    test('dado un envoltorio sano, el estado no lo da por caído', () async {
+      final dek = _derecha(await repo.crearDek());
+      _derecha(await repo.envolverConPassword(dek, 'secreto123'));
+
+      final estado = _derecha(await repo.estado());
+
+      expect(estado.envoltorioDanado, isFalse);
+      expect(estado.copiaDeLaLlaveCaida, isFalse);
+    });
+
+    test('dado un envoltorio dañado, desenvolver no tiene recuperación', () async {
+      await enDisco().writeAsString('basura');
+
+      expect(
+        _izquierda(await repo.desenvolverConPassword('secreto123')),
+        const FailureAlmacenSeguroSinRecuperacion(),
+      );
+    });
+  });
+
+  group('abrirEnvoltorioDeDrive (la copia de la llave que viaja con el respaldo)', () {
+    Future<(ClaveDb, EnvoltorioDek)> deDrive() async {
+      final dek = _derecha(await repo.crearDek());
+      final bytes = ClaveDb(Uint8List.fromList(dek.bytes));
+      _derecha(await repo.envolverConPassword(dek, 'secreto123'));
+      final envoltorio = await ArchivoEnvoltorioDek(directorio: () async => directorio).leer();
+      return (bytes, envoltorio!);
+    }
+
+    test('dado el envoltorio de Drive, cuando la contraseña es la que lo armó, entonces devuelve '
+        'la DEK sin tocar el archivo del teléfono ni abrir la DB', () async {
+      final (dek, envoltorio) = await deDrive();
+      final antes = await File(
+        '${directorio.path}/${ArchivoEnvoltorioDek.nombreArchivoPorDefecto}',
+      ).readAsString();
+
+      final abierta = _derecha(await repo.abrirEnvoltorioDeDrive(envoltorio, 'secreto123'));
+
+      expect(abierta.bytes, dek.bytes);
+      expect(
+        await File(
+          '${directorio.path}/${ArchivoEnvoltorioDek.nombreArchivoPorDefecto}',
+        ).readAsString(),
+        antes,
+      );
+      expect(container.read(dbLocalProvider), isNull);
+    });
+
+    test('dada otra contraseña, devuelve contraseña que no abre', () async {
+      final (_, envoltorio) = await deDrive();
+
+      expect(
+        _izquierda(await repo.abrirEnvoltorioDeDrive(envoltorio, 'otra')),
+        const FailurePasswordNoAbreDatos(),
+      );
+    });
+
+    test('dado un envoltorio de un algoritmo desconocido, no hay recuperación', () async {
+      final (_, envoltorio) = await deDrive();
+      final otro = EnvoltorioDek(
+        version: envoltorio.version,
+        algoritmo: 'otro-algoritmo',
+        parametros: envoltorio.parametros,
+        sal: envoltorio.sal,
+        nonce: envoltorio.nonce,
+        cifrado: envoltorio.cifrado,
+      );
+
+      expect(
+        _izquierda(await repo.abrirEnvoltorioDeDrive(otro, 'secreto123')),
+        const FailureAlmacenSeguroSinRecuperacion(),
+      );
+    });
+  });
+
   test('dada la marca de desactualizado sin envoltorio, el estado no la cuenta', () async {
     _derecha(await repo.marcarEnvoltorioDesactualizado('usuario-a'));
 

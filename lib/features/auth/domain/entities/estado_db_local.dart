@@ -27,6 +27,7 @@ final class EstadoDbLocal extends Equatable {
     required this.envoltorioExiste,
     this.envoltorioDesactualizadoPara,
     this.abierta = false,
+    this.envoltorioDanado = false,
   });
 
   final MarcaDbLocal marca;
@@ -46,8 +47,20 @@ final class EstadoDbLocal extends Equatable {
   /// Si la DB ya está abierta en esta sesión: otro flujo la inicializó antes (ver `TurnoDbLocal`).
   final bool abierta;
 
+  /// Con [envoltorioExiste]: el archivo del envoltorio no se puede leer del disco o no es un
+  /// envoltorio válido (ADR-006, «Qué cuenta como copia dañada»). Uno de una versión posterior de
+  /// la app **no** cuenta como dañado. Sin la contraseña no se sabe más: si abre con ella recién se
+  /// sabe al pedirla.
+  final bool envoltorioDanado;
+
   /// Si el envoltorio quedó desactualizado ([envoltorioDesactualizadoPara]).
   bool get envoltorioDesactualizado => envoltorioDesactualizadoPara != null;
+
+  /// La copia de la llave (el envoltorio por contraseña) falta o está dañada (HU-AUTH-009, «Copia
+  /// llave» y «Base cerrada»; ADR-006). Con la DB abierta se rehace con la contraseña confirmada
+  /// por el servidor (`RehacerCopiaDeLaLlaveUseCase`); con el almacén sin la DEK, la base no abre
+  /// con la copia del teléfono y la recuperación prueba la que viaja con el respaldo de Drive.
+  bool get copiaDeLaLlaveCaida => !envoltorioExiste || envoltorioDanado;
 
   @override
   List<Object?> get props => [
@@ -56,5 +69,6 @@ final class EstadoDbLocal extends Equatable {
     envoltorioExiste,
     envoltorioDesactualizadoPara,
     abierta,
+    envoltorioDanado,
   ];
 }

@@ -88,6 +88,13 @@ final specsDeLaApp = <SyncSpec>[
   SyncSpec.push('transferencia_stock', alsoPull: true),
   SyncSpec.push('transferencia_item', alsoPull: true),
 
+  // El historial del stock de la colportora (HU-STK-004, #549; backend-supabase 0148): el teléfono solo inserta
+  // ajustes (`AJUSTE_ENTRADA` o `AJUSTE_SALIDA` con un motivo de la lista, decisión de Cristian, 28/10, «Ajuste
+  // stock»; un ajuste no se edita ni se borra, se corrige con otro) y baja, con `alsoPull`, todos los movimientos
+  // propios para mostrar de dónde sale cada cantidad. `usuario_id`, `fecha` y los ids de origen los pone el
+  // servidor y el push los descarta. Sin dato de ninguna persona.
+  SyncSpec.push('movimiento_stock', alsoPull: true),
+
   // push con pull de lo propio (contrato §2, backend-supabase 0124): el pedido a la casa editora que la
   // colportora arma sin conexión (HU-STK-009, #387, todavía sin pantalla). Hoy solo baja: de ahí el
   // teléfono reparte lo pagado entre los pedidos con saldo (#671). El pedido sube antes que sus líneas
@@ -198,6 +205,10 @@ final specsDeLaApp = <SyncSpec>[
   // Cristian, 30/11, #783): una fila por interruptor, a la espera de aplicarse cuando baje. Nunca sube; viaja en
   // el backup con la cola de sync.
   SyncSpec.local('preferencia_de_avisos_pendiente'),
+  // Cómo estaba un cobro antes de corregirle el monto o el medio (HU-COB-006, vista 30 C, #587): para decir «Antes
+  // decía…» y para devolverlo a como estaba si el servidor rechaza la corrección (`CB007` a `CB009`). Nunca sube;
+  // viaja en el backup con la cola de sync.
+  SyncSpec.local('cobranza_correccion_local'),
 ];
 
 /// El registro validado contra [tablasLocales] (todas las de la DB, sin [tablasDelMotor]).

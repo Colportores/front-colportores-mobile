@@ -148,9 +148,9 @@ void main() {
       expect(_cantidad(tester, _l1), '4');
       expect(_cantidad(tester, _l2), '2');
       expect(_cantidad(tester, _l3), '20');
-      expect(_t('Despacharon 4'), findsOneWidget);
-      expect(_t('Despacharon 2'), findsOneWidget);
-      expect(_t('Despacharon 20'), findsOneWidget);
+      expect(_t('Autorizaron 4'), findsOneWidget);
+      expect(_t('Autorizaron 2'), findsOneWidget);
+      expect(_t('Autorizaron 20'), findsOneWidget);
       expect(_t('Se suman a tu stock'), findsOneWidget);
       expect(_t('26 de 26'), findsOneWidget);
       expect(
@@ -186,7 +186,7 @@ void main() {
       await montarRecibir(tester, _arnes(pedidos: [reducido]), 'desp-1');
 
       expect(_cantidad(tester, _l1), '3');
-      expect(_t('Despacharon 3'), findsOneWidget);
+      expect(_t('Autorizaron 3'), findsOneWidget);
       expect(_t('5 de 5'), findsOneWidget);
     });
   });
@@ -200,7 +200,7 @@ void main() {
         await _menos(tester, _l2);
 
         expect(_cantidad(tester, _l2), '1');
-        expect(_t('Despacharon 2 · faltan 1'), findsOneWidget);
+        expect(_t('Autorizaron 2 · faltan 1'), findsOneWidget);
         expect(_t('25 de 26'), findsOneWidget);
         expect(
           _t(

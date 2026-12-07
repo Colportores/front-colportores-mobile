@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../mapa/presentation/providers/personas_providers.dart';
 import '../../../mapa/presentation/textos_personas.dart' show FormatoPersonas;
 import '../../../mapa/presentation/widgets/dialogos_modificar.dart'
@@ -503,10 +503,7 @@ class _PlanDeCuotasPageState extends ConsumerState<PlanDeCuotasPage> {
             ),
           const SizedBox(height: 11),
         ],
-        const Text(
-          TextosCuotas.seAgendan,
-          style: TextStyle(fontSize: 12.5, color: ColoresAgenda.gris),
-        ),
+        Text(TextosCuotas.seAgendan, style: TextStyle(fontSize: 12.5, color: context.colores.gris)),
       ],
       cta: BotonDeVenta(
         texto: _falla != null ? TextosCuotas.reintentar : TextosCuotas.crearPlan,

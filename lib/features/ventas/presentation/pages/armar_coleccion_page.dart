@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/domain/entities/item_de_precio.dart';
 import '../../domain/entities/componente_vendido.dart';
 import '../formato_venta.dart';
@@ -118,12 +118,12 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
                     const SizedBox(height: 4),
                     const RotuloDeSeccion(TextosVenta.librosQueElegis),
                     if (widget.libros.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Text(
                           TextosVenta.sinLibrosParaElegir,
-                          key: Key('armar_sin_libros'),
-                          style: TextStyle(fontSize: 14, color: ColoresAgenda.gris),
+                          key: const Key('armar_sin_libros'),
+                          style: TextStyle(fontSize: 14, color: context.colores.gris),
                         ),
                       ),
                     for (var i = 0; i < _elegidos.length; i++)
@@ -147,9 +147,12 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
                         key: const Key('armar_quitar'),
                         onPressed: widget.alQuitar,
                         style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                        child: const Text(
+                        child: Text(
                           TextosVenta.quitar,
-                          style: TextStyle(color: ColoresAgenda.rojo, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            color: context.colores.error,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),

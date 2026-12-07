@@ -24,12 +24,18 @@ final class VerificarPasswordBorradoParams extends Equatable {
 /// Cómo va el límite de intentos de la contraseña, para armar la confirmación final. La contraseña
 /// se pide siempre (decisión de Cristian, 02/10: sin login con Google, toda cuenta tiene una).
 final class RequisitosBorrado extends Equatable {
-  const RequisitosBorrado({required this.estadoIntentos});
+  const RequisitosBorrado({required this.estadoIntentos, this.copiaDeLaLlaveCaida = false});
 
   final EstadoIntentosBorrado estadoIntentos;
 
+  /// La copia de la llave (el envoltorio por contraseña) falta o está dañada y todavía no se rehízo
+  /// (HU-AUTH-009, «Copia llave»): la contraseña no se puede validar en el teléfono, se valida con
+  /// el servidor y sin conexión no se borra (HU-AUTH-010, «Edge -sin conexión y con la copia de la
+  /// llave caída»).
+  final bool copiaDeLaLlaveCaida;
+
   @override
-  List<Object?> get props => [estadoIntentos];
+  List<Object?> get props => [estadoIntentos, copiaDeLaLlaveCaida];
 }
 
 /// Confirma con la contraseña el borrado de datos locales (HU-AUTH-010, vista 19): intenta abrir la
@@ -44,14 +50,27 @@ final class RequisitosBorrado extends Equatable {
 /// - `Left(FailurePasswordBorradoIncorrecta)`: no abre; cuenta un intento.
 /// - `Left(FailureIntentosBorradoIlegibles)`: el contador de intentos no se pudo leer o está mal
 ///   formado. Falla cerrado: no se prueba la contraseña.
-/// - Cualquier otra falla (almacén ilegible, sin envoltorio) sale tal cual y **no** cuenta: no es
-///   culpa de la contraseña.
+/// - Cualquier otra falla (almacén ilegible) sale tal cual y **no** cuenta: no es culpa de la
+///   contraseña.
+///
+/// Con la copia de la llave caída (falta o está dañada, HU-AUTH-009) el teléfono no puede revisar
+/// la contraseña solo: se confirma con el servidor ([_confirmarConServidor], en producción
+/// `SesionNotifier.confirmarPassword`). Una contraseña que el servidor rechaza
+/// (`FailureCredencialesInvalidas`) cuenta un intento, con el mismo contador y el mismo límite.
+/// Sin conexión devuelve `Left(FailureSinConexion)`, **sin** contar el intento ni borrar nada: la
+/// pantalla dice «Necesitás conexión para borrar los datos locales.» (HU-AUTH-010, `mensajePara`
+/// con la acción «borrar los datos locales.»).
 ///
 /// El reloj [_ahora] tiene que ser monótono (`RelojMonotono`): con el del sistema, adelantar la
 /// hora del teléfono destrabaría la espera.
 final class VerificarPasswordBorradoUseCase
     implements UseCase<Unit, VerificarPasswordBorradoParams> {
-  const VerificarPasswordBorradoUseCase(this._db, this._intentos, this._ahora);
+  const VerificarPasswordBorradoUseCase(
+    this._db,
+    this._intentos,
+    this._ahora, {
+    this._confirmarConServidor,
+  });
 
   static const maxIntentos = 5;
   static const espera = Duration(minutes: 5);
@@ -59,6 +78,11 @@ final class VerificarPasswordBorradoUseCase
   final DbLocalRepository _db;
   final IntentosBorradoRepository _intentos;
   final DateTime Function() _ahora;
+
+  /// Confirma la contraseña contra el servidor: `null` si es la de la cuenta, o la falla
+  /// (`FailureCredencialesInvalidas`, `FailureSinConexion`, …). Solo se usa con la copia de la
+  /// llave caída. Sin ella (tests que no la cablean) se trata como sin conexión: no se borra.
+  final Future<Failure?> Function(String password)? _confirmarConServidor;
 
   /// Cómo van los intentos. `Left` si el almacén no se puede leer: sin saberlo no se puede
   /// confirmar nada, y no se borra.
@@ -68,8 +92,13 @@ final class VerificarPasswordBorradoUseCase
     final intentos = await _vigente();
     // Sin saber cuántos intentos van no se puede confirmar nada: falla cerrado.
     if (intentos.ilegible) return const Left(FailureIntentosBorradoIlegibles());
-    return Right(RequisitosBorrado(estadoIntentos: intentos));
+    final copiaCaida = estado.fold((_) => false, (e) => e.copiaDeLaLlaveCaida);
+    return Right(RequisitosBorrado(estadoIntentos: intentos, copiaDeLaLlaveCaida: copiaCaida));
   }
+
+  /// Si la copia de la llave está caída. Un estado que no se puede leer no la da por caída.
+  Future<bool> _copiaCaida() async =>
+      (await _db.estado()).fold((_) => false, (e) => e.copiaDeLaLlaveCaida);
 
   /// El estado guardado, con la espera ya vencida dada de baja.
   Future<EstadoIntentosBorrado> _vigente() async {
@@ -100,8 +129,37 @@ final class VerificarPasswordBorradoUseCase
       return const Right(unit);
     }
     final falla = (abierta as Left<Failure, ClaveDb>).value;
-    if (falla is! FailurePasswordNoAbreDatos) return Left(falla);
+    if (falla is FailurePasswordNoAbreDatos) return _contarFallido(estado);
+    // Sin copia de la llave que abrir (o una que no se puede leer): la valida el servidor.
+    if (falla is FailureAlmacenSeguroSinRecuperacion || await _copiaCaida()) {
+      return _confirmarConElServidor(params.password, estado);
+    }
+    return Left(falla);
+  }
 
+  Future<Either<Failure, Unit>> _confirmarConElServidor(
+    String password,
+    EstadoIntentosBorrado estado,
+  ) async {
+    final confirmar = _confirmarConServidor;
+    final falla = confirmar == null ? const FailureSinConexion() : await confirmar(password);
+    switch (falla) {
+      case null:
+        await _intentos.limpiar();
+        return const Right(unit);
+      case FailureCredencialesInvalidas():
+        return _contarFallido(estado);
+      // Sin conexión no se gasta el intento: no es culpa de la contraseña.
+      case FailureSinConexion():
+        return const Left(FailureSinConexion());
+      case final Failure otra:
+        return Left(otra);
+    }
+  }
+
+  /// Una contraseña que no es la de la cuenta: cuenta un intento y, al llegar a [maxIntentos],
+  /// arranca la [espera].
+  Future<Either<Failure, Unit>> _contarFallido(EstadoIntentosBorrado estado) async {
     final fallidos = estado.fallidos + 1;
     if (fallidos >= maxIntentos) {
       final fin = _ahora().add(espera);

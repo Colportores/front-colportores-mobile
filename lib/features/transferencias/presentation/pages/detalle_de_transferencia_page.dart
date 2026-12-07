@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../ventas/presentation/widgets/piezas_venta.dart';
 import '../../domain/entities/transferencia.dart';
 import '../../domain/usecases/cancelar_transferencia_use_case.dart';
@@ -329,9 +329,9 @@ class _BotonCancelar extends StatelessWidget {
       onPressed: cancelando ? null : alPresionar,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(56),
-        foregroundColor: ColoresAgenda.rojo,
-        disabledForegroundColor: ColoresAgenda.gris,
-        side: const BorderSide(color: ColoresAgenda.rojo, width: 1.5),
+        foregroundColor: context.colores.error,
+        disabledForegroundColor: context.colores.gris,
+        side: BorderSide(color: context.colores.error, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       child: Text(

@@ -7,7 +7,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/cuenta_de_persona.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/filtro_de_historial.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/ficha_persona_page.dart';
@@ -24,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../widget/mapa/ficha_persona_arnes.dart';
+import 'tema_de_prueba.dart';
 
 export '../widget/mapa/ficha_persona_arnes.dart';
 
@@ -374,7 +374,7 @@ Future<void> montarFichaConRepo563(
         relojPersonaProvider.overrideWithValue(() => ahoraFicha),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         home: const FichaPersonaPage(personaId: 'per-1', espacioId: 'esp-1', colportorId: 'col-1'),
       ),
     ),

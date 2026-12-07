@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:colportores_mobile/core/domain/entities/auditoria.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/agenda_providers.dart';
 import 'package:colportores_mobile/features/cobranzas/domain/entities/cobranza.dart';
 import 'package:colportores_mobile/features/cobranzas/domain/entities/venta_con_saldo.dart';
@@ -24,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'agendar_visita_arnes.dart';
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
+import 'tema_de_prueba.dart';
 
 /// El hoy del canvas: viernes 23/10/2026, mediodía en Montevideo.
 final hoyDelCobro = DateTime.utc(2026, 10, 23, 15);
@@ -217,7 +217,7 @@ Future<ArnesCobro> montarCobro(
         ...overrides,
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

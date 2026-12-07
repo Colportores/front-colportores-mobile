@@ -245,7 +245,7 @@ void main() {
     test('«No se envió» no es un código del servidor: ni se lee ni se manda', () {
       expect(EstadoDelPedido.desdeCodigo(''), EstadoDelPedido.porAutorizar);
       expect(EstadoDelPedido.noSeEnvio.sePuedeCancelar, isFalse);
-      expect(EstadoDelPedido.noSeEnvio.enCamino, isFalse);
+      expect(EstadoDelPedido.noSeEnvio.estaAutorizado, isFalse);
     });
 
     test('solo el 42501 es la fecha fuera de la campaña', () {

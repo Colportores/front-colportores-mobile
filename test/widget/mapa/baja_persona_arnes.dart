@@ -2,7 +2,6 @@
 // que abre la hoja «¿Dar de baja a …?» y recuerda cómo se cerró.
 import 'dart:async';
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/persona.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/cuenta_de_persona.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/baja_persona_providers.dart';
@@ -13,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/persona_falsos.dart';
+import '../../helpers/tema_de_prueba.dart';
 import 'personas_arnes.dart';
 
 /// El instante «ahora» de los tests de la baja.
@@ -84,7 +84,7 @@ Future<ResultadoBaja> montarHojaBaja(
         relojPersonaProvider.overrideWithValue(() => ahoraBaja),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

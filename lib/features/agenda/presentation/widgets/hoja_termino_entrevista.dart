@@ -377,7 +377,7 @@ class _HojaTerminoEntrevistaState extends State<HojaTerminoEntrevista> {
           if (widget.entradaInferida && entrada != null) ...[
             AvisoAlta(
               key: ClavesEntrevista.avisoSinInicio,
-              color: ColoresAlta.ambarBorde,
+              color: context.colores.ambarBorde,
               glyph: '!',
               texto: TextosEntrevista.sinInicio(horaCorta(entrada)),
             ),
@@ -397,7 +397,7 @@ class _HojaTerminoEntrevistaState extends State<HojaTerminoEntrevista> {
             const SizedBox(height: 12),
             AvisoAlta(
               key: ClavesEntrevista.avisoPedirHora,
-              color: ColoresAlta.tinta,
+              color: context.colores.tinta,
               glyph: 'i',
               texto: aviso,
             ),
@@ -424,7 +424,7 @@ class _HojaTerminoEntrevistaState extends State<HojaTerminoEntrevista> {
               if (_error != null) ...[
                 AvisoAlta(
                   key: ClavesEntrevista.avisoError,
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   glyph: '!',
                   texto: _error!,
                 ),
@@ -488,8 +488,8 @@ class _HojaTerminoEntrevistaState extends State<HojaTerminoEntrevista> {
                         _error = null;
                       }),
                       etiqueta: TextosVenta.misionero,
-                      tintaEtiqueta: const Color(0xFF1F6E3A),
-                      fondoEtiqueta: const Color(0xFFDDE8D3),
+                      tintaEtiqueta: context.colores.exito,
+                      fondoEtiqueta: context.colores.exitoFondo,
                     ),
                   ),
               ],
@@ -512,7 +512,7 @@ class _HojaTerminoEntrevistaState extends State<HojaTerminoEntrevista> {
               if (_error != null) ...[
                 AvisoAlta(
                   key: ClavesEntrevista.avisoError,
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   glyph: '!',
                   texto: _error!,
                 ),
@@ -574,7 +574,7 @@ class _TarjetaDeHoras extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: colores.borde),
       ),
@@ -675,7 +675,7 @@ class _FilaDeHora extends StatelessWidget {
                     textAlign: TextAlign.end,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w500,
-                      color: hora == null ? ColoresAlta.azul : null,
+                      color: hora == null ? context.colores.azul : null,
                     ),
                   ),
                 ),

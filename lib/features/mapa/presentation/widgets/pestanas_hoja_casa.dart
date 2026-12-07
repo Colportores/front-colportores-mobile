@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/persona_del_espacio.dart';
 import '../formato_hoja_casa.dart';
-import 'piezas_alta.dart' show AvisoAlta, ColoresAlta;
+import 'piezas_alta.dart' show AvisoAlta;
 import 'piezas_hoja_casa.dart';
-import 'piezas_lista_ubicaciones.dart' show ColoresLista;
 
 // Las piezas de la hoja de la casa «arriba» (vista 39, C·02 a C·05): las pestañas Personas, Historial
 // y Notas, y el contenido de Personas. Historial y Notas llegan con sus issues (#446 y #447) por
@@ -50,7 +50,7 @@ class PestanasDeLaHoja extends StatelessWidget {
         key: ClavesHojaCasa.pestanas,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: const Color(0xFFF3F1EA),
+          color: context.colores.rellenoSuave,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
@@ -96,7 +96,7 @@ class _Opcion extends StatelessWidget {
           onTap: alTocar,
           child: Ink(
             decoration: BoxDecoration(
-              color: elegida ? Colors.white : Colors.transparent,
+              color: elegida ? context.colores.tarjeta : Colors.transparent,
               borderRadius: BorderRadius.circular(999),
               boxShadow: elegida
                   ? const [BoxShadow(color: Color(0x240E1A2B), blurRadius: 3, offset: Offset(0, 1))]
@@ -114,7 +114,7 @@ class _Opcion extends StatelessWidget {
                       fontFamily: 'Inter',
                       fontSize: 14,
                       fontWeight: elegida ? FontWeight.w600 : FontWeight.w500,
-                      color: elegida ? const Color(0xFF002856) : ColoresAlta.tinta,
+                      color: elegida ? context.colores.navy : context.colores.tinta,
                     ),
                   ),
                 ),
@@ -176,7 +176,7 @@ class PestanaPersonasDeLaCasa extends StatelessWidget {
         if (guardada != null)
           AvisoAlta(
             key: ClavesHojaCasa.personaGuardada,
-            color: ColoresAlta.verde,
+            color: context.colores.exito,
             glyph: '✓',
             texto: guardada!,
           ),
@@ -188,13 +188,13 @@ class PestanaPersonasDeLaCasa extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 4,
               children: [
-                const Text(TextosPestanasHojaCasa.sinPersonas, style: _estiloVacio),
+                Text(TextosPestanasHojaCasa.sinPersonas, style: _estiloVacio(context)),
                 // Solo si se puede agregar: en una casa de baja «para después» no tiene sentido.
                 if (alAgregar != null)
-                  const Text(
+                  Text(
                     TextosPestanasHojaCasa.sinPersonasParaDespues,
                     key: ClavesHojaCasa.sinPersonasParaDespues,
-                    style: _estiloVacio,
+                    style: _estiloVacio(context),
                   ),
               ],
             ),
@@ -224,12 +224,8 @@ class PestanaPersonasDeLaCasa extends StatelessWidget {
   }
 }
 
-const _estiloVacio = TextStyle(
-  fontFamily: 'Inter',
-  fontSize: 14,
-  height: 1.4,
-  color: ColoresLista.grisTexto,
-);
+TextStyle _estiloVacio(BuildContext context) =>
+    TextStyle(fontFamily: 'Inter', fontSize: 14, height: 1.4, color: context.colores.tinta);
 
 /// «+ Agregar persona» (canvas: texto azul de 13,5), con un objetivo táctil de 48 dp.
 class _EnlaceAgregar extends StatelessWidget {
@@ -265,7 +261,7 @@ class _EnlaceAgregar extends StatelessWidget {
                     fontFamily: 'Inter',
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: alTocar == null ? ColoresLista.grisTexto : ColoresAlta.azul,
+                    color: alTocar == null ? context.colores.tinta : context.colores.azul,
                   ),
                 ),
               ),

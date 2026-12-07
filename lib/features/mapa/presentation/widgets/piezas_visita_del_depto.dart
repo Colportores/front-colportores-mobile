@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/visita.dart';
 import '../../domain/entities/estado_casa.dart';
 import '../../domain/entities/ultima_visita_del_espacio.dart';
 import '../textos_personas.dart';
-import 'piezas_alta.dart';
 import 'piezas_lista_ubicaciones.dart';
 
 /// Claves de lo que el encabezado del depto (vista 11·04) agrega para la visita.
@@ -75,31 +75,31 @@ class _EstadoDeLaVisita extends StatelessWidget {
     final visita = ultima;
     final texto = visita == null ? TextosPersonas.sinVisitas : FormatoPersonas.ultimaVisita(visita);
     final (EstadoCasa estado, Color fondo, Color tinta) = switch (visita?.resultado) {
-      null => (EstadoCasa.sinVisita, ColoresAlta.grisFondo, ColoresAlta.tinta),
+      null => (EstadoCasa.sinVisita, context.colores.borde, context.colores.tinta),
       TipoResultadoVisita.entrevista => (
         EstadoCasa.entrevistaHecha,
-        ColoresAlta.verdeFondo,
-        const Color(0xFF154D29),
+        context.colores.exitoSuave,
+        context.colores.exitoFuerte,
       ),
       TipoResultadoVisita.venta => (
         EstadoCasa.ventaCompleta,
-        ColoresAlta.verdeFondo,
-        const Color(0xFF154D29),
+        context.colores.exitoSuave,
+        context.colores.exitoFuerte,
       ),
       TipoResultadoVisita.noContesto => (
         EstadoCasa.noContesto,
-        ColoresAlta.grisFondo,
-        ColoresAlta.tinta,
+        context.colores.borde,
+        context.colores.tinta,
       ),
       TipoResultadoVisita.rechazo => (
         EstadoCasa.rechazo,
-        const Color(0xFFF8E6E4),
-        const Color(0xFF7A241F),
+        context.colores.errorFondoSuave,
+        context.colores.errorFuerte,
       ),
       TipoResultadoVisita.cobranza => (
         EstadoCasa.cobranzaPendiente,
-        ColoresAlta.azulFondo,
-        ColoresAlta.azul,
+        context.colores.azulFondo,
+        context.colores.azul,
       ),
     };
     return Semantics(

@@ -141,28 +141,21 @@ void main() {
       expect(container.read(passwordParaDbLocalProvider).actual, isNull);
     });
 
-    test(
-      'dada una DB existente sin envoltorio, no la da por lista hasta tener la contraseña',
-      () async {
-        final dek = Uint8List.fromList(List<int>.filled(32, 5));
-        db
-          ..marca = MarcaDbLocal.puesta
-          ..archivo = true
-          ..claveDelArchivo = dek
-          ..dekEnAlmacen = dek;
-        await restaurada();
+    test('dada una DB existente sin envoltorio, la da por lista sin pedir la contraseña: el pedido '
+        'nunca impide trabajar, lo hace «Hoy» (HU-AUTH-009, «Copia llave»)', () async {
+      final dek = Uint8List.fromList(List<int>.filled(32, 5));
+      db
+        ..marca = MarcaDbLocal.puesta
+        ..archivo = true
+        ..claveDelArchivo = dek
+        ..dekEnAlmacen = dek;
+      await restaurada();
 
-        final pedido = await terminada() as PreparacionDbLocalFallida;
-        expect(pedido.falla, const FailurePasswordParaProteger());
-        expect(db.abierta, isFalse);
-
-        await container.read(preparacionDbLocalProvider.notifier).confirmarPassword(_password);
-
-        expect(container.read(preparacionDbLocalProvider), isA<DbLocalLista>());
-        expect(db.envoltorio!.password, _password);
-        expect(db.claveDelArchivo, dek, reason: 'la misma DB, nunca una nueva');
-      },
-    );
+      expect(await terminada(), isA<DbLocalLista>());
+      expect(db.abierta, isTrue);
+      expect(db.claveDelArchivo, dek, reason: 'la misma DB, nunca una nueva');
+      expect(db.envoltorio, isNull);
+    });
 
     /// Una sesión que ya estaba guardada al abrir la app. El estado se queda con el JWT del
     /// arranque; mientras la pantalla pide la contraseña, el cliente del proveedor lo renueva y el

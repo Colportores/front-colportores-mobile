@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/companiero_de_campania.dart';
 import '../../domain/entities/transferencia.dart';
 import '../textos_transferencias.dart';
@@ -11,34 +11,32 @@ import '../textos_transferencias.dart';
 // Las piezas de la vista 40 (HU-STK-005, #512). Todas crecen con el texto (`textScaler` 2.0): nada tiene
 // alto fijo salvo el mínimo táctil.
 
-const _borde = Color(0xFFE3E7EE);
-const _verdeTinta = Color(0xFF1F6E3A);
-const _verdeFondo = Color(0xFFDDE8D3);
-
 /// De qué color y con qué glifo se dibuja cada estado (el canvas: ◷ ámbar, ✓ verde, ✕ rojo, – gris).
-({String glifo, Color fondo, Color tinta}) _aspectoDe(EstadoDeTransferencia estado) =>
-    switch (estado) {
-      EstadoDeTransferencia.porAutorizar => (
-        glifo: TextosTransferencias.glifoPorAutorizar,
-        fondo: ColoresAgenda.ambarFondo,
-        tinta: ColoresAgenda.ambarTinta,
-      ),
-      EstadoDeTransferencia.autorizada => (
-        glifo: TextosTransferencias.glifoAutorizada,
-        fondo: _verdeFondo,
-        tinta: _verdeTinta,
-      ),
-      EstadoDeTransferencia.rechazada => (
-        glifo: TextosTransferencias.glifoRechazada,
-        fondo: const Color(0xFFFBEDEC),
-        tinta: ColoresAgenda.rojo,
-      ),
-      EstadoDeTransferencia.cancelada => (
-        glifo: TextosTransferencias.glifoCancelada,
-        fondo: ColoresAgenda.grisFondo,
-        tinta: ColoresAgenda.gris,
-      ),
-    };
+({String glifo, Color fondo, Color tinta}) _aspectoDe(
+  BuildContext context,
+  EstadoDeTransferencia estado,
+) => switch (estado) {
+  EstadoDeTransferencia.porAutorizar => (
+    glifo: TextosTransferencias.glifoPorAutorizar,
+    fondo: context.colores.ambarFondo,
+    tinta: context.colores.ambar,
+  ),
+  EstadoDeTransferencia.autorizada => (
+    glifo: TextosTransferencias.glifoAutorizada,
+    fondo: context.colores.exitoFondo,
+    tinta: context.colores.exito,
+  ),
+  EstadoDeTransferencia.rechazada => (
+    glifo: TextosTransferencias.glifoRechazada,
+    fondo: context.colores.errorFondo,
+    tinta: context.colores.error,
+  ),
+  EstadoDeTransferencia.cancelada => (
+    glifo: TextosTransferencias.glifoCancelada,
+    fondo: context.colores.rellenoSuave,
+    tinta: context.colores.gris,
+  ),
+};
 
 /// Qué dice un aviso: informa, avisa que salió bien, que falló o que no hay conexión.
 enum TipoDeBanner { info, ok, error, sinConexion }
@@ -62,13 +60,13 @@ class BannerDeTransferencia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fondo, borde, tinta) = switch (tipo) {
-      TipoDeBanner.info => (ColoresAgenda.azulFondo, ColoresAgenda.azul, ColoresAgenda.azul),
-      TipoDeBanner.ok => (_verdeFondo, _verdeTinta, _verdeTinta),
-      TipoDeBanner.error => (Colors.white, ColoresAgenda.rojo, ColoresAgenda.rojo),
+      TipoDeBanner.info => (context.colores.azulFondo, context.colores.azul, context.colores.azul),
+      TipoDeBanner.ok => (context.colores.exitoFondo, context.colores.exito, context.colores.exito),
+      TipoDeBanner.error => (context.colores.tarjeta, context.colores.error, context.colores.error),
       TipoDeBanner.sinConexion => (
-        ColoresAgenda.grisFondo,
-        ColoresAgenda.bordeChip,
-        ColoresAgenda.tinta,
+        context.colores.rellenoSuave,
+        context.colores.bordeInput,
+        context.colores.tinta,
       ),
     };
     return Semantics(
@@ -92,7 +90,7 @@ class BannerDeTransferencia extends StatelessWidget {
                 style: TextButton.styleFrom(
                   minimumSize: const Size(48, 48),
                   padding: EdgeInsets.zero,
-                  foregroundColor: ColoresAgenda.azul,
+                  foregroundColor: context.colores.azul,
                 ),
                 child: Text(textoAccion!, style: const TextStyle(fontWeight: FontWeight.w600)),
               )
@@ -133,7 +131,7 @@ class HeroDeTransferencias extends StatelessWidget {
             height: 64,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: verde ? _verdeFondo : ColoresAgenda.grisFondo,
+              color: verde ? context.colores.exitoFondo : context.colores.rellenoSuave,
               shape: BoxShape.circle,
             ),
             child: Text(
@@ -142,7 +140,7 @@ class HeroDeTransferencias extends StatelessWidget {
               style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w700,
-                color: verde ? _verdeTinta : ColoresAgenda.azul,
+                color: verde ? context.colores.exito : context.colores.azul,
               ),
             ),
           ),
@@ -159,7 +157,7 @@ class HeroDeTransferencias extends StatelessWidget {
           Text(
             texto,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13.5, height: 1.4, color: ColoresAgenda.gris),
+            style: TextStyle(fontSize: 13.5, height: 1.4, color: context.colores.gris),
           ),
         ],
       ),
@@ -194,7 +192,7 @@ class TarjetaDeTransferencia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aspecto = _aspectoDe(estado);
+    final aspecto = _aspectoDe(context, estado);
     return Semantics(
       button: true,
       label: '$titulo. $etiquetaDelEstado. $arriba',
@@ -207,9 +205,9 @@ class TarjetaDeTransferencia extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 64),
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.colores.tarjeta,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _borde),
+              border: Border.all(color: context.colores.borde),
             ),
             child: Row(
               children: [
@@ -238,11 +236,11 @@ class TarjetaDeTransferencia extends StatelessWidget {
                     children: [
                       Text(
                         arriba,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 10,
                           letterSpacing: 1,
-                          color: ColoresAgenda.gris,
+                          color: context.colores.gris,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -254,7 +252,7 @@ class TarjetaDeTransferencia extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: ColoresAgenda.grisFondo,
+                          color: context.colores.rellenoSuave,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -269,9 +267,9 @@ class TarjetaDeTransferencia extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(left: 8),
-                  child: Text('›', style: TextStyle(fontSize: 22, color: ColoresAgenda.gris)),
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Text('›', style: TextStyle(fontSize: 22, color: context.colores.gris)),
                 ),
               ],
             ),
@@ -305,10 +303,10 @@ class TarjetaDeColportor extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 60),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: e == null ? ColoresAgenda.bordeChip : _borde,
+          color: e == null ? context.colores.bordeInput : context.colores.borde,
           width: e == null ? 1.5 : 1,
         ),
       ),
@@ -319,7 +317,7 @@ class TarjetaDeColportor extends StatelessWidget {
             height: 36,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: e == null ? ColoresAgenda.grisFondo : ColoresAgenda.navy,
+              color: e == null ? context.colores.rellenoSuave : context.colores.navy,
               shape: BoxShape.circle,
             ),
             child: Text(
@@ -328,7 +326,7 @@ class TarjetaDeColportor extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: e == null ? ColoresAgenda.azul : Colors.white,
+                color: e == null ? context.colores.azul : context.colores.sobreNavy,
               ),
             ),
           ),
@@ -338,13 +336,13 @@ class TarjetaDeColportor extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (e != null)
-                  const Text(
+                  Text(
                     TextosTransferencias.sePediAEsta,
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10,
                       letterSpacing: 1,
-                      color: ColoresAgenda.gris,
+                      color: context.colores.gris,
                     ),
                   ),
                 Text(
@@ -352,25 +350,25 @@ class TarjetaDeColportor extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: e == null ? ColoresAgenda.azul : ColoresAgenda.tinta,
+                    color: e == null ? context.colores.azul : context.colores.tinta,
                   ),
                 ),
                 Text(
                   e == null ? TextosTransferencias.deTuCampania : (e.lugar ?? ''),
-                  style: const TextStyle(fontSize: 12, color: ColoresAgenda.gris),
+                  style: TextStyle(fontSize: 12, color: context.colores.gris),
                 ),
               ],
             ),
           ),
           if (e != null)
-            const Padding(
-              padding: EdgeInsets.only(left: 8),
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
               child: Text(
                 TextosTransferencias.cambiar,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: ColoresAgenda.azul,
+                  color: context.colores.azul,
                 ),
               ),
             ),
@@ -403,7 +401,7 @@ class EsqueletoDeTransferencias extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresAgenda.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -442,7 +440,7 @@ Future<CompanieroDeCampania?> mostrarHojaDeColportores(
 }) => mostrarHojaInferior<CompanieroDeCampania>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaHoja,
   builder: (_) => HojaDeColportores(cargar: cargar, elegido: elegido),
 );
@@ -505,17 +503,21 @@ class _HojaDeColportoresState extends State<HojaDeColportores> {
     if (_leyendo) {
       cuerpo = Semantics(
         liveRegion: true,
-        child: const Padding(
-          key: Key('transferencia_colportores_cargando'),
-          padding: EdgeInsets.symmetric(vertical: 24),
+        child: Padding(
+          key: const Key('transferencia_colportores_cargando'),
+          padding: const EdgeInsets.symmetric(vertical: 24),
           child: Row(
             children: [
-              SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
-              SizedBox(width: 12),
+              const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   TextosTransferencias.cargandoColportores,
-                  style: TextStyle(fontSize: 14, color: ColoresAgenda.gris),
+                  style: TextStyle(fontSize: 14, color: context.colores.gris),
                 ),
               ),
             ],
@@ -568,7 +570,7 @@ class _HojaDeColportoresState extends State<HojaDeColportores> {
               const SizedBox(height: 4),
               Text(
                 TextosTransferencias.colportoresDe(lista.campania),
-                style: const TextStyle(fontSize: 13.5, color: ColoresAgenda.gris),
+                style: TextStyle(fontSize: 13.5, color: context.colores.gris),
               ),
             ],
             const SizedBox(height: 12),
@@ -579,9 +581,9 @@ class _HojaDeColportoresState extends State<HojaDeColportores> {
               onPressed: _idElegido == null || lista == null ? null : _listo,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                backgroundColor: ColoresAgenda.navy,
-                disabledBackgroundColor: ColoresAgenda.navy.withValues(alpha: .6),
-                disabledForegroundColor: Colors.white,
+                backgroundColor: context.colores.navy,
+                disabledBackgroundColor: context.colores.navy.withValues(alpha: .6),
+                disabledForegroundColor: context.colores.sobreNavy,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               child: const Text(
@@ -623,10 +625,10 @@ class _FilaDeColportor extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             decoration: BoxDecoration(
-              color: elegido ? ColoresAgenda.azulFondo : Colors.white,
+              color: elegido ? context.colores.azulFondo : context.colores.tarjeta,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: elegido ? ColoresAgenda.azul : _borde,
+                color: elegido ? context.colores.azul : context.colores.borde,
                 width: elegido ? 2 : 1,
               ),
             ),
@@ -643,12 +645,12 @@ class _FilaDeColportor extends StatelessWidget {
                       if (companiero.lugar != null)
                         Text(
                           companiero.lugar!,
-                          style: const TextStyle(fontSize: 12, color: ColoresAgenda.gris),
+                          style: TextStyle(fontSize: 12, color: context.colores.gris),
                         ),
                     ],
                   ),
                 ),
-                if (elegido) const Icon(Icons.check_circle, color: ColoresAgenda.azul, size: 22),
+                if (elegido) Icon(Icons.check_circle, color: context.colores.azul, size: 22),
               ],
             ),
           ),
@@ -664,7 +666,7 @@ Future<bool> mostrarHojaCancelarTransferencia(BuildContext context, {required St
   final si = await mostrarHojaInferior<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: context.colores.tarjeta,
     shape: _formaHoja,
     builder: (_) => HojaCancelarTransferencia(quien: quien),
   );
@@ -710,7 +712,7 @@ class _HojaCancelarTransferenciaState extends State<HojaCancelarTransferencia> {
             Text(
               TextosTransferencias.cancelarTexto(widget.quien),
               key: const Key('transferencia_cancelar_texto'),
-              style: const TextStyle(fontSize: 14, height: 1.4, color: ColoresAgenda.tinta),
+              style: TextStyle(fontSize: 14, height: 1.4, color: context.colores.tinta),
             ),
             const SizedBox(height: 18),
             FilledButton(
@@ -718,7 +720,7 @@ class _HojaCancelarTransferenciaState extends State<HojaCancelarTransferencia> {
               onPressed: () => _responder(true),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                backgroundColor: ColoresAgenda.rojo,
+                backgroundColor: context.colores.error,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               child: const Text(
@@ -731,9 +733,9 @@ class _HojaCancelarTransferenciaState extends State<HojaCancelarTransferencia> {
               key: const Key('transferencia_cancelar_no'),
               onPressed: () => _responder(false),
               style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              child: const Text(
+              child: Text(
                 TextosTransferencias.cancelarNo,
-                style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+                style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
               ),
             ),
           ],
@@ -766,9 +768,9 @@ class FilasDeLaTransferencia extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _borde),
+        border: Border.all(color: context.colores.borde),
       ),
       child: Column(
         children: [
@@ -785,7 +787,7 @@ class FilasDeLaTransferencia extends StatelessWidget {
                       Flexible(
                         child: Text(
                           d.rotulo,
-                          style: const TextStyle(fontSize: 14, color: ColoresAgenda.gris),
+                          style: TextStyle(fontSize: 14, color: context.colores.gris),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -794,7 +796,7 @@ class FilasDeLaTransferencia extends StatelessWidget {
                           d.valor,
                           key: Key(d.clave),
                           textAlign: TextAlign.end,
-                          style: const TextStyle(fontSize: 14, color: ColoresAgenda.tinta),
+                          style: TextStyle(fontSize: 14, color: context.colores.tinta),
                         ),
                       ),
                     ],

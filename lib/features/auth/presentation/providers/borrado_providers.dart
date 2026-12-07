@@ -12,6 +12,8 @@ import '../../domain/services/sincronizador_manual.dart';
 import '../../domain/usecases/sincronizar_ahora_use_case.dart';
 import '../../domain/usecases/verificar_password_borrado_use_case.dart';
 import 'db_local_providers.dart';
+import 'password_para_db_local.dart';
+import 'sesion_notifier.dart';
 
 // Cableado de la confirmación final del borrado de datos locales (HU-AUTH-010, vista 19).
 
@@ -59,6 +61,14 @@ final verificarPasswordBorradoUseCaseProvider = Provider<VerificarPasswordBorrad
     ref.watch(dbLocalRepositoryProvider),
     ref.watch(intentosBorradoRepositoryProvider),
     ref.watch(relojBorradoProvider),
+    // Con la copia de la llave caída (HU-AUTH-009) la contraseña la confirma el servidor. Confirmarla
+    // la deja en memoria para preparar la DB (`passwordParaDbLocalProvider`): acá no hace falta, se
+    // olvida enseguida.
+    confirmarConServidor: (password) async {
+      final falla = await ref.read(sesionProvider.notifier).confirmarPassword(password);
+      ref.read(passwordParaDbLocalProvider).olvidar();
+      return falla;
+    },
   ),
 );
 

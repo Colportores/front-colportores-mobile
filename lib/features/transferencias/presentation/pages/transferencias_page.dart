@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
 import '../../../ventas/presentation/widgets/piezas_venta.dart';
 import '../../domain/entities/transferencia.dart';
@@ -159,13 +160,13 @@ class _TransferenciasPageState extends ConsumerState<TransferenciasPage> {
           ),
           const SizedBox(height: 8),
           if (visibles.isEmpty)
-            const Padding(
-              key: Key('transferencias_filtro_vacio'),
-              padding: EdgeInsets.symmetric(vertical: 24),
+            Padding(
+              key: const Key('transferencias_filtro_vacio'),
+              padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
                 TextosTransferencias.sinEnElFiltro,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13.5, color: Color(0xFF5B6B82)),
+                style: TextStyle(fontSize: 13.5, color: context.colores.gris),
               ),
             )
           else

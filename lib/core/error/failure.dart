@@ -101,6 +101,15 @@ final class FailureCierreSesionSinConexion extends Failure {
       );
 }
 
+/// La revocación que había quedado pendiente de un cierre de sesión sin conexión ya se hizo en el
+/// servidor (HU-AUTH-006, front-colportores-mobile#856): el aviso del login pasa de «Se va a cerrar
+/// por completo cuando haya conexión» a esto, para que la persona sepa que ya está. El texto es el de
+/// la decisión del orquestador del 06/12 (#856).
+final class FailureCierreSesionCompletado extends Failure {
+  const FailureCierreSesionCompletado()
+    : super(mensaje: 'Tu sesión se cerró por completo.', codigo: 'AUTH_CIERRE_COMPLETADO');
+}
+
 /// Se borraron los datos de este teléfono pero no se pudo borrar el backup en Drive (HU-AUTH-010,
 /// nota del canvas de la vista 19): el login lo muestra como aviso, para que quien salió de la
 /// pantalla de falla sepa que el backup remoto sigue ahí y qué hacer.
@@ -1287,6 +1296,71 @@ final class FailureCobroNoAnulado extends Failure {
   List<Object?> get props => [...super.props, causa];
 }
 
+// ---- Corregir el monto o el medio de un cobro (HU-COB-006, vista 30 C, #422 y #587) ----
+
+/// Pasaron más de 72 horas desde el cobro: quedó fijo y ya no se puede corregir ni anular desde la app
+/// (30C-11). Vale para todos, también para el coordinador (decisión de Cristian, 23/10, «Anular 72 h»).
+final class FailureCorreccionFueraDePlazo extends Failure {
+  const FailureCorreccionFueraDePlazo()
+    : super(
+        mensaje:
+            'Pasaron más de 72 h desde el cobro: quedó fijo y ya no se puede corregir ni anular '
+            'desde la app.',
+        codigo: 'COBRO_CORRECCION_FUERA_DE_PLAZO',
+      );
+}
+
+/// El coordinador ya validó el ticket del cobro: queda fijo y la colportora no lo corrige (30C-10,
+/// decisión de Cristian, 27/10, «Cobro fijo»).
+final class FailureCorreccionConTicketValidado extends Failure {
+  const FailureCorreccionConTicketValidado()
+    : super(
+        mensaje:
+            'Tu coordinador ya validó el ticket de este cobro: no se puede corregir. Si algo está '
+            'mal, hablale.',
+        codigo: 'COBRO_CORRECCION_TICKET_VALIDADO',
+      );
+}
+
+/// El cobro quedó fijo: el servidor rechazó una corrección anterior (30C-09) o ya está anulado. No hay nada
+/// que corregir (Cristian, 30/11: un cobro fijo no se corrige en ningún lado).
+final class FailureCorreccionDeCobroFijo extends Failure {
+  const FailureCorreccionDeCobroFijo()
+    : super(mensaje: 'Este cobro ya quedó fijo: ya no se puede corregir.', codigo: 'COBRO_FIJO');
+}
+
+/// El monto corregido es mayor que lo que se puede cobrar en la venta: este cobro más lo que todavía debe
+/// (30C-04). No hay saldo a favor (decisión del 23/10, P1 de #163).
+final class FailureCorreccionMayorAlSaldo extends Failure {
+  const FailureCorreccionMayorAlSaldo({required this.maximoCentavos})
+    : super(
+        mensaje: 'El monto es mayor que lo que se puede cobrar en la venta.',
+        codigo: 'COBRO_CORRECCION_MAYOR_AL_SALDO',
+      );
+
+  /// Lo más que puede valer el cobro: este cobro más el saldo de la venta, en centavos.
+  final int maximoCentavos;
+
+  @override
+  List<Object?> get props => [...super.props, maximoCentavos];
+}
+
+/// La corrección no se pudo guardar en el teléfono (30C-12). No cambió nada: el cobro sigue como estaba y
+/// se puede reintentar. El texto es el del canvas.
+final class FailureCobroNoCorregido extends Failure {
+  const FailureCobroNoCorregido({this.causa})
+    : super(
+        mensaje: 'No pudimos guardar la corrección. El cobro sigue como estaba: probá de nuevo.',
+        codigo: 'COBRO_NO_CORREGIDO',
+      );
+
+  /// El tipo de la excepción, para el log; nunca su texto.
+  final String? causa;
+
+  @override
+  List<Object?> get props => [...super.props, causa];
+}
+
 /// El depósito no se pudo guardar en el teléfono (HU-CTA-004, 33D-05). No se registró nada: se puede
 /// reintentar. El texto es el del canvas.
 final class FailureDepositoNoGuardado extends Failure {
@@ -1760,5 +1834,45 @@ final class FailureCompanierosNoDisponibles extends Failure {
     : super(
         mensaje: 'No pudimos traer a los colportores de tu campaña. Probá de nuevo con conexión.',
         codigo: 'COMPANIEROS_NO_DISPONIBLES',
+      );
+}
+
+// --- Mi stock y ajuste del stock propio (HU-STK-004, vista 40 C y D, #549) -------------------------
+
+/// No se pudo leer el stock (40C·07): la base local no se pudo leer. Es otra cosa que «todavía no cargaste tu
+/// stock».
+final class FailureMiStockNoDisponible extends Failure {
+  const FailureMiStockNoDisponible()
+    : super(
+        mensaje: 'No pudimos mostrar tu stock. Tus datos están guardados: probá de nuevo.',
+        codigo: 'MI_STOCK_NO_DISPONIBLE',
+      );
+}
+
+/// El ajuste no se pudo guardar en el teléfono (40D·09). No se guardó ni se encoló nada: el stock no cambió y
+/// se puede reintentar con lo mismo.
+final class FailureAjusteDeStockNoGuardado extends Failure {
+  const FailureAjusteDeStockNoGuardado({this.causa})
+    : super(
+        mensaje: 'No pudimos guardar el ajuste. Tu stock no cambió: probá de nuevo.',
+        codigo: 'AJUSTE_STOCK_NO_GUARDADO',
+      );
+
+  /// El tipo de la excepción, para el log; nunca su texto.
+  final String? causa;
+
+  @override
+  List<Object?> get props => [...super.props, causa];
+}
+
+/// El ajuste no tiene la forma que el servidor acepta (sin libro, sin motivo, con una cantidad que no sirve o
+/// que saca más de lo que hay). La pantalla no deja llegar hasta acá: es la red de seguridad.
+final class FailureAjusteDeStockInvalido extends Failure {
+  const FailureAjusteDeStockInvalido()
+    : super(
+        mensaje:
+            'Revisá el ajuste: elegí el libro y el motivo, y poné cuántos entran o salen, '
+            'sin sacar más de los que tenés.',
+        codigo: 'AJUSTE_STOCK_INVALIDO',
       );
 }

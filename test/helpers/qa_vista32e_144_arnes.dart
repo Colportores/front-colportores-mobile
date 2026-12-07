@@ -6,7 +6,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/contexto_notas_persona.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/nota_persona.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/nota_persona_form_page.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../widget/mapa/notas_persona_arnes.dart';
 import 'nota_persona_falsos.dart';
+import 'tema_de_prueba.dart';
 
 /// `--dart-define=QA_CAPTURAS=true` saca una captura PNG de cada estado.
 const sacarCapturas144 = bool.fromEnvironment('QA_CAPTURAS');
@@ -139,7 +139,7 @@ Future<void> montarPantalla144(
         key: raizCaptura144,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: temaClaro(),
+          theme: temaDeLasPruebas(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,

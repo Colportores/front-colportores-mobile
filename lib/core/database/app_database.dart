@@ -12,6 +12,7 @@ import '../../features/catalogo/data/datasources/precios_generales_table.dart';
 import '../../features/catalogo/data/datasources/precios_por_ciudad_table.dart';
 import '../../features/catalogo/data/datasources/producto_colecciones_table.dart';
 import '../../features/catalogo/data/datasources/productos_table.dart';
+import '../../features/cobranzas/data/datasources/cobranza_correcciones_table.dart';
 import '../../features/cobranzas/data/datasources/cobranzas_table.dart';
 import '../../features/cuenta/data/datasources/alquiler_decisiones_table.dart';
 import '../../features/cuenta/data/datasources/cuenta_colportor_table.dart';
@@ -42,6 +43,7 @@ import '../../features/mapa/data/datasources/zonas_table.dart';
 import '../../features/notificaciones/data/datasources/notificacion_historial_table.dart';
 import '../../features/notificaciones/data/datasources/preferencia_de_avisos_pendiente_table.dart';
 import '../../features/notificaciones/data/datasources/preferencia_de_avisos_table.dart';
+import '../../features/stock/data/datasources/movimientos_stock_table.dart';
 import '../../features/stock/data/datasources/pedido_items_table.dart';
 import '../../features/stock/data/datasources/pedidos_casa_editora_table.dart';
 import '../../features/stock/data/datasources/stocks_table.dart';
@@ -103,6 +105,7 @@ part 'app_database.g.dart';
     PreciosGenerales,
     ParametrosGlobales,
     Stocks,
+    MovimientosStock,
     TransferenciasStock,
     TransferenciaItems,
     Ciudades,
@@ -130,6 +133,7 @@ part 'app_database.g.dart';
     AlquilerDecisiones,
     CampaniaCoordinadores,
     JornadaAcompaniantes,
+    CorreccionesDeCobro,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -254,10 +258,16 @@ class AppDatabase extends _$AppDatabase {
   /// - 51: `pedido_item.cantidad_recibida_tarde` y `falta_llegar`, lo que llegó después de la primera recepción y
   ///   lo que todavía falta llegar de la línea (backend-supabase 0217, «Llegó tarde» de Cristian; HU-STK-009,
   ///   #823).
+  /// - 52: `cobranza.corregido_at`, la hora del teléfono de la última corrección del monto o del medio de un
+  ///   cobro (backend-supabase 0151, `CB007` a `CB009`; HU-COB-006, #422 y #587), y `cobranza_correccion_local`,
+  ///   solo local: cómo estaba el cobro antes de la corrección, para decir «Antes decía…» y para devolverlo a como
+  ///   estaba si el servidor la rechaza.
+  /// - 53: `movimiento_stock`, el historial del stock de la colportora: baja con el pull (lo propio) y sube el
+  ///   ajuste que ella registra desde el teléfono («Ajustar mi stock», backend-supabase 0148; HU-STK-004, #549).
   ///
   /// Al subirla: `dart run drift_dev make-migrations` congela la versión nueva en `drift_schemas/`,
   /// regenera `app_database.steps.dart` y los tests de `test/drift/` (convenciones §9).
-  static const int versionEsquema = 51;
+  static const int versionEsquema = 53;
 
   /// Versión del esquema (`PRAGMA user_version`). HU-AUTH-009 la lee para validar que la DB abrió
   /// bien; `DatabaseHelper.abrir` hace esa comprobación.
@@ -724,6 +734,19 @@ class AppDatabase extends _$AppDatabase {
     from50To51: (m, esquema) async {
       await m.addColumn(esquema.pedidoItem, esquema.pedidoItem.cantidadRecibidaTarde);
       await m.addColumn(esquema.pedidoItem, esquema.pedidoItem.faltaLlegar);
+    },
+    // Una columna que acepta nulo y una tabla vacía (HU-COB-006, vista 30 C, backend-supabase 0151): ningún cobro
+    // que ya estaba cambia (todos quedan sin corregir) ni se encola al migrar. La tabla de «cómo estaba antes» se
+    // llena al corregir.
+    from51To52: (m, esquema) async {
+      await m.addColumn(esquema.cobranza, esquema.cobranza.corregidoAt);
+      await m.createTable(esquema.cobranzaCorreccionLocal);
+    },
+    // Solo crea el historial de movimientos del stock, vacío (lo llena el pull de lo propio y el ajuste que la
+    // colportora registre): nada de lo guardado cambia ni se encola al migrar.
+    from52To53: (m, esquema) async {
+      await m.createTable(esquema.movimientoStock);
+      await m.createIndex(esquema.movimientoStockUsuarioProductoIdx);
     },
   );
 }

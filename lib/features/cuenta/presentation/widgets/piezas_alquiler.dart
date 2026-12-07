@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../ventas/presentation/widgets/piezas_venta.dart' show BotonDeVenta;
 import '../../domain/entities/alquiler.dart';
 import '../textos_alquiler.dart';
 import '../textos_cuenta.dart' show FormatoCuenta;
-import 'piezas_cuenta.dart';
 
 // Las piezas de «Mi alquiler» (vista 38C, HU-CTA-007). Todas crecen con el texto (`textScaler` 2.0):
 // nada tiene alto fijo salvo el mínimo táctil de 48.
@@ -29,9 +29,9 @@ class CabeceraAlquiler extends StatelessWidget {
                 onPressed: alVolver,
                 tooltip: TextosAlquiler.volver,
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.chevron_left, color: ColoresCuenta.navy),
+                icon: Icon(Icons.chevron_left, color: context.colores.navy),
               ),
-              const Expanded(
+              Expanded(
                 child: ExcludeSemantics(
                   child: Text(
                     TextosAlquiler.eyebrow,
@@ -39,7 +39,7 @@ class CabeceraAlquiler extends StatelessWidget {
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10,
                       letterSpacing: 2,
-                      color: ColoresCuenta.navy,
+                      color: context.colores.navy,
                     ),
                   ),
                 ),
@@ -84,10 +84,10 @@ class FilaDeAlquilerEnCuenta extends StatelessWidget {
       label: FormatoAlquiler.filaHablada(alquiler),
       onTap: alAbrir,
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: ColoresCuenta.borde),
+          side: BorderSide(color: context.colores.borde),
         ),
         child: InkWell(
           key: const Key('cuenta_fila_alquiler'),
@@ -99,13 +99,13 @@ class FilaDeAlquilerEnCuenta extends StatelessWidget {
             child: Row(
               spacing: 12,
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     TextosAlquiler.filaDeCuenta,
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 14.5,
-                      color: ColoresCuenta.gris,
+                      color: context.colores.gris,
                     ),
                   ),
                 ),
@@ -118,12 +118,12 @@ class FilaDeAlquilerEnCuenta extends StatelessWidget {
                       fontFamily: 'JetBrainsMono',
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
-                      color: debe ? ColoresCuenta.tinta : ColoresCuenta.verde,
+                      color: debe ? context.colores.texto : context.colores.exito,
                     ),
                   ),
                 ),
-                const ExcludeSemantics(
-                  child: Text('›', style: TextStyle(fontSize: 18, color: ColoresCuenta.gris)),
+                ExcludeSemantics(
+                  child: Text('›', style: TextStyle(fontSize: 18, color: context.colores.gris)),
                 ),
               ],
             ),
@@ -170,7 +170,7 @@ class BloqueDeAlquiler extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          if (conSeparador) const Divider(height: 1, color: ColoresCuenta.borde),
+          if (conSeparador) Divider(height: 1, color: context.colores.borde),
           Semantics(
             header: true,
             child: Padding(
@@ -178,11 +178,7 @@ class BloqueDeAlquiler extends StatelessWidget {
               child: Text(
                 TextosAlquiler.subtitulo(alquiler.campania),
                 key: Key('alquiler_subtitulo_$indice'),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13.5,
-                  color: ColoresCuenta.gris,
-                ),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: context.colores.gris),
               ),
             ),
           ),
@@ -197,15 +193,15 @@ class BloqueDeAlquiler extends StatelessWidget {
             monto: alquiler.montoCentavos,
             pagado: alquiler.pagadoCentavos,
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Text(
               TextosAlquiler.noBloquea,
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
                 height: 1.45,
-                color: ColoresCuenta.gris,
+                color: context.colores.gris,
               ),
             ),
           ),
@@ -265,7 +261,7 @@ class BloqueDeAlquilerDeBaja extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          if (conSeparador) const Divider(height: 1, color: ColoresCuenta.borde),
+          if (conSeparador) Divider(height: 1, color: context.colores.borde),
           Semantics(
             header: true,
             child: Padding(
@@ -273,11 +269,7 @@ class BloqueDeAlquilerDeBaja extends StatelessWidget {
               child: Text(
                 TextosAlquiler.subtituloDeBaja(baja.campania),
                 key: Key('alquiler_baja_subtitulo_$indice'),
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13.5,
-                  color: ColoresCuenta.gris,
-                ),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: context.colores.gris),
               ),
             ),
           ),
@@ -328,13 +320,13 @@ class _TeFaltaPagar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 4,
           children: [
-            const Text(
+            Text(
               TextosAlquiler.teFaltaPagar,
               style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 10,
                 letterSpacing: 1.4,
-                color: ColoresCuenta.gris,
+                color: context.colores.gris,
               ),
             ),
             // Con el texto al 200 % un monto largo se achica antes que cortarse o saltar de renglón.
@@ -349,7 +341,7 @@ class _TeFaltaPagar extends StatelessWidget {
                   fontFamily: 'SourceSerif4',
                   fontSize: 36,
                   fontWeight: FontWeight.w600,
-                  color: centavos == 0 ? ColoresCuenta.verde : ColoresCuenta.tinta,
+                  color: centavos == 0 ? context.colores.exito : context.colores.texto,
                 ),
               ),
             ),
@@ -385,20 +377,16 @@ class _FilasDeMontos extends StatelessWidget {
             children: [
               Text(
                 rotulo,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14.5,
-                  color: ColoresCuenta.gris,
-                ),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 14.5, color: context.colores.gris),
               ),
               Text(
                 texto,
                 key: Key(clave),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: ColoresCuenta.tinta,
+                  color: context.colores.texto,
                 ),
               ),
             ],
@@ -410,14 +398,14 @@ class _FilasDeMontos extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ColoresCuenta.borde),
+        border: Border.all(color: context.colores.borde),
       ),
       child: Column(
         children: [
           fila('alquiler_monto_$indice', TextosAlquiler.alquilerDeLaCampania, monto),
-          const Divider(height: 1, color: ColoresCuenta.borde),
+          Divider(height: 1, color: context.colores.borde),
           fila('alquiler_pagado_$indice', TextosAlquiler.pagadoValidado, pagado),
         ],
       ),
@@ -431,15 +419,15 @@ class _RotuloDePagos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(6, 8, 6, 0),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
       child: Text(
         TextosAlquiler.pagos,
         style: TextStyle(
           fontFamily: 'JetBrainsMono',
           fontSize: 10,
           letterSpacing: 1.4,
-          color: ColoresCuenta.gris,
+          color: context.colores.gris,
         ),
       ),
     );
@@ -456,14 +444,10 @@ class TarjetaDePagoDeAlquiler extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (glifo, fondo, tinta) = switch (pago.estado) {
-      EstadoDePagoDeAlquiler.porValidar => (
-        '◷',
-        ColoresCuenta.ambarFondo,
-        ColoresCuenta.ambarTinta,
-      ),
-      EstadoDePagoDeAlquiler.validado => ('✓', ColoresCuenta.verdeFondo, ColoresCuenta.verde),
-      EstadoDePagoDeAlquiler.rechazado => ('!', const Color(0xFFFBEDEC), ColoresCuenta.rojo),
-      EstadoDePagoDeAlquiler.devuelto => ('↩', ColoresCuenta.grisFondo, ColoresCuenta.gris),
+      EstadoDePagoDeAlquiler.porValidar => ('◷', context.colores.ambarFondo, context.colores.ambar),
+      EstadoDePagoDeAlquiler.validado => ('✓', context.colores.exitoFondo, context.colores.exito),
+      EstadoDePagoDeAlquiler.rechazado => ('!', context.colores.errorFondo, context.colores.error),
+      EstadoDePagoDeAlquiler.devuelto => ('↩', context.colores.rellenoSuave, context.colores.gris),
     };
     return Semantics(
       container: true,
@@ -473,9 +457,9 @@ class TarjetaDePagoDeAlquiler extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 60),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ColoresCuenta.borde),
+          border: Border.all(color: context.colores.borde),
         ),
         child: Row(
           spacing: 12,
@@ -503,11 +487,11 @@ class TarjetaDePagoDeAlquiler extends StatelessWidget {
                 children: [
                   Text(
                     FormatoAlquiler.rotuloDelPago(pago, ahora),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 11,
                       letterSpacing: 0.44,
-                      color: ColoresCuenta.gris,
+                      color: context.colores.gris,
                     ),
                   ),
                   // El monto y la etiqueta del estado van juntos y se parten en renglones si no
@@ -519,11 +503,11 @@ class TarjetaDePagoDeAlquiler extends StatelessWidget {
                     children: [
                       Text(
                         FormatoCuenta.monto(pago.montoCentavos),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: ColoresCuenta.tinta,
+                          color: context.colores.texto,
                         ),
                       ),
                       Container(
@@ -546,11 +530,11 @@ class TarjetaDePagoDeAlquiler extends StatelessWidget {
                   ),
                   Text(
                     FormatoAlquiler.explicacion(pago),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 12.5,
                       height: 1.4,
-                      color: ColoresCuenta.gris,
+                      color: context.colores.gris,
                     ),
                   ),
                 ],
@@ -580,7 +564,7 @@ class AvisoInformativoAlquiler extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tinta = exito ? ColoresCuenta.verde : ColoresCuenta.azul;
+    final tinta = exito ? context.colores.exito : context.colores.azul;
     return Semantics(
       container: true,
       liveRegion: true,
@@ -588,7 +572,7 @@ class AvisoInformativoAlquiler extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: exito ? ColoresCuenta.verdeFondo : ColoresCuenta.azulFondo,
+          color: exito ? context.colores.exitoFondo : context.colores.azulFondo,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: tinta, width: 1.5),
         ),
@@ -605,8 +589,8 @@ class AvisoInformativoAlquiler extends StatelessWidget {
                 child: Text(
                   exito ? '✓' : 'i',
                   textScaler: TextScaler.noScaling,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: exito ? context.colores.sobreExito : context.colores.sobreNavy,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     height: 1,
@@ -626,10 +610,10 @@ class AvisoInformativoAlquiler extends StatelessWidget {
                   if (detalle != null)
                     Text(
                       detalle!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'JetBrainsMono',
                         fontSize: 11.5,
-                        color: ColoresCuenta.gris,
+                        color: context.colores.gris,
                       ),
                     ),
                 ],
@@ -654,11 +638,14 @@ class SinAlquiler extends StatelessWidget {
         container: true,
         excludeSemantics: true,
         label: TextosAlquiler.sinAlquiler,
-        child: const Column(
+        child: Column(
           spacing: 12,
           children: [
             DecoratedBox(
-              decoration: BoxDecoration(color: ColoresCuenta.grisFondo, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: context.colores.rellenoSuave,
+                shape: BoxShape.circle,
+              ),
               child: SizedBox(
                 width: 72,
                 height: 72,
@@ -666,12 +653,12 @@ class SinAlquiler extends StatelessWidget {
                   child: Text(
                     '⌂',
                     textScaler: TextScaler.noScaling,
-                    style: TextStyle(fontSize: 28, color: ColoresCuenta.gris),
+                    style: TextStyle(fontSize: 28, color: context.colores.gris),
                   ),
                 ),
               ),
             ),
-            Text(
+            const Text(
               TextosAlquiler.sinAlquiler,
               key: Key('alquiler_sin_alquiler'),
               textAlign: TextAlign.center,
@@ -698,7 +685,7 @@ class EsqueletoAlquiler extends StatelessWidget {
       key: Key(clave),
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresCuenta.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );

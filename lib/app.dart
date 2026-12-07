@@ -29,6 +29,8 @@ import 'features/auth/presentation/providers/preparacion_db_local_notifier.dart'
 import 'features/auth/presentation/providers/recuperacion_password_providers.dart';
 import 'features/auth/presentation/providers/sesion_notifier.dart';
 import 'features/auth/presentation/widgets/aviso_modulo_bloqueado.dart';
+import 'features/cobranzas/presentation/providers/cobranzas_providers.dart'
+    show correccionesRechazadasProvider;
 import 'features/configuracion/presentation/pages/terminar_el_borrado_page.dart';
 import 'features/configuracion/presentation/providers/nombre_cuenta_provider.dart';
 import 'features/inicio/presentation/pages/inicio_page.dart';
@@ -109,6 +111,12 @@ class ColportoresApp extends ConsumerWidget {
     // ni una vez (el arranque), lo único apilado puede ser esa pantalla.
     ref.listen(avisoSesionProvider, (previous, next) {
       if (next == null) return;
+      // El cierre sin conexión se completó (#856): es el mismo aviso con otro texto, no uno nuevo. Si
+      // la persona está en el registro o recuperando la contraseña, vaciar la pila le tiraría lo que
+      // tipeó; el login lo muestra cuando vuelva.
+      if (previous is FailureCierreSesionSinConexion && next is FailureCierreSesionCompletado) {
+        return;
+      }
       if (!ref.read(sesionProvider).hasValue) return;
       navigatorKeyColportores.currentState?.popUntil((route) => route.isFirst);
     });
@@ -222,6 +230,8 @@ class _RevisionAlVolverState extends ConsumerState<_RevisionAlVolver> {
     _ciclo = AppLifecycleListener(
       onResume: () {
         unawaited(ref.read(sesionProvider.notifier).revisarVigencia());
+        // HU-AUTH-006 (#856): una revocación que quedó pendiente de un cierre sin señal se reintenta.
+        ref.read(sesionProvider.notifier).alVolverAlFrente();
         // Las notificaciones pudieron activarse o apagarse en los ajustes del teléfono (HU-NOT-001).
         if (ref.read(notificacionesProvider.exists)) {
           unawaited(ref.read(notificacionesProvider.notifier).refrescar());
@@ -402,6 +412,9 @@ class _PrincipalState extends ConsumerState<_Principal> with RouteAware {
     // HU-UBI-006 (#679): una unión de duplicados que el servidor rechazó se deshace en el teléfono y el
     // par vuelve a «Posibles duplicados» con su aviso.
     ref.watch(unionesRechazadasProvider);
+    // HU-COB-006 (vista 30 C, #587): una corrección de un cobro que el servidor rechazó devuelve el cobro a
+    // como estaba y lo deja fijo, con el aviso que dice qué pasó.
+    ref.watch(correccionesRechazadasProvider);
     // HU-VIS-002 («Agenda baja»): la agenda de una casa o un depto dados de baja no suena.
     ref.watch(recordatoriosPorBajaProvider);
     // HU-COB-007: las fotos de los tickets suben cuando hay red y el ticket ya llegó al servidor.

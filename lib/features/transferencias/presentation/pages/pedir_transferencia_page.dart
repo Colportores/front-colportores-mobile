@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/domain/entities/item_de_precio.dart' show CategoriaDePrecios;
 import '../../../mapa/presentation/widgets/dialogos_modificar.dart'
     show confirmarDescartarLoEscrito;
@@ -374,23 +374,23 @@ class _Formulario extends ConsumerWidget {
                   tipo: TipoDeBanner.error,
                 )
               else if (lista.isEmpty)
-                const Padding(
-                  key: Key('pedir_transferencia_sin_catalogo'),
-                  padding: EdgeInsets.symmetric(vertical: 16),
+                Padding(
+                  key: const Key('pedir_transferencia_sin_catalogo'),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     TextosTransferencias.sinCatalogo,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13.5, color: ColoresAgenda.gris),
+                    style: TextStyle(fontSize: 13.5, color: context.colores.gris),
                   ),
                 )
               else if (deLaCategoria.isEmpty)
-                const Padding(
-                  key: Key('pedir_transferencia_categoria_vacia'),
-                  padding: EdgeInsets.symmetric(vertical: 16),
+                Padding(
+                  key: const Key('pedir_transferencia_categoria_vacia'),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     TextosTransferencias.sinMaterialesEnLaCategoria,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13.5, color: ColoresAgenda.gris),
+                    style: TextStyle(fontSize: 13.5, color: context.colores.gris),
                   ),
                 )
               else
@@ -419,7 +419,7 @@ class _Formulario extends ConsumerWidget {
                 Text(
                   TextosTransferencias.laTieneQueAutorizar(companiero!.nombre),
                   key: const Key('pedir_transferencia_info'),
-                  style: const TextStyle(fontSize: 13, color: ColoresAgenda.gris),
+                  style: TextStyle(fontSize: 13, color: context.colores.gris),
                 ),
               ],
             ],

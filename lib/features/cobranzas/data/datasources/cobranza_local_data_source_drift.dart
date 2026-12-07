@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/domain/entities/auditoria.dart';
 import '../../../../core/sync/encolador_sync.dart';
+import '../../../../datos/sync_queue_table.dart';
 import '../../../mapa/data/datasources/audit_log_table.dart';
 import '../../../mapa/domain/services/house_status_updater.dart';
 import '../../../ventas/data/datasources/estado_de_devolucion.dart';
@@ -10,9 +13,11 @@ import '../../../ventas/data/models/venta_model.dart';
 import '../../../ventas/domain/entities/venta_para_devolver.dart' show CuentaDeLaVenta;
 import '../../../ventas/domain/services/reglas_de_venta.dart';
 import '../../domain/entities/cobranza.dart';
+import '../../domain/entities/cuota.dart';
 import '../../domain/entities/detalle_del_cobro.dart';
 import '../../domain/entities/venta_con_saldo.dart';
 import '../models/cobranza_model.dart';
+import 'cobranza_correcciones_table.dart';
 import 'cobro_valido.dart';
 import 'cuotas_local_data_source_drift.dart';
 
@@ -61,6 +66,41 @@ final class AnulacionFueraDePlazoException extends CobroRechazadoException {
 
   @override
   String toString() => 'AnulacionFueraDePlazoException';
+}
+
+/// El cobro ya quedó fijo: está anulado o el servidor rechazó una corrección (HU-COB-006, vista 30 C).
+final class CobroFijoException extends CobroRechazadoException {
+  const CobroFijoException();
+
+  @override
+  String toString() => 'CobroFijoException';
+}
+
+/// Pasaron más de 72 horas desde el cobro y ya no se corrige (HU-COB-006, 30C-11).
+final class CorreccionFueraDePlazoException extends CobroRechazadoException {
+  const CorreccionFueraDePlazoException();
+
+  @override
+  String toString() => 'CorreccionFueraDePlazoException';
+}
+
+/// El coordinador ya validó el ticket del cobro: no se corrige (HU-COB-006, 30C-10).
+final class CorreccionConTicketValidadoException extends CobroRechazadoException {
+  const CorreccionConTicketValidadoException();
+
+  @override
+  String toString() => 'CorreccionConTicketValidadoException';
+}
+
+/// El monto corregido pasa de lo que se puede cobrar en la venta (HU-COB-006, 30C-04).
+final class CorreccionMayorAlSaldoException extends CobroRechazadoException {
+  const CorreccionMayorAlSaldoException({required this.maximoCentavos});
+
+  /// Este cobro más el saldo de la venta, en centavos.
+  final int maximoCentavos;
+
+  @override
+  String toString() => 'CorreccionMayorAlSaldoException';
 }
 
 /// Una venta viva con sus cuentas ([CuentaDeLaVenta]) y a quién se le vendió.
@@ -233,6 +273,407 @@ final class CobranzaLocalDataSourceDrift {
     return AnulacionHecha(detalle: await _detalleDe(anulado, venta));
   });
 
+  // ---- Corregir el monto o el medio de un cobro (HU-COB-006, vista 30 C, #422 y #587) ---------------
+
+  /// Ver [CorreccionDeCobroRepository.corregir]. Lanza una [CobroRechazadoException] si no se puede.
+  ///
+  /// Una sola transacción (contrato-sync-engine §3): guarda cómo estaba el cobro (`cobranza_correccion_local`),
+  /// lo cambia con la hora del teléfono en `corregido_at`, lo encola con la fila entera, cierra las cuotas del
+  /// plan que ahora cubre y reabre las que ya no (suben como cualquier cambio de cita), deja el evento en el
+  /// `audit_log` local y recalcula el color de la casa. Si algo falla, el cobro queda como estaba.
+  ///
+  /// El ticket ligado al cobro (`ticket_id`) no se toca: una corrección nunca pierde un ticket.
+  Future<CorreccionHecha> corregir({
+    required String cobranzaId,
+    required String colportorId,
+    required DateTime ahora,
+    required int montoCentavos,
+    required MedioCobranza medio,
+    TipoTarjeta? tarjetaTipo,
+    String? tarjetaMarca,
+    String? numeroAprobacion,
+    String? referenciaTransferencia,
+    String? bancoOrigen,
+  }) => _db.transaction(() async {
+    final fila = await _cobroPorId(cobranzaId);
+    if (fila == null || fila.deletedAt != null) throw const CobroAusenteException();
+    final venta = await (_db.select(
+      _db.ventas,
+    )..where((v) => v.id.equals(fila.ventaId))).getSingleOrNull();
+    if (venta == null || venta.deletedAt != null || venta.colportorId != colportorId) {
+      throw const CobroAusenteException();
+    }
+    // Antes de mirar la corrección de antes: si el servidor ya la confirmó, ya no es «la que falta subir».
+    await _confirmarLasQueSubieron(cobranzaId: cobranzaId);
+    final previa = await _correccionDe(cobranzaId);
+    // Un cobro anulado, o cuya corrección rechazó el servidor, quedó fijo: ni corregirlo ni «deshacer».
+    if (fila.anuladoAt != null || previa?.estado == EstadoCorreccionLocal.rechazada) {
+      throw const CobroFijoException();
+    }
+
+    final tipo = medio == MedioCobranza.tarjeta ? tarjetaTipo : null;
+    final codigoTipo = tipo == null ? null : CobranzaModel.codigoDelTipoDeTarjeta(tipo);
+    final codigoMedio = CobranzaModel.codigoDelMedio(medio);
+    final esTarjeta = medio == MedioCobranza.tarjeta;
+    final esTransferencia = medio == MedioCobranza.transferencia;
+    final marca = esTarjeta ? tarjetaMarca : null;
+    final aprobacion = esTarjeta ? numeroAprobacion : null;
+    final referencia = esTransferencia ? referenciaTransferencia : null;
+    final banco = esTransferencia ? bancoOrigen : null;
+    final igual =
+        fila.monto == montoCentavos &&
+        fila.medio == codigoMedio &&
+        fila.tarjetaTipo == codigoTipo &&
+        fila.tarjetaMarca == marca &&
+        fila.numeroAprobacion == aprobacion &&
+        fila.referenciaTransferencia == referencia &&
+        fila.bancoOrigen == banco;
+    if (igual) {
+      // Un segundo toque o un reintento tras una falla de lectura: no se escribe nada y la respuesta dice lo
+      // mismo que la primera, aunque el plazo ya haya pasado.
+      return CorreccionHecha(detalle: await _detalleDe(fila, venta), yaEstaba: true);
+    }
+
+    final instante = ahora.toUtc();
+    if (instante.isAfter(fila.fecha.add(DetalleDelCobro.ventana))) {
+      throw const CorreccionFueraDePlazoException();
+    }
+    if (await ticketValidado(cobranzaId)) throw const CorreccionConTicketValidadoException();
+    final antesDeLaVenta = await _conSaldo(venta);
+    final maximo = DetalleDelCobro(
+      cobranza: _aCobranza(fila),
+      venta: antesDeLaVenta,
+    ).saldoSinElCobroCentavos;
+    if (montoCentavos > maximo) throw CorreccionMayorAlSaldoException(maximoCentavos: maximo);
+
+    // Cómo estaba, para decir «Antes decía…» y para devolverlo si el servidor rechaza la corrección. Con otra
+    // corrección todavía sin confirmar, lo que tiene el servidor sigue siendo lo de antes de la primera.
+    final conservarElAntes = previa != null && !_estaConfirmada(previa);
+    await _db
+        .into(_db.correccionesDeCobro)
+        .insertOnConflictUpdate(
+          CorreccionesDeCobroCompanion(
+            cobranzaId: Value(cobranzaId),
+            antes: Value(conservarElAntes ? previa.antes : _antesComoJson(fila)),
+            corregidaEn: Value(instante),
+            estado: const Value(EstadoCorreccionLocal.aplicada),
+            codigoRechazo: const Value(null),
+          ),
+        );
+
+    // Las cuotas que los cobros cubren hoy, antes de que este cambie de monto.
+    final cubiertasAntes = await _cuotas.cubiertasPorLosCobros(venta.id);
+    await (_db.update(_db.cobranzas)..where((c) => c.id.equals(cobranzaId))).write(
+      CobranzasCompanion(
+        monto: Value(montoCentavos),
+        medio: Value(codigoMedio),
+        tarjetaTipo: Value(codigoTipo),
+        tarjetaMarca: Value(marca),
+        numeroAprobacion: Value(aprobacion),
+        referenciaTransferencia: Value(referencia),
+        bancoOrigen: Value(banco),
+        corregidoAt: Value(instante),
+        updatedAt: Value(instante),
+      ),
+    );
+    final corregido = (await _cobroPorId(cobranzaId))!;
+    await _encolador.encolar(
+      'cobranza',
+      OperacionSync.update,
+      CobranzaModel.toJson(_aCobranza(corregido)),
+    );
+    // «Audit log» local: solo el id del cobro. Sin motivo (una corrección no lo lleva) ni monto.
+    await _db
+        .into(_db.auditLogLocal)
+        .insert(
+          AuditLogLocalCompanion.insert(
+            evento: EventoAuditoriaLocal.cobroCorregido,
+            uuid: cobranzaId,
+            creadoEn: instante,
+          ),
+        );
+    // Las cuotas que ese cobro ya no cubre vuelven a «Programada» con su fecha (la decisión de cuándo volver a
+    // cobrar es de la colportora, no se reprograma sola) y las que ahora cubre se cierran; ambas suben.
+    final reabiertas = await _cuotas.reabrirLasQueQuedaronSinCubrirIds(
+      venta.id,
+      cubiertasAntes: cubiertasAntes,
+      ahora: instante,
+    );
+    await _cuotas.cerrarLasCubiertas(venta.id, ahora: instante);
+    await _recalcular(venta.espacioPersonaId, ahora: instante, colportorId: colportorId);
+
+    final plan = reabiertas.isEmpty ? null : await _cuotas.leerPlanDe(venta);
+    return CorreccionHecha(
+      detalle: await _detalleDe(corregido, venta),
+      cuotasPorReprogramar: plan == null
+          ? const []
+          : CuotasLocalDataSourceDrift.porReprogramar(plan.cuotas, reabiertas.toSet(), instante),
+    );
+  });
+
+  /// Ver [CorreccionDeCobroRepository.cuotasQueQuedanSinCubrir]. No escribe nada.
+  Future<List<Cuota>> cuotasQueQuedanSinCubrir({
+    required String cobranzaId,
+    required int montoCentavos,
+    required DateTime ahora,
+  }) async {
+    final fila = await _cobroPorId(cobranzaId);
+    if (fila == null || fila.deletedAt != null) throw const CobroAusenteException();
+    return _cuotas.cuotasQueQuedanSinCubrirSi(
+      fila.ventaId,
+      cobroId: cobranzaId,
+      montoNuevo: montoCentavos,
+      ahora: ahora,
+    );
+  }
+
+  Future<CorreccionDeCobroFila?> _correccionDe(String cobranzaId) => (_db.select(
+    _db.correccionesDeCobro,
+  )..where((c) => c.cobranzaId.equals(cobranzaId))).getSingleOrNull();
+
+  /// Marca como confirmadas las correcciones que el servidor ya aceptó: la que tiene un trabajo `DONE` del
+  /// cobro cuyo payload lleva su misma `corregido_at` (el trabajo subió la fila entera, corrección incluida).
+  /// Un trabajo `INVALID` con esa hora no dice nada: puede ser un update ajeno (un ticket) que rechazó el
+  /// servidor después de aceptar la corrección. Sin [cobranzaId], todas; se llama antes de decidir qué es una
+  /// corrección rechazada y cada vez que se abre la app, porque la cola borra los `DONE` a los 7 días.
+  Future<void> _confirmarLasQueSubieron({String? cobranzaId}) async {
+    final tabla = _db.correccionesDeCobro;
+    final consulta = _db.select(tabla)
+      ..where((c) => c.estado.equals(EstadoCorreccionLocal.aplicada));
+    if (cobranzaId != null) consulta.where((c) => c.cobranzaId.equals(cobranzaId));
+    for (final c in await consulta.get()) {
+      if (_estaConfirmada(c)) continue;
+      final cola = _db.syncQueue;
+      final hechos =
+          await (_db.select(cola)..where(
+                (q) =>
+                    q.entity.equals('cobranza') &
+                    q.rowPk.equals(c.cobranzaId) &
+                    q.state.equals(EstadoJob.done) &
+                    q.payload.like('%"corregido_at":"%'),
+              ))
+              .get();
+      final subio = hechos.any(
+        (j) =>
+            _corregidoAtEnElPayload(j.payload)?.millisecondsSinceEpoch ==
+            c.corregidaEn.millisecondsSinceEpoch,
+      );
+      if (!subio) continue;
+      await (_db.update(tabla)..where((f) => f.cobranzaId.equals(c.cobranzaId))).write(
+        CorreccionesDeCobroCompanion(antes: Value(_conLaConfirmacion(c.antes))),
+      );
+    }
+  }
+
+  /// ¿El servidor ya aceptó esta corrección? La marca vive dentro de [CorreccionDeCobroFila.antes] (clave
+  /// `confirmada`) para no sumar una columna a una tabla solo local.
+  static bool _estaConfirmada(CorreccionDeCobroFila c) {
+    try {
+      final j = jsonDecode(c.antes);
+      return j is Map<String, Object?> && j['confirmada'] == true;
+    } on Object {
+      return false;
+    }
+  }
+
+  static String _conLaConfirmacion(String antes) {
+    try {
+      final j = jsonDecode(antes);
+      if (j is! Map<String, Object?>) return antes;
+      return jsonEncode({...j, 'confirmada': true});
+    } on Object {
+      return antes;
+    }
+  }
+
+  static String _antesComoJson(CobranzaFila f) => jsonEncode({
+    'monto': f.monto,
+    'medio': f.medio,
+    'tarjeta_tipo': f.tarjetaTipo,
+    'tarjeta_marca': f.tarjetaMarca,
+    'numero_aprobacion': f.numeroAprobacion,
+    'referencia_transferencia': f.referenciaTransferencia,
+    'banco_origen': f.bancoOrigen,
+    'corregido_at': f.corregidoAt?.millisecondsSinceEpoch,
+  });
+
+  /// Lo guardado por [_antesComoJson]; `null` si no se puede leer (un dato opcional nunca tumba el detalle).
+  static CobroAntesDeCorregir? _antesDesdeJson(String texto) {
+    try {
+      final j = jsonDecode(texto);
+      if (j is! Map<String, Object?>) return null;
+      final monto = j['monto'];
+      final medio = j['medio'];
+      if (monto is! int || medio is! String) return null;
+      final corregido = j['corregido_at'];
+      return CobroAntesDeCorregir(
+        montoCentavos: monto,
+        medio: CobranzaModel.medioDesdeCodigo(medio),
+        tarjetaTipo: CobranzaModel.tipoDeTarjetaDesdeCodigo(j['tarjeta_tipo'] as String?),
+        tarjetaMarca: j['tarjeta_marca'] as String?,
+        numeroAprobacion: j['numero_aprobacion'] as String?,
+        referenciaTransferencia: j['referencia_transferencia'] as String?,
+        bancoOrigen: j['banco_origen'] as String?,
+        corregidoAt: corregido is int
+            ? DateTime.fromMillisecondsSinceEpoch(corregido, isUtc: true)
+            : null,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  // ---- La corrección que el servidor rechazó (30C-09) -----------------------------------------------
+
+  /// Los trabajos `update` de `cobranza` que volvieron `INVALID` con una corrección que sigue aplicada en el
+  /// teléfono, con el código del rechazo. Reactivo: emite de nuevo cuando cambia la cola o la tabla.
+  Selectable<({String cobranzaId, String codigo, DateTime? corregidoAt, bool confirmada})>
+  _correccionesRechazadas() {
+    final cola = _db.syncQueue;
+    final correcciones = _db.correccionesDeCobro;
+    final consulta =
+        _db.select(cola).join([
+            innerJoin(correcciones, correcciones.cobranzaId.equalsExp(cola.rowPk)),
+          ])
+          ..where(
+            cola.entity.equals('cobranza') &
+                cola.op.equals(OperacionSync.update.name) &
+                cola.state.equals(EstadoJob.invalid) &
+                correcciones.estado.equals(EstadoCorreccionLocal.aplicada),
+          )
+          ..orderBy([OrderingTerm.asc(cola.createdAt), OrderingTerm.asc(cola.id)]);
+    return consulta.map((f) {
+      final job = f.readTable(cola);
+      return (
+        cobranzaId: job.rowPk!,
+        codigo: job.code,
+        corregidoAt: _corregidoAtDelPayload(job.payload),
+        confirmada: _estaConfirmada(f.readTable(correcciones)),
+      );
+    });
+  }
+
+  /// Si el payload es de una corrección (lleva `corregido_at` y no `anulado_at`), la hora que mandó; si no,
+  /// `null`: lo rechazado es otra cosa (una anulación, un ticket).
+  static DateTime? _corregidoAtDelPayload(String payload) {
+    try {
+      final j = jsonDecode(payload);
+      if (j is Map<String, Object?> && j['anulado_at'] != null) return null;
+    } on Object {
+      return null;
+    }
+    return _corregidoAtEnElPayload(payload);
+  }
+
+  /// La `corregido_at` que lleva el payload de un trabajo del cobro, sea de lo que sea.
+  static DateTime? _corregidoAtEnElPayload(String payload) {
+    try {
+      final j = jsonDecode(payload);
+      if (j is! Map<String, Object?>) return null;
+      final c = j['corregido_at'];
+      return c is String ? DateTime.tryParse(c)?.toUtc() : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Cuántas correcciones hay para devolver ([deshacerCorreccionesRechazadas]), reactivo.
+  /// Las ya confirmadas por el servidor no cuentan: un rechazo con su hora es de otro update.
+  Stream<int> observarCorreccionesPorDeshacer() =>
+      _correccionesRechazadas().watch().map((f) => f.where((r) => !r.confirmada).length).distinct();
+
+  /// HU-COB-006, vista 30 C, 30C-09: el servidor rechazó la corrección (`CB007` el cobro ya estaba fijo,
+  /// `CB008` la hora no es creíble, `CB009` subió fuera de la gracia, o cualquier otro código). El teléfono la
+  /// deshace **sin borrar nada**: el cobro vuelve a como estaba (monto, medio y datos), las cuotas se
+  /// reacomodan, el color de la casa se recalcula y la corrección queda `RECHAZADA` con su código, que es lo
+  /// que pone el aviso en el cobro. No encola nada: el servidor nunca aplicó la corrección. El trabajo sigue
+  /// `INVALID` y se ve en Sincronización. Llamarla de nuevo no hace nada de más.
+  ///
+  /// Solo vuelve el cobro que sigue como lo dejó esa corrección (`corregido_at` igual): si el pull ya trajo la
+  /// fila del servidor, manda el servidor y solo se marca el rechazo.
+  Future<List<String>> deshacerCorreccionesRechazadas({required DateTime ahora}) async {
+    final deshechas = <String>[];
+    await _confirmarLasQueSubieron();
+    for (final r in await _correccionesRechazadas().get()) {
+      // Un rechazo que no es de una corrección (un ticket, una anulación) no es de esta tabla; y si el
+      // servidor ya aceptó la corrección, lo rechazado es otro update del cobro y el cobro se queda como está.
+      if (r.corregidoAt == null || r.confirmada) continue;
+      final hecha = await _db.transaction(() async {
+        final vigente = await _correccionDe(r.cobranzaId);
+        if (vigente == null ||
+            vigente.estado != EstadoCorreccionLocal.aplicada ||
+            _estaConfirmada(vigente)) {
+          return false;
+        }
+        final fila = await _cobroPorId(r.cobranzaId);
+        final instante = ahora.toUtc();
+        final antes = _antesDesdeJson(vigente.antes);
+        final sigueCorregido =
+            fila != null &&
+            fila.corregidoAt != null &&
+            fila.corregidoAt!.millisecondsSinceEpoch == r.corregidoAt!.millisecondsSinceEpoch;
+        if (fila != null && antes != null && sigueCorregido) {
+          final venta = await (_db.select(
+            _db.ventas,
+          )..where((v) => v.id.equals(fila.ventaId))).getSingleOrNull();
+          final cubiertasAntes = await _cuotas.cubiertasPorLosCobros(fila.ventaId);
+          await (_db.update(_db.cobranzas)..where((c) => c.id.equals(fila.id))).write(
+            CobranzasCompanion(
+              monto: Value(antes.montoCentavos),
+              medio: Value(CobranzaModel.codigoDelMedio(antes.medio)),
+              tarjetaTipo: Value(
+                antes.tarjetaTipo == null
+                    ? null
+                    : CobranzaModel.codigoDelTipoDeTarjeta(antes.tarjetaTipo!),
+              ),
+              tarjetaMarca: Value(antes.tarjetaMarca),
+              numeroAprobacion: Value(antes.numeroAprobacion),
+              referenciaTransferencia: Value(antes.referenciaTransferencia),
+              bancoOrigen: Value(antes.bancoOrigen),
+              corregidoAt: Value(antes.corregidoAt),
+              updatedAt: Value(instante),
+            ),
+          );
+          // Lo que el cobro corregido había cerrado o reabierto en el plan se acomoda al monto de antes.
+          await _cuotas.reabrirLasQueQuedaronSinCubrirIds(
+            fila.ventaId,
+            cubiertasAntes: cubiertasAntes,
+            ahora: instante,
+          );
+          await _cuotas.cerrarLasCubiertas(fila.ventaId, ahora: instante);
+          if (venta != null && venta.deletedAt == null) {
+            await _recalcular(
+              venta.espacioPersonaId,
+              ahora: instante,
+              colportorId: venta.colportorId,
+            );
+          }
+        }
+        await (_db.update(
+          _db.correccionesDeCobro,
+        )..where((c) => c.cobranzaId.equals(r.cobranzaId))).write(
+          CorreccionesDeCobroCompanion(
+            estado: const Value(EstadoCorreccionLocal.rechazada),
+            codigoRechazo: Value(r.codigo.isEmpty ? 'invalid' : r.codigo),
+          ),
+        );
+        await _db
+            .into(_db.auditLogLocal)
+            .insert(
+              AuditLogLocalCompanion.insert(
+                evento: EventoAuditoriaLocal.cobroCorreccionRechazada,
+                uuid: r.cobranzaId,
+                motivo: Value(r.codigo.isEmpty ? null : r.codigo),
+                creadoEn: instante,
+              ),
+            );
+        return true;
+      });
+      if (hecha) deshechas.add(r.cobranzaId);
+    }
+    return deshechas;
+  }
+
   /// ¿El coordinador ya validó el ticket del cobro [cobranzaId]? (30B-07, decisión «Anular 72 h»): el
   /// ticket ligado por `cobranza.ticket_id` (HU-COB-007, #426), vivo y `VALIDADO`. Sin ticket, o con el
   /// ticket por validar o rechazado, es `false`.
@@ -251,11 +692,20 @@ final class CobranzaLocalDataSourceDrift {
   Future<CobranzaFila?> _cobroPorId(String id) =>
       (_db.select(_db.cobranzas)..where((c) => c.id.equals(id))).getSingleOrNull();
 
-  Future<DetalleDelCobro> _detalleDe(CobranzaFila fila, VentaFila venta) async => DetalleDelCobro(
-    cobranza: _aCobranza(fila),
-    venta: await _conSaldo(venta),
-    cliente: await _clienteDe(venta.espacioPersonaId),
-  );
+  Future<DetalleDelCobro> _detalleDe(CobranzaFila fila, VentaFila venta) async {
+    final correccion = await _correccionDe(fila.id);
+    final rechazada = correccion?.estado == EstadoCorreccionLocal.rechazada;
+    return DetalleDelCobro(
+      cobranza: _aCobranza(fila),
+      venta: await _conSaldo(venta),
+      cliente: await _clienteDe(venta.espacioPersonaId),
+      // «Antes decía…» solo mientras el cobro sigue corregido; con el rechazo ya volvió a como estaba.
+      antes: correccion == null || rechazada || fila.corregidoAt == null
+          ? null
+          : _antesDesdeJson(correccion.antes),
+      rechazoDeLaCorreccion: rechazada ? (correccion?.codigoRechazo ?? 'invalid') : null,
+    );
+  }
 
   /// «María Fernández», o `null` si el vínculo o la persona no están en el teléfono.
   Future<String?> _clienteDe(String espacioPersonaId) async {
@@ -591,6 +1041,7 @@ final class CobranzaLocalDataSourceDrift {
     ticketId: fila.ticketId,
     anuladoAt: fila.anuladoAt,
     motivoAnulacion: MotivoDeAnulacion.desdeCodigo(fila.motivoAnulacion),
+    corregidoAt: fila.corregidoAt,
     auditoria: Auditoria(
       createdAt: fila.createdAt,
       updatedAt: fila.updatedAt,
@@ -616,6 +1067,7 @@ final class CobranzaLocalDataSourceDrift {
     ticketId: Value(c.ticketId),
     anuladoAt: Value(c.anuladoAt),
     motivoAnulacion: Value(c.motivoAnulacion?.codigo),
+    corregidoAt: Value(c.corregidoAt),
     createdAt: c.auditoria.createdAt,
     updatedAt: c.auditoria.updatedAt,
     createdBy: Value(c.auditoria.createdBy),

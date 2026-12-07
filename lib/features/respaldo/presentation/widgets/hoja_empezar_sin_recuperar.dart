@@ -12,7 +12,7 @@ Future<bool?> mostrarHojaEmpezarSinRecuperar(BuildContext context) => mostrarHoj
   context: context,
   isScrollControlled: true,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
