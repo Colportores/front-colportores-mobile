@@ -12,6 +12,8 @@ import '../../../pedidos/presentation/pages/mis_pedidos_page.dart';
 import '../../../pedidos/presentation/pages/pedir_pedido_page.dart';
 import '../../../pedidos/presentation/textos_pedidos.dart';
 import '../../../pedidos/presentation/widgets/enlace_a_mis_pedidos.dart';
+import '../../../stock/presentation/pages/mi_stock_page.dart';
+import '../../../stock/presentation/textos_stock.dart';
 import '../../../tickets/presentation/pages/historial_de_tickets_page.dart';
 import '../../../tickets/presentation/providers/tickets_providers.dart'
     show historialDeTicketsProvider;
@@ -159,6 +161,20 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
     }
   }
 
+  /// Ya se está abriendo «Mi stock».
+  var _abriendoStock = false;
+
+  /// «Mi stock» (HU-STK-004, vista 40 C): lo que tengo de cada producto, con lo que ya entregué sin subir.
+  Future<void> _verMiStock() async {
+    if (_abriendoStock) return;
+    _abriendoStock = true;
+    try {
+      await MiStockPage.abrir(context, colportorId: widget.colportorId);
+    } finally {
+      _abriendoStock = false;
+    }
+  }
+
   @override
   void didUpdateWidget(CuentaPage anterior) {
     super.didUpdateWidget(anterior);
@@ -291,6 +307,12 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
                       texto: TextosTransferencias.accionVer,
                       clave: const Key('cuenta_ver_transferencias'),
                       alTocar: () => unawaited(_verTransferencias()),
+                    ),
+                    // «Mi stock» (HU-STK-004, vista 40 C): junto a «Hacer un pedido» y «Transferencias».
+                    AccionDeCuenta(
+                      texto: TextosStock.accionEnCuenta,
+                      clave: const Key('cuenta_mi_stock'),
+                      alTocar: () => unawaited(_verMiStock()),
                     ),
                   ],
                 ),
