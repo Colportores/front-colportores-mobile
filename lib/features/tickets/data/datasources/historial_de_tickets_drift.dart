@@ -5,10 +5,10 @@ import '../../../../datos/drift_sync_meta.dart';
 import '../../../cobranzas/data/datasources/cobranza_local_data_source_drift.dart';
 import '../../../cobranzas/domain/entities/cobranza.dart';
 import '../../../depositos/data/datasources/deposito_local_data_source_drift.dart';
-import '../../../jornada/domain/entities/acompaniante.dart';
 import '../../domain/entities/item_del_historial.dart';
 import '../../domain/entities/ticket.dart';
 import '../../domain/repositories/historial_de_tickets_repository.dart';
+import 'nombres_de_coordinadores.dart';
 import 'ticket_local_data_source_drift.dart';
 
 /// Lee «Mis tickets» (vista 38B, HU-COB-009) de las tablas `deposito`, `ticket` y `ticket_foto_local`
@@ -131,28 +131,8 @@ final class HistorialDeTicketsDrift implements HistorialDeTicketsRepository {
     return HistorialDeTickets(items: items, bajadoEn: bajadoEn);
   }
 
-  /// `usuario_id` → «nombre apellido» de los coordinadores de [ids] que el teléfono tiene en
-  /// `campania_coordinador` (filas vivas). No filtra a los que `sync_fuera_del_area` marca: dejar de contar
-  /// para «¿Quién te acompaña?» no cambia quién validó un ticket.
-  Future<Map<String, String>> _nombresDeQuienValido(Iterable<String?> ids) async {
-    final buscados = {for (final id in ids) ?id};
-    if (buscados.isEmpty) return const {};
-    final filas =
-        await (_db.select(_db.campaniaCoordinadores)
-              ..where((c) => c.usuarioId.isIn(buscados) & c.deletedAt.isNull())
-              ..orderBy([(c) => OrderingTerm.asc(c.id)]))
-            .get();
-    final nombres = <String, String>{};
-    for (final f in filas) {
-      final nombre = CoordinadorDeCampania(
-        usuarioId: f.usuarioId,
-        nombre: f.nombre,
-        apellido: f.apellido,
-      ).nombreCompleto;
-      if (nombre != null) nombres.putIfAbsent(f.usuarioId, () => nombre);
-    }
-    return nombres;
-  }
+  Future<Map<String, String>> _nombresDeQuienValido(Iterable<String?> ids) =>
+      nombresDeCoordinadoresDeLaCampania(_db, ids);
 
   @override
   Future<Cobranza?> cobroConTarjeta(String cobroId) async {

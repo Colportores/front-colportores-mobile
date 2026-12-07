@@ -88,7 +88,8 @@ abstract final class TextosTickets {
     return f.year == h.year && f.month == h.month && f.day == h.day;
   }
 
-  /// «Casa editora · débito · aut. 004512», «Casa editora · la foto no se lee» (rechazado) o «Se envía
+  /// «Casa editora · débito · aut. 004512», «Casa editora · la foto no se lee» (rechazado), «Alquiler · retiró
+  /// Marta Pérez» (retiro validado con el nombre en la lista) o «Se envía
   /// cuando vuelva la red» (en cola). Sin dato que decir queda vacío.
   static String subtitulo(ItemDelHistorial item) {
     if (item.estado == EstadoDelItem.enCola) return seEnviaCuandoVuelva;
@@ -100,6 +101,9 @@ abstract final class TextosTickets {
         if (item.tarjetaTipo case final t?) tarjeta(t).toLowerCase(),
         if (item.numeroAutorizacion case final a?) 'aut. $a',
       ],
+      // 38B·01: «Alquiler · retiró Marta Pérez». Solo con el nombre a mano (#728): sin él queda como antes.
+      if (item.lugar == LugarDelTicket.retiro && item.validadoPorNombre != null)
+        'retiró ${item.validadoPorNombre}',
     ].join(' · ');
   }
 
