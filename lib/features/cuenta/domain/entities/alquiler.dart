@@ -32,6 +32,7 @@ final class PagoDeAlquiler extends Equatable {
     required this.destino,
     required this.estado,
     this.motivoDelRechazo,
+    this.retiroNombre,
   });
 
   /// Lo depositado, en centavos.
@@ -47,11 +48,23 @@ final class PagoDeAlquiler extends Equatable {
   /// escribió algo. Texto libre: nunca va a un log.
   final String? motivoDelRechazo;
 
+  /// Quién retiró el dinero (38C·03, #728): el coordinador que validó un retiro, tal como figura en la
+  /// lista de coordinadores de la campaña. `null` sin nombre a mano (no se inventa) o si el pago no es un
+  /// retiro validado. Dato personal: nunca va a un log.
+  final String? retiroNombre;
+
   /// Suma al saldo pagado: solo lo validado y no devuelto.
   bool get cuentaComoPagado => estado == EstadoDePagoDeAlquiler.validado;
 
   @override
-  List<Object?> get props => [montoCentavos, fecha, destino, estado, motivoDelRechazo];
+  List<Object?> get props => [
+    montoCentavos,
+    fecha,
+    destino,
+    estado,
+    motivoDelRechazo,
+    retiroNombre,
+  ];
 }
 
 /// El alquiler del colportor en una campaña (HU-CTA-007, vista 38C): el monto fijo que cobra la

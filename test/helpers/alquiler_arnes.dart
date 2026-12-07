@@ -32,12 +32,14 @@ PagoDeAlquiler pagoDe(
   DestinoDeDeposito destino = DestinoDeDeposito.retiroCoordinador,
   EstadoDePagoDeAlquiler estado = EstadoDePagoDeAlquiler.validado,
   String? motivo,
+  String? retiroNombre,
 }) => PagoDeAlquiler(
   montoCentavos: pesos * 100,
   fecha: fecha ?? diaDeAlquiler(10, 15),
   destino: destino,
   estado: estado,
   motivoDelRechazo: motivo,
+  retiroNombre: retiroNombre,
 );
 
 /// El alquiler de una campaña; los montos van en pesos y los pagos, del más nuevo al más viejo.

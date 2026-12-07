@@ -3,6 +3,8 @@ import 'package:drift/drift.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../datos/drift_sync_meta.dart';
 import '../../../depositos/data/models/deposito_model.dart';
+import '../../../depositos/domain/entities/deposito.dart';
+import '../../../tickets/data/datasources/nombres_de_coordinadores.dart';
 import '../../domain/entities/alquiler.dart';
 
 /// Arma «Mi alquiler» (HU-CTA-007) con las réplicas locales `campania`, `campania_colportor`, `deposito` y
@@ -35,6 +37,7 @@ final class AlquilerLocalDataSourceDrift {
     _db.cuentasColportor,
     _db.depositos,
     _db.alquilerDecisiones,
+    _db.campaniaCoordinadores,
     _db.tickets,
     _db.syncMetas,
   };
@@ -152,7 +155,8 @@ final class AlquilerLocalDataSourceDrift {
         .customSelect(
           'SELECT d.campania_id AS campania_id, d.monto AS monto, d.fecha AS fecha, '
           'd.destino AS destino, d.validado_en AS validado_en, d.rechazado_en AS rechazado_en, '
-          'd.anulado_at AS anulado_at, d.motivo_rechazo AS motivo_rechazo, '
+          'd.anulado_at AS anulado_at, d.motivo_rechazo AS motivo_rechazo, d.validado_por AS validado_por, '
+          't.revisado_por AS ticket_revisado_por, '
           't.estado AS ticket_estado, t.motivo_rechazo AS ticket_motivo FROM deposito d '
           'LEFT JOIN ticket t ON t.id = d.ticket_id AND t.deleted_at IS NULL '
           "WHERE d.deleted_at IS NULL AND d.concepto = 'ALQUILER' AND d.campania_id IS NOT NULL "
@@ -160,6 +164,14 @@ final class AlquilerLocalDataSourceDrift {
           readsFrom: _tablas,
         )
         .get();
+    // Quién retiró (38C·03, #728): el coordinador que validó el retiro, buscado en la lista de
+    // coordinadores de la campaña. Sin ese id en la lista no hay nombre.
+    final nombres = await nombresDeCoordinadoresDeLaCampania(_db, [
+      for (final f in filas) ...[
+        f.readNullable<String>('validado_por'),
+        f.readNullable<String>('ticket_revisado_por'),
+      ],
+    ]);
     final porCampania = <String, List<PagoDeAlquiler>>{};
     for (final f in filas) {
       final validado = f.readNullable<int>('validado_en') != null;
@@ -182,6 +194,13 @@ final class AlquilerLocalDataSourceDrift {
           estado: estado,
           motivoDelRechazo: estado == EstadoDePagoDeAlquiler.rechazado && (motivo ?? '').isNotEmpty
               ? motivo
+              : null,
+          retiroNombre:
+              estado == EstadoDePagoDeAlquiler.validado &&
+                  DepositoModel.destinoDesdeCodigo(f.read<String>('destino')) ==
+                      DestinoDeDeposito.retiroCoordinador
+              ? nombres[f.readNullable<String>('validado_por') ??
+                    f.readNullable<String>('ticket_revisado_por')]
               : null,
         ),
       );
