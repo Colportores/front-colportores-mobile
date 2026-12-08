@@ -223,6 +223,11 @@ class _AvisoMapaConectadoState extends ConsumerState<AvisoMapaConectado> {
                   alMinimizar: _flotante ? descartador.minimizarSinConexion : null,
                   abriendoAjustes: _abriendoAjustes,
                 ),
+                // Con la letra grande la tarjeta no entra en lo que deja la hoja: queda abierta
+                // en su final, donde está la ruta de Ajustes que dice qué hacer (#815, M1), y la ✕
+                // queda fija arriba a la derecha.
+                abiertaAlFinal: true,
+                minimizar: _flotante ? descartador.minimizarSinConexion : null,
               ),
       AvisoDatosMoviles(:final megabytes) =>
         descartes.datosMovilesOculto
@@ -243,7 +248,15 @@ class _AvisoMapaConectadoState extends ConsumerState<AvisoMapaConectado> {
 
   /// En la hoja, un renglón más con aire abajo; sobre el mapa, anclado arriba a la izquierda (la
   /// píldora) o a todo el ancho menos 14 (las tarjetas).
-  Widget _ubicar(Widget aviso, {bool ancho = true}) {
+  ///
+  /// [abiertaAlFinal]: si la tarjeta no entra en lo que se ve, se muestra desde su final (lo que
+  /// dice qué hacer y los botones) y se desliza hacia arriba para el título; si entra, no cambia nada.
+  Widget _ubicar(
+    Widget aviso, {
+    bool ancho = true,
+    bool abiertaAlFinal = false,
+    VoidCallback? minimizar,
+  }) {
     if (!_flotante) return Padding(padding: const EdgeInsets.only(bottom: 12), child: aviso);
     final altoMaximo = MediaQuery.sizeOf(context).height * .8;
     return Align(
@@ -255,7 +268,21 @@ class _AvisoMapaConectadoState extends ConsumerState<AvisoMapaConectado> {
           child: ancho
               ? SizedBox(
                   width: double.infinity,
-                  child: SingleChildScrollView(child: aviso),
+                  child: Stack(
+                    children: [
+                      SingleChildScrollView(reverse: abiertaAlFinal, child: aviso),
+                      // Mismo lugar que tenía dentro de la tarjeta (14 de arriba, 16 del costado).
+                      if (minimizar != null)
+                        Positioned(
+                          top: 14,
+                          right: 16,
+                          child: _BotonMinimizar(
+                            alMinimizar: minimizar,
+                            color: context.colores.sobreNavy,
+                          ),
+                        ),
+                    ],
+                  ),
                 )
               : aviso,
         ),
@@ -308,6 +335,7 @@ class _TarjetaAvisoMapa extends StatelessWidget {
     this.falla,
     this.colorFalla,
     this.alMinimizar,
+    this.minimizarFijo = false,
   });
 
   final Color fondo;
@@ -332,6 +360,10 @@ class _TarjetaAvisoMapa extends StatelessWidget {
 
   /// La ✕ de «Minimizar aviso»; `null` en la hoja del alta y en el aviso de datos móviles.
   final VoidCallback? alMinimizar;
+
+  /// La ✕ no se dibuja acá sino arriba a la derecha de la ventana que desliza la tarjeta
+  /// ([_BotonMinimizar]): si la tarjeta se abre desde su final, la ✕ sigue a la vista. Acá queda su lugar.
+  final bool minimizarFijo;
 
   @override
   Widget build(BuildContext context) {
@@ -408,28 +440,9 @@ class _TarjetaAvisoMapa extends StatelessWidget {
                   ),
                 ),
                 if (alMinimizar != null)
-                  SizedBox(
-                    width: 48,
-                    height: 48,
-                    // El lector de pantalla dice «Minimizar aviso», no «✕»; el tooltip es para
-                    // quien mantiene el dedo apretado.
-                    child: Semantics(
-                      // Su propio nodo: si no, el nombre se mezcla con el texto de la tarjeta y el
-                      // lector no llega a decir «Minimizar aviso, botón».
-                      container: true,
-                      button: true,
-                      label: TextosAvisoMapa.minimizarAviso,
-                      onTap: alMinimizar,
-                      excludeSemantics: true,
-                      child: IconButton(
-                        onPressed: alMinimizar,
-                        tooltip: TextosAvisoMapa.minimizarAviso,
-                        padding: EdgeInsets.zero,
-                        color: colorTitulo,
-                        icon: Text('✕', style: TextStyle(fontSize: 15, color: colorTitulo)),
-                      ),
-                    ),
-                  ),
+                  minimizarFijo
+                      ? const SizedBox(width: 48, height: 48)
+                      : _BotonMinimizar(alMinimizar: alMinimizar!, color: colorTitulo),
               ],
             ),
             if (botones.isNotEmpty) const SizedBox(height: 12),
@@ -438,6 +451,40 @@ class _TarjetaAvisoMapa extends StatelessWidget {
               botones[i],
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// La ✕ de «Minimizar aviso» (48 × 48, sin pisar nada de la tarjeta).
+class _BotonMinimizar extends StatelessWidget {
+  const _BotonMinimizar({required this.alMinimizar, required this.color});
+
+  final VoidCallback alMinimizar;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 48,
+      height: 48,
+      // El lector de pantalla dice «Minimizar aviso», no «✕»; el tooltip es para
+      // quien mantiene el dedo apretado.
+      child: Semantics(
+        // Su propio nodo: si no, el nombre se mezcla con el texto de la tarjeta y el
+        // lector no llega a decir «Minimizar aviso, botón».
+        container: true,
+        button: true,
+        label: TextosAvisoMapa.minimizarAviso,
+        onTap: alMinimizar,
+        excludeSemantics: true,
+        child: IconButton(
+          onPressed: alMinimizar,
+          tooltip: TextosAvisoMapa.minimizarAviso,
+          padding: EdgeInsets.zero,
+          color: color,
+          icon: Text('✕', style: TextStyle(fontSize: 15, color: color)),
         ),
       ),
     );
@@ -560,6 +607,7 @@ class _TarjetaSinConexion extends ConsumerWidget {
       avance: _textoDelPedido(solicitud),
       falla: _textoDeFalla(solicitud.falla),
       alMinimizar: alMinimizar,
+      minimizarFijo: alMinimizar != null,
       botones: [
         if (alDescargar != null)
           FilledButton(

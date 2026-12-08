@@ -150,8 +150,7 @@ void main() {
           );
           final ruta = tester.getRect(find.textContaining(_rutaDatos));
           expect(ruta.bottom, lessThanOrEqualTo(ventana.bottom + 0.5));
-          // skip: 'QA #800: con el texto al 200 % la ruta de Ajustes queda bajo el pliegue de la tarjeta'
-        }, skip: escala == 2.0);
+        });
 
         pruebaQa('06C·06 ${_tam(tam)} · ${(escala * 100).toInt()} %: minimizar deja la píldora '
             '«Sin conexión · Descargar mapa» y la ruta no queda huérfana', (tester) async {
@@ -162,6 +161,10 @@ void main() {
             conexion: TipoConexion.sinConexion,
             ambito: const AmbitoTrabajo(ciudadId: 'montevideo'),
           );
+          // Con la letra grande la tarjeta se abre desde su final (la ruta de Ajustes) y la ✕ queda
+          // arriba: se desliza hasta ella.
+          await tester.ensureVisible(find.byTooltip('Minimizar aviso'));
+          await tester.pump();
           await tester.tap(find.byTooltip('Minimizar aviso'));
           await tester.pumpAndSettle();
 
@@ -318,6 +321,14 @@ void main() {
           expect(find.byType(PinAlta), findsNothing);
           expect(find.text(TextosAlta.mover), findsNothing);
           expect(tester.getSize(_reintentar).height, greaterThanOrEqualTo(48));
+          // #815, M3: la ✕ y el chip del GPS no tapan el título del aviso: la tarjeta queda debajo.
+          final tarjeta = tester.getRect(_noSeDibuja);
+          final cerrar = find.widgetWithIcon(BotonRedondoMapa, Icons.close);
+          expect(cerrar, findsOneWidget);
+          expect(tarjeta.top, greaterThanOrEqualTo(tester.getRect(cerrar).bottom - 0.5));
+          final chip = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_ChipGps');
+          expect(chip, findsOneWidget);
+          expect(tarjeta.top, greaterThanOrEqualTo(tester.getRect(chip).bottom - 0.5));
           await guiasQa(tester);
           await _reintentarYCargar(tester, mapa);
           expect(find.byType(PinAlta), findsOneWidget);
@@ -468,6 +479,18 @@ void main() {
           await capturarQa(tester, 'v10_sin_dibujar_${_tam(tam)}_${(escala * 100).toInt()}');
           expect(_ventana(tester).bottom, lessThanOrEqualTo(tester.getRect(distancia).top + 0.5));
           expect(tester.getSize(_reintentar).height, greaterThanOrEqualTo(48));
+          // #815, M2: la vista previa crece con la letra grande y la tarjeta se ve entera (título y
+          // «Reintentar»), sin recortarse ni pedir que se deslice.
+          if (escala > 1) {
+            expect(
+              tester.getRect(_reintentar).bottom,
+              lessThanOrEqualTo(_ventana(tester).bottom + 0.5),
+            );
+            expect(
+              tester.getRect(_reintentar).top,
+              greaterThanOrEqualTo(_ventana(tester).top - 0.5),
+            );
+          }
           await guiasQa(tester);
           await _reintentarYCargar(tester, mapa);
         });

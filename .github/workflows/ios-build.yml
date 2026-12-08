@@ -382,7 +382,10 @@ jobs:
     name: recorrido · capturas (iPhone simulado)
     needs: declaraciones
     runs-on: macos-26
-    timeout-minutes: 150
+    # 2 configuraciones con la segunda tanda (iphone-chico y texto-200: ~373 pasos, hasta 7200 s cada una) + 2 con la
+    # primera (hasta 1500 s) + compilación: ~5 h, dentro del máximo de 360 min de un job de macOS (#815, decisión
+    # de Cristian del 03/12: la segunda tanda solo en esas dos).
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
