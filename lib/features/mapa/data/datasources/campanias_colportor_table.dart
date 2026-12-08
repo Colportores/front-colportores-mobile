@@ -28,6 +28,8 @@ class CampaniasColportor extends Table {
   TextColumn get zonaId => text().nullable()();
 
   /// Snapshot de la beca a la carrera al momento de la asignación; `null` = sin meta.
+  /// Los libros que FALTAN de la beca no salen de acá: se calculan al consultar con el combo Pamplona a
+  /// precio de compra (`parametro_global.valor_combo_beca`, backend-supabase 0227, #369).
   IntColumn get metaLibros => integer().nullable()();
 
   IntColumn get createdAt => integer().map(const FechaUtcConverter())();
