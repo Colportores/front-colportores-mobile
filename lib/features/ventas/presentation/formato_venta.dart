@@ -32,6 +32,7 @@ abstract final class TextosVenta {
   static const elegirDelCatalogo = 'Elegir del catálogo';
   static const cambiar = 'Cambiar';
   static const agregarALaVenta = 'Agregar a la venta';
+  static const elegirOtraColeccion = 'Elegir otra colección';
 
   static const buscar = 'Buscar por nombre o código';
   static const listo = 'Listo';
