@@ -169,10 +169,15 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
           },
         ),
     ];
-    final libros = ResolvedorDePrecios.deLaCategoria(
-      items,
-      CategoriaDePrecios.libros,
-    ).whereType<PrecioDeProducto>().toList();
+    final libros = ref
+        .read(restriccionDeLibrosDelComboProvider)
+        .elegibles(
+          combo: combo,
+          libros: ResolvedorDePrecios.deLaCategoria(
+            items,
+            CategoriaDePrecios.libros,
+          ).whereType<PrecioDeProducto>().toList(),
+        );
     final porId = {for (final l in libros) l.id: l};
     final armada = await Navigator.of(context).push<ColeccionArmada>(
       MaterialPageRoute(

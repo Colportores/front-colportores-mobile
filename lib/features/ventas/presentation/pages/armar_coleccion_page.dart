@@ -43,7 +43,7 @@ class ArmarColeccionPage extends StatefulWidget {
   final String ciudad;
   final List<BaseDeColeccion> base;
 
-  /// Los libros del catálogo que se pueden elegir.
+  /// Los libros que se pueden elegir: solo de estos se arma la colección.
   final List<PrecioDeProducto> libros;
   final List<PrecioDeProducto> elegidosAlAbrir;
   final VoidCallback? alQuitar;
@@ -59,9 +59,14 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
   @override
   void initState() {
     super.initState();
+    // Un libro que ya no está entre los que se pueden elegir (porque cambió el rango del combo, el
+    // precio o la ciudad) no se arrastra: ese lugar queda por elegir y no se puede confirmar con él.
+    final permitidos = {for (final l in widget.libros) l.id};
     _elegidos = [
       for (var i = 0; i < widget.combo.librosAElegir; i++)
-        i < widget.elegidosAlAbrir.length ? widget.elegidosAlAbrir[i] : null,
+        i < widget.elegidosAlAbrir.length && permitidos.contains(widget.elegidosAlAbrir[i].id)
+            ? widget.elegidosAlAbrir[i]
+            : null,
     ];
   }
 
