@@ -29,7 +29,7 @@ Corre cuando un PR toca `ios/`, `lib/`, `pubspec.*`, `scripts/ios/` o los workfl
 | Build limpio | el build no cambia nada versionado de `ios/` (proyecto y `Package.resolved`) ni genera un `Podfile` (vuelta a CocoaPods) | `git diff --exit-code -- ios` |
 | Build de simulador | con la identidad de staging, un Firebase de valores falsos y un cliente de Google de mentira | |
 | Prueba de humo | el `.app` se abre en un iPhone simulado y la captura tiene que mostrar el inicio de sesión | `scripts/ios/humo.sh` |
-| Recorrido (job aparte) | la app real, con la cuenta de demostración, de punta a punta con una captura por paso, en cuatro configuraciones | `scripts/ios/recorrido_todo.sh` |
+| Recorrido (job aparte) | la app real, con la cuenta de demostración, de punta a punta con una captura por paso, en cuatro configuraciones (la segunda tanda de pantallas, solo en dos) | `scripts/ios/recorrido_todo.sh` |
 
 La prueba de humo saca una captura y la analiza (`scripts/ios/analizar_captura.swift`): la pantalla no
 puede ser un color liso (se descuentan la barra de estado y el indicador de inicio, que iOS dibuja
@@ -406,6 +406,24 @@ no corta las demás: queda en `Documents/recorrido/omitidas` (visita, paso, erro
 veían), el script la copia a `omitidas.txt` y la cuenta como falla (`::error`). Sumar una pantalla es
 sumar una visita. Cada toque que tiene que abrir una pantalla espera a que se apile (el contador del observador de navegación de la app): un botón apagado no navega y la visita queda en `omitidas`, en vez de sacar la captura de la pantalla de antes. Un test (`test/unit/plataforma/recorrido_ios_claves_test.dart`) comprueba que cada clave que toca
 existe en `lib/`.
+
+**Segunda tanda (#815).** Después de esas visitas, el recorrido siembra los datos de la cuenta de demostración
+(`integration_test/recorrido/semilla.dart`: casas, personas, ventas, cobros, cuotas, pedidos, tickets, depósitos,
+transferencias, jornada) y hace las ~110 visitas de `integration_test/recorrido/visitas_{a,b,c,d}.dart`: flujos de
+venta y cobranza (A), ubicaciones, personas y agenda (B), cuenta, pedidos, tickets, depósitos, alquiler y jornada
+(C) y los estados de la cuenta (D). Corre **solo en iPhone chico y texto al 200 %** (decisión de Cristian del 03/12, para que el recorrido entre en un
+job de macOS, máximo 6 h): `recorrido_todo.sh` las lanza con `SEGUNDA=1`, `recorrido.sh` deja el archivo
+`Documents/recorrido_segunda_tanda` y la app lo lee al arrancar (el binario es el mismo). iPhone grande y modo oscuro
+hacen la primera tanda. Son ~373 pasos de ~15 s por configuración con la segunda tanda: `TIEMPO` 7200 s (1500 s sin ella) y
+`timeout-minutes: 330` en el job (~5 h en total). En Linux, `test/widget/recorrido_visitas_test.dart`
+corre cada visita contra la app real con la base en memoria (`flutter test test/widget/recorrido_visitas_test.dart
+--plain-name 'grupo B'`); con `--dart-define=RECORRIDO_COBERTURA=true` (archivo entero, sin `--plain-name`; CI reparte los tests entre tandas y ahí no corre) un último test comprueba que cada pantalla del inventario aparece en alguna captura. No
+se toca lo que cierra la sesión o borra (ver el cuerpo del PR #817). La cámara y la galería del ticket (#824): el selector del
+sistema corre en otro proceso y el robot no lo opera, así que el punto de entrada del recorrido arranca la app con un
+`CapturadorDelRecorrido` (`integration_test/recorrido/foto_falsa.dart`, por `prepararLaApp(capturadorDeFoto:)`) que contesta con
+el logo de la app; el build de tienda sigue con `image_picker`. Con eso el recorrido fotografía la vista previa, los datos y
+«Subiendo» del ticket de tarjeta y el depósito con foto (visitas `ticket-de-tarjeta-con-foto` y `registrar-deposito-con-ticket`,
+al final del grupo C porque registran algo).
 
 ## 12. Prueba en dispositivo (no se puede hacer en CI)
 

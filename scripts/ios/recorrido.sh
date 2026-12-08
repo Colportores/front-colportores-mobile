@@ -13,8 +13,10 @@
 # Variables:
 #   ANALIZADOR   binario de scripts/ios/analizar_captura.swift (obligatoria): ninguna captura puede
 #                ser un color liso (negro, blanco o el fondo vacío).
-#   TIEMPO       segundos que se espera el recorrido entero (1500: las pestañas y, desde #801, todas las
-#                pantallas que se abren desde ellas).
+#   TIEMPO       segundos que se espera el recorrido entero (1500 por defecto: las pestañas y las pantallas
+#                que se abren desde ellas (#801); con la segunda tanda, 7200: ~373 pasos de ~15 s).
+#   SEGUNDA_TANDA  «1» para que la app corra también las ~110 visitas de la segunda tanda con datos (#815): se
+#                deja el archivo `Documents/recorrido_segunda_tanda`, que la app lee al arrancar.
 # Sale con 0 si el recorrido terminó y ninguna captura es lisa; 1 si no. Deja <NN>-<paso>.png,
 # <NN>-<paso>.json (el análisis) y recorrido.log.
 set -uo pipefail
@@ -34,6 +36,14 @@ xcrun simctl install "$udid" "$app" || { echo "::error title=Recorrido::no se pu
 # Sin esto el sistema tapa el mapa con «¿Permitir que Colportores use tu ubicación?» y la captura sale con
 # el diálogo de iOS en vez de la pantalla de la app.
 xcrun simctl privacy "$udid" grant location "$bundle" >/dev/null 2>&1 || true
+# La segunda tanda se pide con un archivo en Documents (el binario es el mismo para todas las configuraciones).
+if [ "${SEGUNDA_TANDA:-0}" = "1" ]; then
+  datos_app=$(xcrun simctl get_app_container "$udid" "$bundle" data) \
+    || { echo "::error title=Recorrido::no se pudo ubicar la carpeta de datos de la app"; exit 1; }
+  mkdir -p "$datos_app/Documents" && : > "$datos_app/Documents/recorrido_segunda_tanda" \
+    || { echo "::error title=Recorrido::no se pudo pedir la segunda tanda"; exit 1; }
+  echo "   segunda tanda: sí"
+fi
 xcrun simctl launch "$udid" "$bundle" >/dev/null \
   || { echo "::error title=Recorrido::la app no se pudo abrir"; exit 1; }
 
