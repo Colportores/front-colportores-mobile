@@ -265,37 +265,75 @@ void main() {
         expect(campos, {'cedula': 'Ingresá tu cédula'});
       });
 
-      test('cuando la cédula tiene letras, marca el campo cedula como inválido', () async {
-        final campos = await camposInvalidos(
-          RegistrarUsuarioParams(
-            nombre: datosValidos.nombre,
-            apellido: datosValidos.apellido,
-            cedula: '1234abc8',
-            email: datosValidos.email,
-            password: datosValidos.password,
-            aceptaTerminos: true,
-            aceptaTradeOffE2E: true,
-          ),
+      for (final invalida in [
+        '1234abc!',
+        '12.34',
+        'AB-1',
+        '123456789012345678901',
+        'ÑANDÚ1234',
+        '1234567\u200b8',
+        '12345,678',
+      ]) {
+        test(
+          'cuando el documento es «$invalida», marca el campo cedula y dice qué hacer',
+          () async {
+            final campos = await camposInvalidos(
+              RegistrarUsuarioParams(
+                nombre: datosValidos.nombre,
+                apellido: datosValidos.apellido,
+                cedula: invalida,
+                email: datosValidos.email,
+                password: datosValidos.password,
+                aceptaTerminos: true,
+                aceptaTradeOffE2E: true,
+              ),
+            );
+
+            expect(campos, {
+              'cedula': 'Revisá el documento: usá solo letras y números, de 5 a 20. Ej.: AB12345.',
+            });
+          },
         );
+      }
 
-        expect(campos, {'cedula': 'La cédula no es válida'});
-      });
+      for (final (escrito, enviado) in [
+        ('AB12345', 'AB12345'),
+        ('a9999999', 'A9999999'),
+        ('aa 999.99', 'AA99999'),
+        ('4.812.309-2', '48123092'),
+        ('1234567', '1234567'),
+        ('12345', '12345'),
+        ('12345678901234567890', '12345678901234567890'),
+        (' x-1 2.3 4 5 ', 'X12345'),
+      ]) {
+        test('cuando el documento es «$escrito», llega al repositorio como «$enviado»', () async {
+          stubRepositorio(Right(ResultadoRegistro(sesion: sesion, email: sesion.email)));
 
-      test('cuando la cédula tiene menos de 7 dígitos, marca el campo cedula', () async {
-        final campos = await camposInvalidos(
-          RegistrarUsuarioParams(
-            nombre: datosValidos.nombre,
-            apellido: datosValidos.apellido,
-            cedula: '12.345',
-            email: datosValidos.email,
-            password: datosValidos.password,
-            aceptaTerminos: true,
-            aceptaTradeOffE2E: true,
-          ),
-        );
+          final resultado = await useCase(
+            RegistrarUsuarioParams(
+              nombre: datosValidos.nombre,
+              apellido: datosValidos.apellido,
+              cedula: escrito,
+              email: datosValidos.email,
+              password: datosValidos.password,
+              aceptaTerminos: true,
+              aceptaTradeOffE2E: true,
+            ),
+          );
 
-        expect(campos, {'cedula': 'La cédula no es válida'});
-      });
+          expect(resultado.isRight(), isTrue);
+          verify(
+            () => repository.registrar(
+              nombre: datosValidos.nombre,
+              apellido: datosValidos.apellido,
+              cedula: enviado,
+              email: datosValidos.email,
+              password: datosValidos.password,
+              terminosVersion: 'v1',
+            ),
+          ).called(1);
+        });
+      }
 
       test('cuando el email no tiene formato válido, marca el campo email', () async {
         final campos = await camposInvalidos(

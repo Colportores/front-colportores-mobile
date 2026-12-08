@@ -445,7 +445,8 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
                         etiqueta: 'CÉDULA',
                         textoAyuda: '4.812.309-2',
                         controller: _cedula,
-                        keyboardType: TextInputType.number,
+                        keyboardType: TextInputType.text,
+                        textCapitalization: TextCapitalization.characters,
                         textInputAction: TextInputAction.next,
                         errorText: _erroresCampo['cedula'],
                       ),
@@ -676,6 +677,7 @@ class _CampoRegistro extends StatefulWidget {
     this.esContrasena = false,
     this.errorText,
     this.keyboardType,
+    this.textCapitalization = TextCapitalization.none,
     this.autofillHints,
     this.textInputAction,
     this.onSubmitted,
@@ -691,6 +693,7 @@ class _CampoRegistro extends StatefulWidget {
   final bool esContrasena;
   final String? errorText;
   final TextInputType? keyboardType;
+  final TextCapitalization textCapitalization;
   final Iterable<String>? autofillHints;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
@@ -728,6 +731,7 @@ class _CampoRegistroState extends State<_CampoRegistro> {
           maxLength: widget.maxLength,
           obscureText: widget.esContrasena && !_mostrarTexto,
           keyboardType: widget.keyboardType,
+          textCapitalization: widget.textCapitalization,
           autofillHints: widget.autofillHints,
           textInputAction: widget.textInputAction,
           onSubmitted: widget.onSubmitted,
