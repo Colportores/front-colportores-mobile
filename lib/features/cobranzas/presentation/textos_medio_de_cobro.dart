@@ -27,6 +27,9 @@ abstract final class TextosMedioDeCobro {
   /// texto de la HU, «En V2 podrás cargarlo desde aquí.»).
   static const guardaElTicket = 'Guardá el ticket de la tarjeta: tu coordinador te lo va a pedir.';
 
+  /// La frase corta de 30C-05, al corregir un cobro para que pase a tarjeta.
+  static const guardaElTicketCorto = 'Guardá el ticket de la tarjeta.';
+
   /// «Sumamos $ 1.200 a tu dinero depositado.» (29A·02) y, con la referencia, «… Referencia 88213.»
   /// (29B·03). Tarjeta y transferencia suman al dinero depositado, no al dinero en mano.
   static String sumamosDepositado(String monto, {String? referencia}) =>

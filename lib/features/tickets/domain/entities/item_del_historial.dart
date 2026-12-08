@@ -75,6 +75,7 @@ final class ItemDelHistorial extends Equatable {
     this.tarjetaTipo,
     this.motivoRechazo,
     this.validadoEn,
+    this.validadoPorNombre,
     this.fotoSubida = false,
     this.hayCopiaLocal = false,
     this.fotoRechazada = false,
@@ -85,6 +86,7 @@ final class ItemDelHistorial extends Equatable {
     Deposito deposito, {
     Ticket? ticket,
     FotoLocalDeTicket? foto,
+    Map<String, String> nombresDeCoordinadores = const {},
   }) {
     final rechazado = deposito.rechazadoEn != null || ticket?.estado == EstadoDeTicket.rechazado;
     // Un pago devuelto (`anulado_at`) no es validado ni «se acreditó»: lo anuló el coordinador.
@@ -121,6 +123,9 @@ final class ItemDelHistorial extends Equatable {
           ? _motivo(ticket?.motivoRechazo) ?? _motivo(deposito.motivoRechazo)
           : null,
       validadoEn: validado && !rechazado ? deposito.validadoEn ?? ticket?.revisadoEn : null,
+      validadoPorNombre: validado && !rechazado
+          ? nombresDeCoordinadores[deposito.validadoPor ?? ticket?.revisadoPor]
+          : null,
       fotoSubida: ticket?.fotoSubida ?? false,
       hayCopiaLocal: foto?.hayCopiaLocal ?? false,
       fotoRechazada: foto?.estado == EstadoDeSubida.rechazada,
@@ -139,6 +144,7 @@ final class ItemDelHistorial extends Equatable {
     FotoLocalDeTicket? foto,
     String? cobroId,
     bool cobroAnulado = false,
+    Map<String, String> nombresDeCoordinadores = const {},
   }) {
     return ItemDelHistorial(
       id: ticket.id,
@@ -164,6 +170,9 @@ final class ItemDelHistorial extends Equatable {
           ? _motivo(ticket.motivoRechazo)
           : null,
       validadoEn: ticket.estado == EstadoDeTicket.validado ? ticket.revisadoEn : null,
+      validadoPorNombre: ticket.estado == EstadoDeTicket.validado
+          ? nombresDeCoordinadores[ticket.revisadoPor]
+          : null,
       fotoSubida: ticket.fotoSubida,
       hayCopiaLocal: foto?.hayCopiaLocal ?? false,
       fotoRechazada: foto?.estado == EstadoDeSubida.rechazada,
@@ -206,6 +215,11 @@ final class ItemDelHistorial extends Equatable {
 
   /// Cuándo lo validó el coordinador (UTC).
   final DateTime? validadoEn;
+
+  /// Quién lo validó, con nombre y apellido: sale de la lista de coordinadores de la campaña que baja
+  /// para «¿Quién te acompaña?» (la misma lista, sin tabla nueva; #728, regla R7). `null` si el id de
+  /// quien validó no está en esa lista o la lista todavía no bajó: no se inventa el nombre.
+  final String? validadoPorNombre;
 
   /// La foto ya está en la nube.
   final bool fotoSubida;
@@ -250,6 +264,7 @@ final class ItemDelHistorial extends Equatable {
     tarjetaTipo,
     motivoRechazo,
     validadoEn,
+    validadoPorNombre,
     fotoSubida,
     hayCopiaLocal,
     fotoRechazada,

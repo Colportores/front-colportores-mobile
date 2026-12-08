@@ -4,7 +4,7 @@
 Corre en macOS (usa `lipo`), después de `flutter build ios`. Uso:
   python3 scripts/ios/verificar_build.py build/ios/iphoneos/Runner.app \
       --bundle-id com.colportores.mobile --nombre "Colportores Mobile" --numero 123 \
-      [--firebase si|no] [--google <id de cliente>] [--simulador]
+      [--firebase si|no] [--google <id de cliente>] [--icono AppIcon|AppIcon-staging] [--simulador]
 """
 import argparse
 import pathlib
@@ -21,6 +21,8 @@ p.add_argument("--nombre", required=True)
 p.add_argument("--numero", default=None)
 p.add_argument("--firebase", choices=["si", "no"], default="no")
 p.add_argument("--google", default="")
+# Catálogo del ícono que tiene que traer el .app: AppIcon (producción) o AppIcon-staging (el de staging, #827).
+p.add_argument("--icono", default="AppIcon")
 p.add_argument("--simulador", action="store_true")
 a = p.parse_args()
 
@@ -67,6 +69,8 @@ for clave in ("NSLocationWhenInUseUsageDescription", "NSCameraUsageDescription",
     exigir(bool(info.get(clave)), f"falta {clave}")
 exigir("NSLocationAlwaysAndWhenInUseUsageDescription" not in info, "no se pide ubicación «siempre»")
 exigir("CFBundlePrimaryIcon" in info.get("CFBundleIcons", {}), "el ícono (AppIcon) no llegó al Info.plist compilado")
+nombre_del_icono = info.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {}).get("CFBundleIconName") or info.get("CFBundleIconName")
+exigir(nombre_del_icono == a.icono, f"catálogo del ícono: {nombre_del_icono!r} (se esperaba {a.icono!r}: staging lleva el ícono con engranaje, producción el de siempre)")
 exigir((app / "Assets.car").is_file(), "falta Assets.car (íconos e imagen de lanzamiento)")
 
 esquemas = [e for t in info.get("CFBundleURLTypes", []) for e in t.get("CFBundleURLSchemes", [])]

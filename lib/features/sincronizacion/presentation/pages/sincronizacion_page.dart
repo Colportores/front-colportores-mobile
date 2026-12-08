@@ -17,6 +17,12 @@ import '../textos_sincronizacion.dart';
 import '../widgets/componentes_sincronizacion.dart';
 import '../widgets/hojas_sincronizacion.dart';
 
+/// El verde del tilde de «Todo al día» sobre el aviso: el aviso es de color inverso al tema (oscuro en
+/// el claro, crema en el oscuro), así que el verde claro de siempre pasa a ser el verde del tema claro
+/// cuando el aviso se vuelve crema.
+Color _tildeSobreElAviso(ThemeData theme) =>
+    theme.brightness == Brightness.dark ? ColoresColportaje.unica.exito : const Color(0xFF9FD3AE);
+
 /// Sincronización y respaldo (vista 25, HU-SYNC-007 y HU-SYNC-008): cuándo se envió el avance,
 /// cuántas operaciones esperan, cuándo llegó lo último del coordinador y cuándo fue el último
 /// respaldo; «Actualizar ahora» (sube y baja todo en el momento), la lista de lo que el servidor
@@ -152,7 +158,9 @@ class _SincronizacionPageState extends ConsumerState<SincronizacionPage> {
           content: Row(
             spacing: 12,
             children: [
-              const ExcludeSemantics(child: Icon(Icons.check, color: Color(0xFF9FD3AE))),
+              ExcludeSemantics(
+                child: Icon(Icons.check, color: _tildeSobreElAviso(Theme.of(context))),
+              ),
               Expanded(child: Text(TextosSincronizacion.listo(resultado))),
             ],
           ),

@@ -65,8 +65,12 @@ abstract interface class AuthRepository {
   /// el usuario **sigue** adentro (la sesión seguiría guardada) y puede reintentar.
   Future<Either<Failure, ResultadoCierreSesion>> cerrarSesion();
 
-  /// Reintenta la revocación que un [cerrarSesion] sin red dejó pendiente. No-op si no hay.
-  /// `Left(FailureSinConexion)` si sigue sin red (y sigue pendiente).
+  /// Reintenta las revocaciones que los [cerrarSesion] sin red dejaron pendientes (puede haber varias,
+  /// de cuentas distintas). No-op si no hay. `Right` solo cuando no queda ninguna. `Left` si queda
+  /// alguna, y entonces conviene volver a intentar más tarde: [FailureSinConexion] si sigue sin red,
+  /// [FailureServidor] si el servidor falló por un rato (5xx, 429), [FailureAlmacenSeguro] si no se
+  /// pudo leer lo guardado. Solo un 401, 403 o 404 del servidor da la pendiente por resuelta sin
+  /// haberla revocado: el token ya no sirve.
   Future<Either<Failure, Unit>> reintentarRevocacionPendiente();
 
   /// Confirma la contraseña de la cuenta de [sesion] con un login nuevo del mismo email

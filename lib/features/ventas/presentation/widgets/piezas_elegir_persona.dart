@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../textos_elegir_persona.dart';
 
 // Las piezas de «¿A quién le vendés?» que no existen en las vistas aprobadas: la caja de búsqueda
@@ -26,14 +26,14 @@ class CampoDeBusquedaDePersonas extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.only(left: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: ColoresAgenda.bordeChip, width: 1.5),
+        border: Border.all(color: context.colores.bordeInput, width: 1.5),
       ),
       child: Row(
         children: [
-          const ExcludeSemantics(
-            child: Text('⌕', style: TextStyle(fontSize: 15, color: ColoresAgenda.gris)),
+          ExcludeSemantics(
+            child: Text('⌕', style: TextStyle(fontSize: 15, color: context.colores.gris)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -43,15 +43,19 @@ class CampoDeBusquedaDePersonas extends StatelessWidget {
               onChanged: alCambiar,
               textInputAction: TextInputAction.search,
               style: const TextStyle(fontFamily: 'Inter', fontSize: 15),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: TextosElegirPersona.buscar,
-                hintStyle: TextStyle(fontFamily: 'Inter', fontSize: 15, color: Color(0xFF6B7688)),
+                hintStyle: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 15,
+                  color: context.colores.gris,
+                ),
                 isDense: true,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 filled: false,
-                contentPadding: EdgeInsets.symmetric(vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
           ),
@@ -68,7 +72,7 @@ class CampoDeBusquedaDePersonas extends StatelessWidget {
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
-                    color: ColoresAgenda.gris,
+                    color: context.colores.gris,
                   ),
           ),
         ],
@@ -86,7 +90,7 @@ class EsqueletoDePersonas extends StatelessWidget {
     Widget bloque() => Container(
       height: 60,
       decoration: BoxDecoration(
-        color: ColoresAgenda.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );

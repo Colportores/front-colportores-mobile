@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/duplicado_ubicacion.dart';
 import '../../domain/entities/resultado_alta_ubicacion.dart';
 import '../../domain/services/ciudades_para_alta.dart';
@@ -369,16 +370,16 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
         ),
         const SizedBox(height: 10),
         if (preguntaPrecision)
-          const AvisoAlta(
-            color: ColoresAlta.ambarBorde,
-            colorInsignia: ColoresAlta.ambar,
+          AvisoAlta(
+            color: context.colores.ambarBorde,
+            colorInsignia: context.colores.ambarTexto,
             glyph: '!',
             texto: AltaConBajaPrecision.aviso,
           )
         else
-          const Text(
+          Text(
             TextosAltaMapa.arrastraElPin,
-            style: TextStyle(fontSize: 13, color: ColoresAlta.gris),
+            style: TextStyle(fontSize: 13, color: context.colores.grisFuerte),
           ),
         const SizedBox(height: 16),
         if (preguntaPrecision) ...[
@@ -427,15 +428,15 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
         _Encabezado(titulo: TextosAltaMapa.casaNueva, alCerrar: _cerrar),
         const SizedBox(height: 10),
         if (buscando)
-          const Text(
+          Text(
             TextosAlta.buscandoGps,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: ColoresAlta.gris),
+            style: TextStyle(fontSize: 12.5, color: context.colores.grisFuerte),
           )
         else ...[
           AvisoAlta(
-            color: ColoresAlta.ambarBorde,
-            colorInsignia: ColoresAlta.ambar,
+            color: context.colores.ambarBorde,
+            colorInsignia: context.colores.ambarTexto,
             glyph: '!',
             texto: conBoton
                 ? TextosAlta.sinGpsAviso
@@ -451,10 +452,10 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
                 : null,
           ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             TextosAlta.marcaElPunto,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: ColoresAlta.gris),
+            style: TextStyle(fontSize: 12.5, color: context.colores.grisFuerte),
           ),
         ],
         const SizedBox(height: 16),
@@ -481,8 +482,8 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
         numeroDelMapa != estado.numero.texto.trim();
     final avisoCiudad = switch (estado.origenCiudad) {
       OrigenCiudad.sinCiudades || OrigenCiudad.noSePudoLeer => AvisoAlta(
-        color: ColoresAlta.ambarBorde,
-        colorInsignia: ColoresAlta.ambar,
+        color: context.colores.ambarBorde,
+        colorInsignia: context.colores.ambarTexto,
         glyph: '!',
         texto: estado.origenCiudad == OrigenCiudad.sinCiudades
             ? TextosAlta.sinCiudades
@@ -527,11 +528,11 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
         ),
         if (estado.calleActualizada && estado.calle.fuente == FuenteCampo.delMapa) ...[
           const SizedBox(height: 4),
-          const InsigniaCampo(
+          InsigniaCampo(
             icono: Icons.check,
             texto: TextosAltaMapa.calleActualizada,
-            fondo: ColoresAlta.verdeFondo,
-            color: ColoresAlta.verde,
+            fondo: context.colores.exitoSuave,
+            color: context.colores.exito,
           ),
         ],
         const SizedBox(height: 14),
@@ -550,7 +551,7 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
           const SizedBox(height: 4),
           Text(
             TextosAltaMapa.loEscribisteVos(numeroDelMapa),
-            style: const TextStyle(fontSize: 12, color: ColoresAlta.gris),
+            style: TextStyle(fontSize: 12, color: context.colores.grisFuerte),
           ),
         ],
         const SizedBox(height: 14),
@@ -563,7 +564,11 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
         ),
         if (estado.falla != null) ...[
           const SizedBox(height: 12),
-          AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: mensajeFallaAlta(estado.falla!)),
+          AvisoAlta(
+            color: context.colores.error,
+            glyph: '!',
+            texto: mensajeFallaAlta(estado.falla!),
+          ),
         ],
         const SizedBox(height: 16),
         FilledButton(
@@ -725,26 +730,30 @@ class _AltaSobreElMapaState extends ConsumerState<AltaSobreElMapa> {
           inputFormatters: [LengthLimitingTextInputFormatter(TextosDuplicado.maximoJustificacion)],
           decoration: InputDecoration(
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.colores.tarjeta,
             contentPadding: const EdgeInsets.all(14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+              borderSide: BorderSide(color: context.colores.bordeInput, width: 1.5),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+              borderSide: BorderSide(color: context.colores.bordeInput, width: 1.5),
             ),
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           TextosDuplicado.quedaEnTuTelefono,
-          style: TextStyle(fontSize: 12.5, color: ColoresAlta.gris),
+          style: TextStyle(fontSize: 12.5, color: context.colores.grisFuerte),
         ),
         if (estado.falla != null) ...[
           const SizedBox(height: 12),
-          AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: mensajeFallaAlta(estado.falla!)),
+          AvisoAlta(
+            color: context.colores.error,
+            glyph: '!',
+            texto: mensajeFallaAlta(estado.falla!),
+          ),
         ],
         const SizedBox(height: 16),
         FilledButton(
@@ -824,7 +833,7 @@ class _Hoja extends StatelessWidget {
         constraints: BoxConstraints(maxHeight: alto),
         child: Material(
           key: ClavesAltaMapa.hoja,
-          color: Colors.white,
+          color: context.colores.tarjeta,
           elevation: 8,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -842,7 +851,7 @@ class _Hoja extends StatelessWidget {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 12),
                       decoration: BoxDecoration(
-                        color: ColoresAlta.grisBorde,
+                        color: context.colores.bordeInput,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -894,7 +903,7 @@ class _Encabezado extends StatelessWidget {
               ),
               if (sub != null && sub.isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text(sub, style: const TextStyle(fontSize: 13.5, color: ColoresAlta.tinta)),
+                Text(sub, style: TextStyle(fontSize: 13.5, color: context.colores.tinta)),
               ],
             ],
           ),
@@ -927,27 +936,27 @@ class _ChipGps extends StatelessWidget {
         PuntoCapturado.gps(lectura).esImpreciso
             ? (
                 '! ${TextosAltaMapa.gps(lectura.precisionMetros)}',
-                const Color(0xFFFBF1DA),
-                const Color(0xFF6E5212),
-                ColoresAlta.ambarBorde,
+                context.colores.ambarFondo,
+                context.colores.ambar,
+                context.colores.ambarBorde,
               )
             : (
                 '◎ ${TextosAltaMapa.gps(lectura.precisionMetros)}',
-                const Color(0xFFDDE8D3),
-                ColoresAlta.verde,
-                ColoresAlta.verde,
+                context.colores.exitoFondo,
+                context.colores.exito,
+                context.colores.exito,
               ),
       EstadoGps.sinGps || EstadoGps.conLectura => (
         '✕ ${TextosAltaMapa.sinGps}',
-        Colors.white,
-        ColoresAlta.rojo,
-        ColoresAlta.rojo,
+        context.colores.tarjeta,
+        context.colores.error,
+        context.colores.error,
       ),
       EstadoGps.buscando => (
         TextosAlta.buscandoGps,
-        Colors.white,
-        ColoresAlta.tinta,
-        ColoresAlta.grisBorde,
+        context.colores.tarjeta,
+        context.colores.tinta,
+        context.colores.bordeInput,
       ),
     };
     return Semantics(
@@ -984,13 +993,17 @@ class _ChipTocaElMapa extends StatelessWidget {
         key: ClavesAltaMapa.tocaElMapa,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF0E1A2B),
+          color: context.colores.texto,
           borderRadius: BorderRadius.circular(99),
         ),
-        child: const Text(
+        child: Text(
           TextosAlta.tocar,
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            color: context.colores.sobreNavy,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -1032,13 +1045,13 @@ class _CampoCiudad extends StatelessWidget {
           onTap: alTocar,
           child: Material(
             key: ClavesAltaMapa.ciudad,
-            color: Colors.white,
+            color: context.colores.tarjeta,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(
                 color: estado.origenCiudad == OrigenCiudad.elegida
-                    ? ColoresAlta.azul
-                    : ColoresAlta.grisBorde,
+                    ? context.colores.azul
+                    : context.colores.bordeInput,
                 width: 1.5,
               ),
             ),
@@ -1059,16 +1072,16 @@ class _CampoCiudad extends StatelessWidget {
                         nombre,
                         style: TextStyle(
                           fontSize: 15,
-                          color: ciudad == null ? ColoresAlta.gris : null,
+                          color: ciudad == null ? context.colores.grisFuerte : null,
                         ),
                       ),
                       if (origen != null)
                         Text(
                           '$origen  ›',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: ColoresAlta.azul,
+                            color: context.colores.azul,
                           ),
                         ),
                     ],
@@ -1097,7 +1110,7 @@ class _FilaCandidata extends StatelessWidget {
     return Semantics(
       selected: resaltada,
       child: Material(
-        color: resaltada ? ColoresAlta.azulFondo : Colors.transparent,
+        color: resaltada ? context.colores.azulFondo : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(onTap: alTocar, borderRadius: BorderRadius.circular(14), child: child),
       ),
@@ -1210,15 +1223,15 @@ class _HojaCiudadesState extends ConsumerState<_HojaCiudades> {
             hintText: TextosAltaMapa.buscarCiudad,
             prefixIcon: const Icon(Icons.search),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.colores.tarjeta,
             constraints: const BoxConstraints(minHeight: 48),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+              borderSide: BorderSide(color: context.colores.bordeInput, width: 1.5),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+              borderSide: BorderSide(color: context.colores.bordeInput, width: 1.5),
             ),
           ),
         ),
@@ -1232,14 +1245,14 @@ class _HojaCiudadesState extends ConsumerState<_HojaCiudades> {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Semantics(
                   liveRegion: true,
-                  child: const Column(
+                  child: Column(
                     children: [
-                      ExcludeSemantics(child: CircularProgressIndicator()),
-                      SizedBox(height: 10),
+                      const ExcludeSemantics(child: CircularProgressIndicator()),
+                      const SizedBox(height: 10),
                       Text(
                         TextosAltaMapa.buscandoCiudades,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 13.5, color: ColoresAlta.gris),
+                        style: TextStyle(fontSize: 13.5, color: context.colores.grisFuerte),
                       ),
                     ],
                   ),
@@ -1248,8 +1261,8 @@ class _HojaCiudadesState extends ConsumerState<_HojaCiudades> {
             }
             if (datos.fallo) {
               return AvisoAlta(
-                color: ColoresAlta.ambarBorde,
-                colorInsignia: ColoresAlta.ambar,
+                color: context.colores.ambarBorde,
+                colorInsignia: context.colores.ambarTexto,
                 glyph: '!',
                 texto: TextosAlta.ciudadesNoLeidas,
                 acciones: Align(
@@ -1262,9 +1275,9 @@ class _HojaCiudadesState extends ConsumerState<_HojaCiudades> {
               );
             }
             if (datos.ciudades.isEmpty) {
-              return const AvisoAlta(
-                color: ColoresAlta.ambarBorde,
-                colorInsignia: ColoresAlta.ambar,
+              return AvisoAlta(
+                color: context.colores.ambarBorde,
+                colorInsignia: context.colores.ambarTexto,
                 glyph: '!',
                 texto: TextosAlta.sinCiudades,
               );
@@ -1275,11 +1288,11 @@ class _HojaCiudadesState extends ConsumerState<_HojaCiudades> {
                 if (filtro.isEmpty || _normalizar(c.nombre).contains(filtro)) c,
             ];
             if (visibles.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
                   TextosAltaMapa.sinResultados,
-                  style: TextStyle(fontSize: 13.5, color: ColoresAlta.gris),
+                  style: TextStyle(fontSize: 13.5, color: context.colores.grisFuerte),
                 ),
               );
             }
@@ -1364,7 +1377,9 @@ class _OpcionCiudad extends StatelessWidget {
               children: [
                 Icon(
                   elegida ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                  color: elegida ? Theme.of(context).colorScheme.primary : ColoresAlta.gris,
+                  color: elegida
+                      ? Theme.of(context).colorScheme.primary
+                      : context.colores.grisFuerte,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1375,7 +1390,10 @@ class _OpcionCiudad extends StatelessWidget {
                         nombre,
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
-                      Text(origen, style: const TextStyle(fontSize: 12.5, color: ColoresAlta.gris)),
+                      Text(
+                        origen,
+                        style: TextStyle(fontSize: 12.5, color: context.colores.grisFuerte),
+                      ),
                     ],
                   ),
                 ),

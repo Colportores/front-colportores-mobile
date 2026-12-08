@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/item_de_precio.dart';
 import '../formato_precios.dart';
-import 'piezas_precios.dart';
 
 const _scrim = Color(0x730E1A2B);
 
@@ -15,7 +15,7 @@ Future<void> mostrarHojaDetalleDelCombo(
 }) => mostrarHojaInferior<void>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   barrierColor: _scrim,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -41,16 +41,16 @@ class HojaDetalleDelCombo extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 10, bottom: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 8),
               child: Center(
                 child: SizedBox(
                   width: 40,
                   height: 4,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Color(0xFFCFD6E1),
-                      borderRadius: BorderRadius.all(Radius.circular(2)),
+                      color: context.colores.bordeInput,
+                      borderRadius: const BorderRadius.all(Radius.circular(2)),
                     ),
                   ),
                 ),
@@ -74,11 +74,11 @@ class HojaDetalleDelCombo extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(22, 6, 22, 12),
               child: Text(
                 FormatoPrecios.textoDelCombo(combo),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
                   height: 1.5,
-                  color: ColoresPrecios.tinta,
+                  color: context.colores.tinta,
                 ),
               ),
             ),
@@ -87,9 +87,9 @@ class HojaDetalleDelCombo extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.colores.tarjeta,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: ColoresPrecios.borde),
+                  border: Border.all(color: context.colores.borde),
                 ),
                 child: Column(
                   children: [
@@ -113,8 +113,8 @@ class HojaDetalleDelCombo extends StatelessWidget {
                 onPressed: () => Navigator.of(context).maybePop(),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
-                  foregroundColor: ColoresPrecios.tinta,
-                  side: const BorderSide(color: Color(0xFFCFD6E1), width: 1.5),
+                  foregroundColor: context.colores.tinta,
+                  side: BorderSide(color: context.colores.bordeInput, width: 1.5),
                   textStyle: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 15,
@@ -150,7 +150,7 @@ class _Fila extends StatelessWidget {
         children: [
           Text(
             rotulo,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: ColoresPrecios.gris),
+            style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: context.colores.gris),
           ),
           const SizedBox(width: 12),
           Text(

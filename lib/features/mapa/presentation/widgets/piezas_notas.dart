@@ -5,7 +5,6 @@ import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/nota_de_texto.dart';
 import '../textos_notas.dart';
 import 'aviso_con_deshacer.dart';
-import 'piezas_alta.dart';
 import 'piezas_lista_ubicaciones.dart' show textoGrande;
 import 'piezas_persona.dart';
 
@@ -183,7 +182,7 @@ class TarjetaNota extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colores = theme.extension<ColoresColportaje>();
-    final gris = colores?.gris ?? ColoresAlta.gris;
+    final gris = colores?.gris ?? context.colores.grisFuerte;
     final fecha = FormatoNotas.fecha(nota, ahora);
     final dia = conPlazo ? FormatoNotas.diaDeBorrado(nota) : null;
     final plazo = dia == null ? null : TextosNotas.seBorraEl(dia);
@@ -207,7 +206,7 @@ class TarjetaNota extends StatelessWidget {
             child: TextButton(
               onPressed: alRestaurar,
               style: TextButton.styleFrom(
-                foregroundColor: ColoresAlta.azul,
+                foregroundColor: context.colores.azul,
                 minimumSize: const Size(48, 48),
                 textStyle: const TextStyle(
                   fontFamily: 'Inter',
@@ -236,7 +235,11 @@ class TarjetaNota extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             nota.texto,
-            style: TextStyle(fontSize: 15, height: 1.4, color: atenuada ? gris : ColoresAlta.tinta),
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.4,
+              color: atenuada ? gris : context.colores.tinta,
+            ),
           ),
           if (plazo != null) ...[
             const SizedBox(height: 6),
@@ -254,9 +257,9 @@ class TarjetaNota extends StatelessWidget {
       constraints: BoxConstraints(minHeight: conLapiz ? 56 : 60),
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
       decoration: BoxDecoration(
-        color: atenuada ? ColoresAlta.grisFondo.withValues(alpha: .4) : Colors.white,
+        color: atenuada ? context.colores.borde.withValues(alpha: .4) : context.colores.tarjeta,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colores?.borde ?? ColoresAlta.grisFondo),
+        border: Border.all(color: colores?.borde ?? context.colores.borde),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,10 +335,10 @@ class _LapizDeLaNota extends StatelessWidget {
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: const Color(0xFFF2F6FB),
+          color: context.colores.seleccion,
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Text('✎', style: TextStyle(fontSize: 14, color: ColoresAlta.tinta, height: 1)),
+        child: Text('✎', style: TextStyle(fontSize: 14, color: context.colores.tinta, height: 1)),
       ),
     );
   }
@@ -432,7 +435,7 @@ class _OpcionNota extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = peligrosa ? ColoresAlta.rojo : ColoresAlta.tinta;
+    final color = peligrosa ? context.colores.error : context.colores.tinta;
     return Semantics(
       container: true,
       button: true,
@@ -448,7 +451,7 @@ class _OpcionNota extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: ColoresAlta.grisBorde),
+            border: Border.all(color: context.colores.bordeInput),
           ),
           child: Row(
             children: [
@@ -456,7 +459,7 @@ class _OpcionNota extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: peligrosa ? const Color(0xFFFBEDEC) : ColoresAlta.azulFondo,
+                  color: peligrosa ? context.colores.errorFondo : context.colores.azulFondo,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(icono, size: 18, color: color),
@@ -492,8 +495,8 @@ void mostrarAvisoDeNota(
       SnackBar(
         persist: mediaQuery.accessibleNavigation,
         behavior: SnackBarBehavior.floating,
-        backgroundColor: ColoresAvisoDeshacer.fondo,
-        content: Text(texto, style: const TextStyle(color: ColoresAvisoDeshacer.texto)),
+        backgroundColor: mensajero.context.colores.avisoOscuro,
+        content: Text(texto, style: TextStyle(color: mensajero.context.colores.sobreAvisoOscuro)),
         action: etiquetaAccion == null || alAccion == null
             ? null
             : SnackBarAction(
@@ -525,7 +528,7 @@ class CargandoNotas extends StatelessWidget {
                 height: 64,
                 margin: EdgeInsets.symmetric(horizontal: horizontal, vertical: 4),
                 decoration: BoxDecoration(
-                  color: ColoresAlta.grisFondo,
+                  color: context.colores.borde,
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),

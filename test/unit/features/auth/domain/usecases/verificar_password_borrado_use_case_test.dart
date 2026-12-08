@@ -1,6 +1,7 @@
 // HU-AUTH-010, vista 19: la contraseña de la confirmación final se valida en el teléfono, con 5
 // intentos y una espera de 5 minutos que sobrevive al cierre de la app.
 import 'package:colportores_mobile/core/error/failure.dart';
+import 'package:colportores_mobile/core/presentation/mensaje_para.dart';
 import 'package:colportores_mobile/core/reloj/reloj_monotono.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/estado_intentos_borrado.dart';
 import 'package:colportores_mobile/features/auth/domain/repositories/intentos_borrado_repository.dart';
@@ -104,12 +105,128 @@ void main() {
   });
 
   test('una falla del almacén no cuenta como intento', () async {
-    db.fallas['desenvolver'] = const FailureAlmacenSeguroSinRecuperacion();
+    db.fallas['desenvolver'] = const FailureAlmacenSeguro();
 
     final r = await probar('Secreto123');
 
-    expect(r, const Left<Failure, Unit>(FailureAlmacenSeguroSinRecuperacion()));
+    expect(r, const Left<Failure, Unit>(FailureAlmacenSeguro()));
     expect(intentos.estado.fallidos, 0);
+  });
+
+  group('con la copia de la llave caída la valida el servidor (HU-AUTH-010, «Edge -sin conexión y '
+      'con la copia de la llave caída»)', () {
+    late List<String> alServidor;
+    Failure? respuesta;
+
+    setUp(() {
+      alServidor = [];
+      respuesta = null;
+      useCase = VerificarPasswordBorradoUseCase(
+        db,
+        intentos,
+        () => ahora,
+        confirmarConServidor: (password) async {
+          alServidor.add(password);
+          return respuesta;
+        },
+      );
+    });
+
+    for (final (como, caer) in [
+      ('falta', (DbLocalRepositoryEnMemoria d) => d.envoltorio = null),
+      ('está dañada', (DbLocalRepositoryEnMemoria d) => d.envoltorioDanado = true),
+    ]) {
+      test('dado que la copia $como, cuando el servidor confirma la contraseña, entonces Right y '
+          'limpia los intentos', () async {
+        caer(db);
+        intentos.estado = EstadoIntentosBorrado(fallidos: 2);
+
+        final r = await probar('Secreto123');
+
+        expect(r, const Right<Failure, Unit>(unit));
+        expect(alServidor, ['Secreto123']);
+        expect(intentos.estado, EstadoIntentosBorrado.limpio);
+      });
+    }
+
+    test('dada la copia caída, cuando el servidor la rechaza, entonces cuenta un intento con el '
+        'mismo límite', () async {
+      db.envoltorio = null;
+      respuesta = const FailureCredencialesInvalidas();
+
+      final r = await probar('otra');
+
+      expect(r, const Left<Failure, Unit>(FailurePasswordBorradoIncorrecta(intentosRestantes: 4)));
+      expect(intentos.estado.fallidos, 1);
+    });
+
+    test('dada la copia caída, cuando no hay conexión, entonces FailureSinConexion sin gastar el '
+        'intento', () async {
+      db.envoltorioDanado = true;
+      respuesta = const FailureSinConexion();
+
+      final r = await probar('Secreto123');
+
+      expect(r, const Left<Failure, Unit>(FailureSinConexion()));
+      expect(intentos.estado.fallidos, 0);
+      expect(
+        mensajePara(const FailureSinConexion(), accion: 'borrar los datos locales.'),
+        'Necesitás conexión para borrar los datos locales.',
+      );
+    });
+
+    test('dada la copia caída, cuando el servidor falla por otra cosa, entonces sale tal cual y no '
+        'cuenta', () async {
+      db.envoltorio = null;
+      respuesta = const FailureServidor();
+
+      final r = await probar('Secreto123');
+
+      expect(r, const Left<Failure, Unit>(FailureServidor()));
+      expect(intentos.estado.fallidos, 0);
+    });
+
+    test(
+      'dada la copia caída sin el servidor cableado, cuando confirma, entonces se trata como sin '
+      'conexión y no borra',
+      () async {
+        useCase = VerificarPasswordBorradoUseCase(db, intentos, () => ahora);
+        db.envoltorio = null;
+
+        expect(await probar('Secreto123'), const Left<Failure, Unit>(FailureSinConexion()));
+      },
+    );
+
+    test(
+      'dada una copia sana, cuando la contraseña es correcta, entonces no va al servidor',
+      () async {
+        expect(await probar('Secreto123'), const Right<Failure, Unit>(unit));
+        expect(alServidor, isEmpty);
+      },
+    );
+
+    test(
+      'dada la copia caída y una espera en curso, cuando confirma, entonces no va al servidor',
+      () async {
+        db.envoltorio = null;
+        final fin = ahora.add(const Duration(minutes: 2));
+        intentos.estado = EstadoIntentosBorrado(bloqueadoHasta: fin);
+
+        expect(
+          await probar('Secreto123'),
+          Left<Failure, Unit>(FailureBorradoBloqueado(hasta: fin)),
+        );
+        expect(alServidor, isEmpty);
+      },
+    );
+
+    test('los requisitos dicen si la copia está caída', () async {
+      db.envoltorioDanado = true;
+
+      final r = await useCase.requisitos();
+
+      expect(r.getOrElse(() => throw StateError('')).copiaDeLaLlaveCaida, isTrue);
+    });
   });
 
   group('requisitos', () {

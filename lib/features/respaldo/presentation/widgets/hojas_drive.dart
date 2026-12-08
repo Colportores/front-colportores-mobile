@@ -28,7 +28,7 @@ Future<ResultadoConexionDrive?> mostrarHojaConectarDrive(
   isScrollControlled: true,
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -41,7 +41,7 @@ Future<bool?> mostrarHojaDesconectarDrive(BuildContext context) => mostrarHojaIn
   isScrollControlled: true,
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -92,19 +92,24 @@ final class DesconectoElDrive extends ResultadoOtraCuentaDrive {
 /// Abre la hoja «Esta no es la cuenta de tu respaldo» (16E·01 a 16E·04). Devuelve con qué cuenta
 /// quedó la persona, [DesconectoElDrive] si desconectó, o `null` si la cerró sin elegir: el respaldo
 /// sigue frenado y la fila lo dice.
+///
+/// Con [paraRecuperar] (la base cerrada, vista 13 B·04, #847) la hoja no hace el primer respaldo al
+/// seguir con la cuenta nueva ni muestra el «Último respaldo» (sin la base abierta no se puede
+/// leer, y «Todavía sin respaldo» sería falso).
 Future<ResultadoOtraCuentaDrive?> mostrarHojaOtraCuentaDrive(
   BuildContext context, {
   required DriveCuentaPorConfirmar cuenta,
+  bool paraRecuperar = false,
 }) => mostrarHojaInferior<ResultadoOtraCuentaDrive>(
   context: context,
   isScrollControlled: true,
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
-  builder: (_) => HojaOtraCuentaDrive(cuenta: cuenta),
+  builder: (_) => HojaOtraCuentaDrive(cuenta: cuenta, paraRecuperar: paraRecuperar),
 );
 
 enum _FaseConectar { previa, conectando, error, sinConexion }
@@ -321,9 +326,13 @@ enum _AccionOtraCuenta { volver, seguir }
 /// vuelva (16E·04). Si falla, queda abierta con el aviso. Cerrarla sin elegir deja la fila «Cuenta
 /// Drive» pendiente: tocarla vuelve a abrir esta hoja.
 class HojaOtraCuentaDrive extends ConsumerStatefulWidget {
-  const HojaOtraCuentaDrive({required this.cuenta, super.key});
+  const HojaOtraCuentaDrive({required this.cuenta, this.paraRecuperar = false, super.key});
 
   final DriveCuentaPorConfirmar cuenta;
+
+  /// La hoja se abre desde «la base no abre» (13B·04): sin primer respaldo y sin la fila del último
+  /// respaldo.
+  final bool paraRecuperar;
 
   @override
   ConsumerState<HojaOtraCuentaDrive> createState() => _HojaOtraCuentaDriveState();
@@ -356,6 +365,8 @@ class _HojaOtraCuentaDriveState extends ConsumerState<HojaOtraCuentaDrive> {
     });
     ResultadoConexionDrive resultado;
     try {
+      // Con el primer respaldo en `true` (también al recuperar): es lo que compara la cuenta con la
+      // del respaldo anterior, y al volver a ella no se sube nada.
       resultado = await ref.read(estadoRespaldoDriveProvider.notifier).conectar();
     } on Object {
       resultado = const DriveNoQuedoConectado(FailureDriveNoConectado());
@@ -407,7 +418,9 @@ class _HojaOtraCuentaDriveState extends ConsumerState<HojaOtraCuentaDrive> {
     });
     ResultadoConexionDrive resultado;
     try {
-      resultado = await ref.read(estadoRespaldoDriveProvider.notifier).confirmarCuentaNueva();
+      resultado = await ref
+          .read(estadoRespaldoDriveProvider.notifier)
+          .confirmarCuentaNueva(conPrimerRespaldo: !widget.paraRecuperar);
     } on Object {
       resultado = const DriveNoQuedoConectado(FailureDriveNoConectado());
     }
@@ -433,7 +446,7 @@ class _HojaOtraCuentaDriveState extends ConsumerState<HojaOtraCuentaDrive> {
     final sinRedDelTelefono = ref.watch(conexionProvider).value == TipoConexion.sinConexion;
     final sinRed = sinRedDelTelefono || _errorDeRed;
     final conError = _error != null && !_errorDeRed;
-    final ultimo = ref.watch(ultimoRespaldoDriveProvider).value;
+    final ultimo = widget.paraRecuperar ? null : ref.watch(ultimoRespaldoDriveProvider).value;
     final anterior = _cuenta.anteriorEmail;
     final nueva = _cuenta.email;
 
@@ -457,7 +470,12 @@ class _HojaOtraCuentaDriveState extends ConsumerState<HojaOtraCuentaDrive> {
         hijos: [
           Text(
             confirmando
-                ? TextosRespaldoDrive.textoSeguirConLaNueva(anterior: anterior, nueva: nueva)
+                ? (widget.paraRecuperar
+                      ? TextosRespaldoDrive.textoSeguirConLaNuevaAlRecuperar(
+                          anterior: anterior,
+                          nueva: nueva,
+                        )
+                      : TextosRespaldoDrive.textoSeguirConLaNueva(anterior: anterior, nueva: nueva))
                 : TextosRespaldoDrive.textoOtraCuenta(anterior: anterior, nueva: nueva),
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
           ),
@@ -465,12 +483,13 @@ class _HojaOtraCuentaDriveState extends ConsumerState<HojaOtraCuentaDrive> {
             _FilasDeCuentas(
               filas: [
                 (TextosRespaldoDrive.rotuloRespaldoAnterior, anterior),
-                (
-                  TextosRespaldoDrive.rotuloUltimoRespaldo,
-                  ultimo == null
-                      ? TextosRespaldoDrive.sinRespaldoTodavia
-                      : TextosRespaldoDrive.fechaDelUltimoRespaldo(ultimo.toLocal()),
-                ),
+                if (!widget.paraRecuperar)
+                  (
+                    TextosRespaldoDrive.rotuloUltimoRespaldo,
+                    ultimo == null
+                        ? TextosRespaldoDrive.sinRespaldoTodavia
+                        : TextosRespaldoDrive.fechaDelUltimoRespaldo(ultimo.toLocal()),
+                  ),
                 (TextosRespaldoDrive.rotuloCuentaDeAhora, nueva),
               ],
             ),
@@ -563,7 +582,7 @@ class _FilasDeCuentas extends StatelessWidget {
     final letraGrande = MediaQuery.textScalerOf(context).scale(10) >= 13;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colores.tarjeta,
         border: Border.all(color: colores.borde),
         borderRadius: BorderRadius.circular(14),
       ),
@@ -696,7 +715,7 @@ class _BotonHoja extends StatelessWidget {
                 dimension: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: principal ? Colors.white : tema.colorScheme.primary,
+                  color: principal ? tema.colorScheme.onPrimary : tema.colorScheme.primary,
                 ),
               ),
               Flexible(child: Text(texto, textAlign: TextAlign.center)),
@@ -727,7 +746,7 @@ class _BotonHoja extends StatelessWidget {
         disabledBackgroundColor: apagadoSinCarga
             ? colores.placeholder
             : base.withValues(alpha: .85),
-        disabledForegroundColor: Colors.white,
+        disabledForegroundColor: tema.colorScheme.onPrimary,
       ),
       child: contenido,
     );

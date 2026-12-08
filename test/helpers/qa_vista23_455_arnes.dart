@@ -7,7 +7,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/detalle_de_agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/estado_agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/item_agenda.dart';
@@ -29,6 +28,7 @@ import 'detalle_agenda_arnes.dart';
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
 import 'qa_vista23_408_arnes.dart' show cargarFuentes408, conCapturas408, usarFuentesReales408;
+import 'tema_de_prueba.dart';
 
 export 'qa_vista23_408_arnes.dart' show conCapturas408, usarFuentesReales408;
 
@@ -136,7 +136,7 @@ Future<Montaje455> montar455(
       ],
       child: MaterialApp(
         navigatorKey: montaje.navegador,
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

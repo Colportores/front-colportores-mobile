@@ -9,7 +9,6 @@ import 'package:colportores_mobile/core/dispositivo/abridor_ajustes_sistema.dart
 import 'package:colportores_mobile/core/dispositivo/abridor_enlace_externo.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/auth_data_sources_en_memoria.dart';
-import 'package:colportores_mobile/features/auth/domain/entities/estado_db_local.dart';
 
 import 'package:colportores_mobile/features/auth/presentation/pages/preparacion_db_local_page.dart';
 import 'package:colportores_mobile/features/auth/presentation/providers/auth_providers.dart';
@@ -192,15 +191,11 @@ void main() {
       expect(find.text(explicacion), findsOneWidget);
     });
 
-    testWidgets('sin interrupción previa (base existente sin envoltorio) el texto es el genérico', (
+    // Una base existente sin envoltorio ya no pide la contraseña al abrir (HU-AUTH-009, «Copia
+    // llave»: se pide en «Hoy»); el pedido genérico queda para la sesión restaurada sin base.
+    testWidgets('sin interrupción previa (sesión restaurada sin base) el texto es el genérico', (
       tester,
     ) async {
-      final dek = Uint8List.fromList(List<int>.filled(32, 9));
-      _db
-        ..marca = MarcaDbLocal.puesta
-        ..archivo = true
-        ..claveDelArchivo = dek
-        ..dekEnAlmacen = dek;
       await _entrar(tester, restaurada: true);
 
       expect(find.text('Confirmá tu contraseña'), findsOneWidget);

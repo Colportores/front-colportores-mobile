@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/item_agenda.dart';
 import '../../../agenda/domain/entities/tipo_agenda.dart';
 import '../../../agenda/domain/services/armador_agendados.dart';
@@ -183,18 +184,6 @@ class _ContenidoAgendadosState extends ConsumerState<ContenidoAgendados> {
   }
 }
 
-/// Los colores de la hoja «Agendados» (canvas 06C·03).
-abstract final class _Colores {
-  static const navy = Color(0xFF002856);
-  static const rojo = Color(0xFFA8312A);
-  static const tinta = Color(0xFF2A3A52);
-  static const oscuro = Color(0xFF0E1A2B);
-  static const gris = Color(0xFF5B6B82);
-  static const cuentaElegida = Color(0xFFC9D6EA);
-  static const bordeChip = Color(0xFFCFD6E1);
-  static const separador = Color(0xFFEDEBE4);
-}
-
 /// «Todos 6», «$ Cobranzas 3», «◷ Entrevistas 2» y «⇢ Entregas 1».
 class _Chips extends StatefulWidget {
   const _Chips({required this.cuentas, required this.elegido, required this.alElegir});
@@ -307,9 +296,12 @@ class _Chip extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: elegido ? _Colores.navy : Colors.white,
+                color: elegido ? context.colores.navy : context.colores.tarjeta,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: elegido ? _Colores.navy : _Colores.bordeChip, width: 1.5),
+                border: Border.all(
+                  color: elegido ? context.colores.navy : context.colores.bordeInput,
+                  width: 1.5,
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -323,7 +315,7 @@ class _Chip extends StatelessWidget {
                       fontFamily: 'Inter',
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: elegido ? Colors.white : _Colores.navy,
+                      color: elegido ? context.colores.sobreNavy : context.colores.navy,
                     ),
                   ),
                   Text(
@@ -331,7 +323,7 @@ class _Chip extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 11.5,
-                      color: elegido ? _Colores.cuentaElegida : _Colores.gris,
+                      color: elegido ? context.colores.sobreNavySuave : context.colores.gris,
                     ),
                   ),
                 ],
@@ -371,15 +363,15 @@ class _Rotulo extends StatelessWidget {
                 fontSize: 10,
                 letterSpacing: 1.4,
                 fontWeight: FontWeight.w600,
-                color: atrasados ? _Colores.rojo : _Colores.tinta,
+                color: atrasados ? context.colores.error : context.colores.tinta,
               ),
             ),
             Text(
               '$cuenta',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 11,
-                color: _Colores.gris,
+                color: context.colores.gris,
               ),
             ),
           ],
@@ -442,8 +434,8 @@ class FilaAgendado extends ConsumerWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: _Colores.separador)),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: context.colores.esqueleto)),
           ),
           child: Row(
             children: [
@@ -455,7 +447,7 @@ class FilaAgendado extends ConsumerWidget {
                     fontFamily: 'JetBrainsMono',
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: atrasada ? _Colores.rojo : _Colores.oscuro,
+                    color: atrasada ? context.colores.error : context.colores.texto,
                   ),
                 ),
               ),
@@ -470,11 +462,11 @@ class FilaAgendado extends ConsumerWidget {
                   children: [
                     Text(
                       FormatoAgendados.lugar(item),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: _Colores.oscuro,
+                        color: context.colores.texto,
                       ),
                     ),
                     Text(
@@ -483,7 +475,7 @@ class FilaAgendado extends ConsumerWidget {
                         fontFamily: 'Inter',
                         fontSize: 12.5,
                         fontWeight: rojoDetalle ? FontWeight.w600 : FontWeight.w400,
-                        color: rojoDetalle ? _Colores.rojo : _Colores.tinta,
+                        color: rojoDetalle ? context.colores.error : context.colores.tinta,
                       ),
                     ),
                   ],
@@ -493,10 +485,10 @@ class FilaAgendado extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Text(
                   distancia,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 12.5,
-                    color: _Colores.tinta,
+                    color: context.colores.tinta,
                   ),
                 ),
               ],

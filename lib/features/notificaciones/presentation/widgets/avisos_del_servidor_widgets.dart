@@ -228,7 +228,7 @@ class CargandoAvisos extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: const Color(0xFFEDEBE4),
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );

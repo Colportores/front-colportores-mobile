@@ -11,14 +11,13 @@ import '../../../agenda/domain/services/armador_agendados.dart';
 import '../../domain/entities/lista_ubicaciones.dart';
 import '../formato_agendados.dart';
 import '../formato_mapa_ubicaciones.dart';
-import '../mapa_base/modelo_mapa_base.dart' show ColoresMapa;
 import '../providers/fuera_del_area_providers.dart';
 import '../providers/hoja_agendados_provider.dart';
 import '../providers/mapa_ubicaciones_state.dart';
 import 'estados_hoja_casa.dart' show ElegirUbicacionDelPunto;
 import 'hoja_agendados.dart';
 import 'hoja_casa.dart';
-import 'piezas_alta.dart' show AvisoAlta, ColoresAlta, EnlaceAlta;
+import 'piezas_alta.dart' show AvisoAlta, EnlaceAlta;
 import 'piezas_fuera_del_area.dart';
 import 'piezas_lista_ubicaciones.dart';
 import 'piezas_mapa_ubicaciones.dart';
@@ -251,10 +250,12 @@ class _HojaMapaUbicacionesState extends State<HojaMapaUbicaciones> {
       curve: Curves.easeOutCubic,
       height: _vivo ?? _altoDe(altura),
       clipBehavior: Clip.antiAlias,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [BoxShadow(color: Color(0x290E1A2B), blurRadius: 24, offset: Offset(0, -8))],
+      decoration: BoxDecoration(
+        color: context.colores.tarjeta,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x290E1A2B), blurRadius: 24, offset: Offset(0, -8)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -377,7 +378,7 @@ class _Asa extends StatelessWidget {
                       width: 44,
                       height: 5,
                       decoration: BoxDecoration(
-                        color: ColoresLista.chevron,
+                        color: context.colores.placeholder,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -396,10 +397,10 @@ class _Asa extends StatelessWidget {
                           height: 6,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: nivel.index <= altura.index ? ColoresMapa.aroSeleccion : null,
+                            color: nivel.index <= altura.index ? context.colores.navy : null,
                             border: nivel.index <= altura.index
                                 ? null
-                                : Border.all(color: ColoresLista.chevron, width: 1.5),
+                                : Border.all(color: context.colores.placeholder, width: 1.5),
                           ),
                         ),
                     ],
@@ -470,7 +471,7 @@ class _Pestanas extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: ColoresLista.filaBaja,
+          color: context.colores.rellenoSuave,
           borderRadius: BorderRadius.circular(14),
         ),
         child: enUnaFila
@@ -516,7 +517,7 @@ class _Pestana extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // La elegida en el azul de la selección; la otra en el gris de la lista (AA sobre el gris claro).
-    final color = elegida ? ColoresMapa.aroSeleccion : ColoresLista.grisTexto;
+    final color = elegida ? context.colores.navy : context.colores.tinta;
     return Semantics(
       header: elegida,
       button: alPresionar != null,
@@ -534,7 +535,7 @@ class _Pestana extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: elegida
               ? BoxDecoration(
-                  color: Colors.white,
+                  color: context.colores.tarjeta,
                   borderRadius: BorderRadius.circular(11),
                   boxShadow: const [
                     BoxShadow(color: Color(0x2E0E1A2B), blurRadius: 3, offset: Offset(0, 1)),
@@ -737,7 +738,7 @@ class _BannerError extends StatelessWidget {
       key: ClavesMapaUbicaciones.error,
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       child: AvisoAlta(
-        color: ColoresAlta.rojo,
+        color: context.colores.error,
         glyph: '!',
         texto: TextosMapaUbicaciones.errorLectura,
         acciones: Align(
@@ -788,10 +789,7 @@ class _VistaVacia extends StatelessWidget {
             Text(
               soloBajas ? TextosMapaUbicaciones.soloBajasCuerpo : TextosMapaUbicaciones.vacioCuerpo,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: ColoresColportaje.unica.gris,
-                height: 1.4,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: context.colores.gris, height: 1.4),
             ),
             const SizedBox(height: 4),
             FilledButton(
@@ -827,11 +825,7 @@ class _AvisoGps extends ConsumerWidget {
       motivo,
       puedeAbrirAjustes: ref.watch(puedeAbrirAjustesDelSistemaProvider),
     );
-    final estilo = TextStyle(
-      fontFamily: 'Inter',
-      fontSize: 12.5,
-      color: ColoresColportaje.unica.gris,
-    );
+    final estilo = TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: context.colores.gris);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 2, 12, 0),
       child: conBoton
@@ -871,11 +865,7 @@ class _BuscandoGps extends StatelessWidget {
         liveRegion: true,
         child: Text(
           TextosMapaUbicaciones.buscandoGps,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 12.5,
-            color: ColoresColportaje.unica.gris,
-          ),
+          style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: context.colores.gris),
         ),
       ),
     );
@@ -910,10 +900,10 @@ class _ElegirDelPunto extends StatelessWidget {
                   key: ClavesMapaUbicaciones.cerrarVistaPrevia,
                   onTap: alCerrar,
                   radius: 24,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 48,
                     height: 48,
-                    child: Icon(Icons.close, size: 20, color: ColoresLista.grisTexto),
+                    child: Icon(Icons.close, size: 20, color: context.colores.tinta),
                   ),
                 ),
               ),

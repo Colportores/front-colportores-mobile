@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/estado_ubicacion_alternativa.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../formato_ubicaciones.dart';
@@ -119,7 +120,7 @@ class TarjetaAlternativa extends StatelessWidget {
               fontFamily: 'JetBrainsMono',
               fontSize: 10,
               letterSpacing: 1.2,
-              color: tachada ? ColoresAlta.rojo : ColoresAlta.azul,
+              color: tachada ? context.colores.error : context.colores.azul,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -130,22 +131,22 @@ class TarjetaAlternativa extends StatelessWidget {
             fontWeight: FontWeight.w600,
             // Dada de baja: más apagada que la vigente, pero a color pleno (no con Opacity): el texto
             // chico y el botón «Quitar» tienen que seguir en 4,5:1 (WCAG 1.4.3).
-            color: atenuada ? ColoresAlta.gris : ColoresAlta.tinta,
+            color: atenuada ? context.colores.grisFuerte : context.colores.tinta,
             decoration: tachada ? TextDecoration.lineThrough : null,
           ),
         ),
         if (detalle != null)
           Text(
             detalle!,
-            style: const TextStyle(fontSize: 13, color: ColoresAlta.gris, height: 1.35),
+            style: TextStyle(fontSize: 13, color: context.colores.grisFuerte, height: 1.35),
           ),
         if (detalle2 != null)
           Text(
             detalle2!,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'JetBrainsMono',
               fontSize: 12,
-              color: ColoresAlta.gris,
+              color: context.colores.grisFuerte,
             ),
           ),
       ],
@@ -157,10 +158,10 @@ class TarjetaAlternativa extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: atenuada
-              ? ColoresAlta.gris
+              ? context.colores.grisFuerte
               : destacada
-              ? ColoresAlta.azul
-              : ColoresAlta.grisFondo,
+              ? context.colores.azul
+              : context.colores.borde,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
@@ -168,7 +169,7 @@ class TarjetaAlternativa extends StatelessWidget {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: destacada || atenuada ? Colors.white : ColoresAlta.tinta,
+            color: destacada || atenuada ? context.colores.sobreNavy : context.colores.tinta,
           ),
         ),
       ),
@@ -206,14 +207,14 @@ class TarjetaAlternativa extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 72),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: atenuada ? ColoresAlta.grisFondo.withValues(alpha: .35) : Colors.white,
+        color: atenuada ? context.colores.borde.withValues(alpha: .35) : context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: atenuada
-              ? ColoresAlta.grisBorde
+              ? context.colores.bordeInput
               : destacada
-              ? ColoresAlta.azul
-              : ColoresAlta.grisBorde,
+              ? context.colores.azul
+              : context.colores.bordeInput,
         ),
       ),
       child: contenido,
@@ -235,13 +236,13 @@ class AccionDeTarjeta extends StatelessWidget {
     super.key,
     required this.texto,
     required this.alTocar,
-    this.color = ColoresAlta.azul,
+    this.color,
     this.etiquetaSemantica,
   });
 
   final String texto;
   final VoidCallback? alTocar;
-  final Color color;
+  final Color? color;
   final String? etiquetaSemantica;
 
   @override
@@ -250,7 +251,7 @@ class AccionDeTarjeta extends StatelessWidget {
       onPressed: alTocar,
       style: TextButton.styleFrom(
         minimumSize: const Size(48, 48),
-        foregroundColor: color,
+        foregroundColor: color ?? context.colores.azul,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
@@ -335,7 +336,7 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
           KeyedSubtree(
             key: ClavesAlternativa.errorLectura,
             child: AvisoAlta(
-              color: ColoresAlta.rojo,
+              color: context.colores.error,
               glyph: '!',
               texto: TextosUbicacionAlternativa.noPudimosLeer(nombre),
               acciones: Align(
@@ -345,7 +346,7 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
                   onPressed: alReintentarLectura,
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
-                    foregroundColor: ColoresAlta.azul,
+                    foregroundColor: context.colores.azul,
                     textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                   child: const Text(TextosUbicacionAlternativa.reintentar),
@@ -364,7 +365,7 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
             child: Container(
               height: 72,
               decoration: BoxDecoration(
-                color: ColoresAlta.grisFondo.withValues(alpha: .6),
+                color: context.colores.borde.withValues(alpha: .6),
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
@@ -395,9 +396,13 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
           glifo: '⇢',
           titulo: TextosUbicacionAlternativa.sinAlternativaTitulo,
           detalle: TextosUbicacionAlternativa.sinAlternativaDetalle,
-          derecha: const Text(
+          derecha: Text(
             TextosUbicacionAlternativa.elegir,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ColoresAlta.azul),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: context.colores.azul,
+            ),
           ),
           alTocar: alElegir,
         ),
@@ -417,7 +422,7 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
               : AccionDeTarjeta(
                   key: ClavesAlternativa.quitar,
                   texto: TextosUbicacionAlternativa.quitarAccion,
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   alTocar: alQuitar,
                   etiquetaSemantica: TextosUbicacionAlternativa.semanticaQuitar(
                     FormatoUbicaciones.titulo(ubicacion),
@@ -429,8 +434,8 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
         KeyedSubtree(
           key: ClavesAlternativa.avisoDeBaja,
           child: AvisoAlta(
-            color: ColoresAlta.ambarBorde,
-            colorInsignia: ColoresAlta.ambar,
+            color: context.colores.ambarBorde,
+            colorInsignia: context.colores.ambarTexto,
             glyph: '!',
             texto: TextosUbicacionAlternativa.avisoDeBajaCanvas,
             acciones: soloLectura
@@ -442,7 +447,7 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
                       onPressed: alElegir,
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
-                        foregroundColor: ColoresAlta.azul,
+                        foregroundColor: context.colores.azul,
                         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                       ),
                       child: const Text(TextosUbicacionAlternativa.elegirOtra),
@@ -467,7 +472,7 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
               : AccionDeTarjeta(
                   key: ClavesAlternativa.quitar,
                   texto: TextosUbicacionAlternativa.quitarAccion,
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   alTocar: alQuitar,
                   etiquetaSemantica: TextosUbicacionAlternativa.semanticaQuitar(
                     ubicacion == null ? '' : FormatoUbicaciones.titulo(ubicacion),
@@ -479,8 +484,8 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
         KeyedSubtree(
           key: ClavesAlternativa.faltante,
           child: AvisoAlta(
-            color: ColoresAlta.ambarBorde,
-            colorInsignia: ColoresAlta.ambar,
+            color: context.colores.ambarBorde,
+            colorInsignia: context.colores.ambarTexto,
             glyph: '!',
             texto: TextosUbicacionAlternativa.avisoFaltante,
             acciones: soloLectura
@@ -495,7 +500,7 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
                           onPressed: alElegir,
                           style: TextButton.styleFrom(
                             minimumSize: const Size(48, 48),
-                            foregroundColor: ColoresAlta.azul,
+                            foregroundColor: context.colores.azul,
                             textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                           child: const Text(TextosUbicacionAlternativa.elegirOtra),
@@ -505,7 +510,7 @@ class SeccionCobranzaAlternativa extends StatelessWidget {
                           onPressed: alQuitar,
                           style: TextButton.styleFrom(
                             minimumSize: const Size(48, 48),
-                            foregroundColor: ColoresAlta.rojo,
+                            foregroundColor: context.colores.error,
                             textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                           child: const Text(TextosUbicacionAlternativa.quitarAccion),
@@ -546,7 +551,7 @@ class _AvisoDeFalla extends StatelessWidget {
           onPressed: ocupado ? null : falla.reintentar,
           style: TextButton.styleFrom(
             minimumSize: const Size(48, 48),
-            foregroundColor: ColoresAlta.azul,
+            foregroundColor: context.colores.azul,
             textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           child: const Text(TextosUbicacionAlternativa.reintentar),
@@ -555,7 +560,7 @@ class _AvisoDeFalla extends StatelessWidget {
     return KeyedSubtree(
       key: ClavesAlternativa.errorAlGuardar,
       child: AvisoAlta(
-        color: ColoresAlta.rojo,
+        color: context.colores.error,
         glyph: '!',
         texto: falla.texto,
         acciones: botones.isEmpty

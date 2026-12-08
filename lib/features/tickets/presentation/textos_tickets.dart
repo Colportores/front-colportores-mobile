@@ -88,7 +88,8 @@ abstract final class TextosTickets {
     return f.year == h.year && f.month == h.month && f.day == h.day;
   }
 
-  /// «Casa editora · débito · aut. 004512», «Casa editora · la foto no se lee» (rechazado) o «Se envía
+  /// «Casa editora · débito · aut. 004512», «Casa editora · la foto no se lee» (rechazado), «Alquiler · retiró
+  /// Marta Pérez» (retiro validado con el nombre en la lista) o «Se envía
   /// cuando vuelva la red» (en cola). Sin dato que decir queda vacío.
   static String subtitulo(ItemDelHistorial item) {
     if (item.estado == EstadoDelItem.enCola) return seEnviaCuandoVuelva;
@@ -100,6 +101,9 @@ abstract final class TextosTickets {
         if (item.tarjetaTipo case final t?) tarjeta(t).toLowerCase(),
         if (item.numeroAutorizacion case final a?) 'aut. $a',
       ],
+      // 38B·01: «Alquiler · retiró Marta Pérez». Solo con el nombre a mano (#728): sin él queda como antes.
+      if (item.lugar == LugarDelTicket.retiro && item.validadoPorNombre != null)
+        'retiró ${item.validadoPorNombre}',
     ].join(' · ');
   }
 
@@ -151,6 +155,7 @@ abstract final class TextosTickets {
   }
 
   static const filaFecha = 'Fecha';
+  static const filaRetiro = 'Retiró';
   static const filaAutorizacion = 'Autorización';
   static const filaTarjeta = 'Tarjeta';
   static const cargarDeNuevo = 'Cargar de nuevo';
@@ -184,16 +189,18 @@ abstract final class TextosTickets {
       'Este ticket ya no está ligado a ningún cobro. Si cargaste uno nuevo, lo ves en esta lista; '
       'no hay nada que volver a cargar.';
 
-  /// 38B·03: «Validado por Marta Pérez el 16/10. Se acreditó al alquiler.» El teléfono no tiene el
-  /// nombre del coordinador (no baja con el sync): dice la fecha (el nombre va en el seguimiento #728).
+  /// 38B·03: «Validado por Marta Pérez el 16/10. Se acreditó al alquiler.» El nombre sale de la lista de
+  /// coordinadores de la campaña (#728); si el teléfono no lo tiene (el id no está en la lista o la lista
+  /// todavía no bajó) no se inventa: «Validado el 16/10. Se acreditó al alquiler.»
   static String validado(ItemDelHistorial item) {
+    final quien = item.validadoPorNombre == null ? '' : ' por ${item.validadoPorNombre}';
     final cuando = item.validadoEn == null ? '' : ' el ${FormatoCuenta.fecha(item.validadoEn!)}';
     final destino = switch (item.concepto) {
       ConceptoDeDeposito.alquiler => ' Se acreditó al alquiler.',
       ConceptoDeDeposito.casaEditora => ' Se acreditó a tu deuda con la casa editora.',
       null => ' Se acreditó.',
     };
-    return 'Validado$cuando.$destino';
+    return 'Validado$quien$cuando.$destino';
   }
 
   /// El canvas no dibuja el detalle de un ticket que espera.

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import 'hoja_modificar.dart';
-import 'piezas_alta.dart';
 
 /// Hasta este factor del texto del sistema (el 200 % de AA) los avisos se ven como siempre —título y
 /// cuerpo en la zona que se desplaza y las dos acciones fijas al pie— salvo que en el teléfono alguna
@@ -38,7 +38,7 @@ Future<bool> confirmarDescartarCambios(BuildContext context, List<String> cambio
     cuerpo: TextosModificar.descartarCuerpo(cambios),
     paraNo: TextosModificar.seguirEditando,
     paraSi: TextosModificar.descartar,
-    colorDelSi: ColoresAlta.rojo,
+    colorDelSi: context.colores.error,
   );
 }
 
@@ -54,7 +54,7 @@ Future<bool> confirmarDescartarLoEscrito(BuildContext context) async {
     // «Seguir escribiendo» es la respuesta principal (botón lleno); «Descartar» va en rojo y sin relleno.
     paraNo: TextosDescartar.descartar,
     paraSi: TextosDescartar.seguirEscribiendo,
-    colorDelNo: ColoresAlta.rojo,
+    colorDelNo: context.colores.error,
   );
   // `paraNo` es «Descartar» (devuelve false); cerrar el aviso devuelve null y sigue escribiendo.
   return seguir == false;
@@ -342,10 +342,10 @@ class _AvisoGrandeState extends State<_AvisoGrande> {
       insetPadding: const EdgeInsets.symmetric(horizontal: _margenDelAvisoGrande, vertical: 24),
       contentPadding: EdgeInsets.zero,
       content: ScrollbarTheme(
-        data: const ScrollbarThemeData(
-          thumbColor: WidgetStatePropertyAll(ColoresAlta.gris),
-          thickness: WidgetStatePropertyAll(4),
-          radius: Radius.circular(2),
+        data: ScrollbarThemeData(
+          thumbColor: WidgetStatePropertyAll(context.colores.grisFuerte),
+          thickness: const WidgetStatePropertyAll(4),
+          radius: const Radius.circular(2),
         ),
         child: Scrollbar(
           controller: _controlador,

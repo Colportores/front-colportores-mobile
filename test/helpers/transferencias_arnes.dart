@@ -1,7 +1,6 @@
 // Arnés de las pantallas de la vista 40 (HU-STK-005, #512): las transferencias en memoria, los compañeros
 // de campaña falsos, el catálogo del canvas y la conexión a mano, con un inicio que abre cada pantalla.
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/catalogo/domain/entities/item_de_precio.dart'
     show CategoriaDePrecios;
 import 'package:colportores_mobile/features/tiles/domain/services/puertos_descarga.dart'
@@ -17,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'agendar_visita_arnes.dart' show asentarAgendar;
 import 'recuperacion_arnes.dart' show ConexionControlable;
+import 'tema_de_prueba.dart';
 import 'transferencias_en_memoria.dart';
 
 /// El «ahora» del canvas: viernes 23/10/2026, 15:00 en Montevideo (18:00 UTC).
@@ -133,7 +133,7 @@ Future<ArnesTransferencias> montarTransferencias(
           ),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

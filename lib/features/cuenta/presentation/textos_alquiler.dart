@@ -135,7 +135,11 @@ abstract final class FormatoAlquiler {
   /// Qué pasó con el pago, y qué hacer si hace falta.
   static String explicacion(PagoDeAlquiler pago) => switch (pago.estado) {
     EstadoDePagoDeAlquiler.porValidar => 'Espera la validación de tu coordinador',
-    EstadoDePagoDeAlquiler.validado => 'Se acreditó al alquiler',
+    // 38C·03: «Retiró Marta Pérez» en la fila del retiro validado; sin nombre queda como antes.
+    EstadoDePagoDeAlquiler.validado =>
+      pago.retiroNombre == null
+          ? 'Se acreditó al alquiler'
+          : 'Retiró ${pago.retiroNombre} · se acreditó al alquiler',
     EstadoDePagoDeAlquiler.rechazado =>
       pago.motivoDelRechazo == null
           ? 'No se acreditó. Cargalo de nuevo'

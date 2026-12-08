@@ -10,7 +10,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/consulta_agenda_providers.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/contexto_de_la_casa.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/estado_casa.dart';
@@ -41,6 +40,7 @@ import 'espacios_falsos.dart';
 import 'modificar_ubicacion_falsos.dart';
 import 'nota_ubicacion_falsos.dart';
 import 'persona_falsos.dart';
+import 'tema_de_prueba.dart';
 
 export '../widget/mapa/notas_lugar_arnes.dart' show asentarLugar, ContadorDeRutas;
 export 'qa_baja_205_arnes.dart' show cargarFuentes205;
@@ -154,7 +154,7 @@ Future<Montaje290> montarHoja290(
         ),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: RepaintBoundary(key: raizCaptura290, child: child!),

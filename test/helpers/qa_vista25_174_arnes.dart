@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/sincronizacion/domain/entities/estado_sincronizacion.dart';
 import 'package:colportores_mobile/features/sincronizacion/presentation/pages/sincronizacion_page.dart';
 import 'package:colportores_mobile/features/tiles/domain/services/puertos_descarga.dart';
@@ -16,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'sincronizacion_falsos.dart';
+import 'tema_de_prueba.dart';
 
 /// Las capturas solo se sacan con `--dart-define=QA_CAPTURAS=true`.
 const conCapturas25 = bool.fromEnvironment('QA_CAPTURAS');
@@ -212,7 +212,7 @@ Future<void> montar25(
       child: RepaintBoundary(
         key: raiz25,
         child: MaterialApp(
-          theme: temaClaro(),
+          theme: temaDeLasPruebas(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
             child: child!,

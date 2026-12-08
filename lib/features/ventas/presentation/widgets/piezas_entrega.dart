@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 
 // Las piezas de «Entregar ahora» (vista 27, grupo B). Crecen con el texto (`textScaler` 2.0): nada
 // tiene alto fijo salvo el mínimo táctil de 48.
-
-const _borde = Color(0xFFE3E7EE);
-const _verdeTinta = Color(0xFF1F6E3A);
 
 /// Una fila de «Qué entregás» (27B·01): se tilda y se destilda. Es de elección **múltiple**: el
 /// cuadradito con ✓ del canvas, no la ruedita de las filas de una sola opción.
@@ -41,10 +38,10 @@ class FilaDeEntrega extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             decoration: BoxDecoration(
-              color: marcada ? const Color(0xFFF2F6FB) : Colors.white,
+              color: marcada ? context.colores.seleccion : context.colores.tarjeta,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: marcada ? ColoresAgenda.navy : _borde,
+                color: marcada ? context.colores.navy : context.colores.borde,
                 width: marcada ? 2 : 1,
               ),
             ),
@@ -59,10 +56,7 @@ class FilaDeEntrega extends StatelessWidget {
                         style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
                       ),
                       if (detalle != null)
-                        Text(
-                          detalle!,
-                          style: const TextStyle(fontSize: 12, color: ColoresAgenda.gris),
-                        ),
+                        Text(detalle!, style: TextStyle(fontSize: 12, color: context.colores.gris)),
                     ],
                   ),
                 ),
@@ -73,14 +67,16 @@ class FilaDeEntrega extends StatelessWidget {
                   height: 24,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: marcada ? ColoresAgenda.navy : Colors.white,
+                    color: marcada ? context.colores.navy : context.colores.tarjeta,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: marcada ? ColoresAgenda.navy : ColoresAgenda.gris,
+                      color: marcada ? context.colores.navy : context.colores.gris,
                       width: 1.5,
                     ),
                   ),
-                  child: marcada ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
+                  child: marcada
+                      ? Icon(Icons.check, size: 16, color: context.colores.sobreNavy)
+                      : null,
                 ),
               ],
             ),
@@ -108,9 +104,9 @@ class CartelDeVentaCompleta extends StatelessWidget {
             width: 72,
             height: 72,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: _verdeTinta, shape: BoxShape.circle),
-            child: const ExcludeSemantics(
-              child: Text('★', style: TextStyle(fontSize: 32, color: Colors.white)),
+            decoration: BoxDecoration(color: context.colores.exito, shape: BoxShape.circle),
+            child: ExcludeSemantics(
+              child: Text('★', style: TextStyle(fontSize: 32, color: context.colores.sobreExito)),
             ),
           ),
           const SizedBox(height: 18),
@@ -130,7 +126,7 @@ class CartelDeVentaCompleta extends StatelessWidget {
           Text(
             detalle,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, height: 1.4, color: ColoresAgenda.tinta),
+            style: TextStyle(fontSize: 14, height: 1.4, color: context.colores.tinta),
           ),
         ],
       ),
@@ -157,14 +153,14 @@ class RenglonDeResumen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFEEF0F3))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colores.borde)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Text(rotulo, style: const TextStyle(fontSize: 14, color: ColoresAgenda.gris)),
+            child: Text(rotulo, style: TextStyle(fontSize: 14, color: context.colores.gris)),
           ),
           const SizedBox(width: 12),
           Flexible(

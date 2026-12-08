@@ -71,15 +71,28 @@ void main() {
       expect(repo.llamadas, isNot(contains('bloqueo')));
     });
 
-    test('dada una DB existente sin envoltorio, no la abre y pide la contraseña; la DEK leída se '
-        'destruye', () async {
+    test('dada una DB existente sin envoltorio, la abre igual sin pedir nada: el pedido de la '
+        'contraseña nunca impide trabajar (HU-AUTH-009, «Copia llave»)', () async {
       dispositivoInicializado(conEnvoltorio: false);
 
       final r = await inicializar(password: null);
 
-      expect(r, const Left<Failure, ResultadoInicializacionDb>(FailurePasswordParaProteger()));
-      expect(repo.abierta, isFalse);
-      expect(repo.entregadas.single.destruida, isTrue);
+      expect(r, abierta);
+      expect(repo.abierta, isTrue);
+      expect(repo.llamadas, ['estado', 'leerDek', 'abrir']);
+      expect(repo.envoltorio, isNull, reason: 'la copia la rehace «Hoy» con la contraseña');
+    });
+
+    test('dada una DB existente con el envoltorio dañado, la abre igual sin pedir nada y no toca '
+        'la copia', () async {
+      dispositivoInicializado();
+      repo.envoltorioDanado = true;
+
+      final r = await inicializar(password: null);
+
+      expect(r, abierta);
+      expect(repo.llamadas, isNot(contains('envolver')));
+      expect(repo.envoltorioDanado, isTrue);
     });
 
     test('dada una DB existente con envoltorio, abre sin pedir nada', () async {
@@ -542,6 +555,19 @@ void main() {
       },
     );
 
+    test('dado un login con contraseña y el envoltorio dañado, lo rehace antes de abrir '
+        '(HU-AUTH-009, «Copia llave»)', () async {
+      repo.envoltorioDanado = true;
+
+      final r = await inicializar();
+
+      expect(r, abierta);
+      expect(repo.llamadas, ['estado', 'leerDek', 'envolver', 'abrir']);
+      expect(repo.envoltorioDanado, isFalse);
+      expect(repo.envoltorio!.password, 'secreto123');
+      expect(pasos, [PasoInicializacionDb.protegiendoClave, PasoInicializacionDb.abriendoDb]);
+    });
+
     test('dado que armar ese envoltorio falla, abre igual: la DB está bien (#81)', () async {
       dispositivoInicializado(conEnvoltorio: false);
       repo.fallas['envolver'] = const FailureAlmacenSeguro();
@@ -747,6 +773,23 @@ void main() {
           expect(repo.llamadas, isNot(contains('descartar')));
         },
       );
+
+      test('dado que $descripcion y el envoltorio está dañado, es la base que no abre (sin '
+          'recuperación con la copia del teléfono), sin borrar', () async {
+        dispositivoInicializado();
+        repo.envoltorioDanado = true;
+        preparar(repo);
+
+        final r = await inicializar();
+
+        expect(
+          r,
+          const Left<Failure, ResultadoInicializacionDb>(FailureAlmacenSeguroSinRecuperacion()),
+        );
+        expect(repo.llamadas, isNot(contains('descartar')));
+        expect(repo.llamadas, isNot(contains('desenvolver')));
+        expect(repo.archivo, isTrue);
+      });
     }
   });
 

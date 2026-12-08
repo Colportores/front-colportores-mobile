@@ -258,8 +258,21 @@ final class CuotasLocalDataSourceDrift {
     String ventaId, {
     required Set<String> cubiertasAntes,
     required DateTime ahora,
+  }) async => (await reabrirLasQueQuedaronSinCubrirIds(
+    ventaId,
+    cubiertasAntes: cubiertasAntes,
+    ahora: ahora,
+  )).length;
+
+  /// Lo mismo que [reabrirLasQueQuedaronSinCubrir], pero devuelve **cuáles** reabrió (`agenda.id`): corregir
+  /// el monto de un cobro (HU-COB-006, vista 30 C) pregunta «¿Cuándo volvés a cobrar?» por las que quedaron
+  /// parciales o vencidas.
+  Future<List<String>> reabrirLasQueQuedaronSinCubrirIds(
+    String ventaId, {
+    required Set<String> cubiertasAntes,
+    required DateTime ahora,
   }) async {
-    if (cubiertasAntes.isEmpty) return 0;
+    if (cubiertasAntes.isEmpty) return const [];
     final estado = await _estado(ventaId);
     final aReabrir = [
       for (final c in estado.cuotas)
@@ -275,7 +288,49 @@ final class CuotasLocalDataSourceDrift {
         ),
       );
     }
-    return aReabrir.length;
+    return aReabrir;
+  }
+
+  /// Las cuotas de [ventaId] que quedarían **parciales o vencidas** si el cobro [cobroId] pasara a valer
+  /// [montoNuevo] (30C-13): las que hoy están cubiertas por los cobros y dejarían de estarlo. Es la cuenta de
+  /// [reabrirLasQueQuedaronSinCubrirIds] hecha sin escribir. Sin plan, o si ninguna queda así, la lista es
+  /// vacía.
+  Future<List<Cuota>> cuotasQueQuedanSinCubrirSi(
+    String ventaId, {
+    required String cobroId,
+    required int montoNuevo,
+    required DateTime ahora,
+  }) async {
+    final cubiertasAntes = await cubiertasPorLosCobros(ventaId);
+    if (cubiertasAntes.isEmpty) return const [];
+    final cambio = {cobroId: montoNuevo};
+    final con = await _estado(ventaId, montosCambiados: cambio);
+    final reabiertas = {
+      for (final c in con.cuotas)
+        if (c.estaCubierta && c.cubiertaEl == null && cubiertasAntes.contains(c.agendaId))
+          c.agendaId,
+    };
+    if (reabiertas.isEmpty) return const [];
+    final despues = await _estado(ventaId, montosCambiados: cambio, reabiertas: reabiertas);
+    return porReprogramar(despues.cuotas, reabiertas, ahora);
+  }
+
+  /// De las cuotas [reabiertas] de [cuotas], las que quedaron parciales o vencidas en [ahora] (hora del
+  /// teléfono): por las que se pregunta «¿Cuándo volvés a cobrar?». Una que volvió a estar agendada, sin nada
+  /// pagado y todavía a tiempo, no necesita decisión.
+  static List<Cuota> porReprogramar(
+    Iterable<Cuota> cuotas,
+    Set<String> reabiertas,
+    DateTime ahora,
+  ) {
+    final local = ahora.toLocal();
+    return [
+      for (final c in cuotas)
+        if (reabiertas.contains(c.agendaId) &&
+            (c.situacion(local) == SituacionDeCuota.parcial ||
+                c.situacion(local) == SituacionDeCuota.vencida))
+          c,
+    ];
   }
 
   /// Si la cita [agendaId] es la última cuota abierta del plan de su venta (la abierta de mayor
@@ -352,6 +407,8 @@ final class CuotasLocalDataSourceDrift {
   Future<EstadoDeLasCuotas> _estado(
     String ventaId, {
     Set<String> tambienContando = const {},
+    Map<String, int> montosCambiados = const {},
+    Set<String> reabiertas = const {},
   }) async {
     final citas =
         await (_db.select(_db.agendas)..where(
@@ -365,7 +422,8 @@ final class CuotasLocalDataSourceDrift {
     if (citas.isEmpty) return const EstadoDeLasCuotas(cuotas: [], aCerrar: []);
     final cobros = await _db
         .customSelect(
-          'SELECT c.monto AS monto, c.created_at AS creado, c.fecha AS fecha, c.medio AS medio '
+          'SELECT c.id AS id, c.monto AS monto, c.created_at AS creado, c.fecha AS fecha, '
+          'c.medio AS medio '
           'FROM cobranza c '
           'WHERE c.venta_id = ? AND (${CobroValido.sql} OR (c.deleted_at IS NULL AND c.id IN '
           '(${List.filled(tambienContando.length, '?').join(',')})))',
@@ -382,14 +440,16 @@ final class CuotasLocalDataSourceDrift {
             agendaId: a.id,
             fecha: a.fechaProgramada.toLocal(),
             montoCentavos: a.montoPrevisto!,
-            estado: EstadoAgenda.desdeCodigo(a.estado),
+            estado: reabiertas.contains(a.id)
+                ? EstadoAgenda.programada
+                : EstadoAgenda.desdeCodigo(a.estado),
             creadaEn: a.createdAt,
           ),
       ],
       cobros: [
         for (final c in cobros)
           CobroDelPlan(
-            montoCentavos: c.read<int>('monto'),
+            montoCentavos: montosCambiados[c.read<String>('id')] ?? c.read<int>('monto'),
             creadoEn: DateTime.fromMillisecondsSinceEpoch(c.read<int>('creado'), isUtc: true),
             fecha: DateTime.fromMillisecondsSinceEpoch(c.read<int>('fecha'), isUtc: true),
             medio: CobranzaModel.medioDesdeCodigo(c.read<String>('medio')),

@@ -99,14 +99,17 @@ void main() {
       expect(EstadoDelPedido.desdeCodigo('CANCELADO'), EstadoDelPedido.cancelado);
     });
 
-    test('solo se cancela lo que está por autorizar; «en camino» es autorizado o despachado', () {
-      for (final e in EstadoDelPedido.values) {
-        expect(e.sePuedeCancelar, e == EstadoDelPedido.porAutorizar, reason: e.name);
-      }
-      expect(EstadoDelPedido.autorizado.enCamino, isTrue);
-      expect(EstadoDelPedido.despachado.enCamino, isTrue);
-      expect(EstadoDelPedido.recibido.enCamino, isFalse);
-    });
+    test(
+      'solo se cancela lo que está por autorizar; «autorizados» junta autorizado y despachado',
+      () {
+        for (final e in EstadoDelPedido.values) {
+          expect(e.sePuedeCancelar, e == EstadoDelPedido.porAutorizar, reason: e.name);
+        }
+        expect(EstadoDelPedido.autorizado.estaAutorizado, isTrue);
+        expect(EstadoDelPedido.despachado.estaAutorizado, isTrue);
+        expect(EstadoDelPedido.recibido.estaAutorizado, isFalse);
+      },
+    );
   });
 
   group('EnviarPedidoUseCase', () {
@@ -249,14 +252,17 @@ void main() {
       },
     );
 
-    test('dado un pedido que no está despachado, entonces es inválido y no guarda', () async {
-      for (final e in EstadoDelPedido.values.where((e) => e != EstadoDelPedido.despachado)) {
-        final p = pedidoDe(id: 'x', estado: e);
-        final f = await intentar(p, {for (final l in p.lineas) l.id: 1});
-        expect(f, isA<FailureRecepcionInvalida>(), reason: e.name);
-      }
-      expect(recepcion.llamadas, 0);
-    });
+    test(
+      'dado un pedido que no está autorizado ni despachado, entonces es inválido y no guarda',
+      () async {
+        for (final e in EstadoDelPedido.values.where((e) => !e.sePuedeConfirmarLoRecibido)) {
+          final p = pedidoDe(id: 'x', estado: e);
+          final f = await intentar(p, {for (final l in p.lineas) l.id: 1});
+          expect(f, isA<FailureRecepcionInvalida>(), reason: e.name);
+        }
+        expect(recepcion.llamadas, 0);
+      },
+    );
 
     test(
       'dada una cantidad que pasa de lo despachado o es negativa, entonces es inválida',
@@ -326,7 +332,8 @@ void main() {
       expect(p.lineasConFaltante, isEmpty);
       expect(EstadoDelPedido.despachado.sePuedeConfirmarLoRecibido, isTrue);
       expect(EstadoDelPedido.recibido.sePuedeConfirmarLoRecibido, isFalse);
-      expect(EstadoDelPedido.autorizado.sePuedeConfirmarLoRecibido, isFalse);
+      expect(EstadoDelPedido.autorizado.sePuedeConfirmarLoRecibido, isTrue);
+      expect(EstadoDelPedido.porAutorizar.sePuedeConfirmarLoRecibido, isFalse);
     });
   });
 }

@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
+
 /// Colores del aviso con «Deshacer» (canvas 39, R·01): todos por encima de 4,5:1 sobre [fondo].
+///
+/// [fondo] y [texto] son los del tema claro: con el tema oscuro el aviso dibuja `avisoOscuro` y
+/// `sobreAvisoOscuro` de `ColoresColportaje` (#840). [tilde], [accion] y [falla] se leen bien sobre
+/// los dos fondos.
 abstract final class ColoresAvisoDeshacer {
   static const fondo = Color(0xFF0E1A2B);
   static const texto = Colors.white;
@@ -59,7 +65,11 @@ void mostrarAvisoConDeshacer(
   final mensaje = Text(
     texto,
     key: ClavesAvisoDeshacer.texto,
-    style: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: ColoresAvisoDeshacer.texto),
+    style: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: 13.5,
+      color: mensajero.context.colores.sobreAvisoOscuro,
+    ),
   );
   final contenido = textoGrande
       // Con el texto grande el «✓» no le quita ancho al mensaje (sumaría un renglón y el aviso
@@ -95,7 +105,7 @@ void mostrarAvisoConDeshacer(
         duration: duracion,
         persist: mediaQuery.accessibleNavigation,
         behavior: SnackBarBehavior.floating,
-        backgroundColor: ColoresAvisoDeshacer.fondo,
+        backgroundColor: mensajero.context.colores.avisoOscuro,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         content: contenido,
         action: textoGrande ? null : accion,
@@ -174,10 +184,10 @@ class AvisoDeshacerEnHoja extends StatelessWidget {
       child: Text(
         texto,
         key: ClavesAvisoDeshacer.texto,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'Inter',
           fontSize: 13.5,
-          color: ColoresAvisoDeshacer.texto,
+          color: context.colores.sobreAvisoOscuro,
         ),
       ),
     );
@@ -188,8 +198,11 @@ class AvisoDeshacerEnHoja extends StatelessWidget {
             tooltip: etiquetaCerrar,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: alCerrar,
-            icon: const ExcludeSemantics(
-              child: Text('✕', style: TextStyle(fontSize: 16, color: ColoresAvisoDeshacer.texto)),
+            icon: ExcludeSemantics(
+              child: Text(
+                '✕',
+                style: TextStyle(fontSize: 16, color: context.colores.sobreAvisoOscuro),
+              ),
             ),
           );
     final contenido = textoGrande
@@ -219,7 +232,7 @@ class AvisoDeshacerEnHoja extends StatelessWidget {
             ],
           );
     return Material(
-      color: ColoresAvisoDeshacer.fondo,
+      color: context.colores.avisoOscuro,
       elevation: 6,
       borderRadius: BorderRadius.circular(14),
       child: Padding(

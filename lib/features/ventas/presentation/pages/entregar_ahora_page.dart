@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/entrega.dart';
 import '../../domain/entities/nueva_venta.dart';
 import '../formato_entrega.dart';
@@ -203,7 +203,7 @@ class _EsqueletoDeEntrega extends StatelessWidget {
     Widget bloque() => Container(
       height: 56,
       decoration: BoxDecoration(
-        color: ColoresAgenda.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -466,7 +466,7 @@ class _Resultado extends StatelessWidget {
                               : TextosEntrega.casaEntregaPendiente)
                         : TextosEntrega.casaCobranzaPendiente,
                     key: const Key('entrega_casa'),
-                    style: const TextStyle(fontSize: 14, height: 1.4, color: ColoresAgenda.tinta),
+                    style: TextStyle(fontSize: 14, height: 1.4, color: context.colores.tinta),
                   ),
                 ],
               ],
@@ -484,7 +484,7 @@ class _Resultado extends StatelessWidget {
                     onPressed: () => cobrar(registrada),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(56),
-                      backgroundColor: ColoresAgenda.navy,
+                      backgroundColor: context.colores.navy,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                     child: const Text(
@@ -497,9 +497,9 @@ class _Resultado extends StatelessWidget {
                     key: const Key('entrega_agendar_cobranza'),
                     onPressed: () => agendar(registrada),
                     style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                    child: const Text(
+                    child: Text(
                       TextosEntrega.agendarLaCobranza,
-                      style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+                      style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
                     ),
                   ),
                 if (cobrar == null && agendar == null)
@@ -512,9 +512,9 @@ class _Resultado extends StatelessWidget {
                     key: const Key('entrega_volver'),
                     onPressed: () => alVolver(registrada),
                     style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                    child: const Text(
+                    child: Text(
                       TextosEntrega.volverAlMapa,
-                      style: TextStyle(fontWeight: FontWeight.w600, color: ColoresAgenda.azul),
+                      style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
                     ),
                   ),
               ],

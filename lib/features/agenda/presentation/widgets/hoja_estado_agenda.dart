@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/filtros_agenda.dart';
 import '../formato_agenda.dart';
-import 'piezas_agenda.dart';
 
 const _scrim = Color(0x730E1A2B);
 
@@ -15,7 +15,7 @@ Future<EstadoFiltroAgenda?> mostrarHojaEstadoAgenda(
 }) => mostrarHojaInferior<EstadoFiltroAgenda>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   barrierColor: _scrim,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -53,16 +53,16 @@ class _HojaEstadoAgendaState extends State<HojaEstadoAgenda> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 10, bottom: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 8),
               child: Center(
                 child: SizedBox(
                   width: 40,
                   height: 4,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Color(0xFFCFD6E1),
-                      borderRadius: BorderRadius.all(Radius.circular(2)),
+                      color: context.colores.bordeInput,
+                      borderRadius: const BorderRadius.all(Radius.circular(2)),
                     ),
                   ),
                 ),
@@ -94,7 +94,7 @@ class _HojaEstadoAgendaState extends State<HojaEstadoAgenda> {
                 key: const Key('agenda_aplicar_estado'),
                 onPressed: _aplicar,
                 style: FilledButton.styleFrom(
-                  backgroundColor: ColoresAgenda.navy,
+                  backgroundColor: context.colores.navy,
                   minimumSize: const Size.fromHeight(52),
                 ),
                 child: const Text(TextosAgenda.aplicar),
@@ -138,10 +138,7 @@ class _OpcionEstado extends StatelessWidget {
                     width: 24,
                     child: Text(
                       elegida ? '✓' : '',
-                      style: const TextStyle(
-                        color: ColoresAgenda.navy,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: TextStyle(color: context.colores.navy, fontWeight: FontWeight.w700),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -160,10 +157,10 @@ class _OpcionEstado extends StatelessWidget {
                         if (detalle != null)
                           Text(
                             detalle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 12.5,
-                              color: ColoresAgenda.gris,
+                              color: context.colores.gris,
                             ),
                           ),
                       ],

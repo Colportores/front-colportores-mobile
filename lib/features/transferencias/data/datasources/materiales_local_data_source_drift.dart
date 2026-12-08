@@ -3,19 +3,19 @@ import 'package:drift/drift.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../catalogo/domain/entities/catalogo_local.dart' show CategoriaDeProducto;
 import '../../../catalogo/domain/entities/item_de_precio.dart' show CategoriaDePrecios;
-import '../../../stock/data/datasources/recibido_sin_confirmar_del_servidor.dart';
+import '../../../stock/data/datasources/stock_sin_reflejar.dart';
 import '../../domain/entities/material_de_transferencia.dart';
 
 /// Lee del teléfono lo que la pantalla «Pedir transferencia» necesita del catálogo y del stock: los
 /// materiales que se pueden pedir y cómo se llama cada producto (para mostrar las líneas de una
 /// transferencia ya pedida). Solo lee: las dos tablas son réplicas del servidor. Al stock se le suma lo que
-/// la colportora confirmó recibir de un pedido y el servidor todavía no sumó ([RecibidoSinConfirmarDelServidor],
-/// HU-STK-009).
+/// el teléfono hizo con el stock y el servidor todavía no reflejó (lo recibido, lo entregado, lo devuelto y lo
+/// ajustado; [StockSinReflejarEnElServidor], HU-STK-004 y HU-STK-009).
 final class MaterialesLocalDataSourceDrift {
-  MaterialesLocalDataSourceDrift(this._db) : _recibido = RecibidoSinConfirmarDelServidor(_db);
+  MaterialesLocalDataSourceDrift(this._db) : _sinReflejar = StockSinReflejarEnElServidor(_db);
 
   final AppDatabase _db;
-  final RecibidoSinConfirmarDelServidor _recibido;
+  final StockSinReflejarEnElServidor _sinReflejar;
 
   /// Los productos vivos que se ofrecen (libros, misioneros y revistas: lo que tiene una categoría que
   /// se vende), con lo que [colportorId] tiene de cada uno, ordenados por nombre. Cambia con el catálogo
@@ -38,14 +38,14 @@ final class MaterialesLocalDataSourceDrift {
       'SELECT 1 AS cambio FROM producto UNION ALL SELECT 1 FROM stock '
       'UNION ALL SELECT 1 FROM pedido_item UNION ALL SELECT 1 FROM pedido_casa_editora '
       'UNION ALL SELECT 1 FROM sync_queue',
-      readsFrom: {productos, stocks, ..._recibido.tablas},
+      readsFrom: {productos, stocks, ..._sinReflejar.tablas},
     );
     // La cola de sync cambia con cada operación de la app: solo se emite cuando los materiales cambiaron.
     return cambios
         .watch()
         .asyncMap((_) async {
           final filas = await consulta.get();
-          final recibido = await _recibido.porProducto(colportorId);
+          final recibido = await _sinReflejar.netoPorProducto(colportorId);
           final materiales = <MaterialDeTransferencia>[];
           for (final fila in filas) {
             final producto = fila.readTable(productos);

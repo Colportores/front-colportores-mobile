@@ -189,7 +189,7 @@ void main() {
         expect(_cantidad(tester, _l1), '4');
         expect(_cantidad(tester, _l2), '1');
         expect(_cantidad(tester, _l3), '20');
-        expect(_t('Despacharon 2 · faltan 1'), findsOneWidget);
+        expect(_t('Autorizaron 2 · faltan 1'), findsOneWidget);
         expect(_t('25 de 26'), findsOneWidget);
         expect(
           _t(TextosPedidos.avisoVolverAConfirmar(CausaDelRechazoAlConfirmar.horaNoValida)),
@@ -290,7 +290,7 @@ void main() {
         CausaDelRechazoAlConfirmar.masDeLoDespachado,
       );
       expect(_t(aviso), findsOneWidget);
-      expect(aviso, contains('más de lo que despachó'));
+      expect(aviso, contains('más de lo que te autorizaron'));
     });
 
     testWidgets('lo contado de más (más de lo despachado) arranca en el tope y no pasa de ahí', (

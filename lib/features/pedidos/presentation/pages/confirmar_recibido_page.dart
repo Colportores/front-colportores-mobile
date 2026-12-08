@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/presentation/formato_precios.dart';
-import '../../../cuenta/presentation/widgets/piezas_cuenta.dart' show ColoresCuenta;
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
 import '../../domain/entities/pedido.dart';
 import '../../domain/usecases/confirmar_lo_que_llego_despues_use_case.dart';
@@ -130,7 +130,7 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        backgroundColor: Colors.white,
+        backgroundColor: context.colores.tarjeta,
         builder: (_) => _HojaDeConfirmar(unidades: unidades),
       );
     } finally {
@@ -257,6 +257,13 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
                 clase: ClaseDeAviso.sinConexion,
                 texto: TextosPedidos.sinConexionRecibir,
               ),
+            // El servidor no aceptó lo que se confirmó antes (#823): se dice qué pasó y se cuenta de nuevo.
+            if (p.rechazoDeLaLlegada != null)
+              AvisoDePedido(
+                key: const Key('recibido_llegada_rechazada'),
+                clase: ClaseDeAviso.error,
+                texto: TextosPedidos.noSePudoConfirmarLoQueLlego(p.rechazoDeLaLlegada),
+              ),
             if (_falla != null)
               KeyedSubtree(
                 key: _claveDelAviso,
@@ -296,11 +303,11 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
         spacing: 8,
         children: [
           if (sumadas == 0)
-            const Text(
+            Text(
               TextosPedidos.nadaLlego,
-              key: Key('recibido_nada_llego'),
+              key: const Key('recibido_nada_llego'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, height: 1.4, color: ColoresCuenta.gris),
+              style: TextStyle(fontSize: 13, height: 1.4, color: context.colores.gris),
             ),
           BotonDePedido(
             texto: _guardando
@@ -401,10 +408,10 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
                 clase: ClaseDeAviso.limite,
                 texto: TextosPedidos.faltante(faltantes, sumadas),
               ),
-            const Text(
+            Text(
               TextosPedidos.avisoNoPedido,
-              key: Key('recibido_aviso_no_pedido'),
-              style: TextStyle(fontSize: 13, height: 1.45, color: ColoresCuenta.gris),
+              key: const Key('recibido_aviso_no_pedido'),
+              style: TextStyle(fontSize: 13, height: 1.45, color: context.colores.gris),
             ),
           ],
         ),
@@ -414,11 +421,11 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
         spacing: 8,
         children: [
           if (sumadas == 0)
-            const Text(
+            Text(
               TextosPedidos.nadaLlego,
-              key: Key('recibido_nada_llego'),
+              key: const Key('recibido_nada_llego'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, height: 1.4, color: ColoresCuenta.gris),
+              style: TextStyle(fontSize: 13, height: 1.4, color: context.colores.gris),
             ),
           BotonDePedido(
             texto: _guardando
@@ -461,7 +468,7 @@ class _Nota extends StatelessWidget {
     child: Text(
       texto,
       key: clave,
-      style: const TextStyle(fontSize: 14, height: 1.45, color: ColoresCuenta.gris),
+      style: TextStyle(fontSize: 14, height: 1.45, color: context.colores.gris),
     ),
   );
 }
@@ -511,15 +518,15 @@ class _HojaDeConfirmarState extends State<_HojaDeConfirmar> {
           Text(
             TextosPedidos.confirmarTexto(unidades),
             key: const Key('recibido_hoja_texto'),
-            style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF2A3A52)),
+            style: TextStyle(fontSize: 14, height: 1.5, color: context.colores.tinta),
           ),
           FilledButton(
             key: const Key('recibido_hoja_confirmar'),
             onPressed: () => _responder(true),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
-              backgroundColor: ColoresCuenta.navy,
-              foregroundColor: Colors.white,
+              backgroundColor: context.colores.navy,
+              foregroundColor: context.colores.sobreNavy,
               shape: const StadiumBorder(),
               textStyle: const TextStyle(
                 fontFamily: 'Inter',
@@ -534,8 +541,8 @@ class _HojaDeConfirmarState extends State<_HojaDeConfirmar> {
             onPressed: () => _responder(false),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
-              foregroundColor: const Color(0xFF2A3A52),
-              side: const BorderSide(color: Color(0xFFCFD6E1), width: 1.5),
+              foregroundColor: context.colores.tinta,
+              side: BorderSide(color: context.colores.bordeInput, width: 1.5),
               shape: const StadiumBorder(),
               textStyle: const TextStyle(
                 fontFamily: 'Inter',

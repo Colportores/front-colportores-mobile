@@ -8,7 +8,6 @@ import 'dart:typed_data';
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
 import 'package:colportores_mobile/core/domain/entities/auditoria.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cobranzas/domain/entities/cobranza.dart';
 import 'package:colportores_mobile/features/tickets/domain/entities/ticket.dart';
 import 'package:colportores_mobile/features/tickets/domain/repositories/ticket_repository.dart';
@@ -25,6 +24,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'agendar_visita_arnes.dart';
+import 'tema_de_prueba.dart';
 import 'tickets_falsos.dart';
 
 /// El hoy del canvas: viernes 23/10/2026, mediodía en Montevideo.
@@ -361,7 +361,7 @@ Future<ArnesTicket> montarTicket(
     ProviderScope(
       overrides: overridesDeTicket(arnes),
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

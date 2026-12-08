@@ -9,7 +9,6 @@ import 'package:colportores_mobile/core/notificaciones/fakes/permiso_alarmas_exa
 import 'package:colportores_mobile/core/notificaciones/fakes/permiso_notificaciones_sistema_en_memoria.dart';
 import 'package:colportores_mobile/core/notificaciones/notificaciones_providers.dart';
 import 'package:colportores_mobile/core/notificaciones/permiso_notificaciones_sistema.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/data/recordatorios/fakes/recordatorios_en_memoria.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/recordatorios_providers.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/auth_data_sources_en_memoria.dart';
@@ -30,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'agendas_para_recordar_falsas.dart';
 import 'db_local_repository_en_memoria.dart';
+import 'tema_de_prueba.dart';
 
 /// El teléfono: lo que dice el sistema, lo que la app recuerda, la sesión y la conexión.
 final class Telefono {
@@ -156,7 +156,7 @@ Future<void> abrirPantalla(
     ProviderScope(
       key: clave ?? UniqueKey(),
       overrides: telefono.overrides,
-      child: MaterialApp(theme: temaClaro(), home: pantalla),
+      child: MaterialApp(theme: temaDeLasPruebas(), home: pantalla),
     ),
   );
   await tester.pumpAndSettle();
@@ -172,7 +172,7 @@ Future<void> abrirPantallaSinEsperar(
     ProviderScope(
       key: UniqueKey(),
       overrides: telefono.overrides,
-      child: MaterialApp(theme: temaClaro(), home: pantalla),
+      child: MaterialApp(theme: temaDeLasPruebas(), home: pantalla),
     ),
   );
   await tester.pump();

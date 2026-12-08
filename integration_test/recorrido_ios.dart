@@ -59,8 +59,10 @@ void main() {
   }, GuardiaDeErrores.alErrorDeZona);
 }
 
-/// ¿Corre la segunda tanda de pantallas (#815)? Apagada por defecto hasta verla andar en el simulador.
-const _segundaTanda = bool.fromEnvironment('RECORRIDO_SEGUNDA_TANDA');
+/// Archivo (en `Documents`, fuera de la carpeta `recorrido/` que la app borra al arrancar) que deja
+/// `scripts/ios/recorrido.sh` cuando la configuración corre la segunda tanda de pantallas (#815). Solo
+/// iPhone chico y texto al 200 % la corren (decisión de Cristian del 03/12): las demás hacen la primera tanda.
+const _banderaSegundaTanda = 'recorrido_segunda_tanda';
 
 /// Las pestañas de Inicio, en el orden de la barra (`PestanaInicio`); su captura se llama como ellas.
 const _pestanas = ['hoy', 'mapa', 'lista', 'agenda', 'ventas', 'cuenta'];
@@ -72,6 +74,7 @@ class _Recorrido implements ManosDelRobot {
   Future<void> correr() async {
     try {
       final documentos = await getApplicationDocumentsDirectory();
+      final segundaTanda = File('${documentos.path}/$_banderaSegundaTanda').existsSync();
       _carpeta = Directory('${documentos.path}/recorrido');
       if (_carpeta.existsSync()) _carpeta.deleteSync(recursive: true);
       _carpeta.createSync(recursive: true);
@@ -147,9 +150,9 @@ class _Recorrido implements ManosDelRobot {
       // Los datos de la cuenta de demostración para las pantallas que cuelgan de ellos (#815): se siembran
       // después de las visitas de arriba, que se hicieron con la cuenta vacía (la Lista sin ubicaciones
       // ofrece «Registrar la primera»; con datos esa clave desaparece).
-      // La segunda tanda (#815): sin la bandera el recorrido es el de #814. El `flutter build ios` del job
-      // `recorrido` (ios-build.yml) la activa con `--dart-define=RECORRIDO_SEGUNDA_TANDA=true`.
-      if (_segundaTanda) {
+      // La segunda tanda (#815): sin el archivo `recorrido_segunda_tanda` el recorrido es el de #814.
+      // `recorrido_todo.sh` lo deja (por `recorrido.sh`) solo en iPhone chico y texto al 200 %.
+      if (segundaTanda) {
         final sembrada = await _sembrar();
         // Sin datos no hay nada que visitar con datos: las visitas de abajo cuentan como omitidas.
         final nuevas = [...visitasA, ...visitasB, ...visitasC, ...visitasD];

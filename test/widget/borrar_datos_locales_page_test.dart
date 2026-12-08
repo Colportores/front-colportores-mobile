@@ -1698,6 +1698,171 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('13C · 07 Borrar datos locales con la copia de la llave caída (HU-AUTH-010)', () {
+    const necesitas = 'Necesitás conexión para borrar los datos locales.';
+    const detalle =
+        'Mientras no confirmes tu contraseña, el teléfono no la puede revisar solo. Conectate y '
+        'probá de nuevo.';
+    // La contraseña de la cuenta en el servidor (la del login del arnés).
+    const deLaCuenta = 'secreto123';
+    Finder aviso() => _k('borrar_datos_sin_conexion_copia_caida');
+
+    Future<void> completar(WidgetTester tester, String password) async {
+      await _escribir(tester, 'borrar_datos_frase', _frase);
+      await _escribir(tester, 'borrar_datos_password', password);
+    }
+
+    testWidgets('13C · 07 sin conexión y sin la copia de la llave: «Necesitás conexión…», la '
+        'explicación y «Reintentar»; el botón queda apagado y no se borra', (tester) async {
+      _monitor.inicial = TipoConexion.sinConexion;
+      await _montar(tester);
+      _db.envoltorio = null;
+      await _irAConfirmacion(tester);
+
+      expect(find.text(necesitas), findsOneWidget);
+      expect(find.text(detalle), findsOneWidget);
+      expect(_k('borrar_datos_reintentar_conexion'), findsOneWidget);
+      expect(find.text(TextosBorrado.sinConexion), findsNothing, reason: 'ahí sería falso');
+
+      await completar(tester, deLaCuenta);
+      expect(_habilitado(tester, 'borrar_datos_confirmar'), isFalse);
+      await tester.showKeyboard(_k('borrar_datos_password'));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(_datos.borrados, isEmpty);
+      expect(_intentos.estado.fallidos, 0);
+    });
+
+    testWidgets('13C · 07 con la copia dañada, sin conexión, pasa lo mismo', (tester) async {
+      _monitor.inicial = TipoConexion.sinConexion;
+      await _montar(tester);
+      _db.envoltorioDanado = true;
+      await _irAConfirmacion(tester);
+
+      expect(aviso(), findsOneWidget);
+      expect(find.text(necesitas), findsOneWidget);
+    });
+
+    testWidgets('13C · 07 «Reintentar» con la conexión de vuelta saca el aviso y la contraseña se '
+        'valida con el servidor: borra', (tester) async {
+      _monitor.inicial = TipoConexion.sinConexion;
+      await _montar(tester);
+      _db.envoltorio = null;
+      await _irAConfirmacion(tester);
+      await completar(tester, deLaCuenta);
+
+      _monitor.inicial = TipoConexion.wifi;
+      await _tocar(tester, _k('borrar_datos_reintentar_conexion'));
+
+      expect(aviso(), findsNothing);
+      expect(_habilitado(tester, 'borrar_datos_confirmar'), isTrue);
+      await _confirmar(tester);
+
+      expect(_datos.borrados, [false]);
+      expect(_login, findsOneWidget);
+    });
+
+    testWidgets('13C · 07 «Reintentar» sin conexión todavía deja el aviso, sin gastar un intento', (
+      tester,
+    ) async {
+      _monitor.inicial = TipoConexion.sinConexion;
+      await _montar(tester);
+      _db.envoltorio = null;
+      await _irAConfirmacion(tester);
+
+      await _tocar(tester, _k('borrar_datos_reintentar_conexion'));
+      await _tocar(tester, _k('borrar_datos_reintentar_conexion'));
+
+      expect(aviso(), findsOneWidget);
+      expect(_intentos.estado.fallidos, 0);
+    });
+
+    testWidgets('13C · 07 con señal pero sin llegar al servidor: el mismo aviso, la contraseña '
+        'sigue escrita y no se gasta el intento', (tester) async {
+      await _montar(tester);
+      _db.envoltorio = null;
+      await _irAConfirmacion(tester);
+      expect(aviso(), findsNothing);
+      _remote.simularSinConexion = true;
+
+      await completar(tester, deLaCuenta);
+      await _confirmar(tester);
+
+      expect(aviso(), findsOneWidget);
+      expect(find.text(necesitas), findsOneWidget);
+      expect(_intentos.estado.fallidos, 0);
+      expect(_datos.borrados, isEmpty);
+      expect(find.byKey(const Key('borrar_datos_verificando')), findsNothing);
+      expect(tester.widget<TextField>(_k('borrar_datos_password')).controller!.text, deLaCuenta);
+
+      // Vuelve el servidor: «Reintentar» y confirmar borra.
+      _remote.simularSinConexion = false;
+      await _tocar(tester, _k('borrar_datos_reintentar_conexion'));
+      await _confirmar(tester);
+      expect(_datos.borrados, [false]);
+    });
+
+    testWidgets('13C · 07 con conexión y la copia caída, una contraseña que el servidor rechaza '
+        'cuenta un intento', (tester) async {
+      await _montar(tester);
+      _db.envoltorio = null;
+      await _irAConfirmacion(tester);
+
+      await completar(tester, 'otra');
+      await _confirmar(tester);
+
+      expect(find.text('Contraseña incorrecta. Te quedan 4 intentos.'), findsOneWidget);
+      expect(_intentos.estado.fallidos, 1);
+      expect(_datos.borrados, isEmpty);
+    });
+
+    testWidgets('13C · 07 el aviso es región viva y cumple las guías', (tester) async {
+      final handle = tester.ensureSemantics();
+      _pantalla(tester, const Size(390, 844));
+      _monitor.inicial = TipoConexion.sinConexion;
+      await _montar(tester);
+      _db.envoltorio = null;
+      await _irAConfirmacion(tester);
+      await tester.scrollUntilVisible(aviso(), 200, scrollable: find.byType(Scrollable).first);
+
+      expect(
+        find.descendant(
+          of: aviso(),
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && (w.properties.liveRegion ?? false),
+          ),
+        ),
+        findsWidgets,
+      );
+      expect(
+        tester.getSize(_k('borrar_datos_reintentar_conexion')).height,
+        greaterThanOrEqualTo(48),
+      );
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      handle.dispose();
+    });
+
+    testWidgets('13C · 07 a 200 % en 320 dp, sin overflow', (tester) async {
+      _monitor.inicial = TipoConexion.sinConexion;
+      await _montar(tester);
+      _db.envoltorio = null;
+      _pantalla(tester, const Size(320, 640), escala: 2);
+      await tester.pumpAndSettle();
+      await _irAConfirmacion(tester);
+      await tester.scrollUntilVisible(
+        _k('borrar_datos_reintentar_conexion'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(detalle), findsOneWidget);
+    });
+  });
 }
 
 /// Un `EditableTextState` cualquiera, para invocar el `contextMenuBuilder` del campo.

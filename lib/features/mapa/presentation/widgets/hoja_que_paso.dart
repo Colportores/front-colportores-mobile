@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../textos_registrar_visita.dart';
 import 'piezas_alta.dart';
 
@@ -75,15 +76,6 @@ abstract final class ClavesQuePaso {
   static const cancelar = Key('que_paso_cancelar');
 }
 
-/// Los colores y glifos del canvas de cada opción (C·06).
-abstract final class _Canvas {
-  static const tinta = Color(0xFF0E1A2B);
-  static const ayuda = Color(0xFF2A3A52);
-  static const borde = Color(0xFFE3E7EE);
-  static const bordeBoton = Color(0xFFCFD6E1);
-  static const flecha = Color(0xFF5B6B82);
-}
-
 class _Fila {
   const _Fila({
     required this.opcion,
@@ -91,7 +83,7 @@ class _Fila {
     required this.ayuda,
     required this.glifo,
     required this.fondo,
-    this.tinta = Colors.white,
+    this.tinta,
     this.redondo = true,
   });
 
@@ -100,7 +92,9 @@ class _Fila {
   final String ayuda;
   final String glifo;
   final Color fondo;
-  final Color tinta;
+
+  /// El color del glifo; `null`: el que va sobre un relleno (`sobreNavy`).
+  final Color? tinta;
 
   /// Los cuatro primeros glifos son círculos; el de «Cobranza», un cuadrado de borde 6.
   final bool redondo;
@@ -128,7 +122,7 @@ Future<bool> mostrarHojaQuePaso(
     // Sin arrastrar para cerrar: el arrastre no pasa por el `PopScope` y mientras se guarda la hoja no
     // se cierra. Las salidas son «Cancelar», el atrás y el toque afuera.
     enableDrag: false,
-    backgroundColor: Colors.white,
+    backgroundColor: context.colores.tarjeta,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -254,37 +248,37 @@ class _HojaQuePasoState extends State<HojaQuePaso> {
     final venta = widget.venta;
     return [
       if (widget.ofrecidas.contains(OpcionQuePaso.noContesto))
-        const _Fila(
+        _Fila(
           opcion: OpcionQuePaso.noContesto,
           titulo: TextosRegistrarVisita.noContesto,
           ayuda: TextosRegistrarVisita.ayudaGuardaYVuelve,
           glifo: '–',
-          fondo: Color(0xFF6B7688),
+          fondo: context.colores.grisEstado,
         ),
       if (widget.ofrecidas.contains(OpcionQuePaso.rechazo))
-        const _Fila(
+        _Fila(
           opcion: OpcionQuePaso.rechazo,
           titulo: TextosRegistrarVisita.rechazo,
           ayuda: TextosRegistrarVisita.ayudaGuardaYVuelve,
           glifo: '✕',
-          fondo: ColoresAlta.rojo,
+          fondo: context.colores.error,
         ),
       if (widget.ofrecidas.contains(OpcionQuePaso.programarEntrevista))
-        const _Fila(
+        _Fila(
           opcion: OpcionQuePaso.programarEntrevista,
           titulo: TextosRegistrarVisita.programarEntrevista,
           ayuda: TextosRegistrarVisita.ayudaProgramar,
           glifo: '◷',
-          fondo: Color(0xFFE0B43C),
-          tinta: _Canvas.tinta,
+          fondo: context.colores.ambarMarca,
+          tinta: context.colores.glifoSobreAmbar,
         ),
       if (widget.ofrecidas.contains(OpcionQuePaso.entrevistaDada))
-        const _Fila(
+        _Fila(
           opcion: OpcionQuePaso.entrevistaDada,
           titulo: TextosRegistrarVisita.entrevistaDada,
           ayuda: TextosRegistrarVisita.ayudaEntrevistaDada,
           glifo: '✓',
-          fondo: ColoresAlta.verde,
+          fondo: context.colores.exito,
         ),
       if (widget.ofrecidas.contains(OpcionQuePaso.cobranza) && cobro != null)
         _Fila(
@@ -292,7 +286,7 @@ class _HojaQuePasoState extends State<HojaQuePaso> {
           titulo: TextosRegistrarVisita.cobranza,
           ayuda: TextosRegistrarVisita.ayudaCobranza(cobro.persona, cobro.saldoCentavos),
           glifo: r'$',
-          fondo: ColoresAlta.azul,
+          fondo: context.colores.azul,
           redondo: false,
         ),
       if (widget.ofrecidas.contains(OpcionQuePaso.vender) && venta != null)
@@ -303,7 +297,7 @@ class _HojaQuePasoState extends State<HojaQuePaso> {
               ? TextosRegistrarVisita.ayudaVenderVarias
               : TextosRegistrarVisita.ayudaVender(venta.persona!),
           glifo: '+',
-          fondo: ColoresAlta.azul,
+          fondo: context.colores.azul,
         ),
     ];
   }
@@ -332,7 +326,10 @@ class _HojaQuePasoState extends State<HojaQuePaso> {
             const SizedBox(height: 6),
             Text(
               widget.direccion,
-              style: theme.textTheme.bodyMedium?.copyWith(color: _Canvas.ayuda, height: 1.5),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: context.colores.tinta,
+                height: 1.5,
+              ),
             ),
             const SizedBox(height: 16),
             // Arriba de los renglones: con texto grande lo de abajo queda fuera de la vista y la
@@ -342,7 +339,7 @@ class _HojaQuePasoState extends State<HojaQuePaso> {
                 key: _lugarDeLaFalla,
                 child: AvisoAlta(
                   key: ClavesQuePaso.falla,
-                  color: ColoresAlta.rojo,
+                  color: context.colores.error,
                   glyph: '!',
                   texto: _falla!,
                   acciones: accion == null
@@ -372,8 +369,8 @@ class _HojaQuePasoState extends State<HojaQuePaso> {
               key: ClavesQuePaso.cancelar,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
-                foregroundColor: _Canvas.ayuda,
-                side: const BorderSide(color: _Canvas.bordeBoton, width: 1.5),
+                foregroundColor: context.colores.tinta,
+                side: BorderSide(color: context.colores.bordeInput, width: 1.5),
               ),
               onPressed: ocupada ? null : _cancelar,
               child: const Text(TextosRegistrarVisita.cancelar, textAlign: TextAlign.center),
@@ -395,7 +392,7 @@ class _Asa extends StatelessWidget {
         width: 40,
         height: 4,
         decoration: BoxDecoration(
-          color: ColoresAlta.grisBorde,
+          color: context.colores.bordeInput,
           borderRadius: BorderRadius.circular(2),
         ),
       ),
@@ -432,10 +429,10 @@ class _Renglon extends StatelessWidget {
         opacity: apagado && !corriendo ? 0.55 : 1,
         child: Material(
           key: ClavesQuePaso.opcion(fila.opcion),
-          color: Colors.white,
+          color: context.colores.tarjeta,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: _Canvas.borde),
+            side: BorderSide(color: context.colores.borde),
           ),
           child: InkWell(
             customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -459,7 +456,7 @@ class _Renglon extends StatelessWidget {
                         fila.glifo,
                         textScaler: TextScaler.noScaling,
                         style: TextStyle(
-                          color: fila.tinta,
+                          color: fila.tinta ?? context.colores.sobreNavy,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           height: 1,
@@ -475,13 +472,13 @@ class _Renglon extends StatelessWidget {
                             fila.titulo,
                             style: theme.textTheme.bodyLarge?.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: _Canvas.tinta,
+                              color: context.colores.texto,
                             ),
                           ),
                           Text(
                             ayuda,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: _Canvas.ayuda,
+                              color: context.colores.tinta,
                               height: 1.4,
                             ),
                           ),
@@ -498,8 +495,11 @@ class _Renglon extends StatelessWidget {
                         ),
                       )
                     else
-                      const ExcludeSemantics(
-                        child: Text('›', style: TextStyle(fontSize: 22, color: _Canvas.flecha)),
+                      ExcludeSemantics(
+                        child: Text(
+                          '›',
+                          style: TextStyle(fontSize: 22, color: context.colores.gris),
+                        ),
                       ),
                   ],
                 ),

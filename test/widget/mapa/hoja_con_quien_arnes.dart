@@ -3,7 +3,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/eleccion_de_entrevista.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/persona_de_la_entrevista.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/persona_del_espacio.dart';
@@ -17,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/persona_falsos.dart';
+import '../../helpers/tema_de_prueba.dart';
 import 'personas_arnes.dart';
 
 /// Cuenta las rutas que se abren y se cierran: un doble toque que abre o cierra dos veces se ve acá
@@ -122,7 +122,7 @@ Future<ResultadoConQuien> montarConQuien(
         saldosDePersonasProvider.overrideWithValue(saldos ?? SaldosFalsos(const {})),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         navigatorObservers: [resultado.rutas],
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),

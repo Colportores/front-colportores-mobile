@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/core/secure_storage/fakes/almacen_seguro_en_memoria.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/inscripciones_con_zona_en_memoria.dart';
 import 'package:colportores_mobile/features/auth/data/repositories/zonas_avisadas_repository_impl.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/inscripcion_con_zona.dart';
@@ -33,6 +32,7 @@ import '../helpers/logger_mudo.dart';
 import '../helpers/mapa_base_falso.dart' show overridesPestanaMapa;
 import '../helpers/mapa_descargas_arnes.dart';
 import '../helpers/tiles_falsos.dart';
+import 'tema_de_prueba.dart';
 
 const qaChico = Size(360, 640);
 const qaGrande = Size(412, 915);
@@ -162,7 +162,7 @@ Future<QaMontaje> qaMontar(
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: temaClaro(),
+          theme: temaDeLasPruebas(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
             child: child!,
@@ -405,7 +405,7 @@ Future<ArnesMapa> qaMontarSugerencia(
         key: qaRaiz,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: temaClaro(),
+          theme: temaDeLasPruebas(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
             child: child!,

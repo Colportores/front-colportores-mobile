@@ -3,7 +3,6 @@
 // abre pantalla, y deja a mano las búsquedas más usadas.
 import 'dart:async';
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/repositories/consulta_agenda_repository.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/contexto_de_la_casa.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/situacion_mapa.dart';
@@ -32,6 +31,7 @@ import '../../helpers/hoja_casa_falsos.dart';
 import '../../helpers/lista_ubicaciones_falsos.dart';
 import '../../helpers/mapa_base_falso.dart';
 import '../../helpers/mapa_descargas_arnes.dart';
+import '../../helpers/tema_de_prueba.dart';
 import 'lista_ubicaciones_arnes.dart' show asentarLista;
 
 export '../../helpers/mapa_base_falso.dart' show FabricaMapaFalsa;
@@ -144,7 +144,7 @@ Future<MontajeMapaUbicaciones> montarMapaUbicaciones(
       child: Consumer(
         builder: (context, ref, _) => MaterialApp(
           navigatorObservers: [ref.read(pantallasSobreElMapaProvider)],
-          theme: temaClaro(),
+          theme: temaDeLasPruebas(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,

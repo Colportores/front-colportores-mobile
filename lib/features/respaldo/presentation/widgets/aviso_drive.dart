@@ -60,11 +60,12 @@ class AvisoDrive extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colores = theme.extension<ColoresColportaje>()!;
-    final (color, marca) = switch (clase) {
-      ClaseAvisoDrive.error => (theme.colorScheme.error, '!'),
-      ClaseAvisoDrive.info => (const Color(0xFF2A3A52), 'i'),
-      ClaseAvisoDrive.sinConexion => (colores.gris, '✕'),
-      ClaseAvisoDrive.advertencia => (const Color(0xFF8A6A12), '!'),
+    // La marca de la izquierda y lo que se dibuja encima de ella.
+    final (color, sobre, marca) = switch (clase) {
+      ClaseAvisoDrive.error => (theme.colorScheme.error, theme.colorScheme.onError, '!'),
+      ClaseAvisoDrive.info => (colores.tinta, colores.tarjeta, 'i'),
+      ClaseAvisoDrive.sinConexion => (colores.gris, colores.tarjeta, '✕'),
+      ClaseAvisoDrive.advertencia => (colores.ambarDrive, colores.sobreAmbarFuerte, '!'),
     };
     final contenido = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -81,10 +82,7 @@ class AvisoDrive extends StatelessWidget {
                   constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-                  child: Text(
-                    marca,
-                    style: theme.textTheme.labelLarge?.copyWith(color: Colors.white),
-                  ),
+                  child: Text(marca, style: theme.textTheme.labelLarge?.copyWith(color: sobre)),
                 ),
               ),
               Expanded(

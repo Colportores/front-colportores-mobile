@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/entrega_pendiente.dart';
 import '../formato_entrega_diferida.dart';
 import '../providers/entrega_diferida_providers.dart';
@@ -20,7 +21,7 @@ Future<EntregaPendiente?> mostrarHojaQueEntrega(
 }) => mostrarHojaInferior<EntregaPendiente>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
   ),
@@ -66,15 +67,15 @@ class _HojaQueEntregaState extends ConsumerState<HojaQueEntrega> {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               TextosEntregaDiferida.queVentaSub,
-              style: TextStyle(fontSize: 14, height: 1.4, color: Color(0xFF5B6B82)),
+              style: TextStyle(fontSize: 14, height: 1.4, color: context.colores.gris),
             ),
             const SizedBox(height: 14),
             for (final (i, p) in widget.pendientes.indexed) ...[
               DecoratedBox(
                 decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFE3E7EE)),
+                  border: Border.all(color: context.colores.borde),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: TarjetaDeEntregaPendiente(

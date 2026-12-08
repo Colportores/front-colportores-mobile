@@ -229,6 +229,7 @@ void main() {
         'ticket_id',
         'anulado_at',
         'motivo_anulacion',
+        'corregido_at',
         'created_at',
         'updated_at',
         'created_by',

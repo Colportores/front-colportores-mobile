@@ -9,7 +9,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/entrevista_providers.dart';
 import 'package:colportores_mobile/features/agenda/presentation/widgets/aviso_entrevista_en_curso.dart';
 import 'package:colportores_mobile/features/agenda/presentation/widgets/flujo_entrevista.dart';
@@ -22,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'entrevista_falsos.dart';
+import 'tema_de_prueba.dart';
 
 const conCapturas = bool.fromEnvironment('QA_CAPTURAS');
 
@@ -117,7 +117,7 @@ Future<Recorrido> montar(
         overrides: r.montaje.overrides,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: temaClaro(),
+          theme: temaDeLasPruebas(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
             child: child!,

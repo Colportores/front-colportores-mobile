@@ -113,6 +113,13 @@ abstract final class TextosBorrado {
   static const sinConexion =
       'Sin conexión. La contraseña se valida en este teléfono y los datos se borran igual.';
 
+  /// Con la copia de la llave caída y sin conexión (vista 13, 13C·07; HU-AUTH-010): «Necesitás
+  /// conexión para borrar los datos locales.» (`mensajePara`).
+  static const accionBorrarDatosLocales = 'borrar los datos locales.';
+  static const sinConexionCopiaCaidaDetalle =
+      'Mientras no confirmes tu contraseña, el teléfono no la puede revisar solo. Conectate y '
+      'probá de nuevo.';
+
   /// Propuesta: sin nombre en la sesión no se puede armar la frase (falla cerrado, con qué hacer).
   static const sinFrase =
       'No pudimos preparar la confirmación porque no tenemos tu nombre en este teléfono. Cerrá '

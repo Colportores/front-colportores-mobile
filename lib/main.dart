@@ -50,6 +50,7 @@ import 'features/auth/data/datasources/reloj_sesion_en_almacen.dart';
 import 'features/auth/data/repositories/bloqueo_reenvio_verificacion_repository_impl.dart';
 import 'features/auth/data/repositories/borrado_por_terminar_repository_impl.dart';
 import 'features/auth/data/repositories/cierre_forzado_repository_impl.dart';
+import 'features/auth/data/repositories/revocacion_pendiente_repository_impl.dart';
 import 'features/auth/data/repositories/ultimo_correo_repository_impl.dart';
 import 'features/auth/data/repositories/ultimo_envio_recuperacion_repository_impl.dart';
 import 'features/auth/data/repositories/zonas_avisadas_repository_impl.dart';
@@ -322,6 +323,11 @@ Future<Widget> prepararLaApp({
       // Al lado del correo, el motivo y la fecha del último cierre que la persona no pidió: el
       // aviso de «Sesión vencida» vale en cada arranque sin sesión hasta que entra.
       cierreForzadoRepositoryProvider.overrideWithValue(CierreForzadoRepositoryImpl(almacenSeguro)),
+      // La revocación del JWT de un «Cerrar sesión» sin conexión: sobrevive a que se cierre la app y
+      // sale sola cuando vuelve la señal (HU-AUTH-006, #854).
+      revocacionPendienteRepositoryProvider.overrideWithValue(
+        RevocacionPendienteRepositoryImpl(almacenSeguro),
+      ),
       // La marca de la baja confirmada con el teléfono sin terminar de borrar (HU-AUTH-013, #806).
       borradoPorTerminarRepositoryProvider.overrideWithValue(borradoPorTerminar),
       // La hora del último enlace de recuperación pedido, por teléfono: la espera de 60 s de

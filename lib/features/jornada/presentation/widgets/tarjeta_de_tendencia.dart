@@ -110,8 +110,8 @@ class _Fila extends StatelessWidget {
     final color = dif == null || dif == 0
         ? colores.gris
         : dif > 0
-        ? const Color(0xFF1F6E3A)
-        : const Color(0xFFA8312A);
+        ? colores.exito
+        : colores.error;
 
     return Semantics(
       container: true,

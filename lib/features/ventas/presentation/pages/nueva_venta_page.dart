@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/domain/entities/catalogo_local.dart';
 import '../../../catalogo/domain/entities/ciudad_consultable.dart' show CampaniaTerminada;
 import '../../../catalogo/domain/entities/item_de_precio.dart';
@@ -310,7 +310,7 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
           padding: const EdgeInsets.symmetric(vertical: 40),
           child: Column(
             children: [
-              const Text(r'$', style: TextStyle(fontSize: 40, color: ColoresAgenda.gris)),
+              Text(r'$', style: TextStyle(fontSize: 40, color: context.colores.gris)),
               const SizedBox(height: 12),
               Semantics(
                 header: true,
@@ -327,7 +327,7 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
                 // Sin ninguna campaña vigente ni terminada, la salida es pedir que carguen los precios.
                 terminada == null ? TextosVenta.salidaSinPrecio : TextosVenta.terminadaSub,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: ColoresAgenda.gris, height: 1.4),
+                style: TextStyle(fontSize: 14, color: context.colores.gris, height: 1.4),
               ),
             ],
           ),
@@ -377,21 +377,21 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
         cabecera: _cabecera(),
         hijos: [
           ..._tarjetaDelCliente(),
-          const Padding(
-            key: Key('venta_sin_precios'),
-            padding: EdgeInsets.symmetric(vertical: 40),
+          Padding(
+            key: const Key('venta_sin_precios'),
+            padding: const EdgeInsets.symmetric(vertical: 40),
             child: Column(
               children: [
-                Text(
+                const Text(
                   TextosVenta.sinPreciosVigentes,
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
                   TextosVenta.salidaSinPrecio,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: ColoresAgenda.gris, height: 1.4),
+                  style: TextStyle(fontSize: 14, color: context.colores.gris, height: 1.4),
                 ),
               ],
             ),
@@ -432,7 +432,7 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
           Text(
             TextosVenta.ubicacion(ciudad),
             key: const Key('venta_ubicacion'),
-            style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris),
+            style: TextStyle(fontSize: 12.5, color: context.colores.gris),
           ),
         ],
         const SizedBox(height: 9),
@@ -567,11 +567,11 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
                 minimumSize: const Size(48, 48),
                 padding: EdgeInsets.zero,
               ),
-              child: const Text(
+              child: Text(
                 TextosVenta.cambiarElMonto,
                 style: TextStyle(
                   fontSize: 13.5,
-                  color: ColoresAgenda.azul,
+                  color: context.colores.azul,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -680,11 +680,11 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
             key: const Key('venta_cambiar_monto'),
             onPressed: venta.guardando ? null : _notifier.cambiarElMonto,
             style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
-            child: const Text(
+            child: Text(
               TextosVenta.cambiarElMonto,
               style: TextStyle(
                 fontSize: 13.5,
-                color: ColoresAgenda.azul,
+                color: context.colores.azul,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -736,11 +736,11 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
                   _notifier.usarElMontoCalculado();
                 },
           style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
-          child: const Text(
+          child: Text(
             'Volver al monto calculado',
             style: TextStyle(
               fontSize: 13.5,
-              color: ColoresAgenda.azul,
+              color: context.colores.azul,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -782,7 +782,7 @@ class _FilaDeTotal extends StatelessWidget {
             Expanded(
               child: Text(
                 rotulo,
-                style: TextStyle(fontSize: grande ? 15 : 13.5, color: ColoresAgenda.gris),
+                style: TextStyle(fontSize: grande ? 15 : 13.5, color: context.colores.gris),
               ),
             ),
             const SizedBox(width: 8),
@@ -796,7 +796,7 @@ class _FilaDeTotal extends StatelessWidget {
                   fontFamily: 'JetBrainsMono',
                   fontSize: grande ? 20 : 14,
                   fontWeight: grande || fuerte ? FontWeight.w600 : FontWeight.w400,
-                  color: grande || fuerte ? null : ColoresAgenda.gris,
+                  color: grande || fuerte ? null : context.colores.gris,
                 ),
               ),
             ),

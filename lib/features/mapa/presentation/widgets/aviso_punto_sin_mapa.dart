@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/value_objects/punto_capturado.dart';
-import 'piezas_alta.dart' show ColoresAlta;
 
 /// Los textos de la línea que dice de dónde sale el punto cuando el mapa no se dibuja (#801).
 ///
@@ -51,7 +51,7 @@ class AvisoPuntoSinMapa extends StatelessWidget {
         child: Text(
           texto,
           key: ClavesAvisoPuntoSinMapa.linea,
-          style: const TextStyle(fontSize: 12.5, color: ColoresAlta.gris),
+          style: TextStyle(fontSize: 12.5, color: context.colores.grisFuerte),
         ),
       ),
     );

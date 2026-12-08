@@ -15,7 +15,7 @@ Future<bool?> mostrarHojaRecuperarRespaldo(BuildContext context, {required Strin
       context: context,
       isScrollControlled: true,
       showDragHandle: false,
-      backgroundColor: Colors.white,
+      backgroundColor: context.colores.tarjeta,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
