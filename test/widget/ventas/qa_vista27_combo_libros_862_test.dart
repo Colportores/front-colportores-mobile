@@ -119,30 +119,23 @@ void main() {
   // Estados: sin libros, uno, varios; avisos.
   // ---------------------------------------------------------------------------------------------
   group('Estados', () {
-    testWidgets('sin libros elegibles: aviso en pantalla, «Agregar a la venta» apagado y se sale', (
-      tester,
-    ) async {
-      await llegarCombo862(tester, EstadoCombo862.sinLibros);
-      expect(find.text(TextosVenta.sinLibrosParaElegir), findsOneWidget);
-      expect(tester.widget<FilledButton>(cta531).onPressed, isNull);
-      await tester.binding.handlePopRoute();
-      await asentar(tester);
-      expect(find.text('Colección de 2 libros'), findsWidgets);
-      expect(find.text(TextosVenta.armarLaColeccion), findsOneWidget);
-    });
-
-    testWidgets('la hoja sin libros dice lo mismo que la pantalla y «Listo» queda apagado', (
-      tester,
-    ) async {
-      await llegarCombo862(tester, EstadoCombo862.hojaSinLibros);
-      expect(find.byKey(const Key('venta_hoja_libro_vacia')), findsOneWidget);
-      expect(find.text(TextosVenta.sinLibrosParaElegir), findsWidgets);
-      expect(
-        tester.widget<FilledButton>(find.byType(FilledButton).last).onPressed,
-        isNull,
-        reason: '«Listo» sin libro elegido',
-      );
-    });
+    testWidgets(
+      'sin libros elegibles: aviso arriba, sin lugares ni nota y «Elegir otra colección»',
+      (tester) async {
+        await llegarCombo862(tester, EstadoCombo862.sinLibros);
+        expect(find.text(TextosVenta.sinLibrosParaElegir), findsOneWidget);
+        expect(find.byKey(const Key('armar_libro_1')), findsNothing);
+        expect(find.text(TextosVenta.elegirDelCatalogo), findsNothing);
+        expect(find.text(TextosVenta.elegiElLibro(1)), findsNothing);
+        expect(find.text(TextosVenta.agregarALaVenta), findsNothing);
+        expect(find.text(TextosVenta.elegirOtraColeccion), findsOneWidget);
+        expect(tester.widget<FilledButton>(cta531).onPressed, isNotNull);
+        await tocar(tester, find.text(TextosVenta.elegirOtraColeccion));
+        expect(find.text('Colección de 2 libros'), findsWidgets);
+        expect(find.text(TextosVenta.armarLaColeccion), findsOneWidget);
+        expect(find.text('EN LA VENTA'), findsNothing, reason: 'no se agregó nada a la venta');
+      },
+    );
 
     testWidgets('buscar un libro fuera del rango dice «sin resultados» y no lo ofrece', (
       tester,
@@ -370,20 +363,22 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------------------------
-  // Hallazgos (con skip; QA_HALLAZGOS=true los corre).
+  // Hallazgos (el que sigue abierto va con skip; QA_HALLAZGOS=true lo corre).
   // ---------------------------------------------------------------------------------------------
   group('Hallazgos', () {
-    // skip: QA #862: sin libros elegibles la pantalla dice «No hay libros para elegir en esta ciudad»
-    // y a la vez la nota del botón manda a «Elegí el libro 1 para seguir.»: una acción imposible.
+    // Arreglado en #864 (QA P1): sin libros elegibles no hay nota de «Elegí el libro N» y el aviso
+    // queda a la vista, arriba, también a 2,0× en 360×640.
     for (final t in _tamanos.entries) {
       for (final escala in _escalas) {
         testWidgets(
-          'sin libros elegibles, la nota del botón no manda a elegir un libro · ${t.key} · ×$escala',
+          'sin libros elegibles, la nota no manda a elegir y el aviso se ve · ${t.key} · ×$escala',
           (tester) async {
             await llegarCombo862(tester, EstadoCombo862.sinLibros, tamano: t.value, escala: escala);
             expect(find.text(TextosVenta.elegiElLibro(1)), findsNothing);
+            final aviso = tester.getRect(find.byKey(const Key('armar_sin_libros')));
+            expect(aviso.top, greaterThanOrEqualTo(0));
+            expect(aviso.bottom, lessThanOrEqualTo(t.value.height));
           },
-          skip: !_hallazgos,
         );
       }
     }

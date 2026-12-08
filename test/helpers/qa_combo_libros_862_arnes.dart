@@ -51,7 +51,6 @@ enum EstadoCombo862 {
   variosArmado('27A·02 varios libros elegibles'),
   variosHoja('27A·03 hoja con varios libros'),
   unLibroHoja('27A·03 hoja con un solo libro'),
-  hojaSinLibros('27A·03 hoja sin libros'),
   hojaBusquedaSinResultado('27A·03 búsqueda sin resultado'),
   cambiarLibro('27A·06 cambiar un libro elegido'),
   edicionConLibroFuera('27A·06 editar con un libro que quedó fuera'),
@@ -73,7 +72,7 @@ Future<({EntornoDeVenta entorno, RestriccionQa restriccion})> llegarCombo862(
 }) async {
   await cargarFuentes408(tester);
   final r = RestriccionQa(switch (estado) {
-    EstadoCombo862.sinLibros || EstadoCombo862.hojaSinLibros => <String>{},
+    EstadoCombo862.sinLibros => <String>{},
     EstadoCombo862.unLibro ||
     EstadoCombo862.unLibroCompleta ||
     EstadoCombo862.unLibroHoja ||
@@ -103,7 +102,6 @@ Future<({EntornoDeVenta entorno, RestriccionQa restriccion})> llegarCombo862(
       await elegirLibro531(tester, 2, 'Salud y Hogar');
     case EstadoCombo862.variosHoja:
     case EstadoCombo862.unLibroHoja:
-    case EstadoCombo862.hojaSinLibros:
       await abrirArmado();
       await tocar(tester, find.byKey(const Key('armar_libro_1')));
     case EstadoCombo862.hojaBusquedaSinResultado:

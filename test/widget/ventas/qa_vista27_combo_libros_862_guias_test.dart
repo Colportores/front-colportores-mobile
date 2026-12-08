@@ -59,6 +59,7 @@ void main() {
       await llegarCombo862(tester, EstadoCombo862.sinLibros);
       final nodo = tester.getSemantics(find.byKey(const Key('armar_sin_libros')));
       expect(nodo.label, contains(TextosVenta.sinLibrosParaElegir));
+      expect(nodo.flagsCollection.isLiveRegion, isTrue, reason: 'el lector lo anuncia');
       semantica.dispose();
     });
 

@@ -94,23 +94,24 @@ Future<void> _elegir(WidgetTester tester, int lugar, String nombre) async {
 
 void main() {
   group('Libros que se pueden elegir (#862)', () {
-    testWidgets('dado que no hay ninguno, avisa, no abre nada que elegir y no deja confirmar', (
+    testWidgets('dado que no hay ninguno, avisa, no ofrece lugares ni nota y deja elegir otra', (
       tester,
     ) async {
       await _montar(tester, libros: const []);
 
       expect(find.byKey(const Key('armar_sin_libros')), findsOneWidget);
       expect(find.text(TextosVenta.sinLibrosParaElegir), findsOneWidget);
-      expect(_agregarHabilitado(tester), isFalse);
+      expect(find.byKey(const Key('armar_libro_1')), findsNothing);
+      expect(find.text(TextosVenta.elegirDelCatalogo), findsNothing);
+      expect(find.text(TextosVenta.elegiElLibro(1)), findsNothing);
+      expect(find.text(TextosVenta.agregarALaVenta), findsNothing);
 
-      await tester.tap(find.byKey(const Key('armar_libro_1')));
+      await tester.tap(find.text(TextosVenta.elegirOtraColeccion));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('venta_hoja_libro_vacia')), findsOneWidget);
-      expect(find.text(TextosVenta.listo), findsOneWidget);
       expect(
-        tester.widget<BotonDeVenta>(find.byType(BotonDeVenta).last).alPresionar,
-        isNull,
-        reason: '«Listo» sigue apagado sin un libro elegido',
+        find.byType(ArmarColeccionPage),
+        findsNothing,
+        reason: 'volvió a la pantalla de antes',
       );
     });
 
