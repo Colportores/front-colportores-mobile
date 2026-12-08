@@ -1,0 +1,427 @@
+name: Build Android (reutilizable)
+
+# Compila la app Android con las variables del GitHub Environment que recibe y sube el APK/AAB como artefacto.
+# No publica nada: lo llaman staging.yml (APK, variables de dev) y production.yml (AAB, variables de producción),
+# que deciden dónde se publica. El CI de develop (ci.yml) no compila: solo format · analyze · test · coverage.
+# Producción le pasa además el tag del release (`ref`), su número de build monotónico (`numero-build`) y `tambien-apk`
+# (AAB para Play + APK universal para adjuntar al GitHub Release). Versionado y releases: docs/releases.md.
+#
+# Todo lo configurable sale de variables o secretos de GitHub Actions, por environment (staging | production); la tabla
+# completa, con ejemplos, está en docs/ci-variables.md. Ningún paso corre con secretos en un PR ni en un fork: los
+# workflows de despliegue solo disparan por push a `staging`/`production` o a mano, y el evento pull_request no tiene jobs.
+#
+# Variables del environment (Settings → Environments → <entorno> → Variables; no son secretas):
+#   SUPABASE_URL, SUPABASE_ANON_KEY   Solo staging. La anon key es pública por diseño (la autoridad es la RLS). Un environment
+#                                     las pisa sobre las del repo (que hoy apuntan al proyecto dev). Si no hay ninguna, se
+#                                     avisa y la app se compila sin conexión a Supabase.
+#   PRODUCTION_SUPABASE_URL,          Solo producción (exigir-entorno). Nombres propios a propósito: las variables de nivel
+#   PRODUCTION_SUPABASE_ANON_KEY      repositorio SUPABASE_URL / SUPABASE_ANON_KEY son las del proyecto dev, y `vars.*` mezcla
+#                                     environment y repo; producción no las lee nunca. Obligatorias, fallan claro.
+#   APP_ENV                           obligatoria con exigir-entorno (producción): tiene que ser igual al nombre del
+#                                     environment. Es la marca de que el environment está configurado y no se están
+#                                     usando por descuido las variables de dev del repo.
+#   COLPORTORES_APP_ID_SUFFIX         opcional: sufijo del applicationId (".staging"); «ninguno» fuerza vacío. Si falta,
+#                                     vale el default que pasa el workflow que llama (staging: ".staging").
+#   COLPORTORES_APP_NAME              opcional: nombre en el lanzador; «ninguno» fuerza el de siempre. Default de staging:
+#                                     «Colportores (staging)».
+#   SUPABASE_REF_DEV                  opcional: ref EXTRA que producción no puede usar (se suma al de la demo, que siempre se rechaza).
+#   (con exigir-entorno el applicationId es el de siempre: no se aplica COLPORTORES_APP_ID_SUFFIX ni COLPORTORES_APP_NAME)
+#   GOOGLE_SERVER_CLIENT_ID, SOPORTE_WHATSAPP, SOPORTE_WHATSAPP_VISIBLE, LOG_LEVEL   opcionales (si faltan, el default del código).
+# Secretos del environment (opcionales en staging, obligatorios con exigir-firma):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Sin keystore el release se firma con la clave de debug del runner (cambia en cada corrida: para actualizar hay que
+# desinstalar). Ningún paso imprime valores: los mensajes dicen qué falta, nunca el contenido.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "GitHub Environment del que salen variables y secretos (staging | production)"
+        type: string
+        required: true
+      modo:
+        description: "debug | release"
+        type: string
+        default: release
+      formato:
+        description: "apk | appbundle"
+        type: string
+        default: apk
+      sufijo-id:
+        description: "Sufijo del applicationId (\".staging\"); vacío = el de producción"
+        type: string
+        default: ""
+      nombre-app:
+        description: "Nombre visible en el lanzador; vacío = el de siempre"
+        type: string
+        default: ""
+      aplicar-identidad:
+        description: "Usa COLPORTORES_APP_ID_SUFFIX / COLPORTORES_APP_NAME del environment (o sufijo-id / nombre-app si faltan); false = applicationId y nombre de siempre"
+        type: boolean
+        default: true
+      artefacto:
+        description: "Nombre del artefacto de Actions"
+        type: string
+        required: true
+      exigir-entorno:
+        description: "Falla si APP_ENV no es igual al environment o si la URL es la del proyecto dev"
+        type: boolean
+        default: false
+      exigir-firma:
+        description: "Falla si faltan los secretos de la keystore"
+        type: boolean
+        default: false
+      retencion-dias:
+        type: number
+        default: 7
+      ref:
+        description: "Qué compilar (tag, rama o SHA); vacío = el commit del evento. Producción pasa el tag del release (vX.Y.Z)"
+        type: string
+        default: ""
+      numero-build:
+        description: "versionCode / --build-number; vacío = número de corrida del workflow que llama (staging). Tiene que crecer siempre (Play rechaza uno repetido). Producción lo exige: production.yml pasa VERSION_CODE_BASE + corrida"
+        type: string
+        default: ""
+      tambien-apk:
+        description: "Con formato appbundle, compila además el APK universal con la misma firma y lo suma al artefacto (para adjuntarlo al GitHub Release)"
+        type: boolean
+        default: false
+    outputs:
+      archivo:
+        description: "Nombre del archivo dentro del artefacto"
+        value: ${{ jobs.build.outputs.archivo }}
+      archivo-apk:
+        description: "Con tambien-apk: nombre del APK dentro del mismo artefacto (vacío si no se pidió)"
+        value: ${{ jobs.build.outputs.archivo-apk }}
+      version:
+        description: "versionName+versionCode compilado"
+        value: ${{ jobs.build.outputs.version }}
+      firma:
+        description: "keystore (la del environment) | debug (clave de debug del runner)"
+        value: ${{ jobs.build.outputs.firma }}
+
+permissions:
+  contents: read
+
+env:
+  # Misma versión que ci.yml y dockerfile.dev. Subirlas juntas.
+  FLUTTER_VERSION: "3.47.9"
+  # Proyecto Supabase de desarrollo/demo (público: ya figura en el README del panel). Producción no puede apuntar acá.
+  # Se cambia con la variable SUPABASE_REF_DEV; este es solo el valor por defecto.
+  SUPABASE_REF_DEV_DEFECTO: ohdsavwpasfpapbyutrv
+
+jobs:
+  build:
+    name: build ${{ inputs.formato }} (${{ inputs.environment }}, ${{ inputs.modo }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    outputs:
+      archivo: ${{ steps.salida.outputs.archivo }}
+      archivo-apk: ${{ steps.salida.outputs.archivo-apk }}
+      version: ${{ steps.version.outputs.version }}
+      firma: ${{ steps.validar.outputs.firma }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Validar entradas, variables y secretos
+        id: validar
+        env:
+          ENTORNO: ${{ inputs.environment }}
+          MODO: ${{ inputs.modo }}
+          FORMATO: ${{ inputs.formato }}
+          EXIGIR_ENTORNO: ${{ inputs.exigir-entorno }}
+          EXIGIR_FIRMA: ${{ inputs.exigir-firma }}
+          NUMERO_BUILD: ${{ inputs.numero-build }}
+          # Piso del versionCode de producción (el mismo VERSION_CODE_BASE que usa production.yml; acá se lee del environment
+          # si lo tiene, si no del repo). Vacío = 100.
+          VERSION_CODE_BASE: ${{ vars.VERSION_CODE_BASE }}
+          TAMBIEN_APK: ${{ inputs.tambien-apk }}
+          APP_ENV: ${{ vars.APP_ENV }}
+          # Dos juegos de nombres: producción nunca lee SUPABASE_URL / SUPABASE_ANON_KEY (pueden venir del repo, con valores de dev).
+          STAGING_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          STAGING_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          PRODUCTION_SUPABASE_URL: ${{ vars.PRODUCTION_SUPABASE_URL }}
+          PRODUCTION_SUPABASE_ANON_KEY: ${{ vars.PRODUCTION_SUPABASE_ANON_KEY }}
+          SUPABASE_REF_EXTRA: ${{ vars.SUPABASE_REF_DEV }}
+          SUPABASE_REF_DEFECTO: ${{ env.SUPABASE_REF_DEV_DEFECTO }}
+          HAY_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAY_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          HAY_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          fallas=0
+          falla() { echo "::error title=Build ${ENTORNO}::$1"; fallas=$((fallas + 1)); }
+          case "$MODO" in debug|release) ;; *) falla "modo «${MODO}» inválido: debug o release." ;; esac
+          case "$FORMATO" in apk|appbundle) ;; *) falla "formato «${FORMATO}» inválido: apk o appbundle." ;; esac
+          if [ "$FORMATO" = appbundle ] && [ "$MODO" != release ]; then falla "el AAB se compila solo en release."; fi
+          if [ "$TAMBIEN_APK" = true ] && [ "$FORMATO" != appbundle ]; then falla "tambien-apk solo tiene sentido con formato appbundle."; fi
+          # versionCode de Android: entero positivo, como mucho 2100000000 (límite de Google Play).
+          if [ -n "$NUMERO_BUILD" ] && { ! printf '%s' "$NUMERO_BUILD" | grep -Eq '^[1-9][0-9]{0,9}$' || [ "$NUMERO_BUILD" -gt 2100000000 ]; }; then
+            falla "numero-build «${NUMERO_BUILD}» inválido: entero entre 1 y 2100000000."
+          fi
+          # Producción (exigir-entorno): el número lo calcula production.yml como VERSION_CODE_BASE + corrida y tiene que
+          # quedar siempre por encima de la base (Play ya recibió el versionCode 1, subido a mano). Si el número no la
+          # supera, la variable del environment y la del repo no coinciden, o alguien llamó este workflow sin número.
+          if [ "$EXIGIR_ENTORNO" = true ]; then
+            base="${VERSION_CODE_BASE:-100}"
+            if [ -z "$NUMERO_BUILD" ]; then
+              falla "producción exige numero-build: lo calcula production.yml (VERSION_CODE_BASE + número de corrida); sin él se usaría el número de corrida suelto y podría repetir un versionCode ya subido a Play."
+            elif ! printf '%s' "$base" | grep -Eq '^[1-9][0-9]{0,9}$'; then
+              falla "VERSION_CODE_BASE «${base}» inválida: entero positivo (gh variable set VERSION_CODE_BASE --body 100)."
+            elif printf '%s' "$NUMERO_BUILD" | grep -Eq '^[1-9][0-9]{0,9}$' && [ "$NUMERO_BUILD" -le "$base" ]; then
+              falla "numero-build ${NUMERO_BUILD} no supera VERSION_CODE_BASE ${base}: el versionCode de producción tiene que ser siempre mayor (Play ya usó el 1). Revisá que VERSION_CODE_BASE valga lo mismo en el repo y en el environment ${ENTORNO}."
+            fi
+          fi
+          # Producción exige la conexión y la lee de PRODUCTION_*; staging sigue sin ella (la app abre sin Supabase) y avisa qué cargar.
+          if [ "$EXIGIR_ENTORNO" = true ]; then
+            URL_NOMBRE=PRODUCTION_SUPABASE_URL; KEY_NOMBRE=PRODUCTION_SUPABASE_ANON_KEY
+            SUPABASE_URL="$PRODUCTION_SUPABASE_URL"; SUPABASE_ANON_KEY="$PRODUCTION_SUPABASE_ANON_KEY"
+          else
+            URL_NOMBRE=SUPABASE_URL; KEY_NOMBRE=SUPABASE_ANON_KEY
+            SUPABASE_URL="$STAGING_SUPABASE_URL"; SUPABASE_ANON_KEY="$STAGING_SUPABASE_ANON_KEY"
+          fi
+          for par in "${URL_NOMBRE}:${SUPABASE_URL}" "${KEY_NOMBRE}:${SUPABASE_ANON_KEY}"; do
+            nombre="${par%%:*}"
+            if [ -z "${par#*:}" ]; then
+              mensaje="falta la variable ${nombre} en el environment «${ENTORNO}»: se carga en Settings → Environments → ${ENTORNO} → Variables, o con: gh variable set ${nombre} --env ${ENTORNO}"
+              if [ "$EXIGIR_ENTORNO" = true ]; then falla "$mensaje."; else echo "::warning title=Build ${ENTORNO}::${mensaje}. Se compila sin conexión a Supabase."; fi
+            fi
+          done
+          case "$SUPABASE_URL" in ""|https://*|http://localhost*|http://127.0.0.1*) ;; *) falla "${URL_NOMBRE} tiene que empezar con https://." ;; esac
+          if [ "$EXIGIR_ENTORNO" = true ]; then
+            [ "$APP_ENV" = "$ENTORNO" ] || falla "la variable APP_ENV del environment «${ENTORNO}» tiene que valer «${ENTORNO}»: sin ella se compilaría con las variables de dev del repo (gh variable set APP_ENV --env ${ENTORNO} --body ${ENTORNO})."
+            case "$SUPABASE_URL" in *"$SUPABASE_REF_DEFECTO"*) falla "${URL_NOMBRE} apunta al proyecto de desarrollo: «${ENTORNO}» necesita su propio proyecto Supabase." ;; esac
+            if [ -n "$SUPABASE_REF_EXTRA" ]; then
+              case "$SUPABASE_URL" in *"$SUPABASE_REF_EXTRA"*) falla "${URL_NOMBRE} apunta a un proyecto prohibido (SUPABASE_REF_DEV): «${ENTORNO}» necesita su propio proyecto Supabase." ;; esac
+            fi
+            # Por si alguien copia la variable del repo (dev) al environment con otro nombre.
+            [ "$SUPABASE_ANON_KEY" != "$STAGING_SUPABASE_ANON_KEY" ] || [ -z "$STAGING_SUPABASE_ANON_KEY" ] \
+              || falla "${KEY_NOMBRE} es igual a la SUPABASE_ANON_KEY de nivel repositorio (proyecto dev): «${ENTORNO}» necesita la clave de su propio proyecto."
+          fi
+          firma=debug
+          if [ "$HAY_KEYSTORE" = true ]; then
+            firma=keystore
+            [ "$HAY_STORE_PASS" = true ] && [ "$HAY_ALIAS" = true ] && [ "$HAY_KEY_PASS" = true ] \
+              || falla "está ANDROID_KEYSTORE_BASE64 pero faltan ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS o ANDROID_KEY_PASSWORD."
+          elif [ "$EXIGIR_FIRMA" = true ]; then
+            falla "faltan los secretos de firma (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) en el environment «${ENTORNO}»: se cargan en Settings → Environments → ${ENTORNO} → Secrets (gh secret set NOMBRE --env ${ENTORNO}). La keystore va en base64: base64 -w0 subida.jks."
+          elif [ "$MODO" = release ]; then
+            echo "::warning title=Build ${ENTORNO}::sin keystore en el environment: el release sale firmado con la clave de debug del runner (para actualizarlo hay que desinstalar la versión anterior)."
+          fi
+          echo "firma=${firma}" >> "$GITHUB_OUTPUT"
+          [ "$fallas" -eq 0 ] || exit 1
+
+      # Identidad de la app: la variable del environment manda; si falta vale el default del workflow que llama.
+      - name: Identidad de la app (applicationId y nombre)
+        id: identidad
+        env:
+          ENTORNO: ${{ inputs.environment }}
+          APLICAR: ${{ inputs.aplicar-identidad }}
+          SUFIJO: ${{ vars.COLPORTORES_APP_ID_SUFFIX || inputs.sufijo-id }}
+          NOMBRE: ${{ vars.COLPORTORES_APP_NAME || inputs.nombre-app }}
+        run: |
+          [ "$APLICAR" = true ] || { SUFIJO=""; NOMBRE=""; }
+          [ "$SUFIJO" != ninguno ] || SUFIJO=""
+          [ "$NOMBRE" != ninguno ] || NOMBRE=""
+          NOMBRE=$(printf '%s' "$NOMBRE" | tr -d '\r\n')
+          if [ -n "$SUFIJO" ] && ! printf '%s' "$SUFIJO" | grep -Eq '^(\.[A-Za-z][A-Za-z0-9_]*)+$'; then
+            echo "::error title=Build ${ENTORNO}::la variable COLPORTORES_APP_ID_SUFFIX del environment «${ENTORNO}» tiene que empezar con un punto y seguir con letras, números o guion bajo (ejemplo: .staging); «ninguno» lo deja vacío."
+            exit 1
+          fi
+          { echo "sufijo=${SUFIJO}"; echo "nombre=${NOMBRE}"; } >> "$GITHUB_OUTPUT"
+          echo "applicationId: com.colportores.mobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
+
+      # Push remotas (HU-NOT-003, #614): si google-services.json no tiene el applicationId que se compila,
+      # app/build.gradle.kts no aplica el plugin de Google Services y la app sale sin push. Producción
+      # (exigir-entorno) no puede salir así; staging avisa y sigue (decisión del 11/11, P2 de #614).
+      # Si el environment tiene FIREBASE_ANDROID_APP_ID, el cliente de ese paquete en el archivo tiene que ser esa app de
+      # Firebase (#799): el ID sale del environment, no del repo.
+      - name: Firebase (la app en google-services.json)
+        env:
+          ENTORNO: ${{ inputs.environment }}
+          EXIGIR_ENTORNO: ${{ inputs.exigir-entorno }}
+          APP_ID: com.colportores.mobile${{ steps.identidad.outputs.sufijo }}
+          FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
+        run: |
+          if salida=$(python3 - "$APP_ID" android/app/google-services.json "$FIREBASE_ANDROID_APP_ID" <<'PY'
+          import json, sys
+          app, ruta, esperado = sys.argv[1], sys.argv[2], sys.argv[3].strip()
+          try:
+              with open(ruta, encoding="utf-8") as f:
+                  clientes = json.load(f).get("client") or []
+          except (OSError, ValueError, AttributeError):
+              print(f"{ruta} no se pudo leer: la app saldría sin push remotas.")
+              sys.exit(1)
+          ids = {}
+          for c in clientes:
+              if not isinstance(c, dict):
+                  continue
+              info = c.get("client_info") or {}
+              paquete = (info.get("android_client_info") or {}).get("package_name")
+              if paquete:
+                  ids[paquete] = info.get("mobilesdk_app_id")
+          if app not in ids:
+              print(f"{ruta} no tiene la app {app}: la app saldría sin push remotas. Hay que registrarla en el proyecto de Firebase y bajar el archivo de nuevo (docs/firebase.md).")
+              sys.exit(1)
+          if esperado and ids[app] != esperado:
+              print(f"en {ruta} la app {app} no es la de la variable FIREBASE_ANDROID_APP_ID del environment: los tokens irían a otra app de Firebase. Bajar el archivo de nuevo (docs/firebase.md) o corregir la variable.")
+              sys.exit(1)
+          PY
+          ); then
+            echo "Firebase: google-services.json tiene la app ${APP_ID}${FIREBASE_ANDROID_APP_ID:+ (la de FIREBASE_ANDROID_APP_ID)}."
+          elif [ "$EXIGIR_ENTORNO" = true ]; then
+            echo "::error title=Build ${ENTORNO}::${salida}"
+            exit 1
+          else
+            echo "::warning title=Build ${ENTORNO}::${salida}"
+          fi
+
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          # `maplibre_gl` (el mapa, #286) compila su parte de Android con Java 21.
+          java-version: "21"
+          cache: gradle
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: dart run build_runner build
+
+      # El nombre (X.Y.Z) lo escribe release-please en pubspec.yaml; el build number lo pone la CI y es monotónico:
+      # el que pasa el workflow que llama o, si no pasa ninguno, su número de corrida. El `+N` del pubspec no se usa.
+      - name: Versión (pubspec + número de build)
+        id: version
+        env:
+          NUMERO_BUILD: ${{ inputs.numero-build }}
+          NUMERO_CORRIDA: ${{ github.run_number }}
+        run: |
+          nombre=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml)
+          numero="${NUMERO_BUILD:-$NUMERO_CORRIDA}"
+          {
+            echo "nombre=${nombre}"
+            echo "numero=${numero}"
+            echo "version=${nombre}+${numero}"
+          } >> "$GITHUB_OUTPUT"
+
+      # Las variables van a un archivo temporal (no a la línea de comandos, que queda en el log) y solo las que tienen
+      # valor: un --dart-define vacío pisaría el default del código (p. ej. el WhatsApp de soporte).
+      - name: Archivo de dart-defines
+        env:
+          EXIGIR_ENTORNO: ${{ inputs.exigir-entorno }}
+          STAGING_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          STAGING_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          PRODUCTION_SUPABASE_URL: ${{ vars.PRODUCTION_SUPABASE_URL }}
+          PRODUCTION_SUPABASE_ANON_KEY: ${{ vars.PRODUCTION_SUPABASE_ANON_KEY }}
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+          SOPORTE_WHATSAPP: ${{ vars.SOPORTE_WHATSAPP }}
+          SOPORTE_WHATSAPP_VISIBLE: ${{ vars.SOPORTE_WHATSAPP_VISIBLE }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL }}
+          APP_VERSION: ${{ steps.version.outputs.version }}-${{ inputs.environment }}
+        run: |
+          python3 - "$RUNNER_TEMP/dart-defines.json" <<'PY'
+          import json, os, sys
+          claves = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "GOOGLE_SERVER_CLIENT_ID", "SOPORTE_WHATSAPP",
+                    "SOPORTE_WHATSAPP_VISIBLE", "LOG_LEVEL", "APP_VERSION"]
+          # Producción solo lee PRODUCTION_*; staging, las SUPABASE_* (environment o repo).
+          prefijo = "PRODUCTION_" if os.environ.get("EXIGIR_ENTORNO") == "true" else "STAGING_"
+          for k in ("SUPABASE_URL", "SUPABASE_ANON_KEY"):
+              os.environ[k] = os.environ.get(prefijo + k, "")
+          defines = {k: os.environ[k] for k in claves if os.environ.get(k, "").strip()}
+          with open(sys.argv[1], "w", encoding="utf-8") as f:
+              json.dump(defines, f)
+          print("dart-defines:", ", ".join(sorted(defines)))  # solo los nombres
+          PY
+
+      - name: Keystore desde los secretos
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/firma.jks"
+            echo "ruta=$RUNNER_TEMP/firma.jks" >> "$GITHUB_OUTPUT"
+            echo "Firma con la keystore del environment."
+          else
+            echo "ruta=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: flutter build ${{ inputs.formato }} --${{ inputs.modo }}
+        env:
+          COLPORTORES_APP_ID_SUFFIX: ${{ steps.identidad.outputs.sufijo }}
+          COLPORTORES_APP_NAME: ${{ steps.identidad.outputs.nombre }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.ruta }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >-
+          flutter build ${{ inputs.formato }} --${{ inputs.modo }}
+          --dart-define-from-file="$RUNNER_TEMP/dart-defines.json"
+          --build-number=${{ steps.version.outputs.numero }}
+
+      # Mismo código, mismas variables y misma firma que el AAB: el APK universal es para instalar a mano desde el Release.
+      - name: flutter build apk --release (además del AAB)
+        if: inputs.tambien-apk && inputs.formato == 'appbundle'
+        env:
+          COLPORTORES_APP_ID_SUFFIX: ${{ steps.identidad.outputs.sufijo }}
+          COLPORTORES_APP_NAME: ${{ steps.identidad.outputs.nombre }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.ruta }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >-
+          flutter build apk --release
+          --dart-define-from-file="$RUNNER_TEMP/dart-defines.json"
+          --build-number=${{ steps.version.outputs.numero }}
+
+      - name: Borrar keystore y dart-defines del runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firma.jks" "$RUNNER_TEMP/dart-defines.json"
+
+      - name: Ubicar el archivo compilado
+        id: salida
+        env:
+          MODO: ${{ inputs.modo }}
+          FORMATO: ${{ inputs.formato }}
+          TAMBIEN_APK: ${{ inputs.tambien-apk }}
+        run: |
+          if [ "$FORMATO" = appbundle ]; then
+            ruta="build/app/outputs/bundle/${MODO}/app-${MODO}.aab"
+          else
+            ruta="build/app/outputs/flutter-apk/app-${MODO}.apk"
+          fi
+          [ -f "$ruta" ] || { echo "::error::no se encontró ${ruta}"; exit 1; }
+          apk=""
+          if [ "$TAMBIEN_APK" = true ] && [ "$FORMATO" = appbundle ]; then
+            apk="build/app/outputs/flutter-apk/app-${MODO}.apk"
+            [ -f "$apk" ] || { echo "::error::no se encontró ${apk}"; exit 1; }
+          fi
+          # Todo a una carpeta plana: el artefacto queda con los archivos en la raíz (sin bundle/… ni flutter-apk/…),
+          # como lo esperan staging.yml y production.yml al bajarlo.
+          destino="$RUNNER_TEMP/artefacto"
+          rm -rf "$destino" && mkdir -p "$destino"
+          cp "$ruta" "$destino/"
+          [ -z "$apk" ] || cp "$apk" "$destino/"
+          {
+            echo "carpeta=${destino}"
+            echo "archivo=$(basename "$ruta")"
+            echo "archivo-apk=${apk:+$(basename "$apk")}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.artefacto }}
+          path: ${{ steps.salida.outputs.carpeta }}
+          retention-days: ${{ inputs.retencion-dias }}
+          if-no-files-found: error

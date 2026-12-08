@@ -1,0 +1,51 @@
+name: Título del PR
+
+# Los PR se mergean con squash: el título del PR (o el del único commit, si el PR tiene uno solo) es el commit que queda
+# en develop, y release-please calcula la versión y el CHANGELOG desde esos commits (docs/releases.md). Este check exige
+# Conventional Commits: `tipo(alcance opcional): descripción`, con `!` para un cambio incompatible.
+#   feat → minor · fix / perf → patch · feat! / fix! / BREAKING CHANGE → major
+#   chore, docs, ci, test, refactor, build, style, revert → no suben versión (revert aparece en las notas)
+#
+# Solo lee el título: `pull_request` (no `pull_request_target`), sin checkout ni secretos, así que es seguro en forks.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches: [develop, staging, production, "feature/**"]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: titulo-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  titulo:
+    name: título Conventional Commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6 # v6.1.2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          types: |
+            feat
+            fix
+            perf
+            revert
+            refactor
+            docs
+            test
+            build
+            ci
+            chore
+            style
+          requireScope: false
+          # Con un solo commit, GitHub propone ese mensaje y no el título para el squash: también tiene que cumplir.
+          validateSingleCommit: true
+          subjectPattern: ^\S.*$
+          subjectPatternError: |
+            La descripción después de «tipo:» no puede estar vacía ni empezar con un espacio.
+            Ejemplo: «feat(mapa): nota del depto que queda en el teléfono (#290)».

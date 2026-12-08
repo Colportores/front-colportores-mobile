@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
+import '../textos_devolucion.dart';
+
+// Las piezas de la vista 31 (Devolución). Todas crecen con el texto (`textScaler` 2.0): nada tiene
+// alto fijo salvo el mínimo táctil de 48.
+
+/// Una fila de [TarjetaDeDatos]: lo que se cuenta y su valor.
+class DatoDeDevolucion {
+  const DatoDeDevolucion(this.rotulo, this.valor, {this.fuerte = false});
+
+  final String rotulo;
+  final String valor;
+
+  /// El dato que importa de la tarjeta (el saldo): va en negrita.
+  final bool fuerte;
+}
+
+/// La tarjeta de cuentas del canvas (`kv`): «Se queda con», «Ya pagó», «Saldo nuevo»…
+class TarjetaDeDatos extends StatelessWidget {
+  const TarjetaDeDatos({super.key, required this.datos});
+
+  final List<DatoDeDevolucion> datos;
+
+  @override
+  Widget build(BuildContext context) {
+    // Con el texto un poco más grande el rótulo y el valor no entran uno al lado del otro: pasan a
+    // dos renglones, el valor debajo (el valor, en la letra de los números, es ancho).
+    final grande = MediaQuery.textScalerOf(context).scale(14) > 16;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: context.colores.tarjeta,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.colores.borde),
+      ),
+      child: Column(
+        children: [
+          for (final dato in datos)
+            Semantics(
+              container: true,
+              label: '${dato.rotulo}: ${dato.valor.replaceAll('\n', ', ')}',
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: grande
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [_Rotulo(dato), _Valor(dato)],
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // El valor tiene más sitio que el rótulo: «Nuestros Hijos × 1» no se
+                            // parte en dos renglones a 360 dp (QA #161).
+                            Flexible(child: _Rotulo(dato)),
+                            const SizedBox(width: 12),
+                            Expanded(flex: 2, child: _Valor(dato)),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Rotulo extends StatelessWidget {
+  const _Rotulo(this.dato);
+
+  final DatoDeDevolucion dato;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    dato.rotulo,
+    style: TextStyle(
+      fontSize: 14,
+      color: dato.fuerte ? context.colores.tinta : context.colores.gris,
+      fontWeight: dato.fuerte ? FontWeight.w600 : FontWeight.w400,
+    ),
+  );
+}
+
+class _Valor extends StatelessWidget {
+  const _Valor(this.dato);
+
+  final DatoDeDevolucion dato;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    dato.valor,
+    textAlign: TextAlign.end,
+    style: TextStyle(
+      fontFamily: 'JetBrainsMono',
+      fontSize: dato.fuerte ? 16 : 14,
+      fontWeight: dato.fuerte ? FontWeight.w600 : FontWeight.w400,
+      color: context.colores.tinta,
+    ),
+  );
+}
+
+/// El aviso verde de lo que quedó hecho (31-05).
+class AvisoDeDevolucionHecha extends StatelessWidget {
+  const AvisoDeDevolucionHecha({super.key, required this.texto});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        key: const Key('devolucion_aviso_ok'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: context.colores.exitoFondo,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.colores.exito, width: 1.5),
+        ),
+        child: Text(
+          texto,
+          style: TextStyle(fontSize: 13.5, height: 1.35, color: context.colores.exito),
+        ),
+      ),
+    );
+  }
+}
+
+/// Las filas grises mientras se lee la venta.
+class EsqueletoDeDevolucion extends StatelessWidget {
+  const EsqueletoDeDevolucion({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bloque(double alto) => Container(
+      height: alto,
+      decoration: BoxDecoration(
+        color: context.colores.esqueleto,
+        borderRadius: BorderRadius.circular(14),
+      ),
+    );
+    return Semantics(
+      liveRegion: true,
+      label: TextosDevolucion.cargandoLaVenta,
+      child: ExcludeSemantics(
+        child: Column(
+          key: const Key('devolucion_cargando'),
+          children: [
+            bloque(64),
+            const SizedBox(height: 10),
+            bloque(64),
+            const SizedBox(height: 10),
+            bloque(56),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const _formaHoja = RoundedRectangleBorder(
+  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+);
+
+/// La hoja «¿Registrar la devolución?» (31-04): lo que se va a registrar y los dos botones. Devuelve
+/// `true` al tocar «Registrar devolución» y `false` o `null` si se la cierra o se toca «Volver».
+Future<bool?> mostrarHojaConfirmarDevolucion(
+  BuildContext context, {
+  required List<DatoDeDevolucion> datos,
+}) => mostrarHojaInferior<bool>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: context.colores.tarjeta,
+  shape: _formaHoja,
+  builder: (_) => HojaConfirmarDevolucion(datos: datos),
+);
+
+class HojaConfirmarDevolucion extends StatefulWidget {
+  const HojaConfirmarDevolucion({super.key, required this.datos});
+
+  final List<DatoDeDevolucion> datos;
+
+  @override
+  State<HojaConfirmarDevolucion> createState() => _HojaConfirmarDevolucionState();
+}
+
+class _HojaConfirmarDevolucionState extends State<HojaConfirmarDevolucion> {
+  /// La hoja ya se está cerrando: un segundo toque no vuelve a hacer `pop`.
+  var _cerrando = false;
+
+  void _cerrar(bool registrar) {
+    if (_cerrando) return;
+    _cerrando = true;
+    Navigator.of(context).pop(registrar);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: Padding(
+        key: const Key('devolucion_hoja'),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: const Text(
+                TextosDevolucion.hojaTitulo,
+                style: TextStyle(
+                  fontFamily: 'SourceSerif4',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TarjetaDeDatos(datos: widget.datos),
+            const SizedBox(height: 12),
+            Text(
+              TextosDevolucion.laVentaNoSeBorra,
+              style: TextStyle(fontSize: 13.5, height: 1.4, color: context.colores.gris),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('devolucion_hoja_registrar'),
+              onPressed: () => _cerrar(true),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                backgroundColor: context.colores.navy,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              child: const Text(
+                TextosDevolucion.registrarDevolucion,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+            ),
+            TextButton(
+              key: const Key('devolucion_hoja_volver'),
+              onPressed: () => _cerrar(false),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: Text(
+                TextosDevolucion.volver,
+                style: TextStyle(fontWeight: FontWeight.w600, color: context.colores.azul),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

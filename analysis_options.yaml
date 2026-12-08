@@ -1,0 +1,57 @@
+# Reglas de análisis. Se aplican en CI con `dart analyze --fatal-infos` (no `flutter analyze`: no
+# muestra los diagnósticos de plugins, y las reglas de Riverpod vienen de uno).
+include: package:flutter_lints/flutter.yaml
+
+# riverpod_lint como plugin nativo del analyzer. Lo resuelve el analysis server por su lado (en
+# ~/.dartServer/.plugin_manager), no el pubspec del proyecto. Con Dart >= 3.13 se declara directo
+# (antes pasaba por un envoltorio local que fijaba `analysis_server_plugin`; #87, #792).
+plugins:
+  riverpod_lint: ^3.1.9
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    # Lo que el CLAUDE.md del proyecto prohíbe pasa a ser error, no aviso.
+    avoid_dynamic_calls: error
+    always_declare_return_types: error
+    unawaited_futures: error
+    discarded_futures: error
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - build/**
+    # `packages/sync_engine` es un paquete con su propio `analysis_options.yaml` y su propio paso
+    # de CI (`dart analyze` + `dart test` ahí adentro). Analizarlo también desde acá lo somete a
+    # dos configuraciones distintas a la vez, y falla por cosas que no son suyas: sin un
+    # `dart pub get` previo en ese directorio, cada import del paquete es un `uri_does_not_exist`.
+    - packages/**
+    - android/**
+    - ios/**
+
+# Línea de 100 (convenciones §4.3). `dart format` lo lee de acá.
+formatter:
+  page_width: 100
+
+linter:
+  rules:
+    # Estilo del proyecto (convenciones §4)
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - avoid_print                    # los logs pasan por AppLogger
+    - directives_ordering            # SDK → packages → propios
+    - prefer_const_constructors
+    - prefer_const_constructors_in_immutables
+    - prefer_const_declarations
+    - prefer_const_literals_to_create_immutables
+    - prefer_final_locals
+    - prefer_single_quotes
+    - require_trailing_commas
+    - sort_pub_dependencies
+    - unawaited_futures
+    - discarded_futures
+    - use_super_parameters
+    - avoid_relative_lib_imports
+    - public_member_api_docs: false

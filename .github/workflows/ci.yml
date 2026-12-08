@@ -1,0 +1,174 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, staging, production]
+  pull_request:
+    # feature/**: los PR apilados (feature/x → feature/y) también corren CI.
+    branches: [develop, staging, production, "feature/**"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Misma versión que dockerfile.dev (ARG FLUTTER_VERSION) y android-build.yml. Subirlas juntas.
+  FLUTTER_VERSION: "3.47.9"
+
+# Solo los checks que gatean el merge. Los compilados (APK/AAB) y las publicaciones salen de staging.yml y production.yml.
+jobs:
+  # Formato, análisis, motor y proveedores de auth: ~5 min, en paralelo con los tests.
+  estatico:
+    name: format · analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+      - run: flutter pub get
+
+      # *.g.dart no se commitea (.gitignore): se genera en cada corrida.
+      - run: dart run build_runner build
+
+      # Solo archivos versionados: excluye *.g.dart (generado, formato propio del generador).
+      - name: dart format (archivos versionados)
+        run: git ls-files -z -- 'lib/*.dart' 'test/*.dart' | xargs -0 dart format --output=none --set-exit-if-changed
+
+      # El motor es un paquete aparte con su propia suite (§8 del contrato) y núcleo Dart puro:
+      # corre en la VM, sin emulador. `flutter test` solo mira el `test/` de la app, así que sin
+      # este paso sus tests no los ejecuta nadie — y ahí vive la lógica de la cola, los lotes, los
+      # conflictos y el backup.
+      - name: sync_engine (paquete Dart puro)
+        working-directory: packages/sync_engine
+        run: |
+          dart pub get
+          dart analyze
+          dart test
+
+      # `dart analyze` y no `flutter analyze`: este último no muestra los diagnósticos de plugins,
+      # y las reglas de Riverpod vienen del plugin (analysis_options.yaml → plugins).
+      - run: dart analyze --fatal-infos
+
+      # Variables de repo (no secrets: la anon key es pública). Sin ellas el paso se omite.
+      # Cálculo del versionCode de producción (VERSION_CODE_BASE + corrida, siempre > 1): scripts/version_code.sh.
+      - name: Prueba del versionCode de producción
+        run: bash scripts/test_version_code.sh
+
+      - name: Proveedores de Supabase Auth (solo email, sin apple)
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: bash scripts/check_auth_providers.sh
+
+  # La suite de la app partida en tandas (23/10: en un solo job tardaba 14-18 min y rozaba el límite).
+  # Cada tanda sube su lcov; el job `cobertura` los junta y verifica los umbrales.
+  # 10/11: con 5 tandas cada una tardaba 21-30 min y varias se cortaban por el límite de 30 min
+  # («exceeded the maximum execution time»). Pasa a 6 tandas y 50 min de margen.
+  # 01/12 (#792): con Flutter 3.47.9 las 6 tandas tardaban 36-50 min y varias se cortaban a los 50
+  # (sin ningún test rojo). Más tandas no lo arreglan: cada tanda carga y compila TODOS los archivos de
+  # test (`--total-shards` reparte los tests de cada archivo), así que con 8 tardaban 33-50 min igual.
+  # Quedan 6 tandas y el límite sube a 70 min.
+  # Ningún ruleset exige los checks `test (n/…)`; el que mira la tubería es `cobertura`.
+  tests:
+    name: test (${{ matrix.tanda }}/6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        tanda: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # Binario de SQLCipher que baja el hook de `package:sqlite3` (releases de GitHub, verificado por sha256).
+      # Con caché no se baja de nuevo; si falta, lo baja el paso de abajo con reintento.
+      - name: Caché del binario de sqlite3 (native assets)
+        uses: actions/cache@v4
+        with:
+          path: .dart_tool/hooks_runner/shared/sqlite3/build/download-*
+          key: native-assets-sqlite3-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: native-assets-sqlite3-${{ runner.os }}-
+
+      - run: flutter pub get
+
+      # Causa raíz de los «Building assets for package:sqlite3 failed» al azar: el hook de
+      # sqlite3 3.x no mira el código HTTP de la descarga y, con GitHub saturado, falla por hash. Este
+      # paso baja el binario con hasta 2 reintentos y SOLO reintenta ese fallo (ver el script); la suite
+      # de abajo ya lo encuentra descargado. Un test rojo de verdad nunca se reintenta.
+      - name: Preparar native assets (sqlite3)
+        run: bash scripts/ci_preparar_native_assets.sh
+
+      - run: dart run build_runner build
+
+      # --shard-index va de 0 a 5. Si se cambia la cantidad, tocar también `matrix.tanda` y el `name`.
+      - name: flutter test (tanda ${{ matrix.tanda }} de 6)
+        run: flutter test --coverage --total-shards 6 --shard-index $(( ${{ matrix.tanda }} - 1 ))
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lcov-${{ matrix.tanda }}
+          path: coverage/lcov.info
+          retention-days: 7
+
+  # Mantiene el nombre del job de antes ("format · analyze · test · coverage"): es el que miran la tubería y las reglas del repo.
+  cobertura:
+    name: format · analyze · test · coverage
+    needs: [estatico, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lcov-*
+          path: lcov-tandas
+
+      # Suma los aciertos de cada línea entre las tandas (un mismo archivo puede aparecer en varias).
+      - name: Juntar la cobertura de las tandas
+        run: |
+          mkdir -p coverage
+          python3 - <<'PY'
+          import glob
+          from collections import defaultdict
+          cob = defaultdict(lambda: defaultdict(int))
+          for ruta in sorted(glob.glob('lcov-tandas/*/lcov.info')):
+              sf = None
+              for linea in open(ruta, encoding='utf-8'):
+                  linea = linea.strip()
+                  if linea.startswith('SF:'):
+                      sf = linea[3:]
+                  elif linea.startswith('DA:') and sf:
+                      n, hits = linea[3:].split(',')[:2]
+                      cob[sf][int(n)] += int(hits)
+          with open('coverage/lcov.info', 'w', encoding='utf-8') as out:
+              for sf in sorted(cob):
+                  out.write(f'SF:{sf}\n')
+                  for n in sorted(cob[sf]):
+                      out.write(f'DA:{n},{cob[sf][n]}\n')
+                  out.write(f'LF:{len(cob[sf])}\nLH:{sum(1 for h in cob[sf].values() if h > 0)}\nend_of_record\n')
+          print(f'{len(cob)} archivos de {len(glob.glob("lcov-tandas/*/lcov.info"))} tandas')
+          PY
+
+      - name: Umbrales de cobertura (total ≥ 70%, dominio ≥ 90%)
+        run: bash scripts/coverage_check.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          retention-days: 7

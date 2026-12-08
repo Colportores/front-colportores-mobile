@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+# Entorno de desarrollo de front-colportores-mobile (Flutter).
+# Trae Flutter + Dart + Android SDK; no hace falta nada en el host salvo Docker.
+#
+#   docker compose -f compose.dev.yml build
+#   docker compose -f compose.dev.yml run --rm flutter flutter pub get
+#   docker compose -f compose.dev.yml run --rm flutter flutter test
+#   docker compose -f compose.dev.yml run --rm flutter dart run build_runner build
+#
+# Subir Flutter = subirlo en todo el equipo y en CI (.github/workflows/ci.yml y android-build.yml →
+# FLUTTER_VERSION: la misma). La imagen de cirruslabs dejó de publicar versiones en la 3.44.0, así
+# que se parte de ella (trae el Android SDK, Java y las herramientas) y se cambia el SDK de Flutter
+# a la versión fijada abajo (el SDK es un clon de git en /sdks/flutter). Subir otra vez = cambiar
+# FLUTTER_VERSION acá y en los dos workflows (#792).
+
+FROM ghcr.io/cirruslabs/flutter:3.44.0
+
+ARG FLUTTER_VERSION=3.47.9
+
+# Caches de pub y gradle en volúmenes (compose.dev.yml) para no rebajar todo en cada contenedor.
+ENV PUB_CACHE=/pub-cache \
+    GRADLE_USER_HOME=/gradle-cache \
+    CI=true
+
+# `--no-tags`: solo se trae el tag pedido (el clon ya tiene el resto de la historia).
+RUN git config --global --add safe.directory '*' \
+  && cd /sdks/flutter \
+  && git fetch --no-tags origin "refs/tags/${FLUTTER_VERSION}:refs/tags/${FLUTTER_VERSION}" \
+  && git checkout --force "${FLUTTER_VERSION}" \
+  && flutter --version \
+  && flutter precache --android --no-ios --no-web --no-linux --no-macos --no-windows --no-fuchsia
+
+RUN flutter config --no-analytics --no-cli-animations \
+  && dart --disable-analytics
+
+WORKDIR /app
+CMD ["flutter", "test"]
