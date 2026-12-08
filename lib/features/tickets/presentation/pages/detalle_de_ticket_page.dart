@@ -208,6 +208,12 @@ class _DetalleDeTicketPageState extends ConsumerState<DetalleDeTicketPage> {
     final lleva = item.ticketId != null;
     return [
       FilaDeDatoDelTicket(rotulo: TextosTickets.filaFecha, valor: FormatoCuenta.fecha(item.fecha)),
+      // 38B·03: «Retiró · Marta Pérez». Solo en el retiro por el coordinador ya validado y con el nombre
+      // a mano: sin él la fila no se muestra, no se inventa (#728).
+      if (item.lugar == LugarDelTicket.retiro &&
+          item.estado == EstadoDelItem.validado &&
+          item.validadoPorNombre != null)
+        FilaDeDatoDelTicket(rotulo: TextosTickets.filaRetiro, valor: item.validadoPorNombre!),
       if (item.numeroAutorizacion != null)
         FilaDeDatoDelTicket(
           rotulo: TextosTickets.filaAutorizacion,

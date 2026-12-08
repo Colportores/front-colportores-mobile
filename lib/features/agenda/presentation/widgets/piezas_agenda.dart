@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../mapa/domain/entities/estado_casa.dart';
-import '../../../mapa/presentation/widgets/piezas_alta.dart' show ColoresAlta, EnlaceAlta;
+import '../../../mapa/presentation/widgets/piezas_alta.dart' show EnlaceAlta;
 import '../../../mapa/presentation/widgets/piezas_lista_ubicaciones.dart' show InsigniaEstadoCasa;
 import '../../domain/entities/estado_agenda.dart';
 import '../../domain/entities/item_agenda.dart';
@@ -37,14 +38,14 @@ class CabeceraAgenda extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ExcludeSemantics(
+          ExcludeSemantics(
             child: Text(
               TextosAgenda.eyebrow,
               style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 10,
                 letterSpacing: 2,
-                color: ColoresAgenda.navy,
+                color: context.colores.navy,
               ),
             ),
           ),
@@ -61,7 +62,7 @@ class CabeceraAgenda extends StatelessWidget {
           ),
           Text(
             subtitulo,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: ColoresAgenda.gris),
+            style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.gris),
           ),
         ],
       ),
@@ -110,10 +111,10 @@ class ChipAgenda extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 38),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
-                  color: elegido ? ColoresAgenda.navy : Colors.white,
+                  color: elegido ? context.colores.navy : context.colores.tarjeta,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: elegido ? ColoresAgenda.navy : ColoresAgenda.bordeChip,
+                    color: elegido ? context.colores.navy : context.colores.bordeInput,
                     width: 1.5,
                   ),
                 ),
@@ -127,7 +128,7 @@ class ChipAgenda extends StatelessWidget {
                       fontFamily: 'Inter',
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: elegido ? Colors.white : ColoresAgenda.tinta,
+                      color: elegido ? context.colores.sobreNavy : context.colores.tinta,
                     ),
                   ),
                 ),
@@ -162,11 +163,11 @@ class RotuloDeDia extends StatelessWidget {
             header: true,
             child: Text(
               texto,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 10,
                 letterSpacing: 1.4,
-                color: ColoresAgenda.gris,
+                color: context.colores.gris,
               ),
             ),
           ),
@@ -175,7 +176,7 @@ class RotuloDeDia extends StatelessWidget {
               key: const Key('agenda_agendar'),
               onPressed: alAgendar,
               style: TextButton.styleFrom(
-                foregroundColor: ColoresAgenda.azul,
+                foregroundColor: context.colores.azul,
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 textStyle: const TextStyle(
@@ -207,7 +208,7 @@ class BotonVerMasAgenda extends StatelessWidget {
           key: const Key('agenda_ver_mas'),
           onPressed: alPresionar,
           style: OutlinedButton.styleFrom(
-            foregroundColor: ColoresAgenda.azul,
+            foregroundColor: context.colores.azul,
             minimumSize: const Size(48, 48),
             padding: const EdgeInsets.symmetric(horizontal: 20),
             textStyle: const TextStyle(
@@ -282,7 +283,7 @@ class FilaAgenda extends StatelessWidget {
       style: TextStyle(
         fontFamily: 'JetBrainsMono',
         fontSize: 11,
-        color: cerrada ? ColoresAgenda.gris : ColoresAgenda.tinta,
+        color: cerrada ? context.colores.gris : context.colores.tinta,
       ),
     );
     final contenido = Column(
@@ -305,7 +306,7 @@ class FilaAgenda extends StatelessWidget {
         if (subtitulo != null)
           Text(
             subtitulo,
-            style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: ColoresAgenda.tinta),
+            style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: context.colores.tinta),
           ),
         const SizedBox(height: 4),
         Wrap(
@@ -317,20 +318,16 @@ class FilaAgenda extends StatelessWidget {
             if (cierre != null)
               Text(
                 cierre,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12.5,
-                  color: ColoresAgenda.gris,
-                ),
+                style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: context.colores.gris),
               ),
             if (vencida)
               Text(
                 TextosAgenda.pasoLaHoraDe(item.agenda.tipo),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: ColoresAgenda.rojo,
+                  color: context.colores.error,
                 ),
               ),
           ],
@@ -352,7 +349,7 @@ class FilaAgenda extends StatelessWidget {
             key: Key('agenda_registrar_${item.agenda.id}'),
             onPressed: registrarHabilitado ? alRegistrar : null,
             style: TextButton.styleFrom(
-              foregroundColor: ColoresAgenda.azul,
+              foregroundColor: context.colores.azul,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 8),
               textStyle: const TextStyle(
@@ -376,7 +373,7 @@ class FilaAgenda extends StatelessWidget {
           Expanded(child: contenido),
           if (conFlecha) ...[
             const SizedBox(width: 8),
-            const Text('›', style: TextStyle(color: Color(0xFF90A0B7), fontSize: 18)),
+            Text('›', style: TextStyle(color: context.colores.placeholder, fontSize: 18)),
           ],
         ],
       ),
@@ -412,10 +409,10 @@ class FilaAgenda extends StatelessWidget {
     final tarjeta = Container(
       constraints: const BoxConstraints(minHeight: 64),
       decoration: BoxDecoration(
-        color: cerrada ? ColoresAgenda.grisFondo : Colors.white,
+        color: cerrada ? context.colores.rellenoSuave : context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: vencida ? ColoresAlta.ambarBorde : const Color(0xFFE3E7EE),
+          color: vencida ? context.colores.ambarBorde : context.colores.borde,
           width: 1.5,
         ),
       ),
@@ -452,11 +449,11 @@ class _Etiqueta extends StatelessWidget {
   Widget build(BuildContext context) {
     final (Color fondo, Color tinta) = switch (item.agenda.estado) {
       EstadoAgenda.programada when item.agenda.tipo == TipoAgenda.entrevista => (
-        ColoresAgenda.ambarFondo,
-        ColoresAgenda.ambarTinta,
+        context.colores.ambarFondo,
+        context.colores.ambar,
       ),
-      EstadoAgenda.programada => (ColoresAgenda.azulFondo, ColoresAgenda.azul),
-      _ => (Colors.white, ColoresAgenda.gris),
+      EstadoAgenda.programada => (context.colores.azulFondo, context.colores.azul),
+      _ => (context.colores.tarjeta, context.colores.gris),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -465,7 +462,7 @@ class _Etiqueta extends StatelessWidget {
         borderRadius: BorderRadius.circular(99),
         border: item.agenda.estado == EstadoAgenda.programada
             ? null
-            : Border.all(color: ColoresAgenda.bordeChip),
+            : Border.all(color: context.colores.bordeInput),
       ),
       child: Text(
         FormatoAgenda.etiqueta(item),
@@ -490,7 +487,7 @@ class EsqueletoAgenda extends StatelessWidget {
       height: alto,
       width: ancho,
       decoration: BoxDecoration(
-        color: ColoresAgenda.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -552,14 +549,11 @@ class HeroAgenda extends StatelessWidget {
                 width: 72,
                 height: 72,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: ColoresAgenda.azulFondo,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: context.colores.azulFondo, shape: BoxShape.circle),
                 child: Text(
                   glifo,
                   textScaler: TextScaler.noScaling,
-                  style: const TextStyle(fontSize: 30, color: ColoresAgenda.navy),
+                  style: TextStyle(fontSize: 30, color: context.colores.navy),
                 ),
               ),
             ),
@@ -582,10 +576,10 @@ class HeroAgenda extends StatelessWidget {
               Text(
                 cuerpo!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
-                  color: ColoresAgenda.tinta,
+                  color: context.colores.tinta,
                   height: 1.4,
                 ),
               ),
@@ -598,8 +592,8 @@ class HeroAgenda extends StatelessWidget {
                   minimumSize: const Size(48, 48),
                   // Con el relleno del tema el texto tocaba el borde (QA #148).
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  foregroundColor: ColoresAgenda.navy,
-                  side: const BorderSide(color: ColoresAgenda.navy, width: 1.5),
+                  foregroundColor: context.colores.navy,
+                  side: BorderSide(color: context.colores.navy, width: 1.5),
                   textStyle: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14,
@@ -635,9 +629,9 @@ class BannerErrorAgenda extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.colores.tarjeta,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: ColoresAgenda.rojo, width: 1.5),
+              border: Border.all(color: context.colores.error, width: 1.5),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -651,15 +645,15 @@ class BannerErrorAgenda extends StatelessWidget {
                         width: 22,
                         height: 22,
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: ColoresAgenda.rojo,
+                        decoration: BoxDecoration(
+                          color: context.colores.error,
                           shape: BoxShape.circle,
                         ),
-                        child: const Text(
+                        child: Text(
                           '!',
                           textScaler: TextScaler.noScaling,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.colores.sobreError,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             height: 1,

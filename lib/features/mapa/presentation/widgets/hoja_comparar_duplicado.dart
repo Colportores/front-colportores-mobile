@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
 import '../../../tiles/domain/entities/paquete_tiles.dart';
 import '../../domain/entities/duplicado_ubicacion.dart';
@@ -21,7 +22,6 @@ import '../providers/mapa_base_providers.dart';
 import '../providers/uniones_pendientes_notifier.dart';
 import 'mapa_alta.dart';
 import 'piezas_alta.dart';
-import 'piezas_lista_ubicaciones.dart' show ColoresLista;
 import 'piezas_posibles_duplicados.dart';
 import 'textos_posibles_duplicados.dart';
 
@@ -41,7 +41,7 @@ Future<void> mostrarHojaCompararDuplicado(
   // Sin arrastrar para cerrar: mientras se guarda una decisión la hoja no se puede cerrar de costado
   // (el arrastre no pasa por el `PopScope`). Las salidas son los botones y atrás.
   enableDrag: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -244,13 +244,13 @@ class _HojaCompararDuplicadoState extends ConsumerState<HojaCompararDuplicado> {
                 distanciaMetros: par.distanciaMetros,
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 TextosPosiblesDuplicados.cualConservar,
                 style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 11,
                   letterSpacing: 1.4,
-                  color: ColoresAlta.gris,
+                  color: context.colores.grisFuerte,
                 ),
               ),
               const SizedBox(height: 8),
@@ -280,7 +280,9 @@ class _HojaCompararDuplicadoState extends ConsumerState<HojaCompararDuplicado> {
               const SizedBox(height: 10),
               Text(
                 TextosPosiblesDuplicados.avisoUnion,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: context.colores.tinta),
               ),
               if (!_par.sePuedeConservarA || !_par.sePuedeConservarB) ...[
                 const SizedBox(height: 10),
@@ -289,7 +291,9 @@ class _HojaCompararDuplicadoState extends ConsumerState<HojaCompararDuplicado> {
                       ? TextosPosiblesDuplicados.altaSubiendo
                       : TextosPosiblesDuplicados.parLocal,
                   key: const Key('comparar_par_local'),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: context.colores.tinta),
                 ),
               ],
               if (!par.admiteConservarAmbos) ...[
@@ -301,7 +305,9 @@ class _HojaCompararDuplicadoState extends ConsumerState<HojaCompararDuplicado> {
                       ? TextosPosiblesDuplicados.direccionUnica
                       : TextosPosiblesDuplicados.direccionUnicaParLocal,
                   key: const Key('comparar_direccion_unica'),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: context.colores.tinta),
                 ),
               ],
               if (_falla != null) ...[
@@ -313,7 +319,7 @@ class _HojaCompararDuplicadoState extends ConsumerState<HojaCompararDuplicado> {
                     key: const Key('comparar_falla'),
                     style: Theme.of(
                       context,
-                    ).textTheme.bodyMedium?.copyWith(color: ColoresAlta.rojo),
+                    ).textTheme.bodyMedium?.copyWith(color: context.colores.error),
                   ),
                 ),
               ],
@@ -321,7 +327,7 @@ class _HojaCompararDuplicadoState extends ConsumerState<HojaCompararDuplicado> {
               FilledButton(
                 key: const Key('comparar_conservar_y_unir'),
                 onPressed: _guardando ? null : _conservarYUnir,
-                style: _estiloPrincipal,
+                style: _estiloPrincipal(context),
                 child: const Text(TextosPosiblesDuplicados.conservarYUnir),
               ),
               if (par.admiteConservarAmbos) ...[
@@ -334,7 +340,7 @@ class _HojaCompararDuplicadoState extends ConsumerState<HojaCompararDuplicado> {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                     shape: const StadiumBorder(),
-                    foregroundColor: ColoresAlta.azul,
+                    foregroundColor: context.colores.azul,
                     textStyle: _estiloBoton,
                   ),
                   child: const Text(TextosPosiblesDuplicados.sonDistintos),
@@ -346,7 +352,7 @@ class _HojaCompararDuplicadoState extends ConsumerState<HojaCompararDuplicado> {
                 onPressed: _guardando ? null : _cerrar,
                 style: TextButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
-                  foregroundColor: ColoresAlta.azul,
+                  foregroundColor: context.colores.azul,
                   textStyle: _estiloBoton,
                 ),
                 child: const Text(TextosPosiblesDuplicados.despues),
@@ -381,11 +387,11 @@ class _HojaCompararDuplicadoState extends ConsumerState<HojaCompararDuplicado> {
     fontWeight: FontWeight.w600,
   );
 
-  static final _estiloPrincipal = FilledButton.styleFrom(
+  static ButtonStyle _estiloPrincipal(BuildContext context) => FilledButton.styleFrom(
     minimumSize: const Size.fromHeight(52),
     shape: const StadiumBorder(),
-    backgroundColor: const Color(0xFF002856),
-    foregroundColor: Colors.white,
+    backgroundColor: context.colores.navy,
+    foregroundColor: context.colores.sobreNavy,
     textStyle: _estiloBoton,
   );
 }
@@ -402,7 +408,7 @@ class _Asa extends StatelessWidget {
           width: 40,
           height: 4,
           decoration: BoxDecoration(
-            color: ColoresAlta.grisBorde,
+            color: context.colores.bordeInput,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -468,11 +474,11 @@ class _OpcionConservar extends StatelessWidget {
       ),
       onTap: alElegir,
       child: Material(
-        color: conservada ? ColoresAlta.azulFondo : Colors.white,
+        color: conservada ? context.colores.azulFondo : context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: conservada ? ColoresAlta.azul : ColoresAlta.grisBorde,
+            color: conservada ? context.colores.azul : context.colores.bordeInput,
             width: conservada ? 1.5 : 1,
           ),
         ),
@@ -498,7 +504,7 @@ class _OpcionConservar extends StatelessWidget {
                   ExcludeSemantics(
                     child: Icon(
                       conservada ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                      color: conservada ? ColoresAlta.azul : ColoresLista.chevron,
+                      color: conservada ? context.colores.azul : context.colores.placeholder,
                     ),
                   ),
                 ],
@@ -578,9 +584,9 @@ class _MiniMapa extends ConsumerWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: context.colores.tarjeta,
                       borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: ColoresAlta.grisBorde),
+                      border: Border.all(color: context.colores.bordeInput),
                     ),
                     child: Text(
                       FormatoUbicaciones.distancia(distanciaMetros),

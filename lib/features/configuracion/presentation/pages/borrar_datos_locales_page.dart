@@ -15,6 +15,7 @@ import '../../../auth/presentation/providers/aviso_sesion_notifier.dart';
 import '../../../auth/presentation/providers/borrado_providers.dart';
 import '../../../auth/presentation/providers/sesion_notifier.dart';
 import '../../../jornada/presentation/providers/jornada_providers.dart';
+import '../../../sincronizacion/presentation/pages/sincronizacion_page.dart';
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
 import '../flujo_borrado.dart';
 import '../widgets/confirmacion_final_borrado.dart';
@@ -34,16 +35,28 @@ import 'configuracion_page.dart' show colorEncabezado;
 /// (pedido E1 con la vista 19 como base): además da de baja la cuenta en el servidor, necesita
 /// conexión y **nunca borra el teléfono si el servidor no confirmó la baja**.
 class BorrarDatosLocalesPage extends ConsumerStatefulWidget {
-  const BorrarDatosLocalesPage({super.key, this.flujo = FlujoBorrado.datosLocales});
+  const BorrarDatosLocalesPage({
+    super.key,
+    this.flujo = FlujoBorrado.datosLocales,
+    this.cuentaSuspendida = false,
+  });
 
   final FlujoBorrado flujo;
+
+  /// «Eliminar mi cuenta» de una cuenta suspendida (18·A06, HU-AUTH-013): con algo sin subir, no se
+  /// ofrece «Sincronizar ahora» y el aviso dice por qué (seguimiento #806, QA de #807 P1).
+  final bool cuentaSuspendida;
 
   static Route<void> ruta() =>
       MaterialPageRoute<void>(builder: (_) => const BorrarDatosLocalesPage());
 
-  /// «Eliminar mi cuenta»: desde Configuración y desde la pantalla de la cuenta suspendida.
-  static Route<void> rutaEliminarCuenta() => MaterialPageRoute<void>(
-    builder: (_) => const BorrarDatosLocalesPage(flujo: FlujoBorrado.eliminarCuenta),
+  /// «Eliminar mi cuenta»: desde Configuración y desde la pantalla de la cuenta suspendida
+  /// ([cuentaSuspendida]).
+  static Route<void> rutaEliminarCuenta({bool cuentaSuspendida = false}) => MaterialPageRoute<void>(
+    builder: (_) => BorrarDatosLocalesPage(
+      flujo: FlujoBorrado.eliminarCuenta,
+      cuentaSuspendida: cuentaSuspendida,
+    ),
   );
 
   @override
@@ -100,6 +113,13 @@ abstract final class TextosBorrado {
   static const sinConexion =
       'Sin conexión. La contraseña se valida en este teléfono y los datos se borran igual.';
 
+  /// Con la copia de la llave caída y sin conexión (vista 13, 13C·07; HU-AUTH-010): «Necesitás
+  /// conexión para borrar los datos locales.» (`mensajePara`).
+  static const accionBorrarDatosLocales = 'borrar los datos locales.';
+  static const sinConexionCopiaCaidaDetalle =
+      'Mientras no confirmes tu contraseña, el teléfono no la puede revisar solo. Conectate y '
+      'probá de nuevo.';
+
   /// Propuesta: sin nombre en la sesión no se puede armar la frase (falla cerrado, con qué hacer).
   static const sinFrase =
       'No pudimos preparar la confirmación porque no tenemos tu nombre en este teléfono. Cerrá '
@@ -135,6 +155,13 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
 
   bool _sincronizando = false;
   String? _avisoSincronizacion;
+
+  /// Después de sincronizar quedaron operaciones sin subir que no se destraban sincronizando
+  /// (`INVALID`): el aviso suma «Ir al estado de sincronización».
+  bool _hayRechazadas = false;
+
+  /// Mientras se abre el estado de sincronización: un segundo toque no abre otra pantalla encima.
+  bool _irando = false;
 
   bool _incluirDrive = false;
   PasoBorrado _paso = PasoBorrado.borrandoDatos;
@@ -231,6 +258,7 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
     setState(() {
       _sincronizando = true;
       _avisoSincronizacion = null;
+      _hayRechazadas = false;
     });
     Either<Failure, Unit> r;
     try {
@@ -256,8 +284,25 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
     if (!mounted) return;
     final quedan = _resumen?.operacionesSinSincronizar;
     if (r.isRight() && quedan != null && quedan > 0) {
-      setState(() => _avisoSincronizacion = TextosBorrado.quedanSinSubir);
+      setState(() {
+        _avisoSincronizacion = TextosBorrado.quedanSinSubir;
+        _hayRechazadas = true;
+      });
     }
+  }
+
+  /// «Ir al estado de sincronización» (HU-SYNC-007): donde se corrigen las operaciones rechazadas.
+  /// Al volver se cuenta de nuevo: lo corregido ya no bloquea.
+  Future<void> _irASincronizacion() async {
+    if (_irando) return; // Doble toque: una sola pantalla.
+    _irando = true;
+    try {
+      await Navigator.of(context).push(SincronizacionPage.ruta());
+    } finally {
+      _irando = false;
+    }
+    if (!mounted || _fase != _Fase.resumen) return;
+    unawaited(_cargar());
   }
 
   Future<void> _borrar({
@@ -514,6 +559,9 @@ class _BorrarDatosLocalesPageState extends ConsumerState<BorrarDatosLocalesPage>
         onContinuar: () => setState(() => _fase = _Fase.confirmacion),
         flujo: widget.flujo,
         sinConexion: _sinConexion,
+        cuentaSuspendida: widget.cuentaSuspendida,
+        hayRechazadas: _hayRechazadas,
+        onIrASincronizacion: () => unawaited(_irASincronizacion()),
       ),
       _Fase.confirmacion => ConfirmacionFinalBorrado(
         resumen: resumen!,

@@ -58,6 +58,9 @@ import 'generated/schema_v48.dart' as v48;
 import 'generated/schema_v49.dart' as v49;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v50.dart' as v50;
+import 'generated/schema_v51.dart' as v51;
+import 'generated/schema_v52.dart' as v52;
+import 'generated/schema_v53.dart' as v53;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
@@ -3288,6 +3291,215 @@ void main() {
         final con = await nuevo.select(nuevo.pedidoCasaEditora).getSingle();
         expect(con.despachadoEn, 1758800000000);
         expect(con.recibidoEn, 1758900000000);
+      },
+    );
+  });
+
+  test('dado lo guardado en la versión 50, cuando migra a la 51, se conserva todo, las líneas de antes quedan '
+      'sin lo que llegó tarde y nada cambia en la cola de sync (#823)', () async {
+    // HU-STK-009 (#823, backend-supabase 0217): `pedido_item` suma `cantidad_recibida_tarde` y `falta_llegar`,
+    // nulables. Los pedidos, las líneas y lo que esperaba subir no se tocan: las líneas de antes quedan sin las
+    // dos y el pull de lo propio las llena (convenciones §9).
+    const pedido = v50.PedidoCasaEditoraData(
+      id: 'ped-1',
+      colportorId: 'col-1',
+      fechaPedido: 1758700000000,
+      estado: 'RECIBIDO',
+      montoTotal: 1184000,
+      origen: 'COLPORTOR',
+      excedeLimite: 0,
+      numero: 231,
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 7,
+    );
+    const linea = v50.PedidoItemData(
+      id: 'lin-1',
+      pedidoId: 'ped-1',
+      productoId: 'p-1',
+      cantidad: 4,
+      cantidadRecibida: 3,
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 3,
+    );
+    const job = v50.SyncQueueData(
+      id: 'q-1',
+      clientOpId: 'op-1',
+      entity: 'pedido_item',
+      op: 'update',
+      payload: '{"id":"lin-1","cantidad_recibida":3}',
+      rowPk: 'lin-1',
+      createdAt: 1758700000000,
+      state: 'PENDING',
+      code: '',
+      message: '',
+    );
+
+    await verificador.testWithDataIntegrity(
+      oldVersion: 50,
+      newVersion: 51,
+      createOld: v50.DatabaseAtV50.new,
+      createNew: v51.DatabaseAtV51.new,
+      openTestedDatabase: _abrir,
+      createItems: (batch, viejo) {
+        batch
+          ..insert(viejo.pedidoCasaEditora, pedido)
+          ..insert(viejo.pedidoItem, linea)
+          ..insert(viejo.syncQueue, job);
+      },
+      validateItems: (nuevo) async {
+        final pedidos = await nuevo.select(nuevo.pedidoCasaEditora).get();
+        expect(pedidos.map((p) => p.toJson()), [pedido.toJson()]);
+        final lineas = await nuevo.select(nuevo.pedidoItem).get();
+        expect(lineas, hasLength(1));
+        expect(lineas.single.id, 'lin-1');
+        expect(lineas.single.cantidadRecibida, 3);
+        expect(lineas.single.syncVersion, 3);
+        expect(lineas.single.cantidadRecibidaTarde, isNull);
+        expect(lineas.single.faltaLlegar, isNull);
+        final jobs = await nuevo.select(nuevo.syncQueue).get();
+        expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+
+        await nuevo.customStatement(
+          'UPDATE pedido_item SET cantidad_recibida_tarde = 1, falta_llegar = 0 '
+          "WHERE id = 'lin-1'",
+        );
+        final con = await nuevo.select(nuevo.pedidoItem).getSingle();
+        expect(con.cantidadRecibidaTarde, 1);
+        expect(con.faltaLlegar, 0);
+      },
+    );
+  });
+
+  test('dado lo guardado en la versión 51, cuando migra a la 52, los cobros quedan sin corregir, la cola no se '
+      'toca y la tabla de «cómo estaba antes» nace vacía (#587)', () async {
+    // HU-COB-006, vista 30 C (backend-supabase 0151): `cobranza` suma `corregido_at`, nulable, y nace
+    // `cobranza_correccion_local`, solo local. Ningún cobro que ya estaba cambia ni se encola al migrar
+    // (convenciones §9).
+    const cobro = v51.CobranzaData(
+      id: 'c-1',
+      ventaId: 'v-1',
+      monto: 60000,
+      medio: 'EFECTIVO',
+      fecha: 1758700000000,
+      anuladoAt: 1758800000000,
+      motivoAnulacion: 'Monto equivocado',
+      createdAt: 1,
+      updatedAt: 2,
+      syncVersion: 4,
+    );
+    const job = v51.SyncQueueData(
+      id: 'q-1',
+      clientOpId: 'op-1',
+      entity: 'cobranza',
+      op: 'update',
+      payload: '{"id":"c-1"}',
+      rowPk: 'c-1',
+      createdAt: 1758700000000,
+      state: 'PENDING',
+      code: '',
+      message: '',
+    );
+
+    await verificador.testWithDataIntegrity(
+      oldVersion: 51,
+      newVersion: 52,
+      createOld: v51.DatabaseAtV51.new,
+      createNew: v52.DatabaseAtV52.new,
+      openTestedDatabase: _abrir,
+      createItems: (batch, viejo) {
+        batch
+          ..insert(viejo.cobranza, cobro)
+          ..insert(viejo.syncQueue, job);
+      },
+      validateItems: (nuevo) async {
+        final cobros = await nuevo.select(nuevo.cobranza).get();
+        expect(cobros, hasLength(1));
+        expect(cobros.single.id, 'c-1');
+        expect(cobros.single.monto, 60000);
+        expect(cobros.single.anuladoAt, 1758800000000);
+        expect(cobros.single.syncVersion, 4);
+        expect(cobros.single.corregidoAt, isNull);
+        final jobs = await nuevo.select(nuevo.syncQueue).get();
+        expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+        expect(await nuevo.select(nuevo.cobranzaCorreccionLocal).get(), isEmpty);
+
+        await nuevo.customStatement(
+          'UPDATE cobranza SET corregido_at = 1758900000000 '
+          "WHERE id = 'c-1'",
+        );
+        final con = await nuevo.select(nuevo.cobranza).getSingle();
+        expect(con.corregidoAt, 1758900000000);
+        await nuevo.customStatement(
+          'INSERT INTO cobranza_correccion_local (cobranza_id, antes, corregida_en) '
+          "VALUES ('c-1', '{}', 1758900000000)",
+        );
+        final fila = await nuevo.select(nuevo.cobranzaCorreccionLocal).getSingle();
+        expect(fila.estado, 'APLICADA');
+        expect(fila.codigoRechazo, isNull);
+      },
+    );
+  });
+
+  test('dado lo guardado en la versión 52, cuando migra a la 53, el stock y la cola no se tocan y el historial de '
+      'movimientos nace vacío y sin nada para subir (#549)', () async {
+    // HU-STK-004 (backend-supabase 0148): solo nace `movimiento_stock`. El stock que ya bajó y lo que esperaba
+    // subir siguen como estaban (convenciones §9).
+    const stock = v52.StockData(
+      id: 'st-1',
+      usuarioId: 'col-1',
+      productoId: 'p-1',
+      cantidadDisponible: 6,
+      cantidadReservada: 0,
+      createdAt: 1,
+      updatedAt: 1,
+      syncVersion: 3,
+    );
+    const job = v52.SyncQueueData(
+      id: 'q-1',
+      clientOpId: 'op-1',
+      entity: 'entrega',
+      op: 'insert',
+      payload: '{"id":"e-1"}',
+      rowPk: 'e-1',
+      createdAt: 1758700000000,
+      state: 'PENDING',
+      code: '',
+      message: '',
+    );
+
+    await verificador.testWithDataIntegrity(
+      oldVersion: 52,
+      newVersion: 53,
+      createOld: v52.DatabaseAtV52.new,
+      createNew: v53.DatabaseAtV53.new,
+      openTestedDatabase: _abrir,
+      createItems: (batch, viejo) {
+        batch
+          ..insert(viejo.stock, stock)
+          ..insert(viejo.syncQueue, job);
+      },
+      validateItems: (nuevo) async {
+        final stocks = await nuevo.select(nuevo.stock).get();
+        expect(stocks.map((s) => s.toJson()), [stock.toJson()]);
+        final jobs = await nuevo.select(nuevo.syncQueue).get();
+        expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+        expect(await nuevo.select(nuevo.movimientoStock).get(), isEmpty);
+
+        const insertar =
+            'INSERT INTO movimiento_stock (id, usuario_id, producto_id, tipo, cantidad, created_at, '
+            'updated_at) VALUES ';
+        await nuevo.customStatement("$insertar('m-1', 'col-1', 'p-1', 'AJUSTE_ENTRADA', 10, 1, 1)");
+        final fila = await nuevo.select(nuevo.movimientoStock).getSingle();
+        expect(fila.motivo, isNull);
+        expect(fila.fecha, isNull, reason: 'sin hora del servidor: todavía no subió');
+        expect(fila.syncVersion, 0);
+        await expectLater(
+          nuevo.customStatement("$insertar('m-2', 'col-1', 'p-1', 'AJUSTE_SALIDA', 0, 1, 1)"),
+          throwsA(anything),
+          reason: 'la cantidad es mayor que cero (CHECK del servidor)',
+        );
       },
     );
   });

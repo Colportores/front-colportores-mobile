@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/domain/entities/item_de_precio.dart';
 import '../../../catalogo/domain/services/resolvedor_de_precios.dart';
 import '../formato_venta.dart';
@@ -111,10 +111,10 @@ class _SelectorDeProductosState extends State<SelectorDeProductos> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   TextosVenta.sinProductosEnLaCategoriaSub,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: ColoresAgenda.gris),
+                  style: TextStyle(fontSize: 13, color: context.colores.gris),
                 ),
               ],
             ),
@@ -149,11 +149,11 @@ class _SelectorDeProductosState extends State<SelectorDeProductos> {
                   _ => item.esBonificable ? '◆ Bonificable' : null,
                 },
                 tintaEtiqueta: item.categoria == CategoriaDePrecios.misioneros
-                    ? const Color(0xFF1F6E3A)
-                    : ColoresAgenda.ambarTinta,
+                    ? context.colores.exito
+                    : context.colores.ambar,
                 fondoEtiqueta: item.categoria == CategoriaDePrecios.misioneros
-                    ? const Color(0xFFDDE8D3)
-                    : ColoresAgenda.ambarFondo,
+                    ? context.colores.exitoFondo
+                    : context.colores.ambarFondo,
               ),
             ),
         ],

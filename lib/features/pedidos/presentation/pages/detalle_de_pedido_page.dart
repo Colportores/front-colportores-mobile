@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/dispositivo/abridor_ajustes_sistema.dart';
 import '../../../../core/dispositivo/ajustes_en_esta_plataforma.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/presentation/formato_precios.dart';
 import '../../domain/entities/pedido.dart';
 import '../../domain/usecases/cancelar_pedido_use_case.dart';
@@ -31,6 +32,11 @@ import 'pedir_pedido_page.dart';
 /// - **Despachado** (37C·02, #790): con el flujo de recibir disponible, el aviso de qué hacer y «Confirmar lo
 ///   recibido»; sin él, solo lectura.
 /// - **Recibido** con lo confirmado (37C·06): lo que se sumó al stock y, por línea, recibido de despachado.
+///   Con una diferencia que todavía no llegó (#820; en espera, descontada o, desde #830, sin que la coordinadora
+///   haya decidido: el teléfono no depende de esa decisión): «Falta llegar: N» y, si el teléfono sabe
+///   confirmarlo, «Confirmar lo que llegó» (la misma pantalla, solo por esa diferencia). Si el servidor no
+///   aceptó lo que llegó (#823, p. ej. `RC005` de un servidor viejo: la coordinadora todavía no decidió), el
+///   aviso dice qué pasó y la línea queda como la tiene el servidor, para volver a confirmarla.
 /// - Autorizado, despachado, recibido y cancelado: solo lectura (el canvas no los dibuja; con lo autorizado
 ///   cuando el coordinador redujo una línea).
 ///
@@ -173,12 +179,12 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
         ),
       );
     } else if (pedido == null) {
-      cuerpo = const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      cuerpo = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: Text(
           TextosPedidos.pedidoNoEncontrado,
-          key: Key('pedido_no_encontrado'),
-          style: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF5B6B82)),
+          key: const Key('pedido_no_encontrado'),
+          style: TextStyle(fontSize: 14, height: 1.45, color: context.colores.gris),
         ),
       );
     } else {
@@ -195,6 +201,11 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
       final recibido =
           pedido.estado == EstadoDelPedido.recibido && pedido.unidadesRecibidas != null;
       final verStock = ref.watch(verMiStockDesdeLosPedidosProvider);
+      // «Confirmar lo que llegó» (#820): el pedido recibido al que le falta llegar algo y el teléfono sabe
+      // confirmarlo.
+      final sePuedeConfirmarLoQueLlego =
+          pedido.sePuedeConfirmarLoQueLlego &&
+          ref.watch(confirmarLoQueLlegoDespuesUseCaseProvider) != null;
       cuerpo = recibido
           ? Column(
               spacing: 10,
@@ -203,6 +214,16 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: AvisoDePedido(clase: ClaseDeAviso.error, texto: _falla!.mensaje),
+                  ),
+                // Lo que llegó tarde y el servidor no aceptó (#823): la línea sigue como la tiene el servidor.
+                if (pedido.rechazoDeLaLlegada != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: AvisoDePedido(
+                      key: const Key('pedido_llegada_rechazada'),
+                      clase: ClaseDeAviso.error,
+                      texto: TextosPedidos.noSePudoConfirmarLoQueLlego(pedido.rechazoDeLaLlegada),
+                    ),
                   ),
                 ResumenDeLoRecibido(pedido: pedido, nombres: nombres),
               ],
@@ -225,6 +246,7 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
               abriendoAjustesDeFechaYHora: _abriendoAjustesDeHora,
             );
       pie = switch (pedido.estado) {
+        EstadoDelPedido.autorizado ||
         EstadoDelPedido.despachado when sePuedeRecibir => BotonDePedido(
           texto: TextosPedidos.confirmarLoRecibido,
           alTocar: () => unawaited(_confirmarLoRecibido()),
@@ -232,6 +254,23 @@ class _DetalleDePedidoPageState extends ConsumerState<DetalleDePedidoPage> {
         EstadoDelPedido.noSePudoConfirmar when sePuedeVolverAConfirmar => BotonDePedido(
           texto: TextosPedidos.volverAConfirmar,
           alTocar: () => unawaited(_confirmarLoRecibido()),
+        ),
+        EstadoDelPedido.recibido when recibido && sePuedeConfirmarLoQueLlego => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            BotonDePedido(
+              key: const Key('pedido_confirmar_lo_que_llego'),
+              texto: TextosPedidos.confirmarLoQueLlego,
+              alTocar: () => unawaited(_confirmarLoRecibido()),
+            ),
+            if (verStock != null)
+              BotonDePedido(
+                texto: TextosPedidos.verMiStock,
+                secundario: true,
+                alTocar: () => verStock(context),
+              ),
+          ],
         ),
         EstadoDelPedido.recibido when recibido && verStock != null => BotonDePedido(
           texto: TextosPedidos.verMiStock,
@@ -283,7 +322,7 @@ class _Cuerpo extends StatelessWidget {
   final Map<String, String> nombres;
   final Failure? falla;
 
-  /// Despachado y con el flujo de recibir disponible: el aviso que dice qué hacer (37C·02).
+  /// Autorizado (o despachado, datos viejos) y con el flujo de recibir disponible: el aviso que dice qué hacer (37C·02).
   final bool avisoDeRecibir;
 
   /// «No se pudo confirmar» con «Volver a confirmar» en el pie (#812): el aviso manda a tocarlo.
@@ -359,7 +398,7 @@ class _Cuerpo extends StatelessWidget {
               ],
             ),
           if (avisoDeRecibir)
-            const AvisoDePedido(clase: ClaseDeAviso.info, texto: TextosPedidos.avisoDespachado),
+            const AvisoDePedido(clase: ClaseDeAviso.info, texto: TextosPedidos.avisoPorRecibir),
           // Solo mientras sigue en juego: un pedido ya decidido no necesita el aviso.
           if (pedido.excedeLimite && pedido.estado == EstadoDelPedido.porAutorizar)
             const AvisoDePedido(clase: ClaseDeAviso.limite, texto: TextosPedidos.excedioElLimite),

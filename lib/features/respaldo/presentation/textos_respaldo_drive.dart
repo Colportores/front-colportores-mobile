@@ -95,6 +95,16 @@ abstract final class TextosRespaldoDrive {
   static String textoSeguirConLaNueva({required String anterior, required String nueva}) =>
       'Desde esta noche el respaldo se guarda en $nueva. El anterior queda en $anterior: no se '
       'borra, pero deja de actualizarse.';
+
+  /// El mismo paso 16E·02 abierto desde «la base no abre» (13B·04, #847): con la base cerrada no hay
+  /// respaldo «esta noche», lo que sigue es buscar la copia (decisión del 06/12, mapa §2).
+  static String textoSeguirConLaNuevaAlRecuperar({
+    required String anterior,
+    required String nueva,
+  }) =>
+      'Vamos a buscar tu copia en $nueva. El anterior queda en $anterior: no se borra, pero deja '
+      'de actualizarse.';
+
   static const volverALaAnterior = 'Volver a la anterior';
   static const sinConexionParaCambiarDeCuenta = 'Necesitás conexión para cambiar de cuenta.';
   static String volvioALaAnterior(String anterior) => 'Listo. Tu respaldo sigue en $anterior.';

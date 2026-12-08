@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/presentation/formato_agenda.dart' show TextosAgenda;
 import '../../domain/entities/nota_del_lugar.dart';
 import '../../domain/entities/persona.dart';
 import '../formato_hoja_casa.dart';
 import '../textos_personas.dart';
-import 'piezas_alta.dart' show ColoresAlta;
-import 'piezas_lista_ubicaciones.dart' show ColoresLista, textoGrande;
+import 'piezas_lista_ubicaciones.dart' show textoGrande;
 
 /// Las claves con que los tests (y el QA) encuentran lo que dibuja la hoja de la casa.
 abstract final class ClavesHojaCasa {
@@ -31,16 +31,11 @@ abstract final class ClavesHojaCasa {
   static const editar = Key('hoja_casa_editar');
 }
 
-/// El azul navy del botón y del avatar (canvas `#002856`).
-const _navy = Color(0xFF002856);
-const _fondoNota = Color(0xFFF2F6FB);
-const _bordeFila = Color(0xFFE3E7EE);
-
 /// El borde y el fondo de las filas de la hoja (canvas, `Bloques` · card): blanco, borde de 1 dp y
 /// radio 14.
-BoxDecoration _decoracionDeFila() => BoxDecoration(
-  color: Colors.white,
-  border: Border.all(color: _bordeFila),
+BoxDecoration _decoracionDeFila(BuildContext context) => BoxDecoration(
+  color: context.colores.tarjeta,
+  border: Border.all(color: context.colores.borde),
   borderRadius: BorderRadius.circular(14),
 );
 
@@ -113,17 +108,17 @@ class FilaPersonaDeLaCasa extends StatelessWidget {
         width: 34,
         height: 34,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(color: _navy, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: context.colores.navy, shape: BoxShape.circle),
         child: Text(
           FormatoPersonas.iniciales(persona),
           // El círculo es fijo (34 dp) y las iniciales no llevan información que el nombre de al lado no
           // diga: no escalan con el texto, o se partirían en dos renglones y el círculo las cortaría.
           textScaler: TextScaler.noScaling,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: Colors.white,
+            color: context.colores.sobreNavy,
             height: 1,
           ),
         ),
@@ -135,11 +130,11 @@ class FilaPersonaDeLaCasa extends StatelessWidget {
       children: [
         Text(
           nombre,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: ColoresLista.tinta,
+            color: context.colores.texto,
           ),
         ),
         if (linea != null)
@@ -153,7 +148,7 @@ class FilaPersonaDeLaCasa extends StatelessWidget {
               // La cuota vencida toma el ámbar del aviso de 30A-06 (7A5A12 sobre blanco: más de 6:1) y
               // un peso más: el color solo no alcanza para decirlo.
               fontWeight: vencida ? FontWeight.w600 : null,
-              color: vencida ? ColoresAlta.ambar : ColoresLista.grisTexto,
+              color: vencida ? context.colores.ambarTexto : context.colores.tinta,
             ),
           ),
       ],
@@ -181,9 +176,13 @@ class FilaPersonaDeLaCasa extends StatelessWidget {
                     Expanded(child: textos),
                     if (!cobra) ...[
                       const SizedBox(width: 8),
-                      const Text(
+                      Text(
                         '›',
-                        style: TextStyle(fontSize: 20, height: 1, color: ColoresLista.chevron),
+                        style: TextStyle(
+                          fontSize: 20,
+                          height: 1,
+                          color: context.colores.placeholder,
+                        ),
                       ),
                     ],
                   ],
@@ -211,7 +210,7 @@ class FilaPersonaDeLaCasa extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 60),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: _decoracionDeFila(),
+      decoration: _decoracionDeFila(context),
       child: grande && cobra
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -266,10 +265,10 @@ class _BotonCobrar extends StatelessWidget {
               widthFactor: 1,
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: Colors.white,
+                  color: context.colores.tarjeta,
                   shape: StadiumBorder(
                     side: BorderSide(
-                      color: habilitado ? ColoresAlta.grisBorde : _bordeFila,
+                      color: habilitado ? context.colores.bordeInput : context.colores.borde,
                       width: 1.5,
                     ),
                   ),
@@ -283,7 +282,7 @@ class _BotonCobrar extends StatelessWidget {
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                       height: 1.2,
-                      color: habilitado ? ColoresAlta.azul : ColoresLista.grisTexto,
+                      color: habilitado ? context.colores.azul : context.colores.tinta,
                     ),
                   ),
                 ),
@@ -318,17 +317,20 @@ class FilaNotaDelLugar extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 54),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: _decoracionDeFila(),
+        decoration: _decoracionDeFila(context),
         child: Row(
           children: [
             Container(
               width: 36,
               height: 36,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: _fondoNota, borderRadius: BorderRadius.circular(10)),
-              child: const Text(
+              decoration: BoxDecoration(
+                color: context.colores.seleccion,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
                 '✎',
-                style: TextStyle(fontSize: 14, color: ColoresLista.tinta, height: 1),
+                style: TextStyle(fontSize: 14, color: context.colores.texto, height: 1),
               ),
             ),
             const SizedBox(width: 12),
@@ -337,24 +339,24 @@ class FilaNotaDelLugar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     TextosHojaCasa.notaDelLugar,
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 11,
                       letterSpacing: .44,
-                      color: ColoresAlta.gris,
+                      color: context.colores.grisFuerte,
                     ),
                   ),
                   Text(
                     nota.texto,
                     maxLines: _maximoDeRenglones,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: ColoresLista.tinta,
+                      color: context.colores.texto,
                     ),
                   ),
                 ],
@@ -394,10 +396,10 @@ class BotonRegistrarVisita extends StatelessWidget {
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(56),
           shape: const StadiumBorder(),
-          backgroundColor: _navy,
-          disabledBackgroundColor: _navy.withValues(alpha: .6),
-          foregroundColor: Colors.white,
-          disabledForegroundColor: Colors.white,
+          backgroundColor: context.colores.navy,
+          disabledBackgroundColor: context.colores.navy.withValues(alpha: .6),
+          foregroundColor: context.colores.sobreNavy,
+          disabledForegroundColor: context.colores.sobreNavy,
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
           textStyle: const TextStyle(
             fontFamily: 'Inter',
@@ -428,7 +430,7 @@ class BotonAgendarDeLaCasa extends StatelessWidget {
       key: ClavesHojaCasa.agendar,
       onPressed: ocupado ? null : alPresionar,
       style: TextButton.styleFrom(
-        foregroundColor: const Color(0xFF13407A),
+        foregroundColor: context.colores.azul,
         minimumSize: const Size.fromHeight(48),
         textStyle: const TextStyle(
           fontFamily: 'Inter',

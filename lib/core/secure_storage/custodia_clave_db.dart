@@ -100,6 +100,11 @@ final class CustodiaClaveDb {
   /// Si hay una DEK envuelta con la contraseña en este equipo. No dice si se puede abrir.
   Future<bool> hayEnvoltorioPorPassword() => _archivo.existe();
 
+  /// Cómo está la copia de la llave (el envoltorio por contraseña) sin pedir la contraseña: falta,
+  /// sana, dañada o de una versión posterior (ADR-006, «Qué cuenta como copia dañada»). Nunca
+  /// lanza: no poder leerla del disco cuenta como dañada.
+  Future<EstructuraEnvoltorio> estructuraEnvoltorio() => _archivo.estructura();
+
   /// El `usuario_id` de un cambio de contraseña (HU-AUTH-005) que empezó y no llegó a re-envolver
   /// (#125): el envoltorio puede estar hecho con una contraseña que ya no es la de esa cuenta.
   /// `null` si no hay marca. La baja el próximo [envolverConPassword].
@@ -312,6 +317,12 @@ final class CustodiaClaveDb {
     // El modo ahorro de datos (HU-SYNC-008) es una preferencia del teléfono: recuperar la DB no la
     // apaga.
     ClaveSegura.modoAhorroDatos,
+    // La baja de la cuenta ya salió y falta borrar el teléfono: recuperar los datos no la olvida
+    // (HU-AUTH-013, #806).
+    ClaveSegura.borradoPorTerminar,
+    // La revocación del JWT de un cierre de sesión sin conexión: recuperar los datos no la olvida
+    // (HU-AUTH-006, #854).
+    ClaveSegura.revocacionPendiente,
   };
 
   /// Los valores de [seConservanAlReconstruir] que se pueden leer. Una clave que el almacén no deja
@@ -375,6 +386,8 @@ final class CustodiaClaveDb {
   ///   que es justo el caso en que el use case le ofrece reintentar.
   /// - `sesionMigrada`: no tiene datos del usuario, y sin ella una copia vieja de la sesión que haya
   ///   quedado en SharedPreferences se volvería a migrar.
+  /// - `revocacionPendiente`: la revocación del JWT de un cierre de sesión sin conexión (#854); borrarla
+  ///   dejaría viva en el servidor una sesión que la persona ya cerró.
   ///
   /// Avanza la [GeneracionDatosLocales] antes de empezar y otra vez al terminar (también si falla):
   /// una respuesta del servidor que ya iba en camino no vuelve a escribir lo que se acaba de borrar
@@ -433,6 +446,13 @@ final class CustodiaClaveDb {
   static const List<ClaveSegura> quedanFueraDelBorradoDeDatos = [
     ClaveSegura.sesionAuth,
     ClaveSegura.sesionMigrada,
+    // La marca de la baja confirmada la borra «Eliminar mi cuenta» al final, con la sesión ya cerrada
+    // (`EliminarMiCuentaUseCase`): si el borrado de datos la llevara, un corte entre ese paso y el
+    // cierre de la sesión dejaría a la persona sin la pantalla que lo termina (HU-AUTH-013, #806).
+    ClaveSegura.borradoPorTerminar,
+    // La revocación pendiente de un cierre de sesión sin conexión tiene que salir igual: borrarla
+    // dejaría viva en el servidor una sesión que la persona ya cerró (HU-AUTH-006, #854).
+    ClaveSegura.revocacionPendiente,
   ];
 
   Uint8List _bytesAleatorios(int cantidad) =>

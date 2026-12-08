@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/visita.dart' show TipoResultadoVisita;
 import '../../domain/entities/evento_de_la_casa.dart';
 import '../textos_baja_persona.dart' show FormatoBajaPersona;
 import '../textos_historial_de_la_casa.dart';
-import 'piezas_alta.dart' show ColoresAlta;
 
 /// Las claves con que los tests (y el QA) encuentran lo que dibuja el detalle de una visita.
 abstract final class ClavesDetalleDeVisita {
@@ -38,7 +38,7 @@ Future<AccionDelDetalle?> mostrarHojaDetalleDeVisita(
 }) => mostrarHojaInferior<AccionDelDetalle>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -144,7 +144,10 @@ class _HojaDetalleDeVisitaState extends State<HojaDetalleDeVisita> {
             Text(
               subtitulo,
               key: ClavesDetalleDeVisita.subtitulo,
-              style: theme.textTheme.bodyMedium?.copyWith(color: ColoresAlta.gris, height: 1.4),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: context.colores.grisFuerte,
+                height: 1.4,
+              ),
             ),
           ],
           if (datos.isNotEmpty) ...[
@@ -165,8 +168,8 @@ class _HojaDetalleDeVisitaState extends State<HojaDetalleDeVisita> {
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
                 shape: const StadiumBorder(),
-                backgroundColor: const Color(0xFF002856),
-                foregroundColor: Colors.white,
+                backgroundColor: context.colores.navy,
+                foregroundColor: context.colores.sobreNavy,
                 textStyle: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 16,
@@ -182,7 +185,7 @@ class _HojaDetalleDeVisitaState extends State<HojaDetalleDeVisita> {
             onPressed: _cerrar,
             style: TextButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
-              foregroundColor: ColoresAlta.azul,
+              foregroundColor: context.colores.azul,
               textStyle: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 14.5,
@@ -226,7 +229,7 @@ class _FilaDeDato extends StatelessWidget {
           border: conLinea
               ? Border(
                   top: BorderSide(
-                    color: dato.fuerte ? ColoresAlta.grisBorde : const Color(0xFFEEF0F3),
+                    color: dato.fuerte ? context.colores.bordeInput : context.colores.bordeSuave,
                     width: dato.fuerte ? 1.5 : 1,
                   ),
                 )
@@ -238,7 +241,7 @@ class _FilaDeDato extends StatelessWidget {
             Expanded(
               child: Text(
                 dato.clave,
-                style: const TextStyle(fontSize: 14, color: ColoresAlta.gris, height: 1.3),
+                style: TextStyle(fontSize: 14, color: context.colores.grisFuerte, height: 1.3),
               ),
             ),
             const SizedBox(width: 12),
@@ -249,7 +252,7 @@ class _FilaDeDato extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: dato.fuerte ? FontWeight.w600 : FontWeight.w500,
-                  color: const Color(0xFF0E1A2B),
+                  color: context.colores.texto,
                   height: 1.3,
                 ),
               ),
@@ -278,9 +281,9 @@ class _TarjetaDeNota extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE3E7EE)),
+          border: Border.all(color: context.colores.borde),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,23 +293,23 @@ class _TarjetaDeNota extends StatelessWidget {
               height: 30,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFFF2F6FB),
+                color: context.colores.seleccion,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Text('✎', style: TextStyle(fontSize: 12, color: ColoresAlta.azul)),
+              child: Text('✎', style: TextStyle(fontSize: 12, color: context.colores.azul)),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     TextosHistorialDeLaCasa.notaDeLaVisita,
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10,
                       letterSpacing: 1.4,
-                      color: ColoresAlta.gris,
+                      color: context.colores.grisFuerte,
                     ),
                   ),
                   const SizedBox(height: 2),

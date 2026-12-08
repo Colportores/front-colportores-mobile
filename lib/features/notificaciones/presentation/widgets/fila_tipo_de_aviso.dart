@@ -4,10 +4,6 @@ import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/tipo_notificacion.dart';
 import 'textos_filtro_tipo_notificacion.dart';
 
-const _azul = Color(0xFF002856);
-const _fondoGlifo = Color(0xFFE6EEF8);
-const _fondoActiva = Color(0xFFF2F6FB);
-
 /// La fila «Tipo de aviso» de arriba de la lista del centro (24D·01 y 24D·03; HU-NOT-005, #484).
 ///
 /// Sin filtro dice «Todos» y «Cambiar»; con un tipo elegido lo dice, lleva el borde marcado y suma
@@ -35,7 +31,7 @@ class FilaTipoDeAviso extends StatelessWidget {
     // Con el texto muy grande, «Cambiar» y «Quitar» no entran al costado: bajan debajo del tipo.
     final grande = MediaQuery.textScalerOf(context).scale(14) > 20;
     final borde = activa
-        ? const BorderSide(color: _azul, width: 2)
+        ? BorderSide(color: colores.navy, width: 2)
         : BorderSide(color: colores.borde);
     final quitar = !activa
         ? null
@@ -102,7 +98,7 @@ class FilaTipoDeAviso extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: _fondoGlifo,
+                    color: colores.azulFondo,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(Icons.filter_list, size: 18, color: theme.colorScheme.primary),
@@ -137,7 +133,7 @@ class FilaTipoDeAviso extends StatelessWidget {
     );
     return Material(
       key: const Key('filtro_fila'),
-      color: activa ? _fondoActiva : Colors.white,
+      color: activa ? colores.seleccion : colores.tarjeta,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: borde),
       child: grande
           ? Column(

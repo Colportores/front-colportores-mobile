@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../mapa/presentation/widgets/campos_ubicacion.dart';
-import '../../../mapa/presentation/widgets/piezas_alta.dart';
 import '../../domain/entities/franja_horaria.dart';
 import '../../domain/entities/tipo_agenda.dart';
 import '../formato_agenda.dart' show TextosAgenda;
@@ -61,7 +60,7 @@ class TarjetaPersonaAgendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final gris = theme.extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris = theme.extension<ColoresColportaje>()?.gris ?? context.colores.gris;
     final contenido = cargando
         ? const _EsqueletoPersona()
         : Row(
@@ -78,8 +77,8 @@ class TarjetaPersonaAgendar extends StatelessWidget {
                   alignment: Alignment.center,
                   child: Text(
                     iniciales.isEmpty ? '⌂' : iniciales,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.colores.tarjeta,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -111,9 +110,9 @@ class TarjetaPersonaAgendar extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 56),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ColoresAlta.grisBorde),
+          border: Border.all(color: context.colores.bordeInput),
         ),
         child: contenido,
       ),
@@ -130,7 +129,7 @@ class _EsqueletoPersona extends StatelessWidget {
       width: ancho,
       height: 12,
       decoration: BoxDecoration(
-        color: ColoresAlta.grisFondo,
+        color: context.colores.borde,
         borderRadius: BorderRadius.circular(6),
       ),
     );
@@ -139,7 +138,7 @@ class _EsqueletoPersona extends StatelessWidget {
         Container(
           width: 40,
           height: 40,
-          decoration: const BoxDecoration(color: ColoresAlta.grisFondo, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: context.colores.borde, shape: BoxShape.circle),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -190,7 +189,7 @@ class SelectorTipoAgenda extends StatelessWidget {
             foregroundColor: WidgetStateProperty.resolveWith(
               (estados) => estados.contains(WidgetState.selected)
                   ? Theme.of(context).colorScheme.onPrimary
-                  : ColoresAlta.tinta,
+                  : context.colores.tinta,
             ),
           ),
           // Una cita de entrega (HU-VEN-003) no cambia de tipo: se ve sola, elegida. Con tres
@@ -249,7 +248,7 @@ class CampoDiaYHora extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final conError = error != null;
-    final color = conError ? ColoresAlta.rojo : ColoresAlta.grisBorde;
+    final color = conError ? context.colores.error : context.colores.bordeInput;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -261,7 +260,7 @@ class CampoDiaYHora extends StatelessWidget {
           excludeSemantics: true,
           onTap: alTocar,
           child: Material(
-            color: Colors.white,
+            color: context.colores.tarjeta,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(color: color, width: 1.5),
@@ -280,12 +279,12 @@ class CampoDiaYHora extends StatelessWidget {
                         child: Text(
                           valor,
                           style: theme.textTheme.bodyLarge?.copyWith(
-                            color: conError ? ColoresAlta.rojo : null,
+                            color: conError ? context.colores.error : null,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const Text('›', style: TextStyle(fontSize: 22, color: ColoresAlta.gris)),
+                      Text('›', style: TextStyle(fontSize: 22, color: context.colores.gris)),
                     ],
                   ),
                 ),
@@ -300,7 +299,7 @@ class CampoDiaYHora extends StatelessWidget {
             child: Text(
               error!,
               key: claveError,
-              style: theme.textTheme.bodySmall?.copyWith(color: ColoresAlta.rojo),
+              style: theme.textTheme.bodySmall?.copyWith(color: context.colores.error),
             ),
           ),
         ],
@@ -336,12 +335,12 @@ class TarjetaFechaAgendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final gris = theme.extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris = theme.extension<ColoresColportaje>()?.gris ?? context.colores.gris;
     final grande = MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.5;
     final cambiar = Text(
       TextosAgendarVisita.cambiar,
       style: theme.textTheme.bodyMedium?.copyWith(
-        color: alTocar == null ? gris : ColoresAlta.azul,
+        color: alTocar == null ? gris : context.colores.azul,
         fontWeight: FontWeight.w600,
       ),
     );
@@ -351,10 +350,10 @@ class TarjetaFechaAgendar extends StatelessWidget {
       excludeSemantics: true,
       onTap: alTocar,
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: ColoresAlta.grisBorde),
+          side: BorderSide(color: context.colores.bordeInput),
         ),
         child: InkWell(
           key: ClavesAgendarVisita.tarjetaFecha,
@@ -369,14 +368,14 @@ class TarjetaFechaAgendar extends StatelessWidget {
                   Container(
                     width: 32,
                     height: 32,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE0B43C),
+                    decoration: BoxDecoration(
+                      color: context.colores.ambarMarca,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: const Text(
+                    child: Text(
                       '◷',
-                      style: TextStyle(color: Color(0xFF0E1A2B), fontSize: 16),
+                      style: TextStyle(color: context.colores.sobreAmbarMarca, fontSize: 16),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -386,11 +385,11 @@ class TarjetaFechaAgendar extends StatelessWidget {
                       children: [
                         Text(
                           etiqueta,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'JetBrainsMono',
                             fontSize: 10,
                             letterSpacing: 1.6,
-                            color: ColoresAlta.gris,
+                            color: context.colores.gris,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -429,10 +428,10 @@ class InterruptorEstricta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.colores.tarjeta,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: ColoresAlta.grisBorde),
+        side: BorderSide(color: context.colores.bordeInput),
       ),
       clipBehavior: Clip.antiAlias,
       child: SwitchListTile(
@@ -487,10 +486,12 @@ class ChipsFranja extends StatelessWidget {
                   selected: f == elegida,
                   showCheckmark: false,
                   selectedColor: esquema.primary,
-                  backgroundColor: Colors.white,
-                  side: BorderSide(color: f == elegida ? esquema.primary : ColoresAlta.grisBorde),
+                  backgroundColor: context.colores.tarjeta,
+                  side: BorderSide(
+                    color: f == elegida ? esquema.primary : context.colores.bordeInput,
+                  ),
                   labelStyle: TextStyle(
-                    color: f == elegida ? esquema.onPrimary : ColoresAlta.tinta,
+                    color: f == elegida ? esquema.onPrimary : context.colores.tinta,
                     fontWeight: FontWeight.w500,
                   ),
                   materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -522,7 +523,7 @@ Future<DateTime?> mostrarHojaDiaYHora(
 }) => mostrarHojaInferior<DateTime>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaHoja,
   builder: (_) => HojaDiaYHora(
     inicial: inicial,
@@ -614,7 +615,7 @@ class _HojaDiaYHoraState extends State<HojaDiaYHora> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final gris = theme.extension<ColoresColportaje>()?.gris ?? ColoresAlta.gris;
+    final gris = theme.extension<ColoresColportaje>()?.gris ?? context.colores.gris;
     final esquema = theme.colorScheme;
     final desde = widget.sinHoyNiManana ? 2 : 0;
     // Sin «Hoy» ni «Mañana» quedan cuatro días (de pasado mañana en adelante), como dibuja 42B·01C.
@@ -638,9 +639,9 @@ class _HojaDiaYHoraState extends State<HojaDiaYHora> {
           selected: elegido,
           showCheckmark: false,
           selectedColor: esquema.primary,
-          backgroundColor: Colors.white,
-          side: BorderSide(color: elegido ? esquema.primary : ColoresAlta.grisBorde),
-          labelStyle: TextStyle(color: elegido ? esquema.onPrimary : ColoresAlta.tinta),
+          backgroundColor: context.colores.tarjeta,
+          side: BorderSide(color: elegido ? esquema.primary : context.colores.bordeInput),
+          labelStyle: TextStyle(color: elegido ? esquema.onPrimary : context.colores.tinta),
           materialTapTargetSize: MaterialTapTargetSize.padded,
           onSelected: (_) => setState(() => _dia = dia),
         ),
@@ -702,8 +703,8 @@ class _HojaDiaYHoraState extends State<HojaDiaYHora> {
                   ActionChip(
                     key: ClavesAgendarVisita.otroDia,
                     label: const Text(TextosAgendarVisita.otroDia),
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: ColoresAlta.grisBorde),
+                    backgroundColor: context.colores.tarjeta,
+                    side: BorderSide(color: context.colores.bordeInput),
                     materialTapTargetSize: MaterialTapTargetSize.padded,
                     onPressed: _elegirOtroDia,
                   ),
@@ -794,7 +795,7 @@ Future<bool?> mostrarHojaHoraPasada(
 }) => mostrarHojaInferior<bool>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaHoja,
   builder: (contexto) => SafeArea(
     child: SingleChildScrollView(

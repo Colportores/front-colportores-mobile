@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/marca/logo_colportores.dart';
 import '../../../../core/presentation/mensaje_para.dart';
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../tiles/domain/services/puertos_descarga.dart';
@@ -307,6 +308,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final Failure? aviso = vencidaSinConexion
         ? const FailureSesionVencidaSinConexion()
         : ref.watch(avisoSesionProvider);
+    // 17-A02 y 16A·05 son estados «sin conexión»: sin ✕, porque no son un aviso que se descarta (el
+    // primero dura mientras no haya señal; el segundo, hasta que se inicia sesión de nuevo).
+    final avisoFijo = vencidaSinConexion || aviso is FailureCierreSesionSinConexion;
     // Volvió la señal: lo que dijo un intento anterior ya no vale.
     ref.listen(conexionProvider, (anterior, actual) {
       if (!_ultimoIntentoSinConexion) return;
@@ -333,13 +337,19 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         _AvisoSesion(
                           key: _claveAvisoSesion,
                           aviso: aviso,
-                          alCerrar: vencidaSinConexion
+                          alCerrar: avisoFijo
                               ? null
                               : ref.read(avisoSesionProvider.notifier).descartar,
                         ),
                         const SizedBox(height: 20),
                       ],
-                      const _MarcaColportaje(),
+                      // El logo de la marca (#795): según el tema, sin deformar, con su zona de respeto
+                      // (1x = 0,44 de su alto) libre alrededor: arriba la da el margen de la
+                      // pantalla (24) o el aviso (20), abajo los 20 o 58 de la separación.
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: LogoColportores(key: Key('login_logo'), alto: 36),
+                      ),
                       SizedBox(height: reingreso == null ? 58 : 20),
                       if (reingreso == null) ...[
                         Text(
@@ -515,7 +525,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 ///
 /// 17-A02 (vencida y sin conexión, #248) es otro caso de [aviso] ([FailureSesionVencidaSinConexion]):
 /// sin ✕ ([alCerrar] `null`, porque dura mientras no haya señal), con borde de trazos y el círculo
-/// lleno con una ✕.
+/// lleno con una ✕. 16A·05 (cerraste sesión sin conexión, [FailureCierreSesionSinConexion], #852)
+/// tiene el mismo aspecto y tampoco lleva ✕.
 class _AvisoSesion extends StatelessWidget {
   const _AvisoSesion({super.key, required this.aviso, required this.alCerrar});
 
@@ -526,12 +537,16 @@ class _AvisoSesion extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colores = theme.extension<ColoresColportaje>()!;
-    final sinConexion = aviso is FailureSesionVencidaSinConexion;
-    // El canvas pinta el aviso de 17-A02 en el gris de texto (#2A3A52), no en el azul de enlaces.
+    // 17-A02 (vencida y sin conexión) y 16A·05 (cerraste sesión sin conexión) comparten el aspecto
+    // neutro del canvas: borde de trazos gris y el círculo lleno con una ✕.
+    final sinConexion =
+        aviso is FailureSesionVencidaSinConexion || aviso is FailureCierreSesionSinConexion;
+    // El canvas pinta estos avisos en el gris de texto (#2A3A52), no en el azul de enlaces.
     final tinta = sinConexion ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.secondary;
     final icono = switch (aviso) {
       FailureSesionRevocada() => Icons.priority_high,
-      FailureSesionVencidaSinConexion() => Icons.close,
+      FailureSesionVencidaSinConexion() || FailureCierreSesionSinConexion() => Icons.close,
+      FailureCierreSesionCompletado() => Icons.check,
       _ => Icons.timer_outlined,
     };
     final caja = Container(
@@ -585,40 +600,6 @@ class _AvisoSesion extends StatelessWidget {
               child: caja,
             )
           : caja,
-    );
-  }
-}
-
-/// Marca de Colportaje: cuadrado navy + wordmark.
-class _MarcaColportaje extends StatelessWidget {
-  const _MarcaColportaje();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 26,
-          height: 26,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary,
-            borderRadius: BorderRadius.circular(7),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Text(
-            'COLPORTAJE',
-            style: theme.textTheme.labelMedium?.copyWith(
-              letterSpacing: 2.4,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

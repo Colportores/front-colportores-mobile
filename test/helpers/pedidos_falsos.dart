@@ -8,6 +8,7 @@ import 'package:colportores_mobile/features/catalogo/domain/entities/catalogo_lo
 import 'package:colportores_mobile/features/pedidos/domain/entities/armado_del_pedido.dart';
 import 'package:colportores_mobile/features/pedidos/domain/entities/pedido.dart';
 import 'package:colportores_mobile/features/pedidos/domain/repositories/armado_del_pedido_repository.dart';
+import 'package:colportores_mobile/features/pedidos/domain/repositories/llegada_tardia_del_pedido_repository.dart';
 import 'package:colportores_mobile/features/pedidos/domain/repositories/pedido_repository.dart';
 import 'package:colportores_mobile/features/pedidos/domain/repositories/recepcion_del_pedido_repository.dart';
 import 'package:dartz/dartz.dart';
@@ -80,6 +81,7 @@ Pedido pedidoDe({
   CausaDelRechazoAlConfirmar? rechazoAlConfirmar,
   DateTime? despachadoEn,
   DateTime? recibidoEn,
+  CausaDelRechazoDeLaLlegada? rechazoDeLaLlegada,
 }) {
   final f = fecha ?? ahoraPedidos;
   return Pedido(
@@ -103,6 +105,7 @@ Pedido pedidoDe({
     rechazoAlConfirmar: rechazoAlConfirmar,
     despachadoEn: despachadoEn,
     recibidoEn: recibidoEn,
+    rechazoDeLaLlegada: rechazoDeLaLlegada,
     auditoria: Auditoria(createdAt: f, updatedAt: f, createdBy: 'col-1'),
   );
 }
@@ -205,6 +208,18 @@ Pedido despachadoDe({String id = 'desp-1', List<LineaDelPedido>? lineas}) => ped
   lineas: lineas,
 );
 
+/// Un pedido Autorizado (sin pasar por «En camino»), con el mismo contenido que [despachadoDe]: 4 + 2 + 20
+/// unidades (#842, docs-organizacion#249). `numero` 201, sin `despachadoEn`.
+Pedido autorizadoDe({String id = 'aut-1', List<LineaDelPedido>? lineas}) => pedidoDe(
+  id: id,
+  estado: EstadoDelPedido.autorizado,
+  fecha: DateTime(2026, 10, 15, 12),
+  montoCentavos: 1184000,
+  montoAutorizadoCentavos: 1184000,
+  numero: 201,
+  lineas: lineas,
+);
+
 /// Lo despachado, para componer casos: `LineaDelPedido(id: '$id-l1', …)`.
 List<LineaDelPedido> lineasDespachadas(String id, List<int> cantidades) => [
   for (var i = 0; i < cantidades.length; i++)
@@ -277,6 +292,94 @@ final class RecepcionFalsa implements RecepcionDelPedidoRepository {
     pedidos.pedidos[i] = recibido;
     pedidos.cambiar();
     return Right(recibido);
+  }
+}
+
+/// Un pedido ya recibido al que le falta llegar algo (#820, «Llegó tarde»): 4 de Salud y Hogar (llegaron 4),
+/// 2 de Nuestros Hijos (llegó 1, falta 1) y 20 de Vida Feliz (llegaron 19, falta 1). [faltan] pisa lo que falta
+/// de cada línea, en ese orden.
+Pedido recibidoConFaltaDe({
+  String id = 'rec-1',
+  List<int> faltan = const [0, 1, 1],
+  CausaDelRechazoDeLaLlegada? rechazoDeLaLlegada,
+}) {
+  const cantidades = [4, 2, 20];
+  return pedidoDe(
+    id: id,
+    estado: EstadoDelPedido.recibido,
+    fecha: DateTime(2026, 10, 15, 12),
+    montoAutorizadoCentavos: 1184000,
+    numero: 201,
+    recibidoEn: DateTime(2026, 11, 20, 14, 40),
+    rechazoDeLaLlegada: rechazoDeLaLlegada,
+    lineas: [
+      for (var i = 0; i < cantidades.length; i++)
+        LineaDelPedido(
+          id: '$id-l${i + 1}',
+          productoId: const ['p-salud', 'p-hijos', 'p-vida'][i],
+          cantidad: cantidades[i],
+          cantidadRecibida: cantidades[i] - faltan[i],
+          faltaLlegar: faltan[i],
+        ),
+    ],
+  );
+}
+
+/// El repositorio de «confirmar lo que llegó» que el test maneja (#820): suma lo que llegó a lo recibido de
+/// cada línea y baja lo que falta, en [pedidos].
+base class LlegadaTardiaFalsa implements LlegadaTardiaDelPedidoRepository {
+  LlegadaTardiaFalsa(this.pedidos);
+
+  final PedidosFalsos pedidos;
+  final confirmadas = <LlegadaTardiaDelPedido>[];
+
+  /// Las próximas respuestas de [confirmar] son estas fallas, de a una.
+  final fallas = <Failure>[];
+
+  /// Si no es `null`, [confirmar] espera a que se complete.
+  Completer<void>? espera;
+
+  var llamadas = 0;
+
+  @override
+  Future<Either<Failure, Pedido>> confirmar(
+    LlegadaTardiaDelPedido llegada, {
+    required DateTime ahora,
+  }) async {
+    llamadas++;
+    confirmadas.add(llegada);
+    await espera?.future;
+    if (fallas.isNotEmpty) return Left(fallas.removeAt(0));
+    final i = pedidos.pedidos.indexWhere((p) => p.id == llegada.pedidoId);
+    if (i < 0) return const Left(FailureRecepcionInvalida());
+    final actual = pedidos.pedidos[i];
+    final nuevo = Pedido(
+      id: actual.id,
+      colportorId: actual.colportorId,
+      estado: actual.estado,
+      lineas: [
+        for (final l in actual.lineas)
+          LineaDelPedido(
+            id: l.id,
+            productoId: l.productoId,
+            cantidad: l.cantidad,
+            cantidadAutorizada: l.cantidadAutorizada,
+            precioUnitarioCentavos: l.precioUnitarioCentavos,
+            cantidadRecibida: l.cantidadRecibida,
+            cantidadRecibidaTarde: l.cantidadRecibidaTarde + (llegada.llegoPorLinea[l.id] ?? 0),
+            faltaLlegar: l.faltaLlegar - (llegada.llegoPorLinea[l.id] ?? 0),
+          ),
+      ],
+      fecha: actual.fecha,
+      montoCentavos: actual.montoCentavos,
+      montoAutorizadoCentavos: actual.montoAutorizadoCentavos,
+      numero: actual.numero,
+      recibidoEn: actual.recibidoEn,
+      auditoria: actual.auditoria,
+    );
+    pedidos.pedidos[i] = nuevo;
+    pedidos.cambiar();
+    return Right(nuevo);
   }
 }
 

@@ -8,7 +8,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/consulta_agenda_providers.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/contexto_de_la_casa.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/espacio.dart';
@@ -35,6 +34,7 @@ import 'agenda_items_falsos.dart';
 import 'espacios_falsos.dart';
 import 'modificar_ubicacion_falsos.dart';
 import 'persona_falsos.dart';
+import 'tema_de_prueba.dart';
 
 const conCapturas452 = bool.fromEnvironment('QA_CAPTURAS');
 
@@ -210,7 +210,7 @@ Future<Montaje452> montar452(
         resumenDeLosDeptosProvider.overrideWith((ref, clave) => m.resumen()),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: escalador),
           child: child!,
@@ -238,7 +238,7 @@ Future<Montaje452> montar452(
                   ),
                 );
               }
-              return ColoredBox(color: Colors.white, child: hoja);
+              return ColoredBox(color: temaDeLasPruebas().colorScheme.surface, child: hoja);
             },
           ),
         ),

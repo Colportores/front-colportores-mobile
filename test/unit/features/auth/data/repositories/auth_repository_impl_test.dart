@@ -3,14 +3,18 @@ import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/core/logging/app_logger.dart';
+import 'package:colportores_mobile/core/secure_storage/almacen_seguro.dart';
+import 'package:colportores_mobile/core/secure_storage/fakes/almacen_seguro_en_memoria.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/auth_data_sources_en_memoria.dart';
 import 'package:colportores_mobile/features/auth/data/models/sesion_model.dart';
 import 'package:colportores_mobile/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:colportores_mobile/features/auth/data/repositories/revocacion_pendiente_repository_impl.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/motivo_expiracion.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/resultado_cierre_sesion.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/resultado_registro.dart';
+import 'package:colportores_mobile/features/auth/domain/entities/revocacion_pendiente.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/sesion.dart';
 import 'package:colportores_mobile/features/auth/domain/entities/usuario.dart';
 import 'package:dartz/dartz.dart';
@@ -307,7 +311,7 @@ void main() {
 
   setUp(() {
     remote = AuthRemoteDataSourceEnMemoria(
-      credenciales: const {'ana@example.com': 'secreto123'},
+      credenciales: const {'ana@example.com': 'secreto123', 'beto@example.com': 'secreto123'},
       ahora: () => DateTime.utc(2026, 9, 1, 12),
     );
     local = AuthLocalDataSourceEnMemoria();
@@ -814,6 +818,303 @@ void main() {
     test('sin revocación pendiente, reintentar no llama al remoto', () async {
       expect(await repository.reintentarRevocacionPendiente(), const Right<Failure, Unit>(unit));
       expect(remote.revocaciones, isEmpty);
+    });
+
+    group('la revocación pendiente se guarda en el almacén seguro (#854)', () {
+      late AlmacenSeguroEnMemoria almacen;
+      late String tokenDeAna;
+
+      AuthRepositoryImpl repositorioConAlmacen({
+        AuthRemoteDataSource? remoto,
+        AlmacenSeguro? elAlmacen,
+      }) => AuthRepositoryImpl(
+        remoto ?? remote,
+        local,
+        revocacionPendiente: RevocacionPendienteRepositoryImpl(
+          elAlmacen ?? almacen,
+          logger: loggerMudo(),
+        ),
+        logger: loggerMudo(),
+      );
+
+      setUp(() async {
+        almacen = AlmacenSeguroEnMemoria();
+        repository = repositorioConAlmacen();
+        await repository.iniciarSesion(email: 'ana@example.com', password: 'secreto123');
+        tokenDeAna = (await local.leerSesion())!.accessToken;
+      });
+
+      test('dado un cierre sin señal, queda guardada y el cierre completo no la guarda', () async {
+        await repository.cerrarSesion();
+        expect(almacen.contenido, isEmpty, reason: 'con señal no queda nada pendiente');
+
+        await repository.iniciarSesion(email: 'ana@example.com', password: 'secreto123');
+        remote.simularSinConexion = true;
+        await repository.cerrarSesion();
+
+        expect(almacen.contenido.keys, [ClaveSegura.revocacionPendiente]);
+      });
+
+      test('dado que se cerró la app con el cierre pendiente, cuando vuelve la señal, la app '
+          'nueva la revoca con el token guardado y la borra', () async {
+        remote.simularSinConexion = true;
+        await repository.cerrarSesion();
+
+        final reabierta = repositorioConAlmacen();
+        remote.simularSinConexion = false;
+        expect(await reabierta.reintentarRevocacionPendiente(), const Right<Failure, Unit>(unit));
+
+        expect(remote.revocaciones, [tokenDeAna]);
+        expect(almacen.contenido, isEmpty, reason: 'si salió bien, se borra la pendiente');
+        expect(await reabierta.reintentarRevocacionPendiente(), const Right<Failure, Unit>(unit));
+        expect(remote.revocaciones, hasLength(1), reason: 'no se revoca dos veces');
+      });
+
+      test(
+        'dado que sigue sin señal, la pendiente queda guardada para el próximo intento',
+        () async {
+          remote.simularSinConexion = true;
+          await repository.cerrarSesion();
+
+          final reabierta = repositorioConAlmacen();
+          expect(
+            await reabierta.reintentarRevocacionPendiente(),
+            const Left<Failure, Unit>(FailureSinConexion()),
+          );
+          expect(almacen.contenido.keys, [ClaveSegura.revocacionPendiente]);
+
+          remote.simularSinConexion = false;
+          await reabierta.reintentarRevocacionPendiente();
+          expect(remote.revocaciones, [tokenDeAna]);
+          expect(almacen.contenido, isEmpty);
+        },
+      );
+
+      test(
+        'si el servidor rechaza el token (vencido), se borra: reintentar no cambia nada',
+        () async {
+          remote.simularSinConexion = true;
+          await repository.cerrarSesion();
+          remote.simularSinConexion = false;
+          remote.tokensVencidos.add(tokenDeAna);
+
+          final reabierta = repositorioConAlmacen();
+          expect(await reabierta.reintentarRevocacionPendiente(), const Right<Failure, Unit>(unit));
+
+          expect(remote.revocaciones, isEmpty);
+          expect(almacen.contenido, isEmpty);
+        },
+      );
+
+      test('si se corta la señal justo al revocar, sigue guardada', () async {
+        remote.simularSinConexion = true;
+        await repository.cerrarSesion();
+        remote.simularSinConexion = false;
+        remote.fallaAlRevocar = const SinConexionException();
+
+        final reabierta = repositorioConAlmacen();
+        expect(
+          await reabierta.reintentarRevocacionPendiente(),
+          const Left<Failure, Unit>(FailureSinConexion()),
+        );
+
+        expect(almacen.contenido.keys, [ClaveSegura.revocacionPendiente]);
+      });
+
+      test(
+        'dos disparos a la vez (volvió la señal y entró la persona) revocan una sola vez',
+        () async {
+          remote.simularSinConexion = true;
+          await repository.cerrarSesion();
+          remote.simularSinConexion = false;
+
+          final reabierta = repositorioConAlmacen();
+          final resultados = await Future.wait([
+            reabierta.reintentarRevocacionPendiente(),
+            reabierta.reintentarRevocacionPendiente(),
+            reabierta.reintentarRevocacionPendiente(),
+          ]);
+
+          expect(resultados, everyElement(const Right<Failure, Unit>(unit)));
+          expect(remote.revocaciones, [tokenDeAna]);
+          expect(almacen.contenido, isEmpty);
+        },
+      );
+
+      test('dado que el almacén no deja escribir, el cierre sigue andando y la revocación sale '
+          'mientras la app corre', () async {
+        final roto = AlmacenSeguroEnMemoria()..simularFalla = true;
+        final sinAlmacen = repositorioConAlmacen(elAlmacen: roto);
+
+        remote.simularSinConexion = true;
+        expect(
+          await sinAlmacen.cerrarSesion(),
+          const Right<Failure, ResultadoCierreSesion>(ResultadoCierreSesion.revocacionPendiente),
+        );
+        expect(await local.leerSesion(), isNull);
+
+        remote.simularSinConexion = false;
+        expect(await sinAlmacen.reintentarRevocacionPendiente(), const Right<Failure, Unit>(unit));
+        expect(remote.revocaciones, [tokenDeAna]);
+      });
+
+      test('un cierre sin señal nuevo mientras se revoca el anterior no se pierde', () async {
+        remote.simularSinConexion = true;
+        await repository.cerrarSesion();
+        remote.simularSinConexion = false;
+
+        final reabierta = repositorioConAlmacen();
+        final enVuelo = reabierta.reintentarRevocacionPendiente();
+        await reabierta.iniciarSesion(email: 'beto@example.com', password: 'secreto123');
+        remote.simularSinConexion = true;
+        await reabierta.cerrarSesion();
+        await enVuelo;
+
+        expect(almacen.contenido.keys, [
+          ClaveSegura.revocacionPendiente,
+        ], reason: 'la pendiente nueva sigue guardada');
+        remote.simularSinConexion = false;
+        await reabierta.reintentarRevocacionPendiente();
+        expect(remote.revocaciones, hasLength(2), reason: 'las dos sesiones se revocan');
+        expect(almacen.contenido, isEmpty);
+      });
+
+      test('dos cierres sin señal de cuentas distintas dejan dos pendientes, y las dos salen '
+          '(#856, P3)', () async {
+        remote.simularSinConexion = true;
+        await repository.cerrarSesion();
+        remote.simularSinConexion = false;
+        await repository.iniciarSesion(email: 'beto@example.com', password: 'secreto123');
+        remote.simularSinConexion = true;
+        await repository.cerrarSesion();
+        final guardadas = await RevocacionPendienteRepositoryImpl(
+          almacen,
+          logger: loggerMudo(),
+        ).leer();
+        expect(guardadas, hasLength(2), reason: 'la segunda no pisa a la primera');
+
+        final reabierta = repositorioConAlmacen();
+        remote.simularSinConexion = false;
+        expect(await reabierta.reintentarRevocacionPendiente(), const Right<Failure, Unit>(unit));
+
+        expect(remote.revocaciones, hasLength(2));
+        expect(remote.revocaciones, contains(tokenDeAna));
+        expect(almacen.contenido, isEmpty);
+      });
+
+      test('con dos pendientes, si una sale y la otra falla un rato, queda solo la que falló '
+          '(#856)', () async {
+        remote.simularSinConexion = true;
+        await repository.cerrarSesion();
+        remote.simularSinConexion = false;
+        await repository.iniciarSesion(email: 'beto@example.com', password: 'secreto123');
+        final tokenDeBeto = (await local.leerSesion())!.accessToken;
+        remote.simularSinConexion = true;
+        await repository.cerrarSesion();
+        remote.simularSinConexion = false;
+        remote.fallasPorToken[tokenDeBeto] = const ServidorException(status: 503);
+
+        final reabierta = repositorioConAlmacen();
+        expect(
+          await reabierta.reintentarRevocacionPendiente(),
+          const Left<Failure, Unit>(FailureServidor(status: 503)),
+        );
+        expect(remote.revocaciones, [tokenDeAna]);
+        final quedan = await RevocacionPendienteRepositoryImpl(
+          almacen,
+          logger: loggerMudo(),
+        ).leer();
+        expect(quedan!.map((p) => p.accessToken), [tokenDeBeto]);
+
+        remote.fallasPorToken.clear();
+        expect(await reabierta.reintentarRevocacionPendiente(), const Right<Failure, Unit>(unit));
+        expect(remote.revocaciones, [tokenDeAna, tokenDeBeto]);
+        expect(almacen.contenido, isEmpty);
+      });
+
+      group('qué errores del servidor borran la pendiente y cuáles la conservan (#856, P2)', () {
+        Future<void> conPendiente() async {
+          remote.simularSinConexion = true;
+          await repository.cerrarSesion();
+          remote.simularSinConexion = false;
+        }
+
+        for (final status in [401, 403, 404]) {
+          test('un $status rechaza el token: se borra y no se vuelve a intentar', () async {
+            await conPendiente();
+            remote.fallaAlRevocar = ServidorException(status: status);
+
+            final reabierta = repositorioConAlmacen();
+            expect(
+              await reabierta.reintentarRevocacionPendiente(),
+              const Right<Failure, Unit>(unit),
+            );
+
+            expect(almacen.contenido, isEmpty);
+          });
+        }
+
+        for (final status in [429, 500, 502, 503, 504]) {
+          test('un $status es pasajero: se conserva y se reintenta', () async {
+            await conPendiente();
+            remote.fallaAlRevocar = ServidorException(status: status);
+
+            final reabierta = repositorioConAlmacen();
+            expect(
+              await reabierta.reintentarRevocacionPendiente(),
+              Left<Failure, Unit>(FailureServidor(status: status)),
+            );
+            expect(almacen.contenido.keys, [ClaveSegura.revocacionPendiente]);
+
+            remote.fallaAlRevocar = null;
+            expect(
+              await reabierta.reintentarRevocacionPendiente(),
+              const Right<Failure, Unit>(unit),
+            );
+            expect(remote.revocaciones, [tokenDeAna]);
+            expect(almacen.contenido, isEmpty);
+          });
+        }
+
+        test('un error que no es del servidor (algo no previsto) también se conserva', () async {
+          await conPendiente();
+          remote.fallaAlRevocar = StateError('raro');
+
+          final reabierta = repositorioConAlmacen();
+          expect(
+            await reabierta.reintentarRevocacionPendiente(),
+            const Left<Failure, Unit>(FailureServidor()),
+          );
+          expect(almacen.contenido.keys, [ClaveSegura.revocacionPendiente]);
+        });
+      });
+
+      test('dado que el almacén falló al leer, no se da por leído: la próxima vez la pendiente '
+          'guardada sale (#856, P4)', () async {
+        remote.simularSinConexion = true;
+        await repository.cerrarSesion();
+        remote.simularSinConexion = false;
+
+        final pendientes = RevocacionPendienteEnMemoria([
+          RevocacionPendiente(usuarioId: 'u', accessToken: tokenDeAna),
+        ])..fallaAlLeer = true;
+        final reabierta = AuthRepositoryImpl(
+          remote,
+          local,
+          revocacionPendiente: pendientes,
+          logger: loggerMudo(),
+        );
+        expect(
+          await reabierta.reintentarRevocacionPendiente(),
+          const Left<Failure, Unit>(FailureAlmacenSeguro()),
+          reason: 'no se pudo ver si hay pendientes: «sin nada» sería mentira',
+        );
+        expect(remote.revocaciones, isEmpty);
+
+        pendientes.fallaAlLeer = false;
+        expect(await reabierta.reintentarRevocacionPendiente(), const Right<Failure, Unit>(unit));
+        expect(remote.revocaciones, [tokenDeAna]);
+      });
     });
 
     group('con el JWT del login ya renovado por el cliente (#102)', () {

@@ -38,8 +38,8 @@ Este documento deja lo que hace falta para que Google apruebe la app. El alta en
    - Dominios autorizados: el dominio de esas páginas.
 4. **Acceso a los datos:** agregar `.../auth/drive.appdata` más `openid`, `email` y `profile` (los básicos de identidad), sin ningún otro, y pegar la justificación de arriba.
 5. **Clientes** (credenciales OAuth 2.0), uno por plataforma:
-   - **Android:** paquete `com.colportores.colportores_mobile` y la huella SHA-1 de la clave de firma. Hoy la app firma el release con la clave de debug (`android/app/build.gradle.kts`): hace falta la huella de la clave de firma real (la de la subida a Play y, si se usa Play App Signing, la que Google asigna) y la de debug para desarrollo. Cada huella es un cliente Android.
-   - **iOS:** bundle id `com.colportores.colportoresMobile`. Anotar el ID de cliente y el «esquema URL invertido»: van en `ios/Runner/Info.plist` (riesgo R29 de HU-SYNC-004).
+   - **Android:** paquete `com.colportores.mobile` (staging: `com.colportores.mobile.staging`, #799) y la huella SHA-1 de la clave de firma. Hoy la app firma el release con la clave de debug (`android/app/build.gradle.kts`): hace falta la huella de la clave de firma real (la de la subida a Play y, si se usa Play App Signing, la que Google asigna) y la de debug para desarrollo. Cada huella es un cliente Android.
+   - **iOS:** bundle id `com.colportores.mobile`. Anotar el ID de cliente y el «esquema URL invertido»: van en `ios/Runner/Info.plist` (riesgo R29 de HU-SYNC-004).
    - **Web:** confirmado en #184: `google_sign_in` 7 lo pide como `serverClientId` en Android, así que hace falta un cliente de tipo «Aplicación web». Su ID entra a la app con `--dart-define=GOOGLE_SERVER_CLIENT_ID=…`.
 6. **Publicar la app** (botón «Publicar» en la audiencia): pasar de «Prueba» a «En producción». Con solo alcances no sensibles no pide revisión; si pide verificación de marca, tarda de unos días a un par de semanas.
 7. Guardar los ID de cliente en el gestor de secretos del proyecto (no en el repo) y avisar en #184 cuáles son. Los ID de cliente no son secretos, pero la clave de firma sí.

@@ -6,9 +6,6 @@ import '../../domain/entities/tipo_notificacion.dart';
 import 'textos_centro_notificaciones.dart';
 import 'textos_filtro_tipo_notificacion.dart';
 
-const _rojo = Color(0xFFA8312A);
-const _fondoRojo = Color(0xFFFBEDEC);
-
 /// Lo que se eligió en el menú del encabezado (24C·02).
 enum AccionMenuCentro { marcarTodas, borrarTodas }
 
@@ -30,7 +27,7 @@ Future<AccionMenuCentro?> mostrarMenuCentroNotificaciones(
   context: context,
   isScrollControlled: true,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaDeLaHoja,
   builder: (_) => _MenuCentro(haySinLeer: haySinLeer),
 );
@@ -47,7 +44,7 @@ Future<bool?> mostrarHojaBorrarTodasLasNotificaciones(
   isScrollControlled: true,
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaDeLaHoja,
   builder: (_) => HojaBorrarTodasLasNotificaciones(cantidad: cantidad, borrar: borrar),
 );
@@ -62,7 +59,7 @@ Future<({TipoNotificacion? tipo})?> mostrarHojaTipoDeAviso(
   context: context,
   isScrollControlled: true,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: _formaDeLaHoja,
   builder: (_) => HojaTipoDeAviso(actual: actual),
 );
@@ -174,7 +171,7 @@ class _OpcionMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colores = theme.extension<ColoresColportaje>() ?? ColoresColportaje.unica;
-    final colorTexto = peligro ? _rojo : theme.colorScheme.onSurface;
+    final colorTexto = peligro ? colores.error : theme.colorScheme.onSurface;
     return Semantics(
       button: true,
       enabled: !apagada,
@@ -184,7 +181,7 @@ class _OpcionMenu extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         key: clave,
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: colores.borde),
@@ -203,13 +200,13 @@ class _OpcionMenu extends StatelessWidget {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: peligro ? _fondoRojo : const Color(0xFFE6EEF8),
+                      color: peligro ? colores.errorFondo : colores.azulFondo,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       icono,
                       size: 18,
-                      color: peligro ? _rojo : theme.colorScheme.primary,
+                      color: peligro ? colores.error : theme.colorScheme.primary,
                     ),
                   ),
                   Expanded(
@@ -302,7 +299,10 @@ class _HojaBorrarTodasLasNotificacionesState extends State<HojaBorrarTodasLasNot
               child: Text(
                 TextosCentroNotificaciones.errorAlBorrar,
                 key: const Key('centro_borrar_error'),
-                style: theme.textTheme.bodyMedium?.copyWith(color: _rojo, height: 1.45),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: context.colores.error,
+                  height: 1.45,
+                ),
               ),
             ),
           Column(
@@ -359,34 +359,40 @@ class BotonPildora extends StatelessWidget {
         ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
         : const StadiumBorder();
     const minimo = Size.fromHeight(52);
+    final colores = tema.extension<ColoresColportaje>() ?? ColoresColportaje.unica;
+    final peligro = estilo == EstiloBotonPildora.peligro;
+    final secundario = estilo == EstiloBotonPildora.secundario;
+    // Lo que se dibuja encima del relleno: el blanco del claro y lo oscuro del oscuro.
+    final sobre = peligro ? colores.sobreError : tema.colorScheme.onPrimary;
     final contenido = cargando
         ? Row(
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 10,
             children: [
-              const SizedBox.square(
+              SizedBox.square(
                 dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: secundario ? tema.colorScheme.primary : sobre,
+                ),
               ),
               Flexible(child: Text(texto, textAlign: TextAlign.center)),
             ],
           )
         : Text(texto, textAlign: TextAlign.center);
-    if (estilo == EstiloBotonPildora.secundario) {
+    if (secundario) {
       return OutlinedButton(
         key: clave,
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           minimumSize: minimo,
           shape: forma,
-          side: BorderSide(
-            color: (tema.extension<ColoresColportaje>() ?? ColoresColportaje.unica).bordeInput,
-          ),
+          side: BorderSide(color: colores.bordeInput),
         ),
         child: contenido,
       );
     }
-    final fondo = estilo == EstiloBotonPildora.peligro ? _rojo : tema.colorScheme.primary;
+    final fondo = peligro ? colores.error : tema.colorScheme.primary;
     return FilledButton(
       key: clave,
       onPressed: onPressed,
@@ -395,7 +401,8 @@ class BotonPildora extends StatelessWidget {
         shape: forma,
         backgroundColor: fondo,
         disabledBackgroundColor: fondo.withValues(alpha: .85),
-        disabledForegroundColor: Colors.white,
+        foregroundColor: sobre,
+        disabledForegroundColor: sobre,
       ),
       child: contenido,
     );
@@ -482,7 +489,7 @@ class _OpcionTipo extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         key: clave,
-        color: elegida ? primario : Colors.white,
+        color: elegida ? primario : colores.tarjeta,
         shape: StadiumBorder(side: BorderSide(color: elegida ? primario : colores.bordeInput)),
         child: InkWell(
           onTap: onTap,
@@ -495,13 +502,13 @@ class _OpcionTipo extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
                 children: [
-                  if (elegida) const Icon(Icons.check, size: 16, color: Colors.white),
+                  if (elegida) Icon(Icons.check, size: 16, color: theme.colorScheme.onPrimary),
                   Flexible(
                     child: Text(
                       texto,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: elegida ? Colors.white : theme.colorScheme.onSurface,
+                        color: elegida ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
                       ),
                     ),
                   ),

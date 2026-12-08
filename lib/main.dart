@@ -23,6 +23,7 @@ import 'core/dispositivo/orientacion_app.dart';
 import 'core/dispositivo/seguridad_dispositivo.dart';
 import 'core/dispositivo/seguridad_dispositivo_canal.dart';
 import 'core/logging/app_logger.dart';
+import 'core/marca/logo_colportores.dart';
 import 'core/notificaciones/canal_avisos_campania.dart';
 import 'core/notificaciones/notificaciones_providers.dart';
 import 'core/notificaciones/permiso_alarmas_exactas.dart';
@@ -47,12 +48,15 @@ import 'features/auth/data/datasources/fakes/auth_data_sources_en_memoria.dart';
 import 'features/auth/data/datasources/registro_enlaces_auth.dart';
 import 'features/auth/data/datasources/reloj_sesion_en_almacen.dart';
 import 'features/auth/data/repositories/bloqueo_reenvio_verificacion_repository_impl.dart';
+import 'features/auth/data/repositories/borrado_por_terminar_repository_impl.dart';
 import 'features/auth/data/repositories/cierre_forzado_repository_impl.dart';
+import 'features/auth/data/repositories/revocacion_pendiente_repository_impl.dart';
 import 'features/auth/data/repositories/ultimo_correo_repository_impl.dart';
 import 'features/auth/data/repositories/ultimo_envio_recuperacion_repository_impl.dart';
 import 'features/auth/data/repositories/zonas_avisadas_repository_impl.dart';
 import 'features/auth/presentation/providers/auth_providers.dart';
 import 'features/auth/presentation/providers/avisos_zona_providers.dart';
+import 'features/auth/presentation/providers/baja_cuenta_providers.dart';
 import 'features/auth/presentation/providers/sesion_notifier.dart';
 import 'features/cobranzas/presentation/flujo_cobrar_desde_la_casa.dart';
 import 'features/cobranzas/presentation/pages/cobro_efectivo_page.dart';
@@ -105,7 +109,8 @@ import 'features/ventas/presentation/providers/ventas_providers.dart'
 import 'plataforma/identidad_instalacion.dart';
 import 'plataforma/respaldo_nocturno_workmanager.dart';
 
-/// El arranque (#780, «ninguna pantalla en negro»): `main()` no espera nada antes del primer cuadro.
+/// El arranque (#780, «ninguna pantalla en negro»): `main()` no espera la preparación antes del primer
+/// cuadro; solo deja la marca decodificada ([PrecargaDeMarca], tope de 400 ms, #795).
 ///
 /// Monta [ArranqueDeLaApp], que dibuja la marca y «Preparando la app…» mientras [prepararLaApp] corre
 /// detrás; si un paso indispensable falla, muestra el motivo y «Reintentar» en vez de dejar la
@@ -113,17 +118,25 @@ import 'plataforma/respaldo_nocturno_workmanager.dart';
 /// errores del framework y del motor instalados ([GuardiaDeErrores]): un error sin atrapar se
 /// registra y la app sigue.
 void main() {
-  runZonedGuarded(() {
-    WidgetsFlutterBinding.ensureInitialized();
-    GuardiaDeErrores.instalar();
-    // Sin PII en `toString()` (convenciones §7.5, #540): `Equatable` arranca con `stringify` en `true`
-    // en debug y volcaría las `props` (calle, número, coordenadas, nombres) de cualquier entidad a un
-    // log.
-    EquatableConfig.stringify = false;
-    // El `ProviderScope` lo arma `ReiniciadorDeRaiz`, que es lo que devuelve la preparación.
-    // ignore: riverpod_lint/missing_provider_scope
-    runApp(const ArranqueDeLaApp(preparar: prepararLaApp));
-  }, GuardiaDeErrores.alErrorDeZona);
+  // La zona guarda el cuerpo entero: un error que sale del `async` llega a su manejador (la `Future`
+  // sin oyente lo reporta a la zona).
+  unawaited(
+    runZonedGuarded<Future<void>>(() async {
+      WidgetsFlutterBinding.ensureInitialized();
+      GuardiaDeErrores.instalar();
+      // Sin PII en `toString()` (convenciones §7.5, #540): `Equatable` arranca con `stringify` en `true`
+      // en debug y volcaría las `props` (calle, número, coordenadas, nombres) de cualquier entidad a un
+      // log.
+      EquatableConfig.stringify = false;
+      // La marca ya decodificada antes del primer cuadro (#795): la pantalla de arranque del sistema
+      // sigue a la vista mientras tanto, con el mismo fondo y el mismo símbolo. Con tope de 400 ms y
+      // sin lanzar nunca: no es una espera de la preparación.
+      await PrecargaDeMarca.cargar();
+      // El `ProviderScope` lo arma `ReiniciadorDeRaiz`, que es lo que devuelve la preparación.
+      // ignore: riverpod_lint/missing_provider_scope
+      runApp(const ArranqueDeLaApp(preparar: prepararLaApp));
+    }, GuardiaDeErrores.alErrorDeZona),
+  );
 }
 
 /// Prepara todo lo que la raíz necesita ya leído de la plataforma y devuelve la raíz de la app.
@@ -208,6 +221,12 @@ Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async
   // El modo ahorro de datos (HU-SYNC-008): el motor lo necesita al armarse, no después.
   final modoAhorroGuardado = ModoAhorroRepositoryImpl(almacenSeguro);
   final modoAhorroInicial = await modoAhorroGuardado.leer();
+  // «Eliminar mi cuenta» (HU-AUTH-013, #806): si la baja ya salió y el teléfono quedó sin terminar de
+  // borrar, la primera pantalla es «Terminar el borrado». Se lee acá, antes de `runApp`, así la raíz no
+  // muestra un login que no sirve ni un instante. No necesita red ni sesión; si el almacén no deja
+  // leer, sigue como siempre.
+  final borradoPorTerminar = BorradoPorTerminarRepositoryImpl(almacenSeguro);
+  await borradoPorTerminar.leer();
 
   final conectividad = MonitorConectividadPlus();
   ComposicionTiles? tiles;
@@ -299,6 +318,13 @@ Future<Widget> prepararLaApp({SeguridadDispositivo? seguridadDispositivo}) async
       // Al lado del correo, el motivo y la fecha del último cierre que la persona no pidió: el
       // aviso de «Sesión vencida» vale en cada arranque sin sesión hasta que entra.
       cierreForzadoRepositoryProvider.overrideWithValue(CierreForzadoRepositoryImpl(almacenSeguro)),
+      // La revocación del JWT de un «Cerrar sesión» sin conexión: sobrevive a que se cierre la app y
+      // sale sola cuando vuelve la señal (HU-AUTH-006, #854).
+      revocacionPendienteRepositoryProvider.overrideWithValue(
+        RevocacionPendienteRepositoryImpl(almacenSeguro),
+      ),
+      // La marca de la baja confirmada con el teléfono sin terminar de borrar (HU-AUTH-013, #806).
+      borradoPorTerminarRepositoryProvider.overrideWithValue(borradoPorTerminar),
       // La hora del último enlace de recuperación pedido, por teléfono: la espera de 60 s de
       // «Olvidé mi contraseña» no se reinicia al salir y volver a entrar.
       ultimoEnvioRecuperacionRepositoryProvider.overrideWithValue(

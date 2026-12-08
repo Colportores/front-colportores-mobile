@@ -114,9 +114,26 @@ flutter run --dart-define=SUPABASE_URL=https://xxx.supabase.co --dart-define=SUP
 ### Plataformas mínimas y push remotas (Firebase)
 
 - **Android 10+ e iOS 15+.** iOS subió de 13 a 15 por `firebase_core` 5 / `firebase_messaging` 17 (push remotas, HU-NOT-003, ADR-014): decisión de Cristian del 11/11 en #614. El mínimo de iOS está en `IPHONEOS_DEPLOYMENT_TARGET` de `ios/Runner.xcodeproj` (los plugins de iOS van por Swift Package Manager, ver `docs/ios-deploy.md` § Dependencias nativas); no se bajan versiones de Firebase para sostener iOS viejos.
-- Android: `android/app/google-services.json` (proyecto Firebase `colportores-66b3b`). El plugin de Google Services se aplica solo si el archivo tiene el applicationId del build (`app/build.gradle.kts`); si no, el build avisa y la app arranca sin push. En producción (`exigir-entorno`) `android-build.yml` falla si falta la app.
-- iOS: el `GoogleService-Info.plist` no se versiona; lo arma `ios-release.yml` desde un secreto del environment, por entorno. Sin él (desarrollo, CI) la app compila y abre sin push; uno inválido corta el build. Falta crear la app de iOS y cargar la clave de APNs en Firebase (`docs/ios-deploy.md`).
+- Paquete: `com.colportores.mobile` (Android e iOS) y `com.colportores.mobile.staging` en staging (#799).
+- Firebase (proyecto `colportores-66b3b`): dos configuraciones, producción y staging, cada una con su app Android y su app iOS (`docs/firebase.md`).
+- Android: `android/app/google-services.json` (versionado, con las apps de los dos entornos). El plugin de Google Services se aplica solo si el archivo tiene el applicationId del build (`app/build.gradle.kts`); si no, el build avisa y la app arranca sin push. En producción (`exigir-entorno`) `android-build.yml` falla si falta la app o si no es la de `FIREBASE_ANDROID_APP_ID`.
+- iOS: el `GoogleService-Info.plist` no se versiona; lo arma `ios-release.yml` desde un secreto del environment, por entorno. Sin él (desarrollo, CI) la app compila y abre sin push; uno inválido corta el build. La clave de APNs se carga en Firebase (`docs/ios-deploy.md`).
 - Con la app cerrada o en segundo plano, el sistema muestra el título fijo del servidor en el canal de Android `avisos_campania` («Avisos de tu campaña»); la app arma el texto completo al tocar o al abrir.
+
+### Marca, ícono y pantalla de arranque
+
+La marca aprobada (logotipo 02g, «pin con libro», 30/11) y su manual están en `docs-organizacion/disenio-vistas/marca/` (`manual-de-marca.md`: zona de respeto, tamaño mínimo, qué no hacer).
+
+- **En la app** (`lib/core/marca/logo_colportores.dart`): `LogoColportores` (el nombre con el pin: inicio de sesión y barras) y `SimboloColportores` (pantalla de arranque). Son PNG transparentes de `assets/marca/`, en su versión para fondo claro y para fondo oscuro; la versión sale de `Theme.brightness`. No bajan de 24 de alto y mantienen su proporción. `PrecargaDeMarca` las deja decodificadas antes del primer cuadro. No se suma `flutter_svg`: los PNG alcanzan.
+- **Ícono** (`flutter_launcher_icons.yaml`) y **pantalla de arranque nativa** (`flutter_native_splash.yaml`), de Android e iOS, claros y oscuros, salen de `tool/marca/` (qué es cada archivo y de dónde viene: `tool/marca/LEEME.md`). Se regeneran con un comando, en Docker:
+
+  ```
+  docker compose -f compose.dev.yml run --rm flutter scripts/marca/regenerar.sh
+  ```
+
+  Las dos librerías reescriben además `AndroidManifest.xml` (le sacan `screenOrientation`), `project.pbxproj` e `Info.plist`: el script los repone. No se editan a mano los `mipmap`, los `drawable` ni el `AppIcon.appiconset`. Ícono con capa monocroma (ícono temático de Android 13) y `AppIcon` de iOS sin canal alfa; los comprueban `test/unit/marca/` y `scripts/ios/verificar_declaraciones.py`.
+- **Ícono de staging** (#827, decisión de Cristian del 03/12): el mismo ícono con un engranaje en el cuadrante inferior izquierdo, solo con la identidad de staging (excepción del manual de marca § 9). Android lo toma de `android/app/src/staging/res` cuando hay `COLPORTORES_APP_ID_SUFFIX`; iOS, del catálogo `AppIcon-staging` cuando `COLPORTORES_APP_ICON_NAME` lo dice (los workflows lo ponen con el sufijo). Lo genera el mismo `scripts/marca/regenerar.sh`; cómo se dibuja, en `tool/marca/LEEME.md`.
+- Para actualizar la marca: copiar los archivos nuevos de `docs-organizacion/disenio-vistas/marca/` a `assets/marca/` y `tool/marca/` y regenerar.
 
 ## CI
 

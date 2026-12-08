@@ -3,6 +3,7 @@ import 'package:dartz/dartz.dart';
 import '../../../../core/dispositivo/seguridad_dispositivo.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/secure_storage/clave_db.dart';
+import '../../../../core/secure_storage/envoltorio_dek.dart';
 import '../entities/estado_db_local.dart';
 import 'vigencia_sesion.dart';
 
@@ -14,8 +15,9 @@ import 'vigencia_sesion.dart';
 ///
 /// Las que reciben una DEK ([ClaveDb]) no la destruyen, salvo [abrir], que se queda con ella.
 abstract interface class DbLocalRepository {
-  /// Marca de inicialización, archivo SQLCipher y envoltorio por contraseña. Un almacén seguro que
-  /// no responde no es un `Left`: sale como [MarcaDbLocal.ilegible].
+  /// Marca de inicialización, archivo SQLCipher y envoltorio por contraseña (si falta o está dañado:
+  /// `EstadoDbLocal.copiaDeLaLlaveCaida`). Un almacén seguro que no responde no es un `Left`: sale
+  /// como [MarcaDbLocal.ilegible]; un envoltorio que no se puede leer tampoco: sale dañado.
   Future<Either<Failure, EstadoDbLocal>> estado();
 
   /// Si el equipo tiene bloqueo de pantalla (ADR-006).
@@ -53,6 +55,20 @@ abstract interface class DbLocalRepository {
   /// contraseña no la abre, `Left(FailureAlmacenSeguroSinRecuperacion)` si no hay envoltorio o no
   /// se puede leer.
   Future<Either<Failure, ClaveDb>> desenvolverConPassword(String password);
+
+  /// Desenvuelve con Argon2id([password]) la DEK de [envoltorio]: una copia de la llave que **no**
+  /// es la de este equipo, la que viaja con el respaldo de Drive (HU-AUTH-009, «Base cerrada»;
+  /// ADR-006). Usa los parámetros y la sal de su cabecera. Tarda de 1 a 2 s.
+  ///
+  /// `Left(FailurePasswordNoAbreDatos)` si la contraseña no la abre,
+  /// `Left(FailureAlmacenSeguroSinRecuperacion)` si es de un algoritmo que esta app no conoce. No
+  /// abre la DB ni toca el almacén: probar la DEK contra la DB del teléfono y reconstruir el almacén
+  /// son pasos aparte ([abrirSiSigueVigente], [reconstruirAlmacen]). La DEK devuelta es de quien
+  /// llama (destruirla si no se usa).
+  Future<Either<Failure, ClaveDb>> abrirEnvoltorioDeDrive(
+    EnvoltorioDek envoltorio,
+    String password,
+  );
 
   /// Limpia el almacén seguro y lo reescribe con [dek] y la marca (recuperación guiada de ADR-006).
   /// No toca el archivo de la DB ni el envoltorio.

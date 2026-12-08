@@ -65,7 +65,7 @@ void main() {
     );
 
     testWidgets(
-      'dado un filtro, solo deja los pedidos de ese estado; «En camino» junta autorizado y '
+      'dado un filtro, solo deja los pedidos de ese estado; «Autorizados» junta autorizado y '
       'despachado',
       (tester) async {
         final lista = [
@@ -76,7 +76,7 @@ void main() {
         await montarMisPedidos(tester, ArnesDePedidos(pedidos: PedidosFalsos(lista)));
         Finder tarjeta(String id) => find.byKey(Key('pedido_$id'));
 
-        await tocar(tester, find.byKey(const Key('pedidos_filtro_enCamino')));
+        await tocar(tester, find.byKey(const Key('pedidos_filtro_autorizados')));
         expect(tarjeta('desp'), findsOneWidget);
         expect(tarjeta('aut'), findsOneWidget);
         expect(tarjeta('hoy'), findsNothing);
@@ -432,7 +432,7 @@ void main() {
           'ped-1',
         );
         expect(_t(r'$ 9.000'), findsOneWidget);
-        expect(_t('Autorizado'), findsOneWidget);
+        expect(_t('Autorizado · 5 productos'), findsOneWidget);
         expect(_t('× 3 (pediste 4)'), findsOneWidget);
         expect(_t('× 2'), findsOneWidget);
         expect(
@@ -470,7 +470,7 @@ void main() {
         arnes.pedidos.cambiar();
         await tester.pump();
         await tester.pump();
-        expect(_t('Autorizado'), findsOneWidget);
+        expect(find.textContaining('Autorizado · ', findRichText: true), findsOneWidget);
         expect(find.text('Cancelar pedido'), findsNothing);
       },
     );

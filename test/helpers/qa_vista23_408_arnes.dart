@@ -9,7 +9,6 @@ import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
 import 'package:colportores_mobile/core/notificaciones/permiso_notificaciones_sistema.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/tipo_agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/repositories/agenda_repository.dart';
 import 'package:colportores_mobile/features/agenda/presentation/flujo_agendar_visita.dart';
@@ -28,6 +27,7 @@ import '../widget/mapa/hoja_con_quien_arnes.dart' show ObservadorDeRutas;
 import 'agendar_visita_arnes.dart';
 import 'notificaciones_arnes.dart' show Telefono;
 import 'persona_falsos.dart';
+import 'tema_de_prueba.dart';
 
 const conCapturas408 = bool.fromEnvironment('QA_CAPTURAS');
 
@@ -132,7 +132,7 @@ Future<Montaje408> montar408(
         ),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         navigatorObservers: [m.rutas],
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),

@@ -649,10 +649,10 @@ class _TarjetaRespaldo extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFDDE8D3),
+                    color: colores.exitoFondo,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.cloud_outlined, size: 22, color: Color(0xFF1F6E3A)),
+                  child: Icon(Icons.cloud_outlined, size: 22, color: colores.exito),
                 ),
               ),
               Expanded(
@@ -919,8 +919,11 @@ class _Hero extends StatelessWidget {
               child: Container(
                 width: 64,
                 height: 64,
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFDDE8D3)),
-                child: const Icon(Icons.check, size: 34, color: Color(0xFF1F6E3A)),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: context.colores.exitoFondo,
+                ),
+                child: Icon(Icons.check, size: 34, color: context.colores.exito),
               ),
             ),
             Text(

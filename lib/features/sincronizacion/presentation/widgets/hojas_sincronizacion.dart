@@ -14,7 +14,7 @@ Future<bool?> mostrarHojaActualizarConDatos(BuildContext context) => mostrarHoja
   context: context,
   isScrollControlled: true,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -28,7 +28,7 @@ Future<bool?> mostrarHojaDetalleOperacion(BuildContext context, OperacionFallida
       context: context,
       isScrollControlled: true,
       showDragHandle: false,
-      backgroundColor: Colors.white,
+      backgroundColor: context.colores.tarjeta,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),

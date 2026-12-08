@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/resumen_de_cuenta.dart';
 import '../textos_cuenta.dart';
 
@@ -31,14 +32,14 @@ class CabeceraCuenta extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ExcludeSemantics(
+          ExcludeSemantics(
             child: Text(
               TextosCuenta.eyebrow,
               style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 10,
                 letterSpacing: 2,
-                color: ColoresCuenta.navy,
+                color: context.colores.navy,
               ),
             ),
           ),
@@ -61,43 +62,31 @@ class CabeceraCuenta extends StatelessWidget {
 
 /// Qué cifra es: su rótulo, su glifo y sus colores (33A·01).
 enum TipoDeCifra {
-  depositado(
-    rotulo: TextosCuenta.depositado,
-    hablado: 'Depositado',
-    glifo: '⇣',
-    fondo: ColoresCuenta.verdeFondo,
-    tinta: ColoresCuenta.verde,
-  ),
-  enMano(
-    rotulo: TextosCuenta.enMano,
-    hablado: 'En mano',
-    glifo: r'$',
-    fondo: ColoresCuenta.ambarFondo,
-    tinta: ColoresCuenta.ambarTinta,
-  ),
-  porCobrar(
-    rotulo: TextosCuenta.porCobrar,
-    hablado: 'Por cobrar',
-    glifo: '◷',
-    fondo: ColoresCuenta.azulFondo,
-    tinta: ColoresCuenta.azul,
-  );
+  depositado(rotulo: TextosCuenta.depositado, hablado: 'Depositado', glifo: '⇣'),
+  enMano(rotulo: TextosCuenta.enMano, hablado: 'En mano', glifo: r'$'),
+  porCobrar(rotulo: TextosCuenta.porCobrar, hablado: 'Por cobrar', glifo: '◷');
 
-  const TipoDeCifra({
-    required this.rotulo,
-    required this.hablado,
-    required this.glifo,
-    required this.fondo,
-    required this.tinta,
-  });
+  const TipoDeCifra({required this.rotulo, required this.hablado, required this.glifo});
 
   final String rotulo;
 
   /// Cómo lo lee el lector de pantalla.
   final String hablado;
   final String glifo;
-  final Color fondo;
-  final Color tinta;
+
+  /// El fondo suave de su glifo, del tema en uso.
+  Color fondo(ColoresColportaje c) => switch (this) {
+    TipoDeCifra.depositado => c.exitoFondo,
+    TipoDeCifra.enMano => c.ambarFondo,
+    TipoDeCifra.porCobrar => c.azulFondo,
+  };
+
+  /// El color de su glifo, del tema en uso.
+  Color tinta(ColoresColportaje c) => switch (this) {
+    TipoDeCifra.depositado => c.exito,
+    TipoDeCifra.enMano => c.ambar,
+    TipoDeCifra.porCobrar => c.azul,
+  };
 
   /// «En mano» que creció cierra con «depositalo pronto» (33A·01).
   bool get aconsejaDepositar => this == TipoDeCifra.enMano;
@@ -106,12 +95,12 @@ enum TipoDeCifra {
   /// por cobrar o menos efectivo encima), ámbar si hay más efectivo para depositar, gris si no hay qué
   /// comparar, no se movió o fue para el lado que el canvas no dibuja (subió lo que falta cobrar,
   /// bajó lo depositado).
-  Color colorDeLaVariacion(int? variacionCentavos) {
-    if (variacionCentavos == null || variacionCentavos == 0) return ColoresCuenta.gris;
+  Color colorDeLaVariacion(ColoresColportaje c, int? variacionCentavos) {
+    if (variacionCentavos == null || variacionCentavos == 0) return c.gris;
     return switch (this) {
-      TipoDeCifra.depositado => variacionCentavos > 0 ? ColoresCuenta.verde : ColoresCuenta.gris,
-      TipoDeCifra.enMano => variacionCentavos < 0 ? ColoresCuenta.verde : ColoresCuenta.ambarTinta,
-      TipoDeCifra.porCobrar => variacionCentavos < 0 ? ColoresCuenta.verde : ColoresCuenta.gris,
+      TipoDeCifra.depositado => variacionCentavos > 0 ? c.exito : c.gris,
+      TipoDeCifra.enMano => variacionCentavos < 0 ? c.exito : c.ambar,
+      TipoDeCifra.porCobrar => variacionCentavos < 0 ? c.exito : c.gris,
     };
   }
 }
@@ -150,7 +139,7 @@ class TarjetaDeCifra extends StatelessWidget {
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: sinNada ? ColoresCuenta.grisFondo : tipo.fondo,
+              color: sinNada ? context.colores.rellenoSuave : tipo.fondo(context.colores),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
@@ -159,7 +148,7 @@ class TarjetaDeCifra extends StatelessWidget {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                color: sinNada ? ColoresCuenta.gris : tipo.tinta,
+                color: sinNada ? context.colores.gris : tipo.tinta(context.colores),
               ),
             ),
           ),
@@ -170,20 +159,20 @@ class TarjetaDeCifra extends StatelessWidget {
               children: [
                 Text(
                   tipo.rotulo,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'JetBrainsMono',
                     fontSize: 10,
                     letterSpacing: 1.4,
-                    color: ColoresCuenta.gris,
+                    color: context.colores.gris,
                   ),
                 ),
                 Text(
                   monto,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'JetBrainsMono',
                     fontSize: 22,
                     fontWeight: FontWeight.w500,
-                    color: ColoresCuenta.tinta,
+                    color: context.colores.texto,
                   ),
                 ),
                 Text(
@@ -191,7 +180,7 @@ class TarjetaDeCifra extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 12.5,
-                    color: tipo.colorDeLaVariacion(cifra.variacionCentavos),
+                    color: tipo.colorDeLaVariacion(context.colores, cifra.variacionCentavos),
                   ),
                 ),
               ],
@@ -199,10 +188,10 @@ class TarjetaDeCifra extends StatelessWidget {
           ),
           if (alAbrir != null) ...[
             const SizedBox(width: 8),
-            const Text(
+            Text(
               '›',
               textScaler: TextScaler.noScaling,
-              style: TextStyle(fontSize: 22, color: ColoresCuenta.gris),
+              style: TextStyle(fontSize: 22, color: context.colores.gris),
             ),
           ],
         ],
@@ -215,10 +204,10 @@ class TarjetaDeCifra extends StatelessWidget {
       onTap: alAbrir,
       label: '${tipo.hablado}, $monto. $hablada.',
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: ColoresCuenta.borde),
+          side: BorderSide(color: context.colores.borde),
         ),
         clipBehavior: Clip.antiAlias,
         child: alAbrir == null ? contenido : InkWell(onTap: alAbrir, child: contenido),
@@ -249,9 +238,9 @@ class AvisoSinConexionCuenta extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ColoresCuenta.gris, width: 1.5),
+          border: Border.all(color: context.colores.gris, width: 1.5),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,12 +250,12 @@ class AvisoSinConexionCuenta extends StatelessWidget {
                 width: 22,
                 height: 22,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(color: ColoresCuenta.gris, shape: BoxShape.circle),
-                child: const Text(
+                decoration: BoxDecoration(color: context.colores.gris, shape: BoxShape.circle),
+                child: Text(
                   '✕',
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: context.colores.sobreNavy,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     height: 1,
@@ -292,7 +281,7 @@ class AvisoSinConexionCuenta extends StatelessWidget {
                         key: const Key('cuenta_reintentar'),
                         onPressed: alReintentar,
                         style: TextButton.styleFrom(
-                          foregroundColor: ColoresCuenta.azul,
+                          foregroundColor: context.colores.azul,
                           minimumSize: const Size(48, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           textStyle: const TextStyle(
@@ -323,7 +312,7 @@ class EsqueletoCuenta extends StatelessWidget {
     Widget bloque() => Container(
       height: 74,
       decoration: BoxDecoration(
-        color: ColoresCuenta.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -378,9 +367,9 @@ class BannerErrorCuenta extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.colores.tarjeta,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: ColoresCuenta.rojo, width: 1.5),
+            border: Border.all(color: context.colores.error, width: 1.5),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,15 +383,15 @@ class BannerErrorCuenta extends StatelessWidget {
                       width: 22,
                       height: 22,
                       alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        color: ColoresCuenta.rojo,
+                      decoration: BoxDecoration(
+                        color: context.colores.error,
                         shape: BoxShape.circle,
                       ),
-                      child: const Text(
+                      child: Text(
                         '!',
                         textScaler: TextScaler.noScaling,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.colores.sobreError,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           height: 1,
@@ -426,7 +415,7 @@ class BannerErrorCuenta extends StatelessWidget {
                   key: const Key('cuenta_reintentar'),
                   onPressed: alReintentar,
                   style: TextButton.styleFrom(
-                    foregroundColor: ColoresCuenta.azul,
+                    foregroundColor: context.colores.azul,
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     textStyle: const TextStyle(
@@ -486,14 +475,14 @@ class AccionesDeCuenta extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ExcludeSemantics(
+          ExcludeSemantics(
             child: Text(
               TextosCuenta.acciones,
               style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 10.5,
                 letterSpacing: 1.6,
-                color: ColoresCuenta.gris,
+                color: context.colores.gris,
               ),
             ),
           ),
@@ -508,12 +497,12 @@ class AccionesDeCuenta extends StatelessWidget {
                   onPressed: a.apagadaPorque == null ? a.alTocar : null,
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(48, 48),
-                    foregroundColor: ColoresCuenta.azul,
+                    foregroundColor: context.colores.azul,
                     // Apagada: gris legible (el motivo se lee debajo), no el 38 % de Material.
-                    disabledForegroundColor: ColoresCuenta.gris,
-                    backgroundColor: Colors.white,
-                    disabledBackgroundColor: ColoresCuenta.grisFondo,
-                    side: const BorderSide(color: ColoresCuenta.borde, width: 1.5),
+                    disabledForegroundColor: context.colores.gris,
+                    backgroundColor: context.colores.tarjeta,
+                    disabledBackgroundColor: context.colores.rellenoSuave,
+                    side: BorderSide(color: context.colores.borde, width: 1.5),
                     shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
@@ -530,7 +519,7 @@ class AccionesDeCuenta extends StatelessWidget {
               child: Text(
                 m.motivo,
                 key: ValueKey(('motivo', m.clave)),
-                style: const TextStyle(fontSize: 13, height: 1.35, color: ColoresCuenta.gris),
+                style: TextStyle(fontSize: 13, height: 1.35, color: context.colores.gris),
               ),
             ),
         ],
@@ -560,10 +549,10 @@ class FilaDeEnlaceDeCuenta extends StatelessWidget {
       onTap: alTocar,
       label: valor == null ? texto : '$texto, $valor',
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: ColoresCuenta.borde),
+          side: BorderSide(color: context.colores.borde),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -577,11 +566,11 @@ class FilaDeEnlaceDeCuenta extends StatelessWidget {
                 Expanded(
                   child: Text(
                     texto,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: ColoresCuenta.tinta,
+                      color: context.colores.texto,
                     ),
                   ),
                 ),
@@ -591,19 +580,19 @@ class FilaDeEnlaceDeCuenta extends StatelessWidget {
                     child: Text(
                       valor!,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13.5,
-                        color: ColoresCuenta.gris,
+                        color: context.colores.gris,
                       ),
                     ),
                   ),
                 ],
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   '›',
                   textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontSize: 22, color: ColoresCuenta.gris),
+                  style: TextStyle(fontSize: 22, color: context.colores.gris),
                 ),
               ],
             ),

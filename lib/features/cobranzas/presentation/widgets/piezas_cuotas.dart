@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../ventas/domain/services/reglas_de_venta.dart';
 import '../../domain/entities/cuota.dart';
 import '../textos_cuotas.dart';
 
-const _borde = Color(0xFFCFD6E1);
-const _verde = Color(0xFF1F6E3A);
-
-const _estiloRotulo = TextStyle(
+TextStyle _estiloRotulo(BuildContext context) => TextStyle(
   fontFamily: 'JetBrainsMono',
   fontSize: 10.5,
   letterSpacing: 1.6,
-  color: ColoresAgenda.gris,
+  color: context.colores.gris,
 );
 
 /// El rótulo de una sección («CUOTAS · TOCÁ UN MONTO PARA CAMBIARLO»).
@@ -25,7 +22,7 @@ class RotuloDeCuotas extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 4, bottom: 6),
-    child: Semantics(header: true, child: Text(texto, style: _estiloRotulo)),
+    child: Semantics(header: true, child: Text(texto, style: _estiloRotulo(context))),
   );
 }
 
@@ -55,23 +52,23 @@ class ContadorDeCuotas extends StatelessWidget {
       key: const Key('cuotas_contador'),
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borde, width: 1.5),
+        border: Border.all(color: context.colores.bordeInput, width: 1.5),
       ),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   TextosCuotas.cantidad,
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 Text(
                   TextosCuotas.cantidadAyuda,
-                  style: TextStyle(fontSize: 12.5, color: ColoresAgenda.gris),
+                  style: TextStyle(fontSize: 12.5, color: context.colores.gris),
                 ),
               ],
             ),
@@ -131,7 +128,7 @@ class CampoDeDiaDeCuota extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
-          child: ExcludeSemantics(child: Text(rotulo, style: _estiloRotulo)),
+          child: ExcludeSemantics(child: Text(rotulo, style: _estiloRotulo(context))),
         ),
         Semantics(
           button: true,
@@ -147,15 +144,18 @@ class CampoDeDiaDeCuota extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 52),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.colores.tarjeta,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: conError ? ColoresAgenda.rojo : _borde, width: 1.5),
+                border: Border.all(
+                  color: conError ? context.colores.error : context.colores.bordeInput,
+                  width: 1.5,
+                ),
               ),
               child: Row(
                 children: [
                   Expanded(child: Text(texto, style: const TextStyle(fontSize: 16))),
                   const SizedBox(width: 10),
-                  const Icon(Icons.chevron_right, color: ColoresAgenda.gris),
+                  Icon(Icons.chevron_right, color: context.colores.gris),
                 ],
               ),
             ),
@@ -169,9 +169,9 @@ class CampoDeDiaDeCuota extends StatelessWidget {
               child: Text(
                 error!,
                 key: const Key('cuotas_primera_error'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColoresAgenda.rojo,
+                  color: context.colores.error,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -228,7 +228,7 @@ class FilaDeCuotaEditable extends StatelessWidget {
     final grande = MediaQuery.textScalerOf(context).scale(14) > 14 * 1.15;
     final etiqueta = Text(
       rotulo,
-      style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13, color: ColoresAgenda.tinta),
+      style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13, color: context.colores.tinta),
     );
     final Widget monto = calculada
         ? Semantics(
@@ -243,15 +243,15 @@ class FilaDeCuotaEditable extends StatelessWidget {
                 children: [
                   Text(
                     valorFijo ?? '',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: ColoresAgenda.tinta,
+                      color: context.colores.tinta,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(Icons.calculate_outlined, size: 16, color: ColoresAgenda.gris),
+                  Icon(Icons.calculate_outlined, size: 16, color: context.colores.gris),
                 ],
               ),
             ),
@@ -267,15 +267,15 @@ class FilaDeCuotaEditable extends StatelessWidget {
                 children: [
                   Text(
                     valorFijo ?? '',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: ColoresAgenda.gris,
+                      color: context.colores.gris,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(Icons.check, size: 16, color: _verde),
+                  Icon(Icons.check, size: 16, color: context.colores.exito),
                 ],
               ),
             ),
@@ -293,14 +293,14 @@ class FilaDeCuotaEditable extends StatelessWidget {
                 fontFamily: 'JetBrainsMono',
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: conError ? ColoresAgenda.rojo : ColoresAgenda.tinta,
+                color: conError ? context.colores.error : context.colores.tinta,
               ),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                constraints: BoxConstraints(minHeight: 48),
+                constraints: const BoxConstraints(minHeight: 48),
                 border: InputBorder.none,
-                suffixIcon: Icon(Icons.edit_outlined, size: 16, color: ColoresAgenda.gris),
-                suffixIconConstraints: BoxConstraints(minWidth: 24, minHeight: 24),
+                suffixIcon: Icon(Icons.edit_outlined, size: 16, color: context.colores.gris),
+                suffixIconConstraints: const BoxConstraints(minWidth: 24, minHeight: 24),
               ),
             ),
           );
@@ -310,9 +310,12 @@ class FilaDeCuotaEditable extends StatelessWidget {
         Container(
           padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
           decoration: BoxDecoration(
-            color: soloLectura ? ColoresAgenda.grisFondo : Colors.white,
+            color: soloLectura ? context.colores.rellenoSuave : context.colores.tarjeta,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: conError ? ColoresAgenda.rojo : _borde, width: 1.5),
+            border: Border.all(
+              color: conError ? context.colores.error : context.colores.bordeInput,
+              width: 1.5,
+            ),
           ),
           child: grande
               ? Column(
@@ -336,9 +339,9 @@ class FilaDeCuotaEditable extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4, left: 4),
               child: Text(
                 error!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColoresAgenda.rojo,
+                  color: context.colores.error,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -347,7 +350,7 @@ class FilaDeCuotaEditable extends StatelessWidget {
         else if (ayuda != null)
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 4),
-            child: Text(ayuda!, style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris)),
+            child: Text(ayuda!, style: TextStyle(fontSize: 12.5, color: context.colores.gris)),
           ),
       ],
     );
@@ -366,24 +369,29 @@ class TarjetaDeCuota extends StatelessWidget {
   Widget build(BuildContext context) {
     final situacion = cuota.situacion(ahora);
     final (glifo, fondo, tinta, borde) = switch (situacion) {
-      SituacionDeCuota.pagada => (Icons.check, _verde, Colors.white, null),
+      SituacionDeCuota.pagada => (
+        Icons.check,
+        context.colores.exito,
+        context.colores.sobreExito,
+        null,
+      ),
       SituacionDeCuota.parcial => (
         Icons.timelapse,
-        const Color(0xFFE0B43C),
-        ColoresAgenda.navy,
+        context.colores.ambarMarca,
+        context.colores.sobreAmbarMarca,
         null,
       ),
       SituacionDeCuota.vencida => (
         Icons.priority_high,
-        ColoresAgenda.rojo,
-        Colors.white,
-        ColoresAgenda.rojo,
+        context.colores.error,
+        context.colores.sobreError,
+        context.colores.error,
       ),
       SituacionDeCuota.agendada => (
         Icons.circle_outlined,
-        Colors.white,
-        const Color(0xFF6B7688),
-        const Color(0xFF6B7688),
+        context.colores.tarjeta,
+        context.colores.gris,
+        context.colores.gris,
       ),
     };
     final titulo = situacion == SituacionDeCuota.parcial
@@ -414,16 +422,16 @@ class TarjetaDeCuota extends StatelessWidget {
         : Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: vencida ? Colors.white : ColoresAgenda.ambarFondo,
+              color: vencida ? context.colores.tarjeta : context.colores.ambarFondo,
               borderRadius: BorderRadius.circular(8),
-              border: vencida ? Border.all(color: ColoresAgenda.rojo) : null,
+              border: vencida ? Border.all(color: context.colores.error) : null,
             ),
             child: Text(
               etiqueta,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: vencida ? ColoresAgenda.rojo : ColoresAgenda.ambarTinta,
+                color: vencida ? context.colores.error : context.colores.ambar,
               ),
             ),
           );
@@ -436,10 +444,12 @@ class TarjetaDeCuota extends StatelessWidget {
         key: Key('cuota_${cuota.numero}'),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: situacion == SituacionDeCuota.vencida ? ColoresAgenda.rojo : _borde,
+            color: situacion == SituacionDeCuota.vencida
+                ? context.colores.error
+                : context.colores.bordeInput,
           ),
         ),
         child: Row(
@@ -459,11 +469,11 @@ class TarjetaDeCuota extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(TextosCuotas.antetituloDeCuota(cuota), style: _estiloRotulo),
+                  Text(TextosCuotas.antetituloDeCuota(cuota), style: _estiloRotulo(context)),
                   const SizedBox(height: 2),
                   Text(titulo, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text(linea, style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris)),
+                  Text(linea, style: TextStyle(fontSize: 12.5, color: context.colores.gris)),
                   if (pastilla != null && pastillaAbajo) ...[const SizedBox(height: 6), pastilla],
                 ],
               ),
@@ -491,13 +501,13 @@ class AvisoInformativoDeCuotas extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: ColoresAgenda.azulFondo,
+          color: context.colores.azulFondo,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ColoresAgenda.azul, width: 1.5),
+          border: Border.all(color: context.colores.azul, width: 1.5),
         ),
         child: Text(
           texto,
-          style: const TextStyle(fontSize: 13.5, height: 1.35, color: ColoresAgenda.tinta),
+          style: TextStyle(fontSize: 13.5, height: 1.35, color: context.colores.tinta),
         ),
       ),
     );
@@ -551,7 +561,7 @@ class EsqueletoDeCuotas extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresAgenda.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -594,8 +604,11 @@ class MarcaDeSinSaldo extends StatelessWidget {
               child: Container(
                 width: 64,
                 height: 64,
-                decoration: const BoxDecoration(color: Color(0xFFDDE8D3), shape: BoxShape.circle),
-                child: const Icon(Icons.check, size: 32, color: _verde),
+                decoration: BoxDecoration(
+                  color: context.colores.exitoFondo,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.check, size: 32, color: context.colores.exito),
               ),
             ),
             const SizedBox(height: 14),
@@ -609,10 +622,10 @@ class MarcaDeSinSaldo extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               TextosCuotas.sinSaldoParaRepartir,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, height: 1.4, color: ColoresAgenda.gris),
+              style: TextStyle(fontSize: 14, height: 1.4, color: context.colores.gris),
             ),
           ],
         ),

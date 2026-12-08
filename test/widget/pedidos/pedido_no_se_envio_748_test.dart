@@ -48,7 +48,7 @@ void main() {
     );
 
     testWidgets(
-      'el rechazado está en «Todos» y no en «Por autorizar», «En camino» ni «Recibidos»',
+      'el rechazado está en «Todos» y no en «Por autorizar», «Autorizados» ni «Recibidos»',
       (tester) async {
         await montarMisPedidos(
           tester,
@@ -60,7 +60,7 @@ void main() {
           ),
         );
         expect(find.byKey(const Key('pedido_ped-1')), findsOneWidget);
-        for (final filtro in ['porAutorizar', 'enCamino', 'recibidos']) {
+        for (final filtro in ['porAutorizar', 'autorizados', 'recibidos']) {
           await tocar(tester, find.byKey(Key('pedidos_filtro_$filtro')));
           expect(find.byKey(const Key('pedido_ped-1')), findsNothing, reason: filtro);
         }

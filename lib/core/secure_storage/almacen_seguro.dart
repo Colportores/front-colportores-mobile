@@ -159,7 +159,27 @@ enum ClaveSegura {
   /// clave, apagado. Es una preferencia del teléfono, no un secreto: vive acá, junto a
   /// `ultimoCorreo`, para no sumar otro almacenamiento, y el borrado de datos locales
   /// (HU-AUTH-010) también la borra.
-  modoAhorroDatos('data_saver_mode');
+  modoAhorroDatos('data_saver_mode'),
+
+  /// «Eliminar mi cuenta» (HU-AUTH-013, seguimiento #806): el servidor ya confirmó la baja y el teléfono
+  /// todavía no terminó de borrarse. El valor es `drive=1` si la persona pidió borrar también el
+  /// backup en Drive y `drive=0` si no; cualquier otro valor cuenta como «baja confirmada, sin
+  /// Drive». Con la marca puesta, al abrir la app la persona ve directamente «Terminar el borrado»,
+  /// que no pide conexión ni sesión: la cuenta ya no entra y sin esto el teléfono quedaba sin salida.
+  /// No es secreto ni dato personal. La escribe el caso de uso entre la baja y el borrado y la
+  /// borra el mismo caso de uso **al final**, con la sesión ya cerrada: por eso no la lleva el
+  /// borrado de datos (si se cortara en el medio, se perdería la promesa de terminar). Se conserva
+  /// al reconstruir el almacén.
+  borradoPorTerminar('deletion_wipe_pending'),
+
+  /// La revocación del JWT que un «Cerrar sesión» sin conexión dejó pendiente (HU-AUTH-006, «Logout
+  /// sin conexión»; seguimiento #854): un JSON `{"usuario_id": …, "access_token": …}` y nada más. Se
+  /// escribe al cerrar la sesión sin señal y se borra cuando el servidor atiende la revocación (o la
+  /// rechaza): con ella guardada, la revocación sale sola cuando vuelve la conexión, al arrancar la
+  /// app o al iniciar sesión, aunque la app se haya cerrado entre medio. Es secreto (un token): vive
+  /// en el almacén seguro. Se conserva al reconstruir el almacén y **no** la lleva el borrado de datos
+  /// locales: borrarla dejaría viva en el servidor una sesión que la persona ya cerró.
+  revocacionPendiente('pending_revocation');
 
   const ClaveSegura(this.id);
 

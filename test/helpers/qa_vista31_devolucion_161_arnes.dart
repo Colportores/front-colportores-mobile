@@ -9,7 +9,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/personas_providers.dart';
 import 'package:colportores_mobile/features/ventas/domain/entities/devolucion.dart';
 import 'package:colportores_mobile/features/ventas/domain/entities/venta_para_devolver.dart';
@@ -26,6 +25,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'persona_falsos.dart';
+import 'tema_de_prueba.dart';
 import 'venta_ui_falsos.dart';
 
 const conCapturas161 = bool.fromEnvironment('QA_CAPTURAS');
@@ -188,7 +188,7 @@ Future<Montaje161> montar161(
         ),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

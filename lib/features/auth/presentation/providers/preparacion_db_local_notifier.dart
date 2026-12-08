@@ -179,6 +179,11 @@ class PreparacionDbLocalNotifier extends _$PreparacionDbLocalNotifier {
     await _preparar();
   }
 
+  /// «Seguir» de «Tus datos están de vuelta» (vista 13 B·07, HU-AUTH-009 «Base cerrada»): la copia
+  /// de la llave de Drive ya abrió la DB; se termina la preparación, que la encuentra abierta y no
+  /// toca nada, y la app sigue a «Hoy».
+  Future<void> continuarConLaBaseAbierta() => _preparar();
+
   /// "Empezar de nuevo" de ADR-006, **solo después del sí del usuario**: borra la DB que no se
   /// puede abrir y prepara una nueva.
   Future<void> empezarDeNuevo() async {

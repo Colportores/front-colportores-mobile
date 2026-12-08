@@ -1,9 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/database/database_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/logging/app_logger.dart';
 import '../../../../core/sync/sync_providers.dart';
+import '../../../agenda/domain/entities/franja_horaria.dart';
+import '../../../agenda/domain/entities/tipo_agenda.dart';
+import '../../../agenda/domain/usecases/modificar_agenda_use_case.dart';
+import '../../../agenda/presentation/providers/agenda_providers.dart';
+import '../../../agenda/presentation/providers/detalle_agenda_providers.dart';
 import '../../../agenda/presentation/providers/recordatorios_providers.dart';
 import '../../../mapa/domain/services/cuotas_de_personas.dart';
 import '../../../mapa/domain/services/saldos_de_personas.dart';
@@ -12,16 +20,19 @@ import '../../data/datasources/cobranza_local_data_source_drift.dart';
 import '../../data/datasources/cuotas_local_data_source_drift.dart';
 import '../../data/repositories/anulacion_de_cobro_repository_impl.dart';
 import '../../data/repositories/cobranza_repository_impl.dart';
+import '../../data/repositories/correccion_de_cobro_repository_impl.dart';
 import '../../data/repositories/plan_de_cuotas_repository_impl.dart';
 import '../../data/repositories/saldo_pendiente_repository_impl.dart';
 import '../../domain/entities/cuota.dart';
 import '../../domain/entities/venta_con_saldo.dart';
 import '../../domain/repositories/anulacion_de_cobro_repository.dart';
 import '../../domain/repositories/cobranza_repository.dart';
+import '../../domain/repositories/correccion_de_cobro_repository.dart';
 import '../../domain/repositories/plan_de_cuotas_repository.dart';
 import '../../domain/repositories/saldo_pendiente_repository.dart';
 import '../../domain/usecases/anular_cobro_use_case.dart';
 import '../../domain/usecases/armar_plan_de_cuotas_use_case.dart';
+import '../../domain/usecases/corregir_cobro_use_case.dart';
 import '../../domain/usecases/modificar_cuotas_use_case.dart';
 import '../../domain/usecases/registrar_cobro_use_case.dart';
 
@@ -73,6 +84,118 @@ final anularCobroUseCaseProvider = Provider<AnularCobroUseCase>(
     ahora: ref.watch(relojCobroProvider),
   ),
 );
+
+/// Corregir el monto o el medio de un cobro (HU-COB-006, vista 30 C, #422 y #587): cambia el cobro, lo encola,
+/// guarda cómo estaba, acomoda las cuotas y recalcula el color de la casa en la misma transacción.
+final correccionDeCobroRepositoryProvider = Provider<CorreccionDeCobroRepository>(
+  (ref) => CorreccionDeCobroRepositoryImpl(ref.watch(cobranzaLocalProvider)),
+);
+
+/// Corrige el monto o el medio de un cobro con la hora del teléfono (el reloj es [relojCobroProvider]).
+final corregirCobroUseCaseProvider = Provider<CorregirCobroUseCase>(
+  (ref) => CorregirCobroUseCase(
+    ref.watch(correccionDeCobroRepositoryProvider),
+    ahora: ref.watch(relojCobroProvider),
+  ),
+);
+
+/// Cambia el día y la hora de la cobranza de una cuota (30C-14, «¿Cuándo volvés a cobrar?»): la modifica como
+/// cualquier cita de la agenda (sube, reprograma su recordatorio y conserva su nota). Devuelve `false` si no se
+/// pudo: la cuota queda con su fecha de antes y no se pierde nada. Un test lo reemplaza.
+final reprogramarCuotaProvider = Provider<Future<bool> Function(Cuota cuota, DateTime fecha)>((
+  ref,
+) {
+  return (cuota, fecha) async {
+    try {
+      final detalle = await ref.read(agendaRepositoryProvider).obtenerDetalle(cuota.agendaId);
+      final nota = detalle.fold((_) => '', (d) => d?.nota ?? '');
+      final respuesta = await ref.read(modificarAgendaUseCaseProvider)(
+        ModificarAgendaParams(
+          agendaId: cuota.agendaId,
+          idNota: ref.read(generadorIdCobroProvider)(),
+          tipo: TipoAgenda.cobranza,
+          fechaProgramada: fecha,
+          franja: FranjaHoraria.sugeridaPara(fecha.hour * 60 + fecha.minute),
+          nota: nota,
+          // Elegir el día es elegir una hora de más adelante, y quien lo eligió ya lo vio.
+          confirmoHoraPasada: true,
+        ),
+      );
+      return respuesta.isRight();
+    } on Object {
+      return false;
+    }
+  };
+});
+
+/// HU-COB-006, 30C-09: con la app abierta, cada vez que el servidor rechaza la corrección de un cobro (el trabajo
+/// vuelve `INVALID`, lo marque el motor en esta app o en segundo plano), el cobro vuelve en el teléfono a como
+/// estaba y queda fijo, con el aviso que dice qué pasó. Al abrir la app se deshace lo que haya quedado
+/// pendiente.
+///
+/// Las vueltas no se pisan: si llega otro aviso mientras corre una, se corre otra al terminar. Si deshacer
+/// falla, queda en el log y se reintenta la próxima vez que cambie la cola o se abra la app.
+final correccionesRechazadasProvider = Provider.autoDispose<void>((ref) {
+  final db = ref.watch(dbLocalProvider);
+  if (db == null) return;
+  final fuente = ref.watch(cobranzaLocalProvider);
+  final reloj = ref.watch(relojCobroProvider);
+  final log = AppLogger.instance;
+  var corriendo = false;
+  var otraVez = false;
+  var vivo = true;
+  ref.onDispose(() => vivo = false);
+
+  Future<void> deshacer() async {
+    if (corriendo) {
+      otraVez = true;
+      return;
+    }
+    corriendo = true;
+    try {
+      do {
+        otraVez = false;
+        for (final id in await fuente.deshacerCorreccionesRechazadas(ahora: reloj())) {
+          log.info(
+            LogModulo.db,
+            'COBRO_CORRECCION_RECHAZADA',
+            'el servidor rechazó la corrección',
+            {'cobranza_id': id},
+          );
+        }
+      } while (otraVez && vivo);
+    } on Object catch (e, st) {
+      // Nunca la excepción al log (una `SqliteException` imprime la sentencia): solo su tipo.
+      log.error(
+        LogModulo.db,
+        'COBRO_CORRECCION_DESHACER_FAIL',
+        'no se pudo deshacer la corrección rechazada',
+        {'tipo': e.runtimeType.toString()},
+        null,
+        st,
+      );
+    } finally {
+      corriendo = false;
+    }
+  }
+
+  // La primera vez, aunque no haya nada que deshacer: anota las correcciones que el servidor ya confirmó
+  // antes de que la cola borre sus trabajos terminados.
+  var primera = true;
+  final suscripcion = fuente.observarCorreccionesPorDeshacer().listen(
+    (cantidad) {
+      if (cantidad > 0 || primera) unawaited(deshacer());
+      primera = false;
+    },
+    onError: (Object e) => log.error(
+      LogModulo.db,
+      'COBRO_CORRECCION_DESHACER_FAIL',
+      'no se pudo leer qué correcciones deshacer',
+      {'tipo': e.runtimeType.toString()},
+    ),
+  );
+  ref.onDispose(suscripcion.cancel);
+});
 
 /// ¿El coordinador ya validó el ticket de este cobro? (30B-07). Con el ticket validado la colportora no
 /// anula sola: se lo pide al coordinador. Sale del ticket local ligado al cobro (HU-COB-007, #426); si no

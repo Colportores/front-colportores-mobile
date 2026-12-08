@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../mapa/presentation/providers/personas_providers.dart';
 import '../../../mapa/presentation/widgets/dialogos_modificar.dart'
     show confirmarDescartarLoEscrito;
@@ -316,9 +316,9 @@ class _ModificarCuotasPageState extends ConsumerState<ModificarCuotasPage> {
             ),
           const SizedBox(height: 11),
         ],
-        const Text(
+        Text(
           TextosCuotas.notaModificar,
-          style: TextStyle(fontSize: 12.5, color: ColoresAgenda.gris),
+          style: TextStyle(fontSize: 12.5, color: context.colores.gris),
         ),
       ],
       cta: BotonDeVenta(

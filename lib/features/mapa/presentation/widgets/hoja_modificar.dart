@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/mensaje_para.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/ubicacion.dart';
 import '../formato_ubicaciones.dart';
 import '../providers/alta_ubicacion_notifier.dart' show CampoDireccion, FuenteCampo;
@@ -347,7 +348,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
                   const SizedBox(height: 10),
                   AvisoAlta(
                     key: _claveAvisoTipo,
-                    color: ColoresAlta.rojo,
+                    color: context.colores.error,
                     glyph: '!',
                     texto: FailureUbicacionConEspacios(cantidadEspacios: bloqueo).mensaje,
                   ),
@@ -355,7 +356,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
                   const SizedBox(height: 10),
                   AvisoAlta(
                     key: _claveAvisoTipo,
-                    color: ColoresAlta.gris,
+                    color: context.colores.grisFuerte,
                     glyph: 'i',
                     texto: TextosModificar.deptoSinNumero(deptoSinNumero),
                   ),
@@ -418,7 +419,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
                   const SizedBox(height: 14),
                   AvisoAlta(
                     key: _claveFalla,
-                    color: ColoresAlta.rojo,
+                    color: context.colores.error,
                     glyph: '!',
                     texto: mensajeFallaEdicion(falla),
                     // La ubicación cambió por debajo: con este borrador no hay nada que reintentar.
@@ -447,7 +448,7 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
             child: TextButton(
               onPressed: estado.guardando ? null : widget.alDarDeBaja,
               style: TextButton.styleFrom(
-                foregroundColor: ColoresAlta.rojo,
+                foregroundColor: context.colores.error,
                 minimumSize: const Size(48, 48),
                 textStyle: const TextStyle(
                   fontFamily: 'Inter',
@@ -468,8 +469,8 @@ class _HojaModificarDatosState extends ConsumerState<HojaModificarDatos> {
       onPressed: estado.puedeGuardar ? widget.alGuardar : null,
       style: FilledButton.styleFrom(
         backgroundColor: Theme.of(context).colorScheme.primary,
-        disabledBackgroundColor: ColoresAlta.grisFondo,
-        disabledForegroundColor: ColoresAlta.gris,
+        disabledBackgroundColor: context.colores.borde,
+        disabledForegroundColor: context.colores.grisFuerte,
         minimumSize: const Size.fromHeight(_alturaMinimaBoton),
       ),
       child: Text(
@@ -515,7 +516,7 @@ class _Encabezado extends ConsumerWidget {
             resumen,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: ColoresAlta.gris, fontSize: 13),
+            ).textTheme.bodyMedium?.copyWith(color: context.colores.grisFuerte, fontSize: 13),
           ),
         ],
       ),
@@ -628,10 +629,10 @@ class HojaMoverPunto extends ConsumerWidget {
                     if (punto != null)
                       Text(
                         FormatoUbicaciones.coordenadas(punto),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'JetBrainsMono',
                           fontSize: 12,
-                          color: ColoresAlta.tinta,
+                          color: context.colores.tinta,
                         ),
                       ),
                   ],
@@ -667,8 +668,8 @@ class HojaMoverPunto extends ConsumerWidget {
               child: OutlinedButton(
                 onPressed: notificador.cancelarMoverPunto,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: ColoresAlta.tinta,
-                  side: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+                  foregroundColor: context.colores.tinta,
+                  side: BorderSide(color: context.colores.bordeInput, width: 1.5),
                   minimumSize: const Size.fromHeight(52),
                 ),
                 child: const Text(TextosModificar.cancelar, textAlign: TextAlign.center),
@@ -715,7 +716,7 @@ class _EstadoDireccion extends StatelessWidget {
     final p = estado.propuesta;
     final estilo = Theme.of(
       context,
-    ).textTheme.bodyMedium?.copyWith(fontSize: 13, height: 1.4, color: ColoresAlta.tinta);
+    ).textTheme.bodyMedium?.copyWith(fontSize: 13, height: 1.4, color: context.colores.tinta);
     final partes = <InlineSpan>[];
     if (p != null && diferencias.isNotEmpty) {
       final calle = p.calle?.trim() ?? '';
@@ -738,7 +739,7 @@ class _EstadoDireccion extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
         decoration: BoxDecoration(
-          color: const Color(0xFFF3F1EA),
+          color: context.colores.rellenoSuave,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Wrap(
@@ -839,7 +840,7 @@ class _Mensaje extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AvisoAlta(color: ColoresAlta.gris, glyph: '!', texto: texto),
+        AvisoAlta(color: context.colores.grisFuerte, glyph: '!', texto: texto),
         const SizedBox(height: 16),
         FilledButton(
           onPressed: alPresionar,

@@ -42,12 +42,15 @@ enum EstadoDelPedido {
   /// Mientras está por autorizar la colportora lo puede cancelar; después lo decide el coordinador.
   bool get sePuedeCancelar => this == porAutorizar;
 
-  /// Solo un pedido despachado se confirma como recibido: antes no salió de la casa editora y después ya se
-  /// confirmó (37C, HU-STK-009).
-  bool get sePuedeConfirmarLoRecibido => this == despachado;
+  /// Un pedido autorizado se confirma como recibido: el despacho va por fuera de la app (decisión de Cristian,
+  /// 03/12, docs-organizacion#249), así que no hay que esperar a que nadie lo marque. Uno que ya venga
+  /// `DESPACHADO` (datos viejos) se confirma igual. Antes de que lo autoricen no hay nada que recibir y después
+  /// ya se confirmó (37C, HU-STK-009).
+  bool get sePuedeConfirmarLoRecibido => this == autorizado || this == despachado;
 
-  /// «En camino»: el coordinador ya dijo que sí y todavía no llegó.
-  bool get enCamino => this == autorizado || this == despachado;
+  /// El coordinador ya dijo que sí y todavía no se confirmó lo recibido: el filtro «Autorizados» de «Mis
+  /// pedidos». Un `DESPACHADO` viejo cuenta igual.
+  bool get estaAutorizado => this == autorizado || this == despachado;
 }
 
 /// Por qué el servidor no aceptó el alta de un pedido al sincronizar (el código del rechazo de la cola, en
@@ -67,8 +70,8 @@ enum CausaDelRechazoAlEnviar {
 /// Por qué el servidor no aceptó la confirmación de lo recibido (el código del rechazo de la cola, en
 /// contrato-sync-engine §2 «Pedido a la casa editora», backend-supabase 0216).
 enum CausaDelRechazoAlConfirmar {
-  /// `RC001`: el pedido ya no está despachado para el servidor (lo cancelaron, ya figura recibido o todavía no
-  /// salió de la casa editora).
+  /// `RC001`: el pedido ya no está para recibir según el servidor (lo cancelaron o ya figura recibido; hasta
+  /// que entre backend-supabase#350 también si estaba solo autorizado).
   yaNoEstaDespachado,
 
   /// `RC002`: faltó contar alguna línea del pedido.
@@ -103,6 +106,38 @@ enum CausaDelRechazoAlConfirmar {
   };
 }
 
+/// Por qué el servidor no aceptó lo que llegó tarde (el código del rechazo de la cola, en
+/// contrato-sync-engine §2 «Pedido a la casa editora», backend-supabase 0217).
+enum CausaDelRechazoDeLaLlegada {
+  /// `RC005`: todavía no hay nada que cerrar: el pedido no figura recibido para el servidor, la línea no
+  /// estaba contada o, en la versión vieja del servidor, la coordinadora todavía no decidió qué hacer con lo
+  /// que faltó. Desde backend-supabase#344 (decisión de Cristian, 03/12, «Llegó antes») el servidor deja de
+  /// pedir esa decisión: lo que llega antes de que decida también se confirma, y la deuda no cambia. El aviso
+  /// no nombra a la coordinadora: sirve para las dos causas.
+  sinDecisionDeLaCoordinadora,
+
+  /// `RC003`: se contó más de lo que faltaba llegar.
+  masDeLoQueFaltaba,
+
+  /// `RC004`: la hora de lo que llegó no es creíble (futura o anterior al despacho).
+  horaNoValida,
+
+  /// `42501`: el servidor no deja confirmarlo (no es suyo, o ya tenía más de lo que se mandó).
+  noPermitido,
+
+  /// Cualquier otro código: el servidor no lo aceptó y el teléfono no sabe decir por qué.
+  otra;
+
+  /// El código con que el servidor rechazó lo que llegó tarde (`sync_queue.code`).
+  static CausaDelRechazoDeLaLlegada desdeCodigo(String codigo) => switch (codigo) {
+    'RC005' => sinDecisionDeLaCoordinadora,
+    'RC003' => masDeLoQueFaltaba,
+    'RC004' => horaNoValida,
+    '42501' => noPermitido,
+    _ => otra,
+  };
+}
+
 /// Una línea de un pedido: qué producto y cuántas unidades.
 final class LineaDelPedido extends Equatable {
   const LineaDelPedido({
@@ -113,7 +148,10 @@ final class LineaDelPedido extends Equatable {
     this.precioUnitarioCentavos,
     this.cantidadRecibida,
     this.cantidadFirme = false,
-  });
+    this.faltaLlegar = 0,
+    this.cantidadRecibidaTarde = 0,
+  }) : assert(faltaLlegar >= 0, 'lo que falta llegar no es negativo'),
+       assert(cantidadRecibidaTarde >= 0, 'lo que llegó tarde no es negativo');
 
   final String id;
   final String productoId;
@@ -136,6 +174,19 @@ final class LineaDelPedido extends Equatable {
   /// rechazó. Se deriva de la cola al leer, nunca se guarda ni viaja.
   final bool cantidadFirme;
 
+  /// Lo que sigue sin llegar de la línea en un pedido ya `RECIBIDO` cuya diferencia la coordinadora dejó en
+  /// espera o descontó («Falta llegar: N», #820; decisión de Cristian, 02/12, «Llegó tarde»). `0` = nada por
+  /// llegar. Lo trae el pull del servidor (nombre y columna en backend-supabase#341); si la línea se contó
+  /// en este teléfono y esa recepción todavía no subió, la calcula el teléfono igual que el servidor (#835).
+  final int faltaLlegar;
+
+  /// El total que llegó **después** de la primera recepción (#823): lo que bajó del servidor y lo que la
+  /// colportora confirmó en este teléfono y todavía no bajó. `0` = nada llegó después.
+  final int cantidadRecibidaTarde;
+
+  /// Todo lo que llegó de la línea: la primera recepción más lo que llegó después.
+  int get recibidaEnTotal => (cantidadRecibida ?? 0) + cantidadRecibidaTarde;
+
   /// Lo que vale la línea para quien la mira: lo autorizado si el coordinador la redujo. Es también lo que la
   /// casa editora despachó: «Despacharon 4» (37C·03).
   int get cantidadVigente => cantidadAutorizada ?? cantidad;
@@ -149,6 +200,8 @@ final class LineaDelPedido extends Equatable {
     precioUnitarioCentavos,
     cantidadRecibida,
     cantidadFirme,
+    faltaLlegar,
+    cantidadRecibidaTarde,
   ];
 }
 
@@ -170,6 +223,7 @@ final class Pedido extends Equatable {
     this.rechazoAlConfirmar,
     this.despachadoEn,
     this.recibidoEn,
+    this.rechazoDeLaLlegada,
   }) : lineas = List.unmodifiable(lineas);
 
   final String id;
@@ -208,6 +262,11 @@ final class Pedido extends Equatable {
   /// `null` si no se sabe.
   final DateTime? recibidoEn;
 
+  /// Por qué el servidor no aceptó lo que llegó tarde (#823): el último `update` de una línea con lo que llegó
+  /// después quedó `INVALID` en la cola y el servidor no tiene ese total. Solo en un pedido recibido. La línea
+  /// queda como la tiene el servidor, así que se puede volver a confirmar.
+  final CausaDelRechazoDeLaLlegada? rechazoDeLaLlegada;
+
   final Auditoria auditoria;
 
   /// Lo que muestra el pedido: lo autorizado si ya se decidió, y si no lo pedido.
@@ -219,7 +278,7 @@ final class Pedido extends Equatable {
   /// El pedido llegó al servidor (le puso número).
   bool get llego => numero != null;
 
-  /// La colportora puede confirmar lo recibido de este pedido: está despachado, o el servidor rechazó su
+  /// La colportora puede confirmar lo recibido de este pedido: está autorizado, o el servidor rechazó su
   /// confirmación por algo que ella puede corregir y entonces la repite (#812).
   bool get sePuedeConfirmar => estado.sePuedeConfirmarLoRecibido || sePuedeVolverAConfirmar;
 
@@ -240,7 +299,7 @@ final class Pedido extends Equatable {
   /// Cuántas unidades se confirmaron como recibidas (37C·06); `null` si ninguna línea trae lo recibido.
   int? get unidadesRecibidas {
     if (lineas.every((l) => l.cantidadRecibida == null)) return null;
-    return lineas.fold<int>(0, (s, l) => s + (l.cantidadRecibida ?? 0));
+    return lineas.fold<int>(0, (s, l) => s + l.recibidaEnTotal);
   }
 
   /// Las líneas donde llegó menos de lo despachado (37C·04 y 37C·06). Si el pedido trae lo recibido de
@@ -250,8 +309,25 @@ final class Pedido extends Equatable {
       ? const []
       : [
           for (final l in lineas)
-            if ((l.cantidadRecibida ?? 0) < l.cantidadVigente) l,
+            if (l.recibidaEnTotal < l.cantidadVigente) l,
         ];
+
+  /// Las líneas de un pedido recibido a las que todavía les falta llegar algo (#820).
+  List<LineaDelPedido> get lineasPorLlegar => estado == EstadoDelPedido.recibido
+      ? [
+          for (final l in lineas)
+            if (l.faltaLlegar > 0) l,
+        ]
+      : const [];
+
+  /// Cuántas unidades siguen sin llegar de un pedido recibido (#820); `0` si no falta nada.
+  int get faltaLlegar => lineasPorLlegar.fold(0, (s, l) => s + l.faltaLlegar);
+
+  /// La colportora puede confirmar lo que llegó después de un pedido recibido (#820, «Llegó tarde»): hay una
+  /// diferencia y todavía falta algo. Es una segunda recepción, solo por esa diferencia. No depende de que la
+  /// coordinadora haya decidido qué hacer con lo que faltó (#830, «Llegó antes»): si llega antes, se suma al
+  /// stock igual y la deuda no cambia.
+  bool get sePuedeConfirmarLoQueLlego => lineasPorLlegar.isNotEmpty;
 
   @override
   List<Object?> get props => [
@@ -269,6 +345,7 @@ final class Pedido extends Equatable {
     rechazoAlConfirmar,
     despachadoEn,
     recibidoEn,
+    rechazoDeLaLlegada,
     auditoria,
   ];
 }

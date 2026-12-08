@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/marca/logo_colportores.dart';
 import '../../../agenda/presentation/pages/agenda_page.dart';
 import '../../../auth/domain/entities/sesion.dart';
 import '../../../auth/presentation/providers/avisos_zona_notifier.dart';
 import '../../../auth/presentation/widgets/aviso_zona_banner.dart';
+import '../../../auth/presentation/widgets/franja_copia_de_la_llave.dart';
 import '../../../catalogo/presentation/formato_precios.dart' show TextosPrecios;
 import '../../../catalogo/presentation/pages/precios_page.dart';
 import '../../../configuracion/presentation/pages/configuracion_page.dart';
@@ -243,7 +245,12 @@ class _InicioPageState extends ConsumerState<InicioPage> {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         titleSpacing: 26,
-        title: const _Marca(),
+        // El logo de la marca (#795), a su tamaño mínimo: la barra mide 56 y deja más que la zona de
+        // respeto (1x = 10,6) arriba y abajo.
+        title: const Align(
+          alignment: Alignment.centerLeft,
+          child: LogoColportores(alto: ReglasDeMarca.altoMinimo),
+        ),
         actions: [
           // El centro de notificaciones (HU-NOT-005, 24C·01), con el número de avisos sin leer.
           const CampanaNotificaciones(),
@@ -259,6 +266,10 @@ class _InicioPageState extends ConsumerState<InicioPage> {
           // tope, la franja se desplaza sola y deja el resto a la pestaña.
           _FranjaDeAvisos(
             children: [
+              // La copia de la llave de la DB falta o está dañada (vista 13, 13C·01, HU-AUTH-009): pide
+              // la contraseña para rehacerla, sin bloquear nada. Solo en Hoy; con el teclado abierto
+              // gana el campo.
+              if (actual == PestanaInicio.hoy) const _FranjaCopiaDeLaLlave(),
               // El respaldo en Drive dejó de hacerse (16F·01 a 16F·04, #550): va primero porque avisa
               // de datos sin copia. Solo en Hoy; con el teclado abierto gana el campo.
               if (actual == PestanaInicio.hoy)
@@ -394,6 +405,16 @@ class _AvisoNotificaciones extends StatelessWidget {
     if (_EstadoTeclado.abiertoEn(context)) return const SizedBox.shrink();
     return const AvisoNotificacionesApagadas();
   }
+}
+
+/// La franja de la copia de la llave (vista 13, 13C·01). Con el teclado abierto no se dibuja, como
+/// los demás avisos, pero sigue montada (ver `FranjaCopiaDeLaLlave.visible`).
+class _FranjaCopiaDeLaLlave extends StatelessWidget {
+  const _FranjaCopiaDeLaLlave();
+
+  @override
+  Widget build(BuildContext context) =>
+      FranjaCopiaDeLaLlave(visible: !_EstadoTeclado.abiertoEn(context));
 }
 
 /// La franja del Drive de Hoy (16F, #550). Con el teclado abierto gana el campo que se escribe, como
@@ -551,26 +572,6 @@ class PestanaProvisoria extends StatelessWidget {
                 ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Marca de la app en la barra: la palabra "COLPORTAJE" en mono, como en el diseño.
-class _Marca extends StatelessWidget {
-  const _Marca();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ExcludeSemantics(
-      child: Text(
-        'COLPORTAJE',
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.labelMedium?.copyWith(
-          letterSpacing: 2.4,
-          color: theme.colorScheme.primary,
         ),
       ),
     );

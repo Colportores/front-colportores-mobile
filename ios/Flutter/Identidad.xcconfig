@@ -4,13 +4,18 @@
 // los pisan con variables de entorno `FLUTTER_XCODE_<NOMBRE>`, que Flutter le pasa a xcodebuild como
 // build settings (ver .github/workflows/ios-build.yml e ios-release.yml):
 //   COLPORTORES_APP_ID_SUFFIX          sufijo del bundle id (".staging"), para instalar staging al lado
-//                                      de producción. Vacío = com.colportores.colportoresMobile.
+//                                      de producción. Vacío = com.colportores.mobile.
 //   COLPORTORES_APP_NAME               nombre visible bajo el ícono. «Colportores» (decisión de Cristian
 //                                      del 30/11, «Nombre app»), el mismo que en Android.
+//   COLPORTORES_APP_ICON_NAME          catálogo de íconos (ASSETCATALOG_COMPILER_APPICON_NAME): `AppIcon` es el de
+//                                      producción y `AppIcon-staging` el de staging, el mismo con un engranaje en el
+//                                      cuadrante inferior izquierdo (#827). Los workflows lo pisan junto con el sufijo:
+//                                      con sufijo, `AppIcon-staging`.
 //   COLPORTORES_GOOGLE_IOS_CLIENT_ID   ID del cliente OAuth de iOS (respaldo en Drive). Con él,
 //                                      ios/scripts/configurar_entorno.sh suma GIDClientID y el esquema
 //                                      URL invertido al Info.plist del build. Vacío = sin Drive en iOS.
 // Nada de esto es secreto. El Team ID, los certificados y las claves no van acá ni en el repo.
 COLPORTORES_APP_ID_SUFFIX =
 COLPORTORES_APP_NAME = Colportores
+COLPORTORES_APP_ICON_NAME = AppIcon
 COLPORTORES_GOOGLE_IOS_CLIENT_ID =

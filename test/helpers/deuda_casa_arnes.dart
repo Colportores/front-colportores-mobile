@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cuenta/domain/entities/deuda_con_la_casa.dart';
 import 'package:colportores_mobile/features/cuenta/domain/repositories/deuda_con_la_casa_repository.dart';
 import 'package:colportores_mobile/features/cuenta/presentation/pages/deuda_casa_page.dart';
@@ -17,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'tema_de_prueba.dart';
 
 /// «Ahora» de los tests: el 4/11 a las 10:00 (hora del teléfono).
 final ahoraDeLaDeuda = DateTime(2026, 11, 4, 10);
@@ -200,7 +201,7 @@ Future<void> montarDeuda(
         monitorConectividadProvider.overrideWithValue(monitor ?? ConexionFija(conexion)),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

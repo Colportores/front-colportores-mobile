@@ -114,7 +114,7 @@ jobs:
           { echo "nombre=${nombre}"; echo "numero=${numero}"; echo "version=${nombre}+${numero}"; } >> "$GITHUB_OUTPUT"
 
       # Staging: sufijo y nombre propios, para instalarla al lado de producción (como el APK).
-      # Producción: el bundle id y el nombre de siempre (com.colportores.colportoresMobile).
+      # Producción: el bundle id y el nombre de siempre (com.colportores.mobile).
       - name: Identidad de la app (bundle id y nombre)
         id: identidad
         env:
@@ -134,8 +134,10 @@ jobs:
             echo "::error title=iOS ${ENTORNO}::COLPORTORES_APP_ID_SUFFIX tiene que empezar con un punto y seguir con letras, números o guion (ejemplo: .staging); en iOS el bundle id no admite guion bajo."
             exit 1
           fi
-          { echo "sufijo=${SUFIJO}"; echo "nombre=${NOMBRE}"; } >> "$GITHUB_OUTPUT"
-          echo "bundle id: com.colportores.colportoresMobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)}"
+          # El ícono sigue a la identidad: con sufijo (staging), el de staging, con un engranaje (#827).
+          ICONO=AppIcon; [ -z "$SUFIJO" ] || ICONO=AppIcon-staging
+          { echo "sufijo=${SUFIJO}"; echo "nombre=${NOMBRE}"; echo "icono=${ICONO}"; } >> "$GITHUB_OUTPUT"
+          echo "bundle id: com.colportores.mobile${SUFIJO} · nombre: ${NOMBRE:-(el de siempre)} · ícono: ${ICONO}"
 
       - name: Validar variables y secretos (corta acá si falta algo; todavía no se compiló ni firmó nada)
         env:
@@ -224,6 +226,7 @@ jobs:
         env:
           FLUTTER_XCODE_COLPORTORES_APP_ID_SUFFIX: ${{ steps.identidad.outputs.sufijo }}
           FLUTTER_XCODE_COLPORTORES_APP_NAME: ${{ steps.identidad.outputs.nombre }}
+          FLUTTER_XCODE_COLPORTORES_APP_ICON_NAME: ${{ steps.identidad.outputs.icono }}
           FLUTTER_XCODE_COLPORTORES_GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
           FLUTTER_XCODE_COLPORTORES_EXIGIR_FIREBASE: ${{ inputs.entorno == 'production' && '1' || '0' }}
           NUMERO: ${{ steps.version.outputs.numero }}
@@ -264,6 +267,7 @@ jobs:
           CLAVE: ${{ steps.clave.outputs.clave }}
           SUFIJO: ${{ steps.identidad.outputs.sufijo }}
           NOMBRE: ${{ steps.identidad.outputs.nombre }}
+          ICONO: ${{ steps.identidad.outputs.icono }}
           GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
           EXIGIR_FIREBASE: ${{ inputs.entorno == 'production' && '1' || '0' }}
         run: |
@@ -273,6 +277,7 @@ jobs:
           ajustes+=("GCC_PREPROCESSOR_DEFINITIONS=${FLUTTER_XCODE_GCC_PREPROCESSOR_DEFINITIONS}")
           [ -z "$SUFIJO" ] || ajustes+=("COLPORTORES_APP_ID_SUFFIX=${SUFIJO}")
           [ -z "$NOMBRE" ] || ajustes+=("COLPORTORES_APP_NAME=${NOMBRE}")
+          ajustes+=("COLPORTORES_APP_ICON_NAME=${ICONO}")
           [ -z "$GOOGLE_IOS_CLIENT_ID" ] || ajustes+=("COLPORTORES_GOOGLE_IOS_CLIENT_ID=${GOOGLE_IOS_CLIENT_ID}")
           xcodebuild archive \
             -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
@@ -286,13 +291,15 @@ jobs:
         env:
           SUFIJO: ${{ steps.identidad.outputs.sufijo }}
           NOMBRE: ${{ steps.identidad.outputs.nombre }}
+          ICONO: ${{ steps.identidad.outputs.icono }}
           GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
           NUMERO: ${{ steps.version.outputs.numero }}
           FIREBASE: ${{ steps.credenciales.outputs.firebase }}
         run: >-
           python3 scripts/ios/verificar_build.py "$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
-          --bundle-id "com.colportores.colportoresMobile${SUFIJO}"
+          --bundle-id "com.colportores.mobile${SUFIJO}"
           --nombre "${NOMBRE:-Colportores}"
+          --icono "$ICONO"
           --numero "$NUMERO"
           --firebase "$FIREBASE"
           --google "$GOOGLE_IOS_CLIENT_ID"

@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/detalle_de_agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/item_agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/tipo_agenda.dart';
@@ -29,6 +28,7 @@ import 'deptos_falsos.dart';
 import 'detalle_agenda_arnes.dart';
 import 'hoja_casa_falsos.dart';
 import 'lista_ubicaciones_falsos.dart' show ahoraLista;
+import 'tema_de_prueba.dart';
 import 'ubicacion_alternativa_falsos.dart';
 
 export 'agendar_visita_arnes.dart' show asentarAgendar;
@@ -210,7 +210,7 @@ Future<MontajeHoja152> montarHoja152(
       key: UniqueKey(),
       overrides: overrides,
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

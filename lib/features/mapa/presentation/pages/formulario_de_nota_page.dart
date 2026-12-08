@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../domain/entities/nota_de_texto.dart';
 import '../../domain/services/validador_nota.dart';
 import '../providers/personas_providers.dart';
@@ -278,7 +279,7 @@ class _FormularioDeNotaPageState<T extends NotaDeTexto>
                       const SizedBox(height: 16),
                       if (conFalla || _fallaAlBorrar) ...[
                         AvisoAlta(
-                          color: ColoresAlta.rojo,
+                          color: context.colores.error,
                           glyph: '!',
                           texto: conFalla ? _textoFalla : TextosNotas.noPudimosBorrar,
                         ),
@@ -294,8 +295,8 @@ class _FormularioDeNotaPageState<T extends NotaDeTexto>
                       if (muyLarga) ...[
                         const SizedBox(height: 12),
                         AvisoAlta(
-                          color: ColoresAlta.ambarBorde,
-                          colorInsignia: ColoresAlta.ambar,
+                          color: context.colores.ambarBorde,
+                          colorInsignia: context.colores.ambarTexto,
                           glyph: '!',
                           texto: TextosNotas.notaLarga(largo),
                         ),
@@ -322,7 +323,7 @@ class _FormularioDeNotaPageState<T extends NotaDeTexto>
                         key: ClavesNotas.borrarDelFormulario,
                         onPressed: _enviando ? null : _borrar,
                         style: TextButton.styleFrom(
-                          foregroundColor: ColoresAlta.rojo,
+                          foregroundColor: context.colores.error,
                           minimumSize: const Size.fromHeight(48),
                           textStyle: const TextStyle(
                             fontFamily: 'Inter',
@@ -386,13 +387,13 @@ class _CampoNota extends StatelessWidget {
           errorText: error,
           errorMaxLines: 6,
           filled: true,
-          fillColor: Colors.white,
+          fillColor: context.colores.tarjeta,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          border: borde(ColoresAlta.grisBorde),
-          enabledBorder: borde(ColoresAlta.grisBorde),
+          border: borde(context.colores.bordeInput),
+          enabledBorder: borde(context.colores.bordeInput),
           focusedBorder: borde(navy),
-          errorBorder: borde(ColoresAlta.rojo),
-          focusedErrorBorder: borde(ColoresAlta.rojo),
+          errorBorder: borde(context.colores.error),
+          focusedErrorBorder: borde(context.colores.error),
         ),
       ),
     );

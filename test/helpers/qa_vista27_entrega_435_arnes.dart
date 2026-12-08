@@ -8,7 +8,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/presentation/widgets/piezas_agendar_visita.dart'
     show ClavesAgendarVisita;
 import 'package:colportores_mobile/features/inicio/presentation/widgets/barra_pestanas_inicio.dart';
@@ -27,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'entrega_diferida_ui_falsos.dart';
 import 'entrega_falsos.dart';
 import 'qa_vista23_408_arnes.dart' show cargarFuentes408, conCapturas408;
+import 'tema_de_prueba.dart';
 import 'venta_falsos.dart';
 import 'venta_ui_falsos.dart' show asentar, tocar;
 
@@ -371,7 +371,7 @@ Future<void> montarPantalla435<T>(
     ProviderScope(
       overrides: overridesDeEntregaDiferida(e, rotulos: rotulos),
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:dartz/dartz.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/database/database_providers.dart';
 import '../../../../core/database/sesion_usuario_providers.dart';
 import '../../../../core/error/failure.dart';
@@ -10,6 +12,7 @@ import '../../../../core/logging/app_logger.dart';
 import '../../../../core/notificaciones/notificaciones_providers.dart';
 import '../../../../core/sync/sync_providers.dart';
 import '../../../../core/usecases/use_case.dart';
+import '../../../tiles/domain/services/puertos_descarga.dart';
 import '../../domain/entities/cierre_forzado.dart';
 import '../../domain/entities/motivo_expiracion.dart';
 import '../../domain/entities/resultado_cierre_sesion.dart';
@@ -51,6 +54,27 @@ class SesionNotifier extends _$SesionNotifier {
   /// Lo que se guarda tras una espera lenta mira si cambió mientras esperaba (ver [_guardarCierre]).
   int _generacionCierre = 0;
 
+  /// Cuánto se espera entre un reintento de la revocación pendiente y el siguiente (#856): crece a
+  /// medida que fallan, y el último valor se repite. Con la señal que vuelve o la app que vuelve al
+  /// frente se reintenta enseguida, sin esperar.
+  static const esperasDeLaRevocacion = [
+    Duration(seconds: 30),
+    Duration(minutes: 1),
+    Duration(minutes: 2),
+    Duration(minutes: 5),
+    Duration(minutes: 10),
+    Duration(minutes: 15),
+  ];
+
+  /// Cancela el próximo reintento programado de la revocación pendiente, si lo hay.
+  void Function()? _cancelarEsperaRevocacion;
+
+  /// Cuántas veces seguidas falló el reintento de la revocación pendiente (elige la espera).
+  int _intentosRevocacion = 0;
+
+  /// Hay un reintento en vuelo: los disparos que llegan mientras tanto lo comparten.
+  bool _revocacionEnCurso = false;
+
   /// El fin de sesión que llegó mientras `build()` todavía leía la sesión (#311): sin sesión
   /// publicada no hay a quién cerrarle ni login que avise, así que se atiende apenas termina.
   MotivoExpiracion? _vencimientoTemprano;
@@ -63,6 +87,14 @@ class SesionNotifier extends _$SesionNotifier {
         .watch(observarExpiracionesSesionUseCaseProvider)(const NoParams())
         .listen((motivo) => unawaited(_alExpirar(motivo)));
     ref.onDispose(expiraciones.cancel);
+    ref.onDispose(() => _cancelarEsperaRevocacion?.call());
+    // HU-AUTH-006 («Logout sin conexión», #854): la revocación que un cierre sin señal dejó pendiente
+    // «se reintenta sola cuando vuelve la conexión», aunque la persona no vuelva a entrar.
+    ref.listen(conexionProvider, (_, nueva) {
+      final conexion = nueva.value;
+      if (conexion == null || conexion == TipoConexion.sinConexion) return;
+      _reintentarRevocacionPendiente();
+    });
     listenSelf((_, estado) {
       final motivo = _vencimientoTemprano;
       if (motivo == null || (estado.isLoading && !estado.hasValue)) return;
@@ -399,6 +431,12 @@ class SesionNotifier extends _$SesionNotifier {
           ref.read(avisoSesionProvider.notifier).mostrar(const FailureCierreSesionSinConexion());
         }
       }
+      // La revocación quedó pendiente: aunque no cambie la conexión (un Wi-Fi sin salida que se arregla
+      // solo), se reintenta sola con espera creciente (#856).
+      if (resultado case Right(value: ResultadoCierreSesion.revocacionPendiente)) {
+        _intentosRevocacion = 0;
+        _programarReintentoDeLaRevocacion();
+      }
       await _cerrarDbYSesion();
     }
     return resultado;
@@ -653,8 +691,57 @@ class SesionNotifier extends _$SesionNotifier {
 
   /// Best-effort: un logout sin red dejó la revocación del JWT pendiente (HU-AUTH-006). Sin red
   /// sigue pendiente y no se avisa — el usuario no puede hacer nada con eso.
-  void _reintentarRevocacionPendiente() =>
-      unawaited(ref.read(reintentarRevocacionPendienteUseCaseProvider)(const NoParams()));
+  void _reintentarRevocacionPendiente() => unawaited(_intentarRevocacion());
+
+  /// Reintenta ahora la revocación pendiente. Con un `Left` (sin señal, el servidor que falla un
+  /// rato, el almacén que no se pudo leer) deja otro intento programado con una espera creciente
+  /// ([esperasDeLaRevocacion]): «cuando vuelve la conexión» no siempre es un cambio de tipo de
+  /// conexión que la app pueda ver (un Wi-Fi sin salida que se arregla solo) (#856). Con un `Right`,
+  /// no queda nada pendiente: se apaga la espera, y si el login está mostrando el aviso de «se va a
+  /// cerrar por completo cuando haya conexión», pasa a decir que ya se cerró.
+  Future<void> _intentarRevocacion() async {
+    if (_revocacionEnCurso) return;
+    _revocacionEnCurso = true;
+    _cancelarEsperaRevocacion?.call();
+    _cancelarEsperaRevocacion = null;
+    Either<Failure, Unit> resultado;
+    try {
+      resultado = await ref.read(reintentarRevocacionPendienteUseCaseProvider)(const NoParams());
+    } on Object catch (e) {
+      // El repositorio traduce todo a `Failure`; si aun así lanza, la pendiente sigue y se reintenta.
+      _log.warn(LogModulo.auth, 'REVOCACION_REINTENTO_FAIL', 'el reintento lanzó', {
+        'tipo': e.runtimeType.toString(),
+      });
+      resultado = const Left(FailureInesperado());
+    } finally {
+      _revocacionEnCurso = false;
+    }
+    if (!ref.mounted) return;
+    if (resultado.isRight()) {
+      _intentosRevocacion = 0;
+      if (ref.read(avisoSesionProvider) is FailureCierreSesionSinConexion) {
+        ref.read(avisoSesionProvider.notifier).mostrar(const FailureCierreSesionCompletado());
+      }
+      return;
+    }
+    _programarReintentoDeLaRevocacion();
+  }
+
+  /// Deja programado el próximo reintento, con la espera que toca, y reemplaza al que hubiera.
+  void _programarReintentoDeLaRevocacion() {
+    _cancelarEsperaRevocacion?.call();
+    final espera =
+        esperasDeLaRevocacion[min(_intentosRevocacion, esperasDeLaRevocacion.length - 1)];
+    _intentosRevocacion++;
+    _cancelarEsperaRevocacion = ref.read(esperaRevocacionProvider)(
+      espera,
+      _reintentarRevocacionPendiente,
+    );
+  }
+
+  /// La app volvió al frente (`resumed`): si hay una revocación pendiente, se reintenta ya, sin
+  /// esperar a la próxima espera programada (#856).
+  void alVolverAlFrente() => _reintentarRevocacionPendiente();
 
   /// Best-effort: si al cambiar la contraseña no se pudieron cerrar las sesiones de los otros
   /// teléfonos, entrar con la nueva lo reintenta (#542), solo si entra esa cuenta. La sesión de este teléfono no se toca.

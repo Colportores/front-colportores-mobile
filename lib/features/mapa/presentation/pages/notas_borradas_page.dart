@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../auth/presentation/widgets/aviso_modulo_bloqueado.dart';
 import '../../domain/entities/nota_persona.dart';
 import '../../domain/services/retencion_notas_borradas.dart';
@@ -112,7 +113,7 @@ class _NotasBorradasPageState extends ConsumerState<NotasBorradasPage> {
           Padding(
             padding: const EdgeInsets.all(20),
             child: AvisoAlta(
-              color: ColoresAlta.rojo,
+              color: context.colores.error,
               glyph: '!',
               texto: TextosNotas.noPudimosLeer(datos?.nombre),
               acciones: Align(
@@ -148,13 +149,13 @@ class _NotasBorradasPageState extends ConsumerState<NotasBorradasPage> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
               child: Semantics(
                 header: true,
-                child: const Text(
+                child: Text(
                   TextosNotas.borradasRotulo,
                   style: TextStyle(
                     fontFamily: 'JetBrainsMono',
                     fontSize: 10,
                     letterSpacing: 1.4,
-                    color: ColoresAlta.gris,
+                    color: context.colores.grisFuerte,
                   ),
                 ),
               ),

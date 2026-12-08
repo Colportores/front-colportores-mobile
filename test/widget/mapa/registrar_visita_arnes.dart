@@ -3,7 +3,6 @@
 import 'dart:async';
 
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/presentation/providers/agenda_providers.dart';
 import 'package:colportores_mobile/features/jornada/data/datasources/fakes/jornada_local_data_source_en_memoria.dart';
 import 'package:colportores_mobile/features/jornada/data/datasources/jornada_local_data_source.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/agenda_repositorio_falso.dart';
 import '../../helpers/persona_falsos.dart';
+import '../../helpers/tema_de_prueba.dart';
 import 'hoja_con_quien_arnes.dart';
 import 'personas_arnes.dart';
 
@@ -139,7 +139,7 @@ Future<ArnesQuePaso> montarQuePaso(
           }),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         navigatorObservers: [rutas],
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(

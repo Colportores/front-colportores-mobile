@@ -251,8 +251,8 @@ void main() {
       },
     );
 
-    test('un pedido que no es despachado, ajeno o inexistente no se confirma', () async {
-      await sembrar(id: 'ped-1', estado: 'AUTORIZADO');
+    test('un pedido por autorizar, ajeno o inexistente no se confirma', () async {
+      await sembrar(id: 'ped-1', estado: 'PENDIENTE_AUTORIZACION');
       await sembrar(id: 'ped-2', colportor: 'col-9');
       for (final r in [
         await repo.confirmar(cuenta(llegoTodo), ahora: _ahora),

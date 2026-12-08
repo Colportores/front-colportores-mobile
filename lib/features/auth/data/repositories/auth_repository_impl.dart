@@ -8,12 +8,15 @@ import '../../domain/entities/motivo_expiracion.dart';
 import '../../domain/entities/politica_password.dart';
 import '../../domain/entities/resultado_cierre_sesion.dart';
 import '../../domain/entities/resultado_registro.dart';
+import '../../domain/entities/revocacion_pendiente.dart';
 import '../../domain/entities/sesion.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../domain/repositories/revocacion_pendiente_repository.dart';
 import '../../domain/services/validador_email.dart';
 import '../datasources/auth_local_data_source.dart';
 import '../datasources/auth_remote_data_source.dart';
 import '../models/sesion_model.dart';
+import 'revocacion_pendiente_repository_impl.dart';
 
 /// Implementación de [AuthRepository]. Plantilla de referencia para los repositorios del proyecto:
 ///
@@ -25,11 +28,17 @@ import '../models/sesion_model.dart';
 /// Auth es la única feature cuya escritura no pasa por `sync_queue`: la sesión no es un dato de
 /// negocio que se sincronice (ADR-006), es la credencial con la que se sincroniza.
 final class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._remote, this._local, {AppLogger? logger})
-    : _log = logger ?? AppLogger.instance;
+  AuthRepositoryImpl(
+    this._remote,
+    this._local, {
+    RevocacionPendienteRepository? revocacionPendiente,
+    AppLogger? logger,
+  }) : _pendientes = revocacionPendiente ?? RevocacionPendienteEnMemoria(),
+       _log = logger ?? AppLogger.instance;
 
   final AuthRemoteDataSource _remote;
   final AuthLocalDataSource _local;
+  final RevocacionPendienteRepository _pendientes;
   final AppLogger _log;
 
   @override
@@ -201,12 +210,25 @@ final class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
-  /// Sesión cuyo JWT no se pudo revocar por falta de red (HU-AUTH-006, "Logout sin conexión").
-  ///
-  /// Vive en el repositorio (que es `keepAlive`) y no en el data source local porque hoy ese data
-  /// source también es en memoria (`main.dart`): cuando llegue el respaldado por `secure_storage`,
-  /// la pendiente se persiste ahí para sobrevivir a un reinicio de la app.
-  SesionModel? _revocacionPendiente;
+  /// Revocaciones del JWT que los cierres de sesión sin red dejaron pendientes (HU-AUTH-006, «Logout
+  /// sin conexión»), una por sesión cerrada. La copia que manda está en el almacén seguro
+  /// ([_pendientes]), para que sobreviva a que se cierre la app (#854); esta es la que se usa
+  /// mientras corre, y la que queda si el almacén no deja escribir.
+  final List<RevocacionPendiente> _revocacionesPendientes = [];
+
+  /// Si ya se leyó el almacén **sin que fallara**: leerlo en cada reintento sería gastar el Keystore
+  /// en vano, pero una lectura que falló no cuenta (#856): puede haber pendientes sin ver.
+  bool _revocacionesLeidas = false;
+
+  /// El reintento en curso, si hay uno: los disparos simultáneos (volvió la señal, entró la persona,
+  /// arrancó la app) lo comparten, así el servidor recibe una sola revocación.
+  Future<Either<Failure, Unit>>? _reintentoEnCurso;
+
+  /// Anota [pendiente] en memoria, sin repetir la del mismo token.
+  void _recordarRevocacion(RevocacionPendiente pendiente) {
+    if (_revocacionesPendientes.any((p) => p.accessToken == pendiente.accessToken)) return;
+    _revocacionesPendientes.add(pendiente);
+  }
 
   @override
   Future<Either<Failure, ResultadoCierreSesion>> cerrarSesion() async {
@@ -222,7 +244,14 @@ final class AuthRepositoryImpl implements AuthRepository {
         try {
           await _remote.cerrarSesion(sesion.accessToken);
         } on SinConexionException {
-          _revocacionPendiente = sesion;
+          final pendiente = RevocacionPendiente(
+            usuarioId: sesion.usuarioId,
+            accessToken: sesion.accessToken,
+          );
+          _recordarRevocacion(pendiente);
+          // Antes de borrar la sesión local: si matan la app en el medio, la pendiente ya está.
+          // Se suma a las que ya hubiera (de otra cuenta): no se pisan.
+          await _pendientes.agregar(pendiente);
           resultado = ResultadoCierreSesion.revocacionPendiente;
           _log.warn(LogModulo.auth, 'LOGOUT_OFFLINE', 'logout sin conexión, revocación pendiente', {
             'user_id': sesion.usuarioId,
@@ -274,30 +303,93 @@ final class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, Unit>> reintentarRevocacionPendiente() async {
-    final pendiente = _revocacionPendiente;
-    if (pendiente == null) return const Right(unit);
+  Future<Either<Failure, Unit>> reintentarRevocacionPendiente() {
+    final enCurso = _reintentoEnCurso;
+    if (enCurso != null) return enCurso;
+    final reintento = _reintentarRevocacion();
+    _reintentoEnCurso = reintento;
+    return reintento.whenComplete(() => _reintentoEnCurso = null);
+  }
+
+  /// `Right` solo cuando no queda ninguna pendiente. `Left` si queda alguna: [FailureSinConexion]
+  /// si faltó la señal, [FailureServidor] si el servidor falló por un rato, [FailureAlmacenSeguro]
+  /// si no se pudo ni leer lo guardado. Con un `Left`, quien llama vuelve a intentar más tarde.
+  Future<Either<Failure, Unit>> _reintentarRevocacion() async {
+    if (!_revocacionesLeidas) {
+      // Las que dejó un cierre anterior de la app. Si la lectura falla no se da por leída (#856):
+      // se vuelve a mirar en el próximo reintento.
+      final guardadas = await _pendientes.leer();
+      if (guardadas != null) {
+        guardadas.forEach(_recordarRevocacion);
+        _revocacionesLeidas = true;
+      }
+    }
+    Failure? sigue;
+    var resolvioAlguna = false;
+    for (final pendiente in List.of(_revocacionesPendientes)) {
+      final falla = await _revocar(pendiente);
+      if (falla == null) {
+        resolvioAlguna = true;
+        _revocacionesPendientes.removeWhere((p) => p.accessToken == pendiente.accessToken);
+        await _pendientes.quitar(pendiente);
+        continue;
+      }
+      // Sin señal, las demás tampoco van a salir.
+      if (falla is FailureSinConexion) return Left(falla);
+      sigue ??= falla;
+    }
+    if (sigue != null) return Left(sigue);
+    // Otro cierre sin red pudo sumar una mientras se revocaban estas.
+    if (_revocacionesPendientes.isNotEmpty) return const Left(FailureSinConexion());
+    // Sin poder leer el almacén y sin ninguna a la vista, «no hay nada» sería una suposición: se
+    // vuelve a mirar. Si se resolvió alguna (la de este cierre), lo que no se vio se mira en el
+    // próximo disparo, que vuelve a leer.
+    if (!_revocacionesLeidas && !resolvioAlguna) return const Left(FailureAlmacenSeguro());
+    return const Right(unit);
+  }
+
+  /// Revoca una pendiente. `null` si quedó resuelta: el servidor la atendió, o rechazó el token
+  /// (401, 403 o 404: vencido o ya revocado, reintentar no cambia nada). Si no, la falla que la deja
+  /// pendiente: sin señal, o un error pasajero del servidor (5xx, 429…) que se reintenta (#856).
+  Future<Failure?> _revocar(RevocacionPendiente pendiente) async {
     try {
       await _remote.revocarSesion(pendiente.accessToken);
       _log.info(LogModulo.auth, 'LOGOUT_REVOCADO', 'revocación pendiente completada', {
         'user_id': pendiente.usuarioId,
       });
+      return null;
     } on SinConexionException {
-      return const Left(FailureSinConexion());
-    } on Object catch (e, st) {
-      // El servidor rechazó el token (vencido o ya revocado): reintentar no cambia nada.
-      _log.error(
-        LogModulo.auth,
-        'LOGOUT_REVOCACION_FAIL',
-        'revocación pendiente rechazada',
-        {'user_id': pendiente.usuarioId},
-        e,
-        st,
-      );
+      return const FailureSinConexion();
+    } on SesionRevocadaException {
+      _log.warn(LogModulo.auth, 'LOGOUT_REVOCACION_FAIL', 'revocación pendiente rechazada', {
+        'user_id': pendiente.usuarioId,
+      });
+      return null;
+    } on ServidorException catch (e, st) {
+      if (e.status == 401 || e.status == 403 || e.status == 404) {
+        _log.error(
+          LogModulo.auth,
+          'LOGOUT_REVOCACION_FAIL',
+          'revocación pendiente rechazada',
+          {'user_id': pendiente.usuarioId, 'status': e.status},
+          e,
+          st,
+        );
+        return null;
+      }
+      _log.warn(LogModulo.auth, 'LOGOUT_REVOCACION_PASAJERA', 'el servidor no pudo revocar ahora', {
+        'user_id': pendiente.usuarioId,
+        'status': e.status,
+      });
+      return FailureServidor(status: e.status);
+    } on Object catch (e) {
+      // Algo no previsto: sin saber si el servidor la atendió, se conserva y se reintenta.
+      _log.warn(LogModulo.auth, 'LOGOUT_REVOCACION_PASAJERA', 'la revocación pendiente falló', {
+        'user_id': pendiente.usuarioId,
+        'error': e.runtimeType.toString(),
+      });
+      return const FailureServidor();
     }
-    // Solo si nadie la reemplazó mientras tanto (otro logout sin red durante el `await`).
-    if (identical(_revocacionPendiente, pendiente)) _revocacionPendiente = null;
-    return const Right(unit);
   }
 
   @override

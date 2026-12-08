@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
 import 'package:colportores_mobile/core/error/failure.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cuenta/domain/entities/alquiler.dart';
 import 'package:colportores_mobile/features/cuenta/domain/repositories/alquiler_repository.dart';
 import 'package:colportores_mobile/features/cuenta/presentation/pages/alquiler_page.dart';
@@ -18,6 +17,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'deposito_arnes.dart';
+import 'tema_de_prueba.dart';
 
 /// «Ahora» de los tests: el 22/11 a las 10:00 (hora del teléfono).
 final ahoraDelAlquiler = DateTime(2026, 11, 22, 10);
@@ -32,12 +32,14 @@ PagoDeAlquiler pagoDe(
   DestinoDeDeposito destino = DestinoDeDeposito.retiroCoordinador,
   EstadoDePagoDeAlquiler estado = EstadoDePagoDeAlquiler.validado,
   String? motivo,
+  String? retiroNombre,
 }) => PagoDeAlquiler(
   montoCentavos: pesos * 100,
   fecha: fecha ?? diaDeAlquiler(10, 15),
   destino: destino,
   estado: estado,
   motivoDelRechazo: motivo,
+  retiroNombre: retiroNombre,
 );
 
 /// El alquiler de una campaña; los montos van en pesos y los pagos, del más nuevo al más viejo.
@@ -175,7 +177,7 @@ Future<void> montarAlquiler(
         ...otros,
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,
@@ -210,7 +212,7 @@ Future<void> montarAlquilerDesdeUnBoton(
               ...deposito.overrides,
             ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(

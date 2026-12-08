@@ -62,6 +62,8 @@ void main() {
         overrides: [
           authRemoteDataSourceProvider.overrideWithValue(remoto),
           authLocalDataSourceProvider.overrideWithValue(AuthLocalDataSourceEnMemoria()),
+          // El reintento programado de la revocación (#856) dejaría un `Timer` pendiente al terminar.
+          esperaRevocacionProvider.overrideWithValue((_, _) => () {}),
           dbLocalRepositoryProvider.overrideWithValue(db),
         ],
       );
@@ -95,6 +97,8 @@ void main() {
             AuthRemoteDataSourceEnMemoria(credenciales: {email: _password}),
           ),
           authLocalDataSourceProvider.overrideWithValue(AuthLocalDataSourceEnMemoria()),
+          // El reintento programado de la revocación (#856) dejaría un `Timer` pendiente al terminar.
+          esperaRevocacionProvider.overrideWithValue((_, _) => () {}),
           dbLocalRepositoryProvider.overrideWithValue(dbLocalYaPreparada()),
           datosLocalesRepositoryProvider.overrideWithValue(_SinDatosLocales()),
         ],

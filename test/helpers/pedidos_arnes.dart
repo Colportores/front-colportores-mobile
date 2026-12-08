@@ -2,7 +2,6 @@
 // la cuenta y la deuda del canvas, y el montaje de las pantallas con el tema real, a un tamaño y a una
 // escala de texto dados.
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cuenta/domain/entities/resumen_de_cuenta.dart';
 import 'package:colportores_mobile/features/cuenta/presentation/providers/cuenta_providers.dart';
 import 'package:colportores_mobile/features/pedidos/domain/entities/armado_del_pedido.dart';
@@ -20,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'cuenta_arnes.dart';
 import 'deuda_casa_arnes.dart';
 import 'pedidos_falsos.dart';
+import 'tema_de_prueba.dart';
 
 /// «Ahora» de los tests de pantalla: el 23/11 a las 10:00 (hora del teléfono, así «hoy» y «ayer» no cambian
 /// según la zona).
@@ -35,6 +35,7 @@ final class ArnesDePedidos {
     int? limitePesos,
     int deudaPesos = 18400,
     this.recepcion,
+    this.llegadaTardia,
     this.verMiStock,
     this.extras = const [],
   }) : armado = armado ?? ArmadoFalso(),
@@ -65,6 +66,9 @@ final class ArnesDePedidos {
   /// El flujo de «Confirmar lo recibido» (#790); `null` = el teléfono todavía no sabe confirmarlo.
   final RecepcionFalsa? recepcion;
 
+  /// El flujo de «Confirmar lo que llegó» (#820); `null` = el teléfono todavía no sabe confirmarlo.
+  final LlegadaTardiaFalsa? llegadaTardia;
+
   /// El destino de «Ver mi stock» (37C·06); `null` = sin destino.
   final void Function(BuildContext)? verMiStock;
 
@@ -90,6 +94,8 @@ final class ArnesDePedidos {
     ...overridesDeDeuda(repoDeDeuda),
     relojPedidoProvider.overrideWithValue(() => ahoraLocal),
     if (recepcion != null) recepcionDelPedidoRepositoryProvider.overrideWithValue(recepcion),
+    if (llegadaTardia != null)
+      llegadaTardiaDelPedidoRepositoryProvider.overrideWithValue(llegadaTardia),
     if (verMiStock != null) verMiStockDesdeLosPedidosProvider.overrideWithValue(verMiStock),
     generadorIdPedidoProvider.overrideWithValue(generarId),
     ...extras,
@@ -113,7 +119,7 @@ Future<void> _montar(
     ProviderScope(
       overrides: arnes.overrides(monitor: monitor, conexion: conexion),
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

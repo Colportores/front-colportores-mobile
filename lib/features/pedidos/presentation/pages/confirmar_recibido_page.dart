@@ -6,10 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/presentation/formato_precios.dart';
-import '../../../cuenta/presentation/widgets/piezas_cuenta.dart' show ColoresCuenta;
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
 import '../../domain/entities/pedido.dart';
+import '../../domain/usecases/confirmar_lo_que_llego_despues_use_case.dart';
 import '../../domain/usecases/confirmar_recepcion_del_pedido_use_case.dart';
 import '../providers/pedidos_providers.dart';
 import '../textos_pedidos.dart';
@@ -29,6 +30,12 @@ import '../widgets/piezas_pedidos.dart';
 /// una confirmación nueva y la rechazada no se descarta. Las líneas que el servidor ya aceptó quedan fijas
 /// (no se cambian después de confirmadas): con `RC004` solo se vuelve a mandar la hora, y con `RC003` se
 /// corrigen únicamente las líneas rechazadas.
+///
+/// **Llegó tarde** (#820, decisión de Cristian, 02/12): en un pedido ya recibido al que le falta llegar algo
+/// (la coordinadora dejó la diferencia en espera o la descontó) la misma pantalla cuenta lo que llegó, solo de
+/// esas líneas y de 0 a lo que faltaba. Mismas reglas que la primera vez: anda sin conexión, no vuelve atrás y
+/// con todo en cero no se confirma. Puede ser parcial: lo que sigue faltando queda como estaba. Solo se ofrece
+/// cuando el teléfono sabe confirmarlo (`confirmarLoQueLlegoDespuesUseCaseProvider`).
 ///
 /// Un libro que no estaba en el pedido no se suma acá: lo resuelve el coordinador (decisión de Cristian,
 /// 30/11), y la pantalla lo dice. La deuda de lo que no llegó tampoco se descuenta sola (ídem).
@@ -69,6 +76,9 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
   /// El pedido que devolvió confirmar: con él se dibuja 37C·06 sin esperar a que la lectura se refresque.
   Pedido? _recibido;
 
+  /// Lo que se sumó al confirmar lo que llegó tarde (#820); `null` = fue la primera recepción.
+  int? _sumadasAhora;
+
   /// Lo contado de una línea: lo que tocó; si no, lo despachado, o, al volver a confirmar (#812), lo que había
   /// contado la vez anterior. Nunca pasa de lo despachado.
   int _de(Pedido p, LineaDelPedido l) {
@@ -81,6 +91,11 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
   }
 
   Map<String, int> _contadoDe(Pedido p) => {for (final l in p.lineas) l.id: _de(p, l)};
+
+  /// Lo contado de una línea a la que le faltaba llegar algo (#820): lo que tocó o, si no, todo lo que faltaba.
+  int _deTarde(LineaDelPedido l) => (_contado[l.id] ?? l.faltaLlegar).clamp(0, l.faltaLlegar);
+
+  Map<String, int> _llegoDe(Pedido p) => {for (final l in p.lineasPorLlegar) l.id: _deTarde(l)};
 
   @override
   void dispose() {
@@ -101,25 +116,63 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
     });
   }
 
-  Future<void> _preguntar(Pedido pedido) async {
+  Future<void> _preguntar(Pedido pedido, {bool tarde = false}) async {
     // La guarda es un campo: un segundo toque no abre otra hoja encima aunque llegue antes de redibujar.
     if (_guardando || _hojaAbierta) return;
     _hojaAbierta = true;
-    final unidades = _contadoDe(pedido).values.fold(0, (a, b) => a + b);
+    final unidades = (tarde ? _llegoDe(pedido) : _contadoDe(pedido)).values.fold(
+      0,
+      (a, b) => a + b,
+    );
     bool? confirmo;
     try {
       confirmo = await mostrarHojaInferior<bool>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        backgroundColor: Colors.white,
+        backgroundColor: context.colores.tarjeta,
         builder: (_) => _HojaDeConfirmar(unidades: unidades),
       );
     } finally {
       _hojaAbierta = false;
     }
     if (confirmo != true || !mounted) return;
-    await _guardar(pedido);
+    await (tarde ? _guardarLoQueLlego(pedido) : _guardar(pedido));
+  }
+
+  /// Lo que llegó tarde (#820): igual que [_guardar], contra el pedido de ahora y sin dejar nada trabado.
+  Future<void> _guardarLoQueLlego(Pedido pedido) async {
+    if (_guardando) return;
+    final confirmar = ref.read(confirmarLoQueLlegoDespuesUseCaseProvider);
+    if (confirmar == null) {
+      _mostrarLaFalla(const FailureRecepcionNoGuardada());
+      return;
+    }
+    _guardando = true;
+    setState(() => _falla = null);
+    try {
+      final actual = [
+        for (final p in ref.read(pedidosProvider(widget.colportorId)).value ?? const <Pedido>[])
+          if (p.id == pedido.id) p,
+      ];
+      final vigente = actual.isEmpty ? pedido : actual.first;
+      final llego = _llegoDe(vigente);
+      final resultado = await confirmar(
+        ConfirmarLlegadaTardiaParams(pedido: vigente, llegoPorLinea: llego),
+      );
+      if (!mounted) return;
+      resultado.fold(_mostrarLaFalla, (p) {
+        setState(() {
+          _sumadasAhora = llego.values.fold<int>(0, (a, b) => a + b);
+          _recibido = p;
+        });
+      });
+    } on Object {
+      if (mounted) _mostrarLaFalla(const FailureRecepcionNoGuardada());
+    } finally {
+      _guardando = false;
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _guardar(Pedido pedido) async {
@@ -165,17 +218,113 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
     }
     // Recién confirmado: manda lo que devolvió confirmar; después, lo que lee la base.
     final recibido = _recibido ?? (pedido?.unidadesRecibidas != null ? pedido : null);
+    // Un pedido ya recibido al que le falta llegar algo y el teléfono sabe confirmarlo (#820).
+    final llegoTarde =
+        _recibido == null &&
+        pedido != null &&
+        pedido.sePuedeConfirmarLoQueLlego &&
+        ref.watch(confirmarLoQueLlegoDespuesUseCaseProvider) != null;
 
     String eyebrow = TextosPedidos.eyebrowMis;
     String titulo = TextosPedidos.tituloMis;
     String? subtitulo;
     final Widget cuerpo;
     Widget? pie;
-    if (recibido != null && recibido.estado == EstadoDelPedido.recibido) {
+    if (llegoTarde) {
+      final p = pedido;
+      eyebrow = TextosPedidos.eyebrowDetalle(p, ahora);
+      titulo = TextosPedidos.tituloLlego;
+      subtitulo = TextosPedidos.subtituloLlego;
+      final llego = _llegoDe(p);
+      final sumadas = llego.values.fold(0, (a, b) => a + b);
+      final total = p.faltaLlegar;
+      final faltantes = [
+        for (final l in p.lineasPorLlegar)
+          if (llego[l.id]! < l.faltaLlegar)
+            (
+              cuantas: l.faltaLlegar - llego[l.id]!,
+              producto: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
+            ),
+      ];
+      cuerpo = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            if (sinRed)
+              const AvisoDePedido(
+                clase: ClaseDeAviso.sinConexion,
+                texto: TextosPedidos.sinConexionRecibir,
+              ),
+            // El servidor no aceptó lo que se confirmó antes (#823): se dice qué pasó y se cuenta de nuevo.
+            if (p.rechazoDeLaLlegada != null)
+              AvisoDePedido(
+                key: const Key('recibido_llegada_rechazada'),
+                clase: ClaseDeAviso.error,
+                texto: TextosPedidos.noSePudoConfirmarLoQueLlego(p.rechazoDeLaLlegada),
+              ),
+            if (_falla != null)
+              KeyedSubtree(
+                key: _claveDelAviso,
+                child: AvisoDePedido(clase: ClaseDeAviso.error, texto: _falla!.mensaje),
+              ),
+            for (final l in p.lineasPorLlegar)
+              FilaDeRecibido(
+                lineaId: l.id,
+                nombre: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
+                despachado: l.faltaLlegar,
+                recibido: llego[l.id]!,
+                detalle: TextosPedidos.faltabaLlegar(l.faltaLlegar, llego[l.id]!),
+                habilitada: !_guardando,
+                alCambiar: (n) => setState(() => _contado[l.id] = n),
+              ),
+            CuadroDeDatos(
+              hijos: [
+                FilaDeDato(
+                  key: const Key('recibido_total'),
+                  rotulo: TextosPedidos.seSumanAlStock,
+                  valor: TextosPedidos.deTotal(sumadas, total),
+                  enfasis: true,
+                ),
+              ],
+            ),
+            if (faltantes.isNotEmpty)
+              AvisoDePedido(
+                key: const Key('recibido_sigue_faltando'),
+                clase: ClaseDeAviso.limite,
+                texto: TextosPedidos.sigueFaltando(faltantes, sumadas),
+              ),
+          ],
+        ),
+      );
+      pie = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          if (sumadas == 0)
+            Text(
+              TextosPedidos.nadaLlego,
+              key: const Key('recibido_nada_llego'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, height: 1.4, color: context.colores.gris),
+            ),
+          BotonDePedido(
+            texto: _guardando
+                ? TextosPedidos.guardando
+                : _falla != null
+                ? TextosPedidos.reintentar
+                : TextosPedidos.confirmarLoQueLlego,
+            ocupado: _guardando,
+            alTocar: sumadas == 0 ? null : () => unawaited(_preguntar(p, tarde: true)),
+          ),
+        ],
+      );
+    } else if (recibido != null && recibido.estado == EstadoDelPedido.recibido) {
       eyebrow = TextosPedidos.eyebrowDetalle(recibido, ahora);
       titulo = FormatoPrecios.monto(recibido.montoVigenteCentavos);
       subtitulo = TextosPedidos.subtituloDetalle(recibido, ahora);
-      cuerpo = ResumenDeLoRecibido(pedido: recibido, nombres: nombres);
+      cuerpo = ResumenDeLoRecibido(pedido: recibido, nombres: nombres, sumadasAhora: _sumadasAhora);
       final verStock = ref.read(verMiStockDesdeLosPedidosProvider);
       if (verStock != null) {
         pie = BotonDePedido(texto: TextosPedidos.verMiStock, alTocar: () => verStock(context));
@@ -259,10 +408,10 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
                 clase: ClaseDeAviso.limite,
                 texto: TextosPedidos.faltante(faltantes, sumadas),
               ),
-            const Text(
+            Text(
               TextosPedidos.avisoNoPedido,
-              key: Key('recibido_aviso_no_pedido'),
-              style: TextStyle(fontSize: 13, height: 1.45, color: ColoresCuenta.gris),
+              key: const Key('recibido_aviso_no_pedido'),
+              style: TextStyle(fontSize: 13, height: 1.45, color: context.colores.gris),
             ),
           ],
         ),
@@ -272,11 +421,11 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
         spacing: 8,
         children: [
           if (sumadas == 0)
-            const Text(
+            Text(
               TextosPedidos.nadaLlego,
-              key: Key('recibido_nada_llego'),
+              key: const Key('recibido_nada_llego'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, height: 1.4, color: ColoresCuenta.gris),
+              style: TextStyle(fontSize: 13, height: 1.4, color: context.colores.gris),
             ),
           BotonDePedido(
             texto: _guardando
@@ -297,7 +446,7 @@ class _ConfirmarRecibidoPageState extends ConsumerState<ConfirmarRecibidoPage> {
         eyebrow: eyebrow,
         titulo: titulo,
         subtitulo: subtitulo,
-        glifo: recibido != null ? '‹' : '✕',
+        glifo: recibido != null && !llegoTarde ? '‹' : '✕',
         alVolver: () => Navigator.of(context).maybePop(),
       ),
       cuerpo: cuerpo,
@@ -319,7 +468,7 @@ class _Nota extends StatelessWidget {
     child: Text(
       texto,
       key: clave,
-      style: const TextStyle(fontSize: 14, height: 1.45, color: ColoresCuenta.gris),
+      style: TextStyle(fontSize: 14, height: 1.45, color: context.colores.gris),
     ),
   );
 }
@@ -369,15 +518,15 @@ class _HojaDeConfirmarState extends State<_HojaDeConfirmar> {
           Text(
             TextosPedidos.confirmarTexto(unidades),
             key: const Key('recibido_hoja_texto'),
-            style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF2A3A52)),
+            style: TextStyle(fontSize: 14, height: 1.5, color: context.colores.tinta),
           ),
           FilledButton(
             key: const Key('recibido_hoja_confirmar'),
             onPressed: () => _responder(true),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
-              backgroundColor: ColoresCuenta.navy,
-              foregroundColor: Colors.white,
+              backgroundColor: context.colores.navy,
+              foregroundColor: context.colores.sobreNavy,
               shape: const StadiumBorder(),
               textStyle: const TextStyle(
                 fontFamily: 'Inter',
@@ -392,8 +541,8 @@ class _HojaDeConfirmarState extends State<_HojaDeConfirmar> {
             onPressed: () => _responder(false),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
-              foregroundColor: const Color(0xFF2A3A52),
-              side: const BorderSide(color: Color(0xFFCFD6E1), width: 1.5),
+              foregroundColor: context.colores.tinta,
+              side: BorderSide(color: context.colores.bordeInput, width: 1.5),
               shape: const StadiumBorder(),
               textStyle: const TextStyle(
                 fontFamily: 'Inter',

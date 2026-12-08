@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../mapa/domain/entities/persona_del_espacio.dart';
 import '../../../mapa/presentation/providers/personas_providers.dart';
 import '../../../mapa/presentation/widgets/dialogos_modificar.dart'
@@ -573,15 +573,15 @@ class _DevolucionPageState extends ConsumerState<DevolucionPage> {
           Text(
             TextosDevolucion.plazo(venta.fecha),
             key: const Key('devolucion_plazo'),
-            style: const TextStyle(fontSize: 12.5, height: 1.4, color: ColoresAgenda.gris),
+            style: TextStyle(fontSize: 12.5, height: 1.4, color: context.colores.gris),
           ),
         ] else if (!cuenta.estaVacia) ...[
           const SizedBox(height: 4),
           if (venta.montoTotalCentavos == 0)
-            const Text(
+            Text(
               TextosDevolucion.ventaDeCero,
-              key: Key('devolucion_venta_de_cero'),
-              style: TextStyle(fontSize: 14, height: 1.4, color: ColoresAgenda.tinta),
+              key: const Key('devolucion_venta_de_cero'),
+              style: TextStyle(fontSize: 14, height: 1.4, color: context.colores.tinta),
             )
           else
             TarjetaDeDatos(
@@ -610,7 +610,7 @@ class _DevolucionPageState extends ConsumerState<DevolucionPage> {
               child: Text(
                 TextosDevolucion.sinDevolver(cuenta.sinDevolverCentavos),
                 key: const Key('devolucion_sin_devolver'),
-                style: const TextStyle(fontSize: 12.5, height: 1.4, color: ColoresAgenda.gris),
+                style: TextStyle(fontSize: 12.5, height: 1.4, color: context.colores.gris),
               ),
             ),
           ],

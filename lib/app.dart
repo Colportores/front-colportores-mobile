@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/conectividad/conectividad_providers.dart';
 import 'core/error/failure.dart';
 import 'core/sync/sync_providers.dart';
+import 'core/theme/aviso_modo_oscuro.dart';
 import 'core/theme/tema_colportaje.dart';
 import 'features/agenda/presentation/providers/recordatorios_providers.dart';
 import 'features/auth/domain/entities/destino_enlace_verificacion_usado.dart';
@@ -21,12 +22,16 @@ import 'features/auth/presentation/pages/revisando_cuenta_page.dart';
 import 'features/auth/presentation/pages/verificacion_email_page.dart';
 import 'features/auth/presentation/providers/auth_providers.dart';
 import 'features/auth/presentation/providers/aviso_sesion_notifier.dart';
+import 'features/auth/presentation/providers/baja_cuenta_providers.dart';
 import 'features/auth/presentation/providers/enlace_verificacion_usado_providers.dart';
 import 'features/auth/presentation/providers/estado_cuenta_providers.dart';
 import 'features/auth/presentation/providers/preparacion_db_local_notifier.dart';
 import 'features/auth/presentation/providers/recuperacion_password_providers.dart';
 import 'features/auth/presentation/providers/sesion_notifier.dart';
 import 'features/auth/presentation/widgets/aviso_modulo_bloqueado.dart';
+import 'features/cobranzas/presentation/providers/cobranzas_providers.dart'
+    show correccionesRechazadasProvider;
+import 'features/configuracion/presentation/pages/terminar_el_borrado_page.dart';
 import 'features/configuracion/presentation/providers/nombre_cuenta_provider.dart';
 import 'features/inicio/presentation/pages/inicio_page.dart';
 import 'features/jornada/presentation/pages/jornadas_por_cerrar_page.dart';
@@ -64,6 +69,10 @@ class ColportoresApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sesion = ref.watch(sesionProvider);
+    // HU-AUTH-013 (seguimiento #806): la baja de la cuenta ya salió y la app se cerró antes de terminar
+    // de borrar el teléfono. Se lee una vez, al abrir, de lo que `main.dart` leyó antes de la primera
+    // pantalla.
+    final borradoPorTerminar = ref.watch(borradoPorTerminarAlAbrirProvider);
 
     // HU-AUTH-007 (17-A02): la conexión se lee desde el arranque, en paralelo a la sesión. Si la
     // leyera recién el login, ya dibujado, el primer cuadro sería 17-A01 con el teléfono sin señal.
@@ -102,6 +111,12 @@ class ColportoresApp extends ConsumerWidget {
     // ni una vez (el arranque), lo único apilado puede ser esa pantalla.
     ref.listen(avisoSesionProvider, (previous, next) {
       if (next == null) return;
+      // El cierre sin conexión se completó (#856): es el mismo aviso con otro texto, no uno nuevo. Si
+      // la persona está en el registro o recuperando la contraseña, vaciar la pila le tiraría lo que
+      // tipeó; el login lo muestra cuando vuelva.
+      if (previous is FailureCierreSesionSinConexion && next is FailureCierreSesionCompletado) {
+        return;
+      }
       if (!ref.read(sesionProvider).hasValue) return;
       navigatorKeyColportores.currentState?.popUntil((route) => route.isFirst);
     });
@@ -120,23 +135,35 @@ class ColportoresApp extends ConsumerWidget {
         navigatorObservers: [routeObserverColportores, ref.read(pantallasSobreElMapaProvider)],
         title: 'Colportores',
         theme: temaClaro(),
+        // #829: el tema oscuro se aplica solo cuando el teléfono está en modo oscuro (`themeMode`
+        // sigue al sistema; no hay interruptor).
+        darkTheme: temaOscuro(),
         // HU-NOT-003 (24C·08): el aviso de una push que llega con la app abierta va arriba de
-        // cualquier pantalla, así que no puede ser parte de una.
-        builder: (context, child) => AvisoPushEnAppHost(
-          activo: sesion.value != null,
-          child: child ?? const SizedBox.shrink(),
+        // cualquier pantalla, así que no puede ser parte de una. Igual el aviso «Modo oscuro en
+        // desarrollo» (#829), que además deja el resto de la app debajo, sin taparla.
+        builder: (context, child) => AvisoModoOscuroHost(
+          child: AvisoPushEnAppHost(
+            activo: sesion.value != null,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
         // Solo la primera lectura de la sesión (arranque) pasa por la pantalla de carga. Un
         // «Entrar» en vuelo vuelve a poner `AsyncLoading`, pero con la sesión (nula) de antes: si
         // eso cambiara la pantalla, el login se desmontaba con la respuesta en camino y el aviso del
         // intento (contraseña incorrecta, sin conexión, 17-A02) se perdía; el botón ya muestra el
         // «Entrando…».
-        home: sesion.when(
-          skipLoadingOnReload: true,
-          loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-          error: (_, _) => const LoginPage(),
-          data: (s) => s == null ? const LoginPage() : _Principal(sesion: s),
-        ),
+        //
+        // Con la baja de la cuenta confirmada y el teléfono sin terminar de borrar (la sesión ya no
+        // sirve y no se necesita), antes que cualquier otra pantalla: «Terminar el borrado», que no
+        // pide conexión ni sesión (HU-AUTH-013).
+        home: borradoPorTerminar != null
+            ? TerminarElBorradoPage(borrado: borradoPorTerminar)
+            : sesion.when(
+                skipLoadingOnReload: true,
+                loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+                error: (_, _) => const LoginPage(),
+                data: (s) => s == null ? const LoginPage() : _Principal(sesion: s),
+              ),
       ),
     );
   }
@@ -203,6 +230,8 @@ class _RevisionAlVolverState extends ConsumerState<_RevisionAlVolver> {
     _ciclo = AppLifecycleListener(
       onResume: () {
         unawaited(ref.read(sesionProvider.notifier).revisarVigencia());
+        // HU-AUTH-006 (#856): una revocación que quedó pendiente de un cierre sin señal se reintenta.
+        ref.read(sesionProvider.notifier).alVolverAlFrente();
         // Las notificaciones pudieron activarse o apagarse en los ajustes del teléfono (HU-NOT-001).
         if (ref.read(notificacionesProvider.exists)) {
           unawaited(ref.read(notificacionesProvider.notifier).refrescar());
@@ -383,6 +412,9 @@ class _PrincipalState extends ConsumerState<_Principal> with RouteAware {
     // HU-UBI-006 (#679): una unión de duplicados que el servidor rechazó se deshace en el teléfono y el
     // par vuelve a «Posibles duplicados» con su aviso.
     ref.watch(unionesRechazadasProvider);
+    // HU-COB-006 (vista 30 C, #587): una corrección de un cobro que el servidor rechazó devuelve el cobro a
+    // como estaba y lo deja fijo, con el aviso que dice qué pasó.
+    ref.watch(correccionesRechazadasProvider);
     // HU-VIS-002 («Agenda baja»): la agenda de una casa o un depto dados de baja no suena.
     ref.watch(recordatoriosPorBajaProvider);
     // HU-COB-007: las fotos de los tickets suben cuando hay red y el ticket ya llegó al servidor.

@@ -1,21 +1,20 @@
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
-import 'recibido_sin_confirmar_del_servidor.dart';
+import 'stock_sin_reflejar.dart';
 
 /// Lectura del stock del colportor desde la DB local (HU-STK-004). Solo lee: la tabla `stock` es una
 /// réplica del servidor y la app nunca la escribe (contrato-sync-engine §2, política `pull`).
 ///
-/// **Con una excepción al leer** (HU-STK-009, 37C): lo que la colportora confirmó haber recibido y el
-/// servidor todavía no sumó se ve sumado apenas se confirma ([RecibidoSinConfirmarDelServidor]), y deja de
-/// sumarse cuando sube. La tabla no se toca.
-///
-/// La vista «Mi stock» (#512, espera diseño) se apoya en esto; hoy no hay pantalla que lo consuma.
+/// **Con una excepción al leer** (HU-STK-004, HU-STK-007 y HU-STK-009): lo que el teléfono hizo con el stock y el
+/// servidor todavía no reflejó (lo recibido que confirmó, lo que entregó, lo devuelto y lo ajustado) se ve
+/// sumado apenas se guarda ([StockSinReflejarEnElServidor]), y deja de sumarse cuando sube. La tabla no se toca.
+/// La pantalla «Mi stock» (vista 40 C) lee con `MiStockLocalDataSource`, que usa la misma regla.
 class StockLocalDataSource {
-  StockLocalDataSource(this._db) : _recibido = RecibidoSinConfirmarDelServidor(_db);
+  StockLocalDataSource(this._db) : _sinReflejar = StockSinReflejarEnElServidor(_db);
 
   final AppDatabase _db;
-  final RecibidoSinConfirmarDelServidor _recibido;
+  final StockSinReflejarEnElServidor _sinReflejar;
 
   /// El stock vivo (sin bajas lógicas) del colportor [usuarioId], ordenado por producto, y cada vez
   /// que el pull lo cambia (o que confirma algo recibido). El pull ya baja solo las filas del dueño; el
@@ -24,7 +23,7 @@ class StockLocalDataSource {
     final cambios = _db.customSelect(
       'SELECT 1 AS cambio FROM stock UNION ALL SELECT 1 FROM pedido_item '
       'UNION ALL SELECT 1 FROM pedido_casa_editora UNION ALL SELECT 1 FROM sync_queue',
-      readsFrom: {_db.stocks, ..._recibido.tablas},
+      readsFrom: {_db.stocks, ..._sinReflejar.tablas},
     );
     // La cola de sync cambia con cada operación de la app: solo se emite cuando el stock cambió de verdad.
     return cambios.watch().asyncMap((_) => _leer(usuarioId)).distinct(_mismas);
@@ -39,7 +38,7 @@ class StockLocalDataSource {
             s.usuarioId.equals(usuarioId) & s.productoId.equals(productoId) & s.deletedAt.isNull(),
       );
     final fila = await consulta.getSingleOrNull();
-    final extra = (await _recibido.porProducto(usuarioId))[productoId] ?? 0;
+    final extra = (await _sinReflejar.netoPorProducto(usuarioId))[productoId] ?? 0;
     if (extra == 0) return fila;
     return fila == null
         ? _sinFilaDelServidor(usuarioId, productoId, extra)
@@ -52,7 +51,7 @@ class StockLocalDataSource {
               ..where((s) => s.usuarioId.equals(usuarioId) & s.deletedAt.isNull())
               ..orderBy([(s) => OrderingTerm.asc(s.productoId)]))
             .get();
-    final extra = await _recibido.porProducto(usuarioId);
+    final extra = await _sinReflejar.netoPorProducto(usuarioId);
     if (extra.isEmpty) return filas;
     final conStock = {for (final f in filas) f.productoId};
     final todas = [

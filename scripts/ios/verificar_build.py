@@ -3,8 +3,8 @@
 
 Corre en macOS (usa `lipo`), después de `flutter build ios`. Uso:
   python3 scripts/ios/verificar_build.py build/ios/iphoneos/Runner.app \
-      --bundle-id com.colportores.colportoresMobile --nombre "Colportores Mobile" --numero 123 \
-      [--firebase si|no] [--google <id de cliente>] [--simulador]
+      --bundle-id com.colportores.mobile --nombre "Colportores Mobile" --numero 123 \
+      [--firebase si|no] [--google <id de cliente>] [--icono AppIcon|AppIcon-staging] [--simulador]
 """
 import argparse
 import pathlib
@@ -21,6 +21,8 @@ p.add_argument("--nombre", required=True)
 p.add_argument("--numero", default=None)
 p.add_argument("--firebase", choices=["si", "no"], default="no")
 p.add_argument("--google", default="")
+# Catálogo del ícono que tiene que traer el .app: AppIcon (producción) o AppIcon-staging (el de staging, #827).
+p.add_argument("--icono", default="AppIcon")
 p.add_argument("--simulador", action="store_true")
 a = p.parse_args()
 
@@ -54,7 +56,12 @@ exigir(info.get("UIDeviceFamily") == [1], f"UIDeviceFamily: {info.get('UIDeviceF
 exigir(info.get("MinimumOSVersion") == "15.0", f"MinimumOSVersion: {info.get('MinimumOSVersion')} (15.0)")
 exigir(info.get("UISupportedInterfaceOrientations") == ["UIInterfaceOrientationPortrait"], "orientaciones: solo vertical")
 exigir(info.get("BGTaskSchedulerPermittedIdentifiers") == ["com.colportores.respaldo_nocturno"], "BGTaskSchedulerPermittedIdentifiers")
-exigir(info.get("UIBackgroundModes") == ["processing"], f"UIBackgroundModes: {info.get('UIBackgroundModes')}")
+# processing: el respaldo de la noche (workmanager); remote-notification: push de FCM, decisión de Cristian del
+# 01/12 (#799). Exactamente estos dos: Apple rechaza modos declarados sin uso.
+exigir(
+    info.get("UIBackgroundModes") == ["processing", "remote-notification"],
+    f"UIBackgroundModes: {info.get('UIBackgroundModes')} (se esperaba ['processing', 'remote-notification'])",
+)
 exigir(info.get("ITSAppUsesNonExemptEncryption") is True, "ITSAppUsesNonExemptEncryption")
 exigir(info.get("CFBundleDevelopmentRegion") == "es", "CFBundleDevelopmentRegion: es")
 exigir(info.get("UILaunchStoryboardName") == "LaunchScreen", "UILaunchStoryboardName")
@@ -62,6 +69,8 @@ for clave in ("NSLocationWhenInUseUsageDescription", "NSCameraUsageDescription",
     exigir(bool(info.get(clave)), f"falta {clave}")
 exigir("NSLocationAlwaysAndWhenInUseUsageDescription" not in info, "no se pide ubicación «siempre»")
 exigir("CFBundlePrimaryIcon" in info.get("CFBundleIcons", {}), "el ícono (AppIcon) no llegó al Info.plist compilado")
+nombre_del_icono = info.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {}).get("CFBundleIconName") or info.get("CFBundleIconName")
+exigir(nombre_del_icono == a.icono, f"catálogo del ícono: {nombre_del_icono!r} (se esperaba {a.icono!r}: staging lleva el ícono con engranaje, producción el de siempre)")
 exigir((app / "Assets.car").is_file(), "falta Assets.car (íconos e imagen de lanzamiento)")
 
 esquemas = [e for t in info.get("CFBundleURLTypes", []) for e in t.get("CFBundleURLSchemes", [])]

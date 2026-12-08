@@ -67,7 +67,6 @@ class _CuentaAsignadaPageState extends ConsumerState<CuentaAsignadaPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colores = theme.extension<ColoresColportaje>()!;
-    const verde = Color(0xFF1F6E3A);
     final asignacion = _asignacion;
 
     return Scaffold(
@@ -88,8 +87,8 @@ class _CuentaAsignadaPageState extends ConsumerState<CuentaAsignadaPage> {
                       child: Container(
                         width: 56,
                         height: 56,
-                        decoration: const BoxDecoration(shape: BoxShape.circle, color: verde),
-                        child: const Icon(Icons.check, color: Colors.white, size: 28),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: colores.exito),
+                        child: Icon(Icons.check, color: colores.sobreExito, size: 28),
                       ),
                     ),
                     Semantics(

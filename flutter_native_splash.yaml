@@ -1,0 +1,27 @@
+# Pantalla de arranque nativa (Android e iOS), generada con flutter_native_splash (#795).
+# Regenerar:  dart run flutter_native_splash:create
+# Las imágenes de entrada están en tool/marca/ (de docs-organizacion/disenio-vistas/marca/, ver
+# tool/marca/LEEME.md).
+#
+# Coherente con el primer cuadro de Flutter (ArranqueDeLaApp): el mismo fondo (el crema de la app,
+# #FAFAF7) y el mismo símbolo, centrado, así que entre una y otra no hay parpadeo ni pantalla en
+# negro (#780). La variante oscura usa «Texto» #0E1A2B y el símbolo para fondos oscuros.
+flutter_native_splash:
+  color: "#FAFAF7"
+  image: tool/marca/splash-simbolo-claro.png
+  color_dark: "#0E1A2B"
+  image_dark: tool/marca/splash-simbolo-oscuro.png
+
+  android: true
+  ios: true
+  web: false
+  android_gravity: center
+  ios_content_mode: center
+
+  # Android 12 o más pinta su propia pantalla de arranque: el ícono sale recortado en un círculo de
+  # 192 dp, por eso la imagen es otra (el símbolo cabe entero dentro del círculo, sobre 1152 px).
+  android_12:
+    color: "#FAFAF7"
+    image: tool/marca/splash-android12-claro.png
+    color_dark: "#0E1A2B"
+    image_dark: tool/marca/splash-android12-oscuro.png

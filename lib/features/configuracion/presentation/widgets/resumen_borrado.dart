@@ -24,6 +24,9 @@ class ResumenBorrado extends StatelessWidget {
     required this.onContinuar,
     this.flujo = FlujoBorrado.datosLocales,
     this.sinConexion = false,
+    this.cuentaSuspendida = false,
+    this.hayRechazadas = false,
+    this.onIrASincronizacion,
   });
 
   /// Qué se está haciendo: borrar los datos del teléfono o, además, eliminar la cuenta (HU-AUTH-013).
@@ -31,6 +34,18 @@ class ResumenBorrado extends StatelessWidget {
 
   /// Sin conexión. Solo importa al eliminar la cuenta: la baja la da el servidor, así que no sigue.
   final bool sinConexion;
+
+  /// Eliminar la cuenta de una cuenta suspendida (18·A06, HU-AUTH-013): lo que tiene sin subir no se
+  /// puede subir (el push de una cuenta suspendida se rechaza), así que el aviso lo dice y no ofrece
+  /// «Sincronizar ahora» (seguimiento #806, QA de #807 P1).
+  final bool cuentaSuspendida;
+
+  /// Después de «Sincronizar ahora» quedaron operaciones rechazadas (`INVALID`): el aviso suma el
+  /// botón que lleva a corregirlas (seguimiento #806, QA de #807 P2).
+  final bool hayRechazadas;
+
+  /// Abre el estado de sincronización (HU-SYNC-007), donde se corrigen las rechazadas.
+  final VoidCallback? onIrASincronizacion;
 
   /// Lo contado, o `null` si no se pudo contar nada (artboard 03): las filas muestran «—» y, como
   /// con el conteo de pendientes fallido, "Continuar" queda apagado hasta que el conteo funcione.
@@ -58,8 +73,13 @@ class ResumenBorrado extends StatelessWidget {
 
   int get _pendientes => resumen?.operacionesSinSincronizar ?? 0;
 
-  /// Fotos de tickets sin subir: solo bloquean al eliminar la cuenta (HU-AUTH-013).
-  int get _fotos => flujo.esBaja ? (resumen?.fotosDeTicketsSinSubir ?? 0) : 0;
+  /// Fotos de tickets sin subir: bloquean en los dos flujos (HU-AUTH-010 y HU-AUTH-013, decisión de
+  /// Cristian «Foto sin sub», 03/11).
+  int get _fotos => resumen?.fotosDeTicketsSinSubir ?? 0;
+
+  /// Una cuenta suspendida con algo sin subir no puede eliminarse hasta que la reactiven.
+  bool get _suspendidaConPendientes =>
+      flujo.esBaja && cuentaSuspendida && (_pendientes > 0 || _fotos > 0);
 
   bool get _bloqueado => _sinConteo || _pendientes > 0 || _fotos > 0;
 
@@ -109,7 +129,7 @@ class ResumenBorrado extends StatelessWidget {
                 valor: _sinConteo ? '— ${TextosBorrado.noSePudieronContar}' : '$_pendientes',
                 valorKey: const Key('borrar_datos_pendientes'),
               ),
-              if (flujo.esBaja) ...[
+              if (flujo.esBaja || _fotos > 0) ...[
                 const Divider(),
                 _Fila(
                   icono: Icons.photo_camera_outlined,
@@ -137,19 +157,26 @@ class ResumenBorrado extends StatelessWidget {
           _BloqueoSinConteo(recontando: recontando, onReintentar: onReintentarConteo)
         else if (_pendientes > 0 || _fotos > 0)
           _BloqueoPendientes(
-            mensajes: [
-              if (_pendientes > 0) flujo.pendientes(_pendientes),
-              if (_fotos > 0) FlujoBorrado.fotosSinSubir(_fotos),
-            ],
+            // Una cuenta suspendida no puede subir nada: el aviso dice la causa en vez de mandar a
+            // sincronizar (lo que mentiría) y no hay «Sincronizar ahora».
+            mensajes: _suspendidaConPendientes
+                ? const [FlujoBorrado.cuentaSuspendidaConPendientes]
+                : [
+                    if (_pendientes > 0) flujo.pendientes(_pendientes),
+                    if (_fotos > 0) FlujoBorrado.fotosSinSubir(_fotos),
+                  ],
             sincronizando: sincronizando,
             recontando: recontando,
-            aviso: avisoSincronizacion,
-            onSincronizar: onSincronizar,
+            aviso: _suspendidaConPendientes ? null : avisoSincronizacion,
+            onSincronizar: _suspendidaConPendientes ? null : onSincronizar,
+            onIrASincronizacion: hayRechazadas && !_suspendidaConPendientes
+                ? onIrASincronizacion
+                : null,
           ),
-        if (!_sinConteo && (_pendientes > 0 || _fotos > 0)) ...[
+        if (!_sinConteo && !_suspendidaConPendientes && (_pendientes > 0 || _fotos > 0)) ...[
           const SizedBox(height: 12),
           Text(
-            flujo.leyendaBloqueo,
+            _fotos > 0 && !flujo.esBaja ? FlujoBorrado.leyendaConFotos : flujo.leyendaBloqueo,
             key: const Key('borrar_datos_leyenda_bloqueo'),
             style: theme.textTheme.bodySmall?.copyWith(color: colores.gris),
           ),
@@ -217,6 +244,7 @@ class _BloqueoPendientes extends StatelessWidget {
     required this.recontando,
     required this.aviso,
     required this.onSincronizar,
+    this.onIrASincronizacion,
   });
 
   /// Lo que falta subir, uno por renglón (operaciones y, al eliminar la cuenta, fotos de tickets).
@@ -224,7 +252,12 @@ class _BloqueoPendientes extends StatelessWidget {
   final bool sincronizando;
   final bool recontando;
   final String? aviso;
-  final VoidCallback onSincronizar;
+
+  /// `null` si no se puede subir nada (cuenta suspendida): no hay «Sincronizar ahora».
+  final VoidCallback? onSincronizar;
+
+  /// «Ir al estado de sincronización»: solo con operaciones rechazadas que corregir.
+  final VoidCallback? onIrASincronizacion;
 
   @override
   Widget build(BuildContext context) {
@@ -277,29 +310,40 @@ class _BloqueoPendientes extends StatelessWidget {
             style: theme.textTheme.bodyMedium,
           ),
         ],
-        const SizedBox(height: 12),
-        OutlinedButton(
-          key: const Key('borrar_datos_sincronizar'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          onPressed: sincronizando || recontando ? null : onSincronizar,
-          child: sincronizando || recontando
-              ? const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        key: Key('borrar_datos_sincronizando'),
-                        strokeWidth: 2.5,
-                        semanticsLabel: 'Sincronizando',
+        if (onSincronizar != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton(
+            key: const Key('borrar_datos_sincronizar'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: sincronizando || recontando ? null : onSincronizar,
+            child: sincronizando || recontando
+                ? const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          key: Key('borrar_datos_sincronizando'),
+                          strokeWidth: 2.5,
+                          semanticsLabel: 'Sincronizando',
+                        ),
                       ),
-                    ),
-                    SizedBox(width: 10),
-                    Flexible(child: Text('Sincronizando…')),
-                  ],
-                )
-              : const Text('Sincronizar ahora'),
-        ),
+                      SizedBox(width: 10),
+                      Flexible(child: Text('Sincronizando…')),
+                    ],
+                  )
+                : const Text('Sincronizar ahora'),
+          ),
+        ],
+        if (onIrASincronizacion != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const Key('borrar_datos_ir_a_sincronizacion'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: sincronizando || recontando ? null : onIrASincronizacion,
+            child: const Text(FlujoBorrado.irAlEstadoDeSincronizacion, textAlign: TextAlign.center),
+          ),
+        ],
       ],
     );
   }

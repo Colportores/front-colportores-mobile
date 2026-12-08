@@ -1,7 +1,6 @@
 // Arnés de los tests de las notas de un lugar (vista 39, C·05): monta la pestaña Notas de la hoja
 // arriba (sola, o dentro de la `HojaCasa` real con el enganche de `main.dart`) con los dobles de
 // `nota_ubicacion_falsos.dart`.
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/entities/nota_ubicacion.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/notas_ubicacion_providers.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/personas_providers.dart';
@@ -13,6 +12,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/nota_ubicacion_falsos.dart';
+import '../../helpers/tema_de_prueba.dart';
 
 /// «Hoy» de los tests: el 22/10/2026 a las 15:00, hora local.
 final ahoraDeLugar = DateTime(2026, 10, 22, 15);
@@ -73,7 +73,7 @@ Future<void> montarPestanaLugar(
     ProviderScope(
       overrides: overridesLugar(repo ?? NotaUbicacionRepositorioFalso(), otros: otros),
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         navigatorObservers: observadores,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),

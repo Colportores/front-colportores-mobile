@@ -6,12 +6,6 @@ import '../../domain/entities/tipo_notificacion.dart';
 import '../formato_centro_notificaciones.dart';
 import 'textos_centro_notificaciones.dart';
 
-const _azulSinLeer = Color(0xFF002856);
-const _fondoGlifoSinLeer = Color(0xFFE6EEF8);
-const _fondoSinLeer = Colors.white;
-const _fondoLeida = Color(0xFFFAFAF7);
-const _textoLeida = Color(0xFF2A3A52);
-
 /// El rótulo de un día de la lista («HOY», «AYER», «LUNES 21»).
 class RotuloDiaNotificaciones extends StatelessWidget {
   const RotuloDiaNotificaciones({super.key, required this.texto});
@@ -76,7 +70,7 @@ class FilaNotificacion extends StatelessWidget {
       onTap: onAbrir,
       excludeSemantics: true,
       child: Material(
-        color: sinLeer ? _fondoSinLeer : _fondoLeida,
+        color: sinLeer ? colores.tarjeta : theme.colorScheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: colores.borde),
@@ -95,10 +89,10 @@ class FilaNotificacion extends StatelessWidget {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: sinLeer ? _fondoGlifoSinLeer : colores.rellenoSuave,
+                      color: sinLeer ? colores.azulFondo : colores.rellenoSuave,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(_icono, size: 18, color: sinLeer ? _azulSinLeer : colores.gris),
+                    child: Icon(_icono, size: 18, color: sinLeer ? colores.navy : colores.gris),
                   ),
                   Expanded(
                     child: Column(
@@ -116,20 +110,20 @@ class FilaNotificacion extends StatelessWidget {
                           notificacion.titulo,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: sinLeer ? theme.colorScheme.onSurface : _textoLeida,
+                            color: sinLeer ? theme.colorScheme.onSurface : colores.tinta,
                           ),
                         ),
                         if (detalle != null && detalle.isNotEmpty)
                           Text(
                             detalle,
-                            style: theme.textTheme.bodySmall?.copyWith(color: _textoLeida),
+                            style: theme.textTheme.bodySmall?.copyWith(color: colores.tinta),
                           ),
                         if (sinLeer)
                           Container(
                             margin: const EdgeInsets.only(top: 3),
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: _fondoGlifoSinLeer,
+                              color: colores.azulFondo,
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(

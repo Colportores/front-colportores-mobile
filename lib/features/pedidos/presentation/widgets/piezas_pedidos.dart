@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../catalogo/domain/entities/catalogo_local.dart' show CategoriaDeProducto;
 import '../../../catalogo/presentation/formato_precios.dart';
-import '../../../cuenta/presentation/widgets/piezas_cuenta.dart' show ColoresCuenta;
 import '../../domain/entities/armado_del_pedido.dart';
 import '../../domain/entities/pedido.dart';
 import '../textos_pedidos.dart';
@@ -47,7 +47,7 @@ class CabeceraDePedidos extends StatelessWidget {
                   constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: Icon(
                     glifo == '✕' ? Icons.close : Icons.chevron_left,
-                    color: ColoresCuenta.navy,
+                    color: context.colores.navy,
                   ),
                 )
               else
@@ -56,11 +56,11 @@ class CabeceraDePedidos extends StatelessWidget {
                 child: ExcludeSemantics(
                   child: Text(
                     eyebrow,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10,
                       letterSpacing: 2,
-                      color: ColoresCuenta.navy,
+                      color: context.colores.navy,
                     ),
                   ),
                 ),
@@ -88,7 +88,7 @@ class CabeceraDePedidos extends StatelessWidget {
               child: Text(
                 subtitulo!,
                 key: const Key('pedidos_subtitulo'),
-                style: const TextStyle(fontSize: 13.5, height: 1.4, color: ColoresCuenta.gris),
+                style: TextStyle(fontSize: 13.5, height: 1.4, color: context.colores.gris),
               ),
             ),
         ],
@@ -134,11 +134,11 @@ class AvisoDePedido extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, fondo, glifo) = switch (clase) {
-      ClaseDeAviso.limite => (ColoresCuenta.ambarTinta, ColoresCuenta.ambarFondo, '!'),
-      ClaseDeAviso.error => (ColoresCuenta.rojo, Colors.white, '!'),
-      ClaseDeAviso.sinConexion => (ColoresCuenta.gris, Colors.white, '✕'),
-      ClaseDeAviso.info => (const Color(0xFF2A3A52), Colors.white, 'i'),
-      ClaseDeAviso.exito => (ColoresCuenta.verde, const Color(0xFFF3F8EF), '✓'),
+      ClaseDeAviso.limite => (context.colores.ambar, context.colores.ambarFondo, '!'),
+      ClaseDeAviso.error => (context.colores.error, context.colores.tarjeta, '!'),
+      ClaseDeAviso.sinConexion => (context.colores.gris, context.colores.tarjeta, '✕'),
+      ClaseDeAviso.info => (context.colores.tinta, context.colores.tarjeta, 'i'),
+      ClaseDeAviso.exito => (context.colores.exito, context.colores.exitoAviso, '✓'),
     };
     return Semantics(
       liveRegion: true,
@@ -150,7 +150,7 @@ class AvisoDePedido extends StatelessWidget {
           color: fondo,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: clase == ClaseDeAviso.limite ? const Color(0xFFE0B43C) : color,
+            color: clase == ClaseDeAviso.limite ? context.colores.ambarMarca : color,
             width: 1.5,
           ),
         ),
@@ -170,8 +170,8 @@ class AvisoDePedido extends StatelessWidget {
                     child: Text(
                       glifo,
                       textScaler: TextScaler.noScaling,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: context.colores.sobreNavy,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         height: 1,
@@ -184,11 +184,11 @@ class AvisoDePedido extends StatelessWidget {
                   child: Text(
                     texto,
                     key: const Key('pedidos_aviso_texto'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13.5,
                       height: 1.45,
-                      color: ColoresCuenta.tinta,
+                      color: context.colores.texto,
                     ),
                   ),
                 ),
@@ -201,7 +201,7 @@ class AvisoDePedido extends StatelessWidget {
                   key: const Key('pedidos_aviso_boton'),
                   onPressed: alTocarElBoton,
                   style: TextButton.styleFrom(
-                    foregroundColor: ColoresCuenta.azul,
+                    foregroundColor: context.colores.azul,
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     textStyle: const TextStyle(
@@ -232,11 +232,11 @@ class RotuloDePedido extends StatelessWidget {
       header: true,
       child: Text(
         texto,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'JetBrainsMono',
           fontSize: 10.5,
           letterSpacing: 1.6,
-          color: ColoresCuenta.gris,
+          color: context.colores.gris,
         ),
       ),
     );
@@ -277,11 +277,11 @@ class ChipsDeCategoria extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
-                color: c == elegida ? Colors.white : ColoresCuenta.tinta,
+                color: c == elegida ? context.colores.sobreNavy : context.colores.texto,
               ),
-              selectedColor: ColoresCuenta.navy,
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: ColoresCuenta.borde, width: 1.5),
+              selectedColor: context.colores.navy,
+              backgroundColor: context.colores.tarjeta,
+              side: BorderSide(color: context.colores.borde, width: 1.5),
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             ),
@@ -321,10 +321,10 @@ class FilaDeProductoPedible extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: cantidad > 0 ? ColoresCuenta.navy : ColoresCuenta.borde,
+            color: cantidad > 0 ? context.colores.navy : context.colores.borde,
             width: 1.5,
           ),
         ),
@@ -337,26 +337,26 @@ class FilaDeProductoPedible extends StatelessWidget {
                   children: [
                     Text(
                       producto.nombre,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: ColoresCuenta.tinta,
+                        color: context.colores.texto,
                       ),
                     ),
                     Text(
                       TextosPedidos.tenesYPrecio(producto),
-                      style: const TextStyle(fontSize: 12.5, color: ColoresCuenta.gris),
+                      style: TextStyle(fontSize: 12.5, color: context.colores.gris),
                     ),
                     if (etiqueta != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           etiqueta.texto,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: ColoresCuenta.azul,
+                            color: context.colores.azul,
                           ),
                         ),
                       ),
@@ -370,8 +370,8 @@ class FilaDeProductoPedible extends StatelessWidget {
               tooltip: TextosPedidos.quitar(producto.nombre),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.remove_circle_outline),
-              color: ColoresCuenta.azul,
-              disabledColor: ColoresCuenta.borde,
+              color: context.colores.azul,
+              disabledColor: context.colores.borde,
             ),
             SizedBox(
               width: 36,
@@ -394,8 +394,8 @@ class FilaDeProductoPedible extends StatelessWidget {
               tooltip: TextosPedidos.sumar(producto.nombre),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.add_circle_outline),
-              color: ColoresCuenta.azul,
-              disabledColor: ColoresCuenta.borde,
+              color: context.colores.azul,
+              disabledColor: context.colores.borde,
             ),
           ],
         ),
@@ -445,7 +445,7 @@ class FilaDeDato extends StatelessWidget {
             Expanded(
               child: Text(
                 rotulo,
-                style: TextStyle(fontSize: 14.5, fontWeight: peso, color: ColoresCuenta.tinta),
+                style: TextStyle(fontSize: 14.5, fontWeight: peso, color: context.colores.texto),
               ),
             ),
             const SizedBox(width: 12),
@@ -457,7 +457,7 @@ class FilaDeDato extends StatelessWidget {
                   fontFamily: mono ? 'JetBrainsMono' : 'Inter',
                   fontSize: 14.5,
                   fontWeight: peso,
-                  color: enRojo ? ColoresCuenta.rojo : ColoresCuenta.tinta,
+                  color: enRojo ? context.colores.error : context.colores.texto,
                 ),
               ),
             ),
@@ -480,9 +480,9 @@ class CuadroDeDatos extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ColoresCuenta.borde, width: 1.5),
+        border: Border.all(color: context.colores.borde, width: 1.5),
       ),
       child: Column(children: hijos),
     );
@@ -512,7 +512,9 @@ class BotonDePedido extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = alTocar != null && !ocupado;
-    final color = peligro ? ColoresCuenta.rojo : ColoresCuenta.navy;
+    final color = peligro ? context.colores.error : context.colores.navy;
+    // Lo que se dibuja encima del relleno (blanco en el claro, lo oscuro del tema en el oscuro).
+    final sobre = peligro ? context.colores.sobreError : context.colores.sobreNavy;
     final hijo = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
@@ -521,10 +523,7 @@ class BotonDePedido extends StatelessWidget {
           SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.4,
-              color: secundario ? color : Colors.white,
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2.4, color: secundario ? color : sobre),
           ),
           const SizedBox(width: 10),
         ],
@@ -540,9 +539,9 @@ class BotonDePedido extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.fromHeight(56),
           foregroundColor: color,
-          disabledForegroundColor: ColoresCuenta.gris,
-          backgroundColor: Colors.white,
-          side: BorderSide(color: enabled || ocupado ? color : ColoresCuenta.borde, width: 1.5),
+          disabledForegroundColor: context.colores.gris,
+          backgroundColor: context.colores.tarjeta,
+          side: BorderSide(color: enabled || ocupado ? color : context.colores.borde, width: 1.5),
           shape: forma,
           textStyle: texto0,
         ),
@@ -555,10 +554,10 @@ class BotonDePedido extends StatelessWidget {
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(56),
         backgroundColor: color,
-        foregroundColor: Colors.white,
+        foregroundColor: sobre,
         // Un botón apagado de Material pinta `onSurface` al 38 %: ilegible sobre azul. Apagado es gris legible.
-        disabledBackgroundColor: ocupado ? color : ColoresCuenta.grisFondo,
-        disabledForegroundColor: ocupado ? Colors.white : ColoresCuenta.gris,
+        disabledBackgroundColor: ocupado ? color : context.colores.rellenoSuave,
+        disabledForegroundColor: ocupado ? sobre : context.colores.gris,
         shape: forma,
         textStyle: texto0,
       ),
@@ -574,15 +573,19 @@ class HeroDePedido extends StatelessWidget {
     required this.glifo,
     required this.titulo,
     required this.texto,
-    this.fondo = ColoresCuenta.grisFondo,
-    this.tinta = ColoresCuenta.gris,
+    this.fondo,
+    this.tinta,
   });
 
   final String glifo;
   final String titulo;
   final String texto;
-  final Color fondo;
-  final Color tinta;
+
+  /// El fondo de su glifo; sin él, el relleno suave del tema.
+  final Color? fondo;
+
+  /// El color de su glifo; sin él, el gris del tema.
+  final Color? tinta;
 
   @override
   Widget build(BuildContext context) {
@@ -597,11 +600,14 @@ class HeroDePedido extends StatelessWidget {
                 width: 64,
                 height: 64,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: fondo, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: fondo ?? context.colores.rellenoSuave,
+                  shape: BoxShape.circle,
+                ),
                 child: Text(
                   glifo,
                   textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontSize: 28, color: tinta, height: 1),
+                  style: TextStyle(fontSize: 28, color: tinta ?? context.colores.gris, height: 1),
                 ),
               ),
             ),
@@ -619,7 +625,7 @@ class HeroDePedido extends StatelessWidget {
             Text(
               texto,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, height: 1.45, color: ColoresCuenta.gris),
+              style: TextStyle(fontSize: 14, height: 1.45, color: context.colores.gris),
             ),
           ],
         ),
@@ -642,29 +648,31 @@ class TarjetaDePedido extends StatelessWidget {
   final DateTime ahora;
   final VoidCallback alAbrir;
 
-  /// El pedido está despachado y la colportora lo puede confirmar como recibido (37C·01): la fila dice «EN
-  /// CAMINO» y «¿Te llegó? Tocá para confirmarlo».
+  /// El pedido está autorizado y la colportora lo puede confirmar como recibido (37C·01): la fila dice
+  /// «¿Te llegó? Tocá para confirmarlo». Un `DESPACHADO` viejo conserva además la marca «EN CAMINO».
   final bool pideConfirmar;
 
   @override
   Widget build(BuildContext context) {
     final (glifo, fondo, tinta) = switch (pedido.estado) {
-      EstadoDelPedido.porAutorizar => ('◷', ColoresCuenta.ambarFondo, ColoresCuenta.ambarTinta),
+      EstadoDelPedido.porAutorizar => ('◷', context.colores.ambarFondo, context.colores.ambar),
       EstadoDelPedido.autorizado ||
-      EstadoDelPedido.despachado => ('⇢', ColoresCuenta.azulFondo, ColoresCuenta.azul),
-      EstadoDelPedido.recibido => ('✓', ColoresCuenta.verdeFondo, ColoresCuenta.verde),
+      EstadoDelPedido.despachado => ('⇢', context.colores.azulFondo, context.colores.azul),
+      EstadoDelPedido.recibido => ('✓', context.colores.exitoFondo, context.colores.exito),
       EstadoDelPedido.rechazado ||
       EstadoDelPedido.noSeEnvio ||
-      EstadoDelPedido.noSePudoConfirmar => ('!', Colors.white, ColoresCuenta.rojo),
-      EstadoDelPedido.cancelado => ('✕', ColoresCuenta.grisFondo, ColoresCuenta.gris),
+      EstadoDelPedido.noSePudoConfirmar => ('!', context.colores.tarjeta, context.colores.error),
+      EstadoDelPedido.cancelado => ('✕', context.colores.rellenoSuave, context.colores.gris),
     };
     final fecha = TextosPedidos.fechaCorta(pedido.fecha, ahora);
     final monto = FormatoPrecios.monto(pedido.montoVigenteCentavos);
     final estado = TextosPedidos.estado(pedido.estado);
     final productos = pideConfirmar
         ? TextosPedidos.teLlego
+        : pedido.faltaLlegar > 0
+        ? TextosPedidos.productosYFaltaLlegar(pedido.unidades, pedido.faltaLlegar)
         : TextosPedidos.productos(pedido.unidades);
-    final primera = pideConfirmar
+    final primera = pideConfirmar && pedido.estado == EstadoDelPedido.despachado
         ? '$fecha · ${TextosPedidos.enCaminoEnLaFila} · $monto'
         : '$fecha · $monto';
     return Semantics(
@@ -672,10 +680,10 @@ class TarjetaDePedido extends StatelessWidget {
       container: true,
       label: '$estado, ${fecha == 'HOY' ? 'hoy' : fecha}, $monto, $productos',
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: ColoresCuenta.borde, width: 1.5),
+          side: BorderSide(color: context.colores.borde, width: 1.5),
         ),
         child: InkWell(
           key: Key('pedido_${pedido.id}'),
@@ -723,7 +731,7 @@ class TarjetaDePedido extends StatelessWidget {
                           ),
                           Text(
                             productos,
-                            style: const TextStyle(fontSize: 12.5, color: ColoresCuenta.gris),
+                            style: TextStyle(fontSize: 12.5, color: context.colores.gris),
                           ),
                           Text(
                             estado,
@@ -736,7 +744,7 @@ class TarjetaDePedido extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right, color: ColoresCuenta.gris),
+                    Icon(Icons.chevron_right, color: context.colores.gris),
                   ],
                 ),
               ),
@@ -757,7 +765,7 @@ class EsqueletoDePedidos extends StatelessWidget {
     Widget bloque(double alto) => Container(
       height: alto,
       decoration: BoxDecoration(
-        color: ColoresCuenta.esqueleto,
+        color: context.colores.esqueleto,
         borderRadius: BorderRadius.circular(14),
       ),
     );
@@ -839,10 +847,14 @@ class FilaDeRecibido extends StatelessWidget {
     required this.recibido,
     required this.alCambiar,
     this.habilitada = true,
+    this.detalle,
   });
 
   final String lineaId;
   final String nombre;
+
+  /// El renglón de abajo del nombre si no es «Despacharon N» (al contar lo que llegó tarde, #820).
+  final String? detalle;
 
   /// Lo que despachó la casa editora: el tope.
   final int despachado;
@@ -861,9 +873,12 @@ class FilaDeRecibido extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colores.tarjeta,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: falta ? ColoresCuenta.rojo : ColoresCuenta.navy, width: 1.5),
+          border: Border.all(
+            color: falta ? context.colores.error : context.colores.navy,
+            width: 1.5,
+          ),
         ),
         child: Row(
           children: [
@@ -874,19 +889,19 @@ class FilaDeRecibido extends StatelessWidget {
                   children: [
                     Text(
                       nombre,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: ColoresCuenta.tinta,
+                        color: context.colores.texto,
                       ),
                     ),
                     Text(
-                      TextosPedidos.despacharon(despachado, recibido),
+                      detalle ?? TextosPedidos.autorizaron(despachado, recibido),
                       key: Key('recibido_detalle_$lineaId'),
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: falta ? ColoresCuenta.rojo : ColoresCuenta.gris,
+                        color: falta ? context.colores.error : context.colores.gris,
                       ),
                     ),
                   ],
@@ -899,8 +914,8 @@ class FilaDeRecibido extends StatelessWidget {
               tooltip: TextosPedidos.quitarRecibido(nombre),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.remove_circle_outline),
-              color: ColoresCuenta.azul,
-              disabledColor: ColoresCuenta.borde,
+              color: context.colores.azul,
+              disabledColor: context.colores.borde,
             ),
             // Ancho mínimo, no fijo: con el texto grande «20» o «999» no se parte en renglones.
             ConstrainedBox(
@@ -925,8 +940,8 @@ class FilaDeRecibido extends StatelessWidget {
               tooltip: TextosPedidos.sumarRecibido(nombre),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.add_circle_outline),
-              color: ColoresCuenta.azul,
-              disabledColor: ColoresCuenta.borde,
+              color: context.colores.azul,
+              disabledColor: context.colores.borde,
             ),
           ],
         ),
@@ -938,10 +953,18 @@ class FilaDeRecibido extends StatelessWidget {
 /// Lo que se recibió de un pedido (37C·06): el aviso de lo que se sumó al stock (con lo que faltó, si faltó)
 /// y, por línea, «recibido de despachado», con lo que faltó en rojo.
 class ResumenDeLoRecibido extends StatelessWidget {
-  const ResumenDeLoRecibido({super.key, required this.pedido, required this.nombres});
+  const ResumenDeLoRecibido({
+    super.key,
+    required this.pedido,
+    required this.nombres,
+    this.sumadasAhora,
+  });
 
   final Pedido pedido;
   final Map<String, String> nombres;
+
+  /// Lo que se acaba de sumar al confirmar lo que llegó tarde (#820); `null` = es la primera recepción.
+  final int? sumadasAhora;
 
   /// Lo que faltó, con el nombre de cada producto.
   static List<({int cuantas, String producto})> faltantesDe(
@@ -950,7 +973,7 @@ class ResumenDeLoRecibido extends StatelessWidget {
   ) => [
     for (final l in pedido.lineasConFaltante)
       (
-        cuantas: l.cantidadVigente - (l.cantidadRecibida ?? 0),
+        cuantas: l.cantidadVigente - l.recibidaEnTotal,
         producto: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
       ),
   ];
@@ -967,20 +990,32 @@ class ResumenDeLoRecibido extends StatelessWidget {
         children: [
           AvisoDePedido(
             clase: ClaseDeAviso.exito,
-            texto: faltantes.isEmpty
+            texto: sumadasAhora != null
+                ? TextosPedidos.sumamosLoQueLlego(sumadasAhora!, pedido.faltaLlegar)
+                : faltantes.isEmpty
                 ? TextosPedidos.sumamos(unidades)
                 : TextosPedidos.sumamosConFalta(unidades, faltantes),
           ),
+          // «Falta llegar: N» (#820): lo que la coordinadora dejó en espera o descontó y todavía no llegó.
+          if (pedido.faltaLlegar > 0 && sumadasAhora == null)
+            AvisoDePedido(
+              key: const Key('pedido_falta_llegar'),
+              clase: ClaseDeAviso.info,
+              texto: TextosPedidos.faltaLlegar(pedido.faltaLlegar),
+            ),
           CuadroDeDatos(
             hijos: [
               for (final l in pedido.lineas)
                 FilaDeDato(
                   key: Key('pedido_recibido_${l.productoId}'),
                   rotulo: nombres[l.productoId] ?? TextosPedidos.productoSinNombre,
-                  valor: TextosPedidos.deTotal(l.cantidadRecibida ?? 0, l.cantidadVigente),
+                  valor: l.faltaLlegar > 0
+                      ? '${TextosPedidos.deTotal(l.recibidaEnTotal, l.cantidadVigente)} · '
+                            '${TextosPedidos.faltaLlegar(l.faltaLlegar)}'
+                      : TextosPedidos.deTotal(l.recibidaEnTotal, l.cantidadVigente),
                   mono: false,
-                  enfasis: (l.cantidadRecibida ?? 0) < l.cantidadVigente,
-                  enRojo: (l.cantidadRecibida ?? 0) < l.cantidadVigente,
+                  enfasis: l.recibidaEnTotal < l.cantidadVigente,
+                  enRojo: l.recibidaEnTotal < l.cantidadVigente,
                 ),
             ],
           ),

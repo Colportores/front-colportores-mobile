@@ -9,7 +9,6 @@ import 'dart:async';
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
 import 'package:colportores_mobile/core/dispositivo/abridor_ajustes_sistema.dart';
 import 'package:colportores_mobile/core/dispositivo/ajustes_en_esta_plataforma.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/presentation/providers/mapa_ubicaciones_providers.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/aviso_mapa.dart';
 import 'package:colportores_mobile/features/mapa/presentation/widgets/piezas_alta.dart';
@@ -22,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'tema_de_prueba.dart';
 import 'tiles_falsos.dart';
 
 /// Montevideo: la ciudad `c-1` de los paquetes de prueba (`paqueteDe` / `paqueteEnPartes`).
@@ -251,7 +251,7 @@ Future<MontajeAviso> montarAviso(
     ProviderScope(
       overrides: propio.overrides,
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

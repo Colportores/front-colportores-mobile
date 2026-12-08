@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
 import '../../../../core/theme/colores_colportaje.dart';
+import '../flujo_borrado.dart';
 
 /// Textos de la hoja «¿Cerrar sesión?». Los literales de HU-AUTH-006 van tal cual; «¿Cerrar
 /// sesión?» y «Todo sincronizado» son propuesta del diseño (vista 16).
@@ -21,8 +22,27 @@ abstract final class TextosCerrarSesion {
       'Tus datos quedan guardados en este teléfono: vas a volver a verlos cuando inicies sesión.';
   static const errorCierre = 'No pudimos cerrar la sesión. Probá de nuevo.';
 
+  /// Cuenta suspendida con fotos de tickets sin subir (HU-AUTH-013, #828; decisión de Cristian,
+  /// 03/12, «Cerrar susp.»): el push de una cuenta suspendida se rechaza, así que no se pide
+  /// conectarse. Mismo tono que el aviso de «Eliminar mi cuenta» con la cuenta suspendida.
+  static String fotosCuentaSuspendida(int n) => n == 1
+      ? 'Tu cuenta está suspendida: la foto de ticket que tenés sin subir queda guardada en este '
+            'teléfono hasta que te la reactiven.'
+      : 'Tu cuenta está suspendida: las $n fotos de tickets que tenés sin subir quedan guardadas en '
+            'este teléfono hasta que te la reactiven.';
+
   /// Con una sola, en singular, como en «Borrar datos locales» (HU-AUTH-006, #679).
-  static String advertenciaPendientes(int n) => n == 1
+  ///
+  /// Con la cuenta suspendida ([suspendida]) no se subirán al volver a iniciar sesión: el push se
+  /// rechaza. El aviso dice que quedan guardadas hasta que se la reactiven (decisión del
+  /// orquestador, 03/12, por el mapa de decisiones; #828 P1).
+  static String advertenciaPendientes(int n, {bool suspendida = false}) => suspendida
+      ? (n == 1
+            ? 'Tenés 1 operación sin sincronizar. Tu cuenta está suspendida: queda guardada en este '
+                  'teléfono hasta que te la reactiven.'
+            : 'Tenés $n operaciones sin sincronizar. Tu cuenta está suspendida: quedan guardadas en '
+                  'este teléfono hasta que te la reactiven.')
+      : n == 1
       ? 'Tenés 1 operación sin sincronizar. Si cerrás sesión ahora, se subirá cuando vuelvas a '
             'iniciar sesión.'
       : 'Tenés $n operaciones sin sincronizar. Si cerrás sesión ahora, se subirán cuando vuelvas '
@@ -37,22 +57,46 @@ abstract final class TextosCerrarSesion {
 /// [pendientes] es `null` si no se pudo contar lo que falta subir: la hoja no afirma «Todo
 /// sincronizado», lo dice y ofrece «Reintentar» el conteo con [contar] (decisión de Cristian,
 /// 02/10). Sin [contar] el reintento no se ofrece.
+///
+/// [fotosSinSubir]: con fotos de tickets sin subir la hoja **no deja cerrar**: dice «Tenés N fotos
+/// de tickets sin subir. Conectate para que suban antes de seguir.» y ofrece «Reintentar» el conteo
+/// con [contarTodo] para cuando ya subieron (decisión de Cristian «Foto sin sub», 03/11; HU-AUTH-006,
+/// seguimiento #806).
+///
+/// [cuentaSuspendida]: con la cuenta suspendida las fotos no pueden subir, así que la hoja no pide
+/// conectarse: dice que la cuenta está suspendida y que las fotos quedan guardadas en el teléfono
+/// hasta que se la reactiven, y deja «Cerrar sesión igual» (cerrar sesión no borra nada; decisión
+/// de Cristian «Cerrar susp.», 03/12; #828).
 Future<bool?> mostrarHojaCerrarSesion(
   BuildContext context, {
   required int? pendientes,
   required Future<bool> Function() cerrar,
   Future<int?> Function()? contar,
+  int fotosSinSubir = 0,
+  Future<ConteoSinSubir> Function()? contarTodo,
+  bool cuentaSuspendida = false,
 }) => mostrarHojaInferior<bool>(
   context: context,
   isScrollControlled: true,
   enableDrag: false,
   showDragHandle: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
-  builder: (_) => HojaCerrarSesion(pendientes: pendientes, cerrar: cerrar, contar: contar),
+  builder: (_) => HojaCerrarSesion(
+    pendientes: pendientes,
+    cerrar: cerrar,
+    contar: contar,
+    fotosSinSubir: fotosSinSubir,
+    contarTodo: contarTodo,
+    cuentaSuspendida: cuentaSuspendida,
+  ),
 );
+
+/// Lo que falta subir, contado de una sola lectura: las operaciones (`null` si no se pudieron
+/// contar) y las fotos de tickets.
+typedef ConteoSinSubir = ({int? operaciones, int fotos});
 
 enum _Fase { confirmar, cerrando, error }
 
@@ -61,13 +105,31 @@ enum _Fase { confirmar, cerrando, error }
 /// secundaria; sin poder contarlos ([pendientes] `null`), lo dice y «Reintentar» el conteo es la
 /// principal. Mientras cierra no se puede cancelar ni cerrar la hoja; si falla, «Reintentar».
 class HojaCerrarSesion extends StatefulWidget {
-  const HojaCerrarSesion({super.key, required this.pendientes, required this.cerrar, this.contar});
+  const HojaCerrarSesion({
+    super.key,
+    required this.pendientes,
+    required this.cerrar,
+    this.contar,
+    this.fotosSinSubir = 0,
+    this.contarTodo,
+    this.cuentaSuspendida = false,
+  });
 
   final int? pendientes;
   final Future<bool> Function() cerrar;
 
   /// Vuelve a contar lo que falta subir (`null` si tampoco se pudo).
   final Future<int?> Function()? contar;
+
+  /// Fotos de tickets sin subir: con alguna, no se puede cerrar la sesión.
+  final int fotosSinSubir;
+
+  /// Vuelve a contar las operaciones y las fotos con una sola lectura. Con [contarTodo], [contar] no
+  /// se usa.
+  final Future<ConteoSinSubir> Function()? contarTodo;
+
+  /// La cuenta está suspendida: las fotos sin subir no frenan el cierre (no podrían subir).
+  final bool cuentaSuspendida;
 
   @override
   State<HojaCerrarSesion> createState() => _HojaCerrarSesionState();
@@ -79,23 +141,38 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
   /// Lo contado; `null` si no se pudo. Arranca con lo que trajo quien abrió la hoja.
   late int? _pendientes = widget.pendientes;
 
+  /// Las fotos de tickets sin subir que se contaron.
+  late int _fotos = widget.fotosSinSubir;
+
   /// «Reintentar» el conteo en curso.
   bool _contando = false;
 
   Future<void> _recontar() async {
     final contar = widget.contar;
-    if (contar == null || _contando || _fase != _Fase.confirmar) return; // Doble tap.
+    final contarTodo = widget.contarTodo;
+    if ((contar == null && contarTodo == null) || _contando || _fase != _Fase.confirmar) {
+      return; // Doble tap.
+    }
     setState(() => _contando = true);
     int? n;
+    var fotos = _fotos;
     try {
-      n = await contar();
+      if (contarTodo != null) {
+        final conteo = await contarTodo();
+        n = conteo.operaciones;
+        fotos = conteo.fotos;
+      } else {
+        n = await contar!();
+      }
     } on Object {
+      // Sin poder contar, las fotos que ya se conocían siguen frenando el cierre.
       n = null;
     }
     if (!mounted) return;
     setState(() {
       _contando = false;
       _pendientes = n;
+      _fotos = fotos;
     });
   }
 
@@ -121,11 +198,17 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
     final pendientes = _pendientes;
     final sinRevisar = pendientes == null && _fase != _Fase.error;
     final hayPendientes = pendientes != null && pendientes > 0 && _fase != _Fase.error;
+    // Con fotos sin subir no se cierra (HU-AUTH-006, «Foto sin sub»): se avisa y se espera. Salvo
+    // con la cuenta suspendida: no pueden subir, se avisa la verdad y se deja cerrar (#828).
+    final hayFotosSinSubir = _fotos > 0 && _fase != _Fase.error;
+    final hayFotos = hayFotosSinSubir && !widget.cuentaSuspendida;
+    final fotosGuardadas = hayFotosSinSubir && widget.cuentaSuspendida;
+    final sePuedeRecontar = widget.contar != null || widget.contarTodo != null;
 
     final cancelar = _Boton(
       clave: const Key('configuracion_dialogo_cancelar'),
       texto: TextosCerrarSesion.cancelar,
-      principal: hayPendientes,
+      principal: hayPendientes || fotosGuardadas || (hayFotos && !sePuedeRecontar),
       onPressed: cerrando ? null : () => Navigator.of(context).pop(),
     );
     final reintentarConteo = _Boton(
@@ -151,10 +234,10 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
       ),
       _Fase.confirmar => _Boton(
         clave: const Key('configuracion_dialogo_confirmar'),
-        texto: hayPendientes || sinRevisar
+        texto: hayPendientes || sinRevisar || fotosGuardadas
             ? TextosCerrarSesion.confirmarIgual
             : TextosCerrarSesion.confirmar,
-        principal: !hayPendientes && !sinRevisar,
+        principal: !hayPendientes && !sinRevisar && !fotosGuardadas,
         onPressed: _contando ? null : _cerrar,
       ),
     };
@@ -188,22 +271,66 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
                 _Aviso(
                   key: const Key('configuracion_error_cierre'),
                   color: theme.colorScheme.error,
+                  sobre: theme.colorScheme.onError,
                   marca: '!',
                   texto: TextosCerrarSesion.errorCierre,
                 )
-              else if (sinRevisar)
-                const _Aviso(
-                  key: Key('configuracion_aviso_sin_revisar'),
-                  color: Color(0xFF8A6A22),
+              else if (hayFotosSinSubir) ...[
+                // Lo que falta subir va primero. Con la cuenta activa frena el cierre; con la
+                // suspendida solo avisa que las fotos quedan guardadas.
+                if (fotosGuardadas)
+                  _Aviso(
+                    key: const Key('configuracion_aviso_fotos_suspendida'),
+                    color: colores.ambarFuerte,
+                    sobre: colores.sobreAmbarFuerte,
+                    marca: '$_fotos',
+                    texto: TextosCerrarSesion.fotosCuentaSuspendida(_fotos),
+                  )
+                else
+                  _Aviso(
+                    key: const Key('configuracion_aviso_fotos'),
+                    color: theme.colorScheme.error,
+                    sobre: theme.colorScheme.onError,
+                    marca: '$_fotos',
+                    texto: FlujoBorrado.fotosSinSubir(_fotos),
+                  ),
+                if (sinRevisar)
+                  _Aviso(
+                    key: const Key('configuracion_aviso_sin_revisar'),
+                    color: colores.ambarFuerte,
+                    sobre: colores.sobreAmbarFuerte,
+                    marca: '?',
+                    texto: TextosCerrarSesion.sinRevisar,
+                  )
+                else if (pendientes != null && pendientes > 0)
+                  _Aviso(
+                    key: const Key('configuracion_aviso_pendientes'),
+                    color: colores.ambarFuerte,
+                    sobre: colores.sobreAmbarFuerte,
+                    marca: '$pendientes',
+                    texto: TextosCerrarSesion.advertenciaPendientes(
+                      pendientes,
+                      suspendida: widget.cuentaSuspendida,
+                    ),
+                  ),
+              ] else if (sinRevisar)
+                _Aviso(
+                  key: const Key('configuracion_aviso_sin_revisar'),
+                  color: colores.ambarFuerte,
+                  sobre: colores.sobreAmbarFuerte,
                   marca: '?',
                   texto: TextosCerrarSesion.sinRevisar,
                 )
               else if (pendientes != null && pendientes > 0)
                 _Aviso(
                   key: const Key('configuracion_aviso_pendientes'),
-                  color: const Color(0xFF8A6A22),
+                  color: colores.ambarFuerte,
+                  sobre: colores.sobreAmbarFuerte,
                   marca: '$pendientes',
-                  texto: TextosCerrarSesion.advertenciaPendientes(pendientes),
+                  texto: TextosCerrarSesion.advertenciaPendientes(
+                    pendientes,
+                    suspendida: widget.cuentaSuspendida,
+                  ),
                 )
               else ...[
                 Text(
@@ -215,7 +342,12 @@ class _HojaCerrarSesionState extends State<HojaCerrarSesion> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 10,
-                children: sinRevisar && widget.contar != null
+                children: hayFotos
+                    // Sin «Cerrar sesión»: primero que suban las fotos.
+                    ? [if (sePuedeRecontar) reintentarConteo, cancelar]
+                    : fotosGuardadas
+                    ? [cancelar, cierre]
+                    : sinRevisar && sePuedeRecontar
                     ? [reintentarConteo, cierre, cancelar]
                     : hayPendientes
                     ? [cancelar, cierre]
@@ -253,9 +385,17 @@ class _TodoSincronizado extends StatelessWidget {
 
 /// Aviso con marca (número de pendientes o «!») y borde del color del aviso.
 class _Aviso extends StatelessWidget {
-  const _Aviso({super.key, required this.color, required this.marca, required this.texto});
+  const _Aviso({
+    super.key,
+    required this.color,
+    required this.sobre,
+    required this.marca,
+    required this.texto,
+  });
 
+  /// El borde del aviso y el relleno de su marca; [sobre] es lo que se dibuja encima.
   final Color color;
+  final Color sobre;
   final String marca;
   final String texto;
 
@@ -280,10 +420,7 @@ class _Aviso extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-                child: Text(
-                  marca,
-                  style: theme.textTheme.labelLarge?.copyWith(color: Colors.white),
-                ),
+                child: Text(marca, style: theme.textTheme.labelLarge?.copyWith(color: sobre)),
               ),
             ),
             Expanded(child: Text(texto, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45))),
@@ -321,9 +458,12 @@ class _Boton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 10,
             children: [
-              const SizedBox.square(
+              SizedBox.square(
                 dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
               ),
               Flexible(child: Text(texto, textAlign: TextAlign.center)),
             ],
@@ -338,7 +478,7 @@ class _Boton extends StatelessWidget {
               minimumSize: minimo,
               shape: forma,
               disabledBackgroundColor: tema.colorScheme.primary.withValues(alpha: .85),
-              disabledForegroundColor: Colors.white,
+              disabledForegroundColor: tema.colorScheme.onPrimary,
             ),
             child: contenido,
           )

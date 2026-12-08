@@ -17,7 +17,7 @@ import 'package:colportores_mobile/features/auth/presentation/providers/sesion_n
 import 'package:colportores_mobile/features/configuracion/presentation/flujo_borrado.dart';
 import 'package:colportores_mobile/features/configuracion/presentation/pages/borrar_datos_locales_page.dart';
 import 'package:colportores_mobile/features/tiles/domain/services/puertos_descarga.dart';
-import 'package:dartz/dartz.dart' show Left, Right;
+import 'package:dartz/dartz.dart' show Right;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logger/logger.dart';
@@ -322,37 +322,42 @@ void main() {
       await abrir791(tester, m);
       await marcarCasillas791(tester);
 
-      expect(find.textContaining('Tenés 4 operaciones sin sincronizar'), findsOneWidget);
+      // Dice cuántas (la fila del resumen) y por qué no sigue (el aviso de la cuenta suspendida).
+      expect(tester.widget<Text>(k791('borrar_datos_pendientes')).data, '4');
+      expect(find.textContaining('Tu cuenta está suspendida'), findsOneWidget);
       expect(_habilitado(tester, 'borrar_datos_continuar'), isFalse);
       expect(m.baja.pedidos, isEmpty);
     });
 
-    testWidgets('con pendientes, «Sincronizar ahora» no sube nada (el servidor rechaza el push): '
-        'la persona sigue sin poder seguir y la pantalla le deja volver', (tester) async {
-      final m = Mundo791(cuenta: EstadoCuenta.suspendida);
-      m.datos.respuestas
-        ..clear()
-        ..add(Right(resumen791(pendientes: 4)));
-      m.sync.respuesta = const Left(
-        FailureServidor(
-          mensaje:
-              'No pudimos sincronizar ahora. Revisá tu conexión y probá de nuevo: no se perdió '
-              'nada.',
-        ),
-      );
-      await montar791(tester, m);
-      await abrir791(tester, m);
+    testWidgets(
+      'con pendientes, el aviso dice que la cuenta está suspendida y que lo pendiente queda '
+      'en el teléfono, y no ofrece «Sincronizar ahora» (seguimiento #806): la persona puede volver',
+      (tester) async {
+        final m = Mundo791(cuenta: EstadoCuenta.suspendida);
+        m.datos.respuestas
+          ..clear()
+          ..add(Right(resumen791(pendientes: 4)));
+        await montar791(tester, m);
+        await abrir791(tester, m);
 
-      await tocar791(tester, k791('borrar_datos_sincronizar'));
-
-      expect(m.sync.llamadas, 1);
-      expect(_habilitado(tester, 'borrar_datos_continuar'), isFalse);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(BorrarDatosLocalesPage), findsNothing, reason: 'puede volver');
-      expect(find.text('Cuenta suspendida'), findsOneWidget);
-      expect(m.baja.pedidos, isEmpty);
-    });
+        expect(
+          find.text(
+            'Tu cuenta está suspendida: lo que tenés sin subir queda en este teléfono hasta que te la '
+            'reactiven. No podés eliminarla hasta entonces.',
+          ),
+          findsOneWidget,
+        );
+        expect(k791('borrar_datos_sincronizar'), findsNothing);
+        expect(find.textContaining('Sincronizalas antes'), findsNothing);
+        expect(m.sync.llamadas, 0);
+        expect(_habilitado(tester, 'borrar_datos_continuar'), isFalse);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(BorrarDatosLocalesPage), findsNothing, reason: 'puede volver');
+        expect(find.text('Cuenta suspendida'), findsOneWidget);
+        expect(m.baja.pedidos, isEmpty);
+      },
+    );
   });
 
   group('Reentradas y acciones superpuestas', () {

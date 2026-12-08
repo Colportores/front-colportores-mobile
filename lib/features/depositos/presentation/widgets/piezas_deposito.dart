@@ -3,13 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../../core/presentation/hoja_inferior.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
+import '../../../../core/theme/colores_colportaje.dart';
 import '../textos_deposito.dart';
 
 // Las piezas de «Registrar depósito» (vista 33 D) y de la foto del ticket (vista 38 A). Todas crecen
 // con el texto (`textScaler` 2.0): nada tiene alto fijo salvo el mínimo táctil de 48.
-
-const _borde = Color(0xFFCFD6E1);
 
 /// La foto del ticket del depósito (38A): «+ Sacar foto del ticket» sin foto, la foto con «tocá para
 /// cambiarla» cuando ya está, y «Preparando la foto…» mientras se achica. Con [error] el borde va en
@@ -45,16 +43,18 @@ class FotoDelTicketDeDeposito extends StatelessWidget {
     final rojo = error != null || (marcarFalta && !conFoto);
     final Widget contenido;
     if (preparando) {
-      contenido = const Row(
+      contenido = Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           SizedBox(
             width: 22,
             height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: ColoresAgenda.azul),
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: context.colores.azul),
           ),
-          SizedBox(width: 10),
-          Flexible(child: Text(TextosDeposito.preparandoFoto, style: TextStyle(fontSize: 14))),
+          const SizedBox(width: 10),
+          const Flexible(
+            child: Text(TextosDeposito.preparandoFoto, style: TextStyle(fontSize: 14)),
+          ),
         ],
       );
     } else if (conFoto) {
@@ -73,34 +73,34 @@ class FotoDelTicketDeDeposito extends StatelessWidget {
               errorBuilder: (_, _, _) => Container(
                 width: 72,
                 height: 72,
-                color: ColoresAgenda.grisFondo,
+                color: context.colores.rellenoSuave,
                 alignment: Alignment.center,
-                child: const Icon(Icons.receipt_long, color: ColoresAgenda.gris),
+                child: Icon(Icons.receipt_long, color: context.colores.gris),
               ),
             ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Text(
               TextosDeposito.fotoCargada,
-              style: TextStyle(fontSize: 14, color: ColoresAgenda.tinta),
+              style: TextStyle(fontSize: 14, color: context.colores.tinta),
             ),
           ),
         ],
       );
     } else {
-      contenido = const Row(
+      contenido = Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.add_a_photo_outlined, color: ColoresAgenda.azul),
-          SizedBox(width: 10),
+          Icon(Icons.add_a_photo_outlined, color: context.colores.azul),
+          const SizedBox(width: 10),
           Flexible(
             child: Text(
               TextosDeposito.sacarFotoDelTicket,
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: ColoresAgenda.azul,
+                color: context.colores.azul,
               ),
             ),
           ),
@@ -129,9 +129,12 @@ class FotoDelTicketDeDeposito extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.colores.tarjeta,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: rojo ? ColoresAgenda.rojo : _borde, width: 1.5),
+                border: Border.all(
+                  color: rojo ? context.colores.error : context.colores.bordeInput,
+                  width: 1.5,
+                ),
               ),
               child: contenido,
             ),
@@ -145,9 +148,9 @@ class FotoDelTicketDeDeposito extends StatelessWidget {
               child: Text(
                 error!,
                 key: const Key('deposito_foto_error'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: ColoresAgenda.rojo,
+                  color: context.colores.error,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -166,7 +169,7 @@ Future<OrigenDeLaFoto?> mostrarHojaOrigenDeLaFoto(BuildContext context) =>
     mostrarHojaInferior<OrigenDeLaFoto>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.colores.tarjeta,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -228,7 +231,7 @@ class _OpcionDeOrigen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
-              Icon(icono, color: ColoresAgenda.azul),
+              Icon(icono, color: context.colores.azul),
               const SizedBox(width: 14),
               Expanded(child: Text(texto, style: const TextStyle(fontSize: 16))),
             ],
@@ -265,14 +268,14 @@ class FilaAntesYDespues extends StatelessWidget {
           spacing: 12,
           runSpacing: 2,
           children: [
-            Text(rotulo, style: const TextStyle(fontSize: 14, color: ColoresAgenda.gris)),
+            Text(rotulo, style: TextStyle(fontSize: 14, color: context.colores.gris)),
             Text(
               TextosDeposito.antesYDespues(antes, despues),
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: ColoresAgenda.tinta,
+                color: context.colores.tinta,
               ),
             ),
           ],
@@ -294,15 +297,15 @@ class CuadroAntesYDespues extends StatelessWidget {
       key: const Key('deposito_antes_y_despues'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE3E7EE)),
+        border: Border.all(color: context.colores.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < filas.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: Color(0xFFE3E7EE)),
+            if (i > 0) Divider(height: 1, color: context.colores.borde),
             filas[i],
           ],
         ],
@@ -331,7 +334,7 @@ class AyudaDeDeposito extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.5,
             height: 1.35,
-            color: error ? ColoresAgenda.rojo : ColoresAgenda.gris,
+            color: error ? context.colores.error : context.colores.gris,
             fontWeight: error ? FontWeight.w600 : FontWeight.w400,
           ),
         ),

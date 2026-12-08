@@ -6,7 +6,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/estado_agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/item_agenda.dart';
 import 'package:colportores_mobile/features/agenda/domain/entities/tipo_agenda.dart';
@@ -22,6 +21,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'agenda_items_falsos.dart';
+import 'tema_de_prueba.dart';
 
 const conCapturas = bool.fromEnvironment('QA_CAPTURAS');
 
@@ -126,7 +126,7 @@ Future<ValueNotifier<bool>> montar(
         key: raiz,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: temaClaro(),
+          theme: temaDeLasPruebas(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
             child: child!,

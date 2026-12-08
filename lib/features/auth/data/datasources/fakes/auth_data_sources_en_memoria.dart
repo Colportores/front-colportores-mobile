@@ -214,7 +214,11 @@ final class AuthRemoteDataSourceEnMemoria implements AuthRemoteDataSource {
 
   /// Si no es `null`, [revocarSesion] lo lanza (sin registrar la revocación): se cortó la red
   /// justo ahí, o algo inesperado, sin que falle el resto.
-  Exception? fallaAlRevocar;
+  Object? fallaAlRevocar;
+
+  /// Fallas de [revocarSesion] solo para el token indicado (el servidor que falla un rato con una
+  /// sesión y no con otra). Se miran después de [fallaAlRevocar].
+  final Map<String, AuthRemoteException> fallasPorToken = {};
 
   /// JWT que el servidor ya no acepta (vencidos): [revocarSesion] los rechaza como Supabase
   /// (`/logout` con un JWT vencido responde 403 `bad_jwt`).
@@ -224,6 +228,7 @@ final class AuthRemoteDataSourceEnMemoria implements AuthRemoteDataSource {
   Future<void> revocarSesion(String accessToken) async {
     if (simularSinConexion) throw const SinConexionException();
     if (fallaAlRevocar case final falla?) throw falla;
+    if (fallasPorToken[accessToken] case final falla?) throw falla;
     if (tokensVencidos.contains(accessToken)) {
       throw const ServidorException(status: 403, mensaje: 'bad_jwt');
     }

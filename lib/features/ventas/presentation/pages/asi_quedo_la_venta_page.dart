@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../agenda/domain/entities/agenda.dart';
 import '../../../agenda/presentation/formato_agendar_visita.dart';
-import '../../../agenda/presentation/widgets/piezas_agenda.dart' show ColoresAgenda;
 import '../flujo_cuando_cobrar.dart';
 import '../formato_venta.dart';
 import '../widgets/piezas_entrega.dart' show RenglonDeResumen;
@@ -290,7 +290,7 @@ class _AsiQuedoLaVentaPageState extends State<AsiQuedoLaVentaPage> {
                         _TarjetaDeCobranza(
                           clave: ClavesCierreDeVenta.tarjetaEntrega,
                           glifo: '⇢',
-                          colorGlifo: ColoresAgenda.gris,
+                          colorGlifo: context.colores.gris,
                           antes: TextosCierreDeVenta.diaEnTarjeta(entrega.fecha),
                           titulo: TextosCierreDeVenta.entregaAgendada(widget.persona),
                           detalle: TextosCierreDeVenta.detalleDeLaEntrega(
@@ -362,8 +362,6 @@ class _AsiQuedoLaVentaPageState extends State<AsiQuedoLaVentaPage> {
 class _CartelCompleta extends StatelessWidget {
   const _CartelCompleta();
 
-  static const _verde = Color(0xFF1F6E3A);
-
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -373,24 +371,28 @@ class _CartelCompleta extends StatelessWidget {
         key: ClavesCierreDeVenta.completa,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFDDE8D3),
+          color: context.colores.exitoFondo,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _verde, width: 1.5),
+          border: Border.all(color: context.colores.exito, width: 1.5),
         ),
-        child: const Row(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ExcludeSemantics(
               child: Text(
                 '★',
-                style: TextStyle(fontSize: 16, color: _verde, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  fontSize: 16,
+                  color: context.colores.exito,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            SizedBox(width: 10),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 TextosCierreDeVenta.completa,
-                style: TextStyle(fontSize: 14, height: 1.4, color: _verde),
+                style: TextStyle(fontSize: 14, height: 1.4, color: context.colores.exito),
               ),
             ),
           ],
@@ -406,7 +408,7 @@ class _TarjetaDeCobranza extends StatelessWidget {
   const _TarjetaDeCobranza({
     this.clave = ClavesCierreDeVenta.tarjetaCobranza,
     this.glifo = r'$',
-    this.colorGlifo = ColoresAgenda.azul,
+    this.colorGlifo,
     required this.antes,
     required this.titulo,
     required this.detalle,
@@ -417,7 +419,9 @@ class _TarjetaDeCobranza extends StatelessWidget {
 
   final Key clave;
   final String glifo;
-  final Color colorGlifo;
+
+  /// El color del glifo y del rótulo; sin él, el azul del tema.
+  final Color? colorGlifo;
   final String antes;
   final String titulo;
   final String detalle;
@@ -428,6 +432,7 @@ class _TarjetaDeCobranza extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final escala = MediaQuery.textScalerOf(context).scale(1);
+    final colorGlifo = this.colorGlifo ?? context.colores.azul;
     final glifo = Container(
       width: 30,
       height: 30,
@@ -436,7 +441,7 @@ class _TarjetaDeCobranza extends StatelessWidget {
       child: ExcludeSemantics(
         child: Text(
           this.glifo,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          style: TextStyle(color: context.colores.sobreNavy, fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -453,20 +458,20 @@ class _TarjetaDeCobranza extends StatelessWidget {
           ),
         ),
         Text(titulo, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-        Text(detalle, style: const TextStyle(fontSize: 12.5, color: ColoresAgenda.gris)),
+        Text(detalle, style: TextStyle(fontSize: 12.5, color: context.colores.gris)),
         if (fallo)
           Semantics(
             liveRegion: true,
             container: true,
-            child: const Padding(
+            child: Padding(
               key: ClavesCierreDeVenta.fallaCobranza,
-              padding: EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
                 TextosCierreDeVenta.noSePudoAgendar,
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: ColoresAgenda.rojo,
+                  color: context.colores.error,
                 ),
               ),
             ),
@@ -481,16 +486,16 @@ class _TarjetaDeCobranza extends StatelessWidget {
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             child: Text(
               accion!,
-              style: const TextStyle(fontWeight: FontWeight.w700, color: ColoresAgenda.azul),
+              style: TextStyle(fontWeight: FontWeight.w700, color: context.colores.azul),
             ),
           );
     return Container(
       key: clave,
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE3E7EE)),
+        border: Border.all(color: context.colores.borde),
       ),
       // Con la letra grande el botón baja debajo del texto: al costado no entra.
       child: escala > 1.5

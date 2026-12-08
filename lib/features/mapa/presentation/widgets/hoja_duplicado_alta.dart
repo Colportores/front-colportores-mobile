@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/presentation/hoja_inferior.dart';
+import '../../../../core/theme/colores_colportaje.dart';
 import '../../../tiles/domain/entities/paquete_tiles.dart';
 import '../../domain/entities/duplicado_ubicacion.dart';
 import '../../domain/entities/ubicacion.dart';
@@ -100,7 +101,7 @@ Future<DecisionDuplicado?> mostrarHojaDuplicado(
   // Sin arrastrar para cerrar: mientras «Crear igual» guarda, la hoja no se puede cerrar de costado
   // (el arrastre no pasa por el `PopScope`). Las salidas son «Cancelar», «Reutilizar esta» y atrás.
   enableDrag: false,
-  backgroundColor: Colors.white,
+  backgroundColor: context.colores.tarjeta,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
   ),
@@ -241,7 +242,7 @@ class _HojaDuplicadoAltaState extends State<HojaDuplicadoAlta> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const InsigniaCirculo(color: ColoresAlta.ambar, glyph: '!', tamano: 28),
+            InsigniaCirculo(color: context.colores.ambarTexto, glyph: '!', tamano: 28),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -263,7 +264,7 @@ class _HojaDuplicadoAltaState extends State<HojaDuplicadoAlta> {
                   const SizedBox(height: 4),
                   Text(
                     TextosDuplicado.subtitulo(_candidatas),
-                    style: theme.textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: context.colores.tinta),
                   ),
                   // Sin «Crear igual» (D1) se dice por qué y qué hacer, no solo se oculta el botón.
                   if (!_puedeCrearIgual) ...[
@@ -271,7 +272,7 @@ class _HojaDuplicadoAltaState extends State<HojaDuplicadoAlta> {
                     Text(
                       TextosDuplicado.sinCrearIgual,
                       key: const Key('duplicado_sin_crear_igual'),
-                      style: theme.textTheme.bodyMedium?.copyWith(color: ColoresAlta.tinta),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: context.colores.tinta),
                     ),
                   ],
                 ],
@@ -365,13 +366,13 @@ class _HojaDuplicadoAltaState extends State<HojaDuplicadoAlta> {
           ],
         ),
         const SizedBox(height: 14),
-        const Text(
+        Text(
           TextosDuplicado.justificacion,
           style: TextStyle(
             fontFamily: 'JetBrainsMono',
             fontSize: 10,
             letterSpacing: 1.4,
-            color: ColoresAlta.gris,
+            color: context.colores.grisFuerte,
           ),
         ),
         const SizedBox(height: 8),
@@ -405,15 +406,15 @@ class _HojaDuplicadoAltaState extends State<HojaDuplicadoAlta> {
           decoration: InputDecoration(
             hintText: TextosDuplicado.cuenta,
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.colores.tarjeta,
             contentPadding: const EdgeInsets.all(14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+              borderSide: BorderSide(color: context.colores.bordeInput, width: 1.5),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+              borderSide: BorderSide(color: context.colores.bordeInput, width: 1.5),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -424,32 +425,32 @@ class _HojaDuplicadoAltaState extends State<HojaDuplicadoAlta> {
         const SizedBox(height: 6),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 TextosDuplicado.quedaEnTuTelefono,
-                style: TextStyle(fontSize: 12.5, color: ColoresAlta.gris),
+                style: TextStyle(fontSize: 12.5, color: context.colores.grisFuerte),
               ),
             ),
             Text(
               '$largo / ${TextosDuplicado.maximoJustificacion}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 12,
-                color: ColoresAlta.gris,
+                color: context.colores.grisFuerte,
               ),
             ),
           ],
         ),
         if (_falla != null) ...[
           const SizedBox(height: 12),
-          AvisoAlta(color: ColoresAlta.rojo, glyph: '!', texto: mensajeFallaAlta(_falla!)),
+          AvisoAlta(color: context.colores.error, glyph: '!', texto: mensajeFallaAlta(_falla!)),
         ],
         const SizedBox(height: 14),
         FilledButton(
           onPressed: _justificacionValida && !_enviando ? _crearIgual : null,
           style: FilledButton.styleFrom(
-            disabledBackgroundColor: ColoresAlta.grisFondo,
-            disabledForegroundColor: ColoresAlta.gris,
+            disabledBackgroundColor: context.colores.borde,
+            disabledForegroundColor: context.colores.grisFuerte,
             minimumSize: const Size.fromHeight(52),
           ),
           child: Text(_enviando ? TextosDuplicado.registrando : TextosDuplicado.crearIgual),
@@ -480,10 +481,10 @@ class _MotivoRapido extends StatelessWidget {
       excludeSemantics: true,
       onTap: alTocar,
       child: Material(
-        color: Colors.white,
+        color: context.colores.tarjeta,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: ColoresAlta.grisBorde, width: 1.5),
+          side: BorderSide(color: context.colores.bordeInput, width: 1.5),
         ),
         child: InkWell(
           onTap: alTocar,
@@ -498,7 +499,7 @@ class _MotivoRapido extends StatelessWidget {
                   texto,
                   style: TextStyle(
                     fontSize: 14,
-                    color: activo ? ColoresAlta.tinta : ColoresAlta.gris,
+                    color: activo ? context.colores.tinta : context.colores.grisFuerte,
                   ),
                 ),
               ),
@@ -526,11 +527,14 @@ class LetraCandidata extends StatelessWidget {
         height: 24,
         padding: const EdgeInsets.symmetric(horizontal: 5),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: ColoresAlta.azul, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(
+          color: context.colores.azul,
+          borderRadius: BorderRadius.circular(12),
+        ),
         child: Text(
           letra,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: context.colores.sobreNavy,
             fontSize: 12,
             fontWeight: FontWeight.w700,
             height: 1,
@@ -583,7 +587,7 @@ class TarjetaCandidataDuplicado extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ColoresAlta.grisBorde, width: 1.5),
+        border: Border.all(color: context.colores.bordeInput, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -621,7 +625,7 @@ class TarjetaCandidataDuplicado extends StatelessWidget {
                     Text(
                       'Actualizada ${FormatoUbicaciones.hace(u.auditoria.updatedAt, ahora)}',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: ColoresAlta.gris,
+                        color: context.colores.grisFuerte,
                         fontSize: 12.5,
                       ),
                     ),
@@ -708,10 +712,10 @@ class _VistaPreviaMapa extends ConsumerWidget {
               for (var i = 0; i < candidatas.length; i++)
                 Text(
                   '${FormatoUbicaciones.rotuloCandidata(i)} a ${FormatoUbicaciones.distancia(candidatas[i].distanciaMetros)}',
-                  style: const TextStyle(fontSize: 12.5, color: ColoresAlta.tinta),
+                  style: TextStyle(fontSize: 12.5, color: context.colores.tinta),
                 ),
             _Leyenda(color: Theme.of(context).colorScheme.primary, texto: TextosDuplicado.laNueva),
-            const _Leyenda(color: ColoresAlta.gris, texto: TextosDuplicado.yaRegistrada),
+            _Leyenda(color: context.colores.grisFuerte, texto: TextosDuplicado.yaRegistrada),
           ],
         ),
       ],
@@ -737,7 +741,7 @@ class _Leyenda extends StatelessWidget {
         ),
         const SizedBox(width: 5),
         Flexible(
-          child: Text(texto, style: const TextStyle(fontSize: 12.5, color: ColoresAlta.tinta)),
+          child: Text(texto, style: TextStyle(fontSize: 12.5, color: context.colores.tinta)),
         ),
       ],
     );

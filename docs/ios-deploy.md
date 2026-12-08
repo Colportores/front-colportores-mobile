@@ -7,7 +7,10 @@ El equipo desarrolla en Linux, sin Xcode. **Todo lo de iOS se verifica en GitHub
 runner macOS (`.github/workflows/ios-build.yml`); en Docker solo corre lo de Dart.
 
 - Mínimo: **iOS 15**, solo iPhone, solo vertical (decisiones del 11/11, #614; 21/10, #385; 07/10, #301).
-- Bundle id: `com.colportores.colportoresMobile` (producción) y `com.colportores.colportoresMobile.staging`.
+- Bundle id: `com.colportores.mobile` (producción) y `com.colportores.mobile.staging` (decisión de
+  Cristian del 01/12, #799; antes `com.colportores.colportoresMobile`).
+- Firebase: dos configuraciones (producción y staging), cada una con su app de iOS y su app Android
+  ([`firebase.md`](firebase.md)). En iOS la configuración sale del secreto del environment.
 - Distribución decidida (30/11, #781): TestFlight → App Store «Unlisted», en **Uruguay y Argentina**.
 - Nombre visible: «Colportores» (decisión del 30/11), el mismo que en Android.
 
@@ -44,25 +47,37 @@ Nada de esto se puede hacer ni decidir desde el repo. Con todo cargado, `ios-rel
 1. **Cuenta de Apple Developer** de la organización (USD 99 al año) y aceptar los acuerdos en App
    Store Connect. De ahí sale el **Team ID** (developer.apple.com → Membership).
 2. **Registrar la app** en App Store Connect (Apps → +) con el bundle id
-   `com.colportores.colportoresMobile`. Para probar staging en TestFlight, otra app con
-   `com.colportores.colportoresMobile.staging` (opcional). La firma automática crea el App ID y activa
-   las capacidades (Push Notifications) sola la primera vez.
+   `com.colportores.mobile`. Para probar staging en TestFlight, otra app con
+   `com.colportores.mobile.staging` (opcional; hace falta para subir una versión de prueba a TestFlight). La firma automática crea el App ID y activa
+   las capacidades (Push Notifications y Background Modes → remote-notification) sola la primera vez.
 3. **API key de App Store Connect** (Usuarios y acceso → Integraciones → App Store Connect API → +),
    con rol **Admin** o **App Manager**. Se baja una sola vez el archivo `AuthKey_<KEY_ID>.p8`; anotar
    el **Key ID** y el **Issuer ID**. Esa key vale para **todas las apps del equipo**, así que va solo
-   en el environment `production`. Si se quiere firmar staging, **otra key aparte**, con el rol más
-   bajo que alcance para subir builds (al crearla, probar con «Developer» y acceso a certificados; si
-   la firma automática no anda con ese rol, subirlo), y antes cerrar el environment `staging`
-   (sección 10).
-4. **Firebase** (proyecto `colportores-66b3b`): agregar una app de iOS por bundle id (producción y, si
-   se usa, staging) y bajar el `GoogleService-Info.plist` de cada una.
+   en el environment `production`.
+
+   **Staging tiene su propia key** (decisión de Cristian del 03/12, «Firma stag.»: environment cerrado y
+   con su propia clave, #827). Nombre sugerido en App Store Connect: `Colportores staging (CI)`. Rol:
+   **Developer**, el más bajo con el que se pueden subir builds y con el que la firma automática
+   (`-allowProvisioningUpdates`) alcanza a crear el perfil de la app `.staging`; si la primera corrida de
+   «iOS release» en staging falla al firmar por permisos, se sube a **App Manager**, nunca a Admin. Esa
+   key tampoco se limita a una app (Apple no lo permite), así que lo que la acota es el rol y el
+   environment: **se carga solo en `staging`** y nunca en `production` ni en el repo, y el environment
+   `staging` tiene que estar cerrado a las ramas `staging` y `develop` antes de cargarla (sección 10).
+   Quien compila staging en una máquina de CI no tiene en ella una credencial que sirva para
+   producción ni para las demás apps de la cuenta. Los nombres de variable y secreto son los de la tabla
+   de la sección 3, con otros valores. La key la crea y la carga Cristian.
+4. **Firebase** (proyecto `colportores-66b3b`): las apps de iOS de producción y staging ya están
+   registradas (01/12, #799). El `GoogleService-Info.plist` de cada una se baja con
+   `firebase apps:sdkconfig IOS …` ([`firebase.md`](firebase.md)) y se carga como secreto
+   `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` en su environment.
 5. **Clave de APNs para FCM**: developer.apple.com → Keys → + → «Apple Push Notifications service
    (APNs)»; subir el `.p8` en Firebase → Configuración del proyecto → Cloud Messaging → app de iOS
    (con su Key ID y el Team ID). Esta clave no va en GitHub: solo en Firebase.
 6. **Cliente OAuth de iOS** para el respaldo en Drive (Google Cloud → `colportores-66b3b` →
    Credenciales → Crear → ID de cliente de OAuth → iOS), uno por bundle id. Ver
    [`google-drive-oauth.md`](google-drive-oauth.md), paso 5.
-7. **Cargar variables y secretos** (tabla de abajo) en el environment `production` (y `staging`).
+7. **Cargar variables y secretos** (tabla de abajo) en el environment `production` y, con **otros
+   valores**, en `staging` (su key propia, punto 3). Nada de lo de producción se copia a `staging`.
 8. **Ficha de App Store**: política de privacidad con URL pública, «Privacidad de la app» (sección 7),
    cumplimiento de exportación (sección 8), capturas, y las notas para el revisor (sección 11).
 
@@ -75,9 +90,9 @@ corta en el primer paso con la lista completa y **no compila ni firma nada**.
 | Nombre | Tipo | Para qué | Obligatoria | Ejemplo (inventado) |
 |---|---|---|---|---|
 | `APPLE_TEAM_ID` | variable | Team ID de la cuenta de Apple Developer | sí | `ABCDE12345` |
-| `APP_STORE_CONNECT_KEY_ID` | variable | Key ID de la API key | sí | `ABC123DEFG` |
-| `APP_STORE_CONNECT_ISSUER_ID` | variable | Issuer ID de la API key (UUID) | sí | `12345678-1234-1234-1234-123456789abc` |
-| `APP_STORE_CONNECT_API_KEY_P8_BASE64` | secreto | el `AuthKey_<KEY_ID>.p8` en base64 (`base64 -i AuthKey_XXXX.p8 \| tr -d '\n'`) | sí | (secreto) |
+| `APP_STORE_CONNECT_KEY_ID` | variable | Key ID de la API key **de ese entorno** (la de `staging` es otra: rol Developer, § 2) | sí | `ABC123DEFG` |
+| `APP_STORE_CONNECT_ISSUER_ID` | variable | Issuer ID de la API key (UUID; el mismo equipo, el mismo en los dos entornos) | sí | `12345678-1234-1234-1234-123456789abc` |
+| `APP_STORE_CONNECT_API_KEY_P8_BASE64` | secreto | el `AuthKey_<KEY_ID>.p8` **del entorno**, en base64 (`base64 -i AuthKey_XXXX.p8 \| tr -d '\n'`). Solo en el environment que la usa | sí | (secreto) |
 | `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` | secreto | el `GoogleService-Info.plist` de la app de iOS de ese entorno, en base64 | producción: sí. staging: no (sale sin push y avisa) | (secreto) |
 | `GOOGLE_IOS_CLIENT_ID` | variable | cliente OAuth de iOS (respaldo en Drive) | producción: sí. staging: no (sale sin Drive y avisa) | `1234567890-abcdefghij.apps.googleusercontent.com` |
 | `GOOGLE_SERVER_CLIENT_ID` | variable | cliente OAuth web (el mismo de Android) | con el de iOS | `1234567890-web.apps.googleusercontent.com` |
@@ -100,8 +115,17 @@ Igual que en Android («Identidad de la app»). Los valores sin entorno están e
 |---|---|---|---|---|
 | `COLPORTORES_APP_ID_SUFFIX` | sufijo de `PRODUCT_BUNDLE_IDENTIFIER` | (vacío) | `.staging` | (vacío) |
 | `COLPORTORES_APP_NAME` | `CFBundleDisplayName` | «Colportores» | «Colportores (staging)» | «Colportores» |
+| `COLPORTORES_APP_ICON_NAME` | catálogo del ícono (`ASSETCATALOG_COMPILER_APPICON_NAME`) | `AppIcon` | `AppIcon-staging` | `AppIcon` |
 | `COLPORTORES_GOOGLE_IOS_CLIENT_ID` | `GIDClientID` + esquema URL invertido | (vacío: sin Drive) | la variable | la variable |
 | `COLPORTORES_EXIGIR_FIREBASE` | falla si no hay `GoogleService-Info.plist` | `0` | `0` | `1` |
+
+**Ícono de staging** (decisión de Cristian del 03/12, «Ícono stag.», #827): el mismo ícono con un
+engranaje en el cuadrante inferior izquierdo, para distinguir de un vistazo staging de producción cuando
+las dos están instaladas. Es una excepción del manual de marca § 9 solo para staging. Sale de
+`tool/marca/` con la misma librería que el de producción (`flutter_launcher_icons`, ver `tool/marca/LEEME.md`)
+y vive en el catálogo `AppIcon-staging.appiconset`; el workflow lo elige junto con el sufijo (con sufijo,
+`AppIcon-staging`) y `scripts/ios/verificar_build.py --icono` comprueba qué catálogo llegó al `.app`.
+En Android es el mismo criterio: con `COLPORTORES_APP_ID_SUFFIX` el build suma `android/app/src/staging/res`.
 
 La versión sale de `pubspec.yaml` y el número de build, del número de corrida del workflow
 (`--build-number`), como en Android.
@@ -176,9 +200,9 @@ Auditado contra el código de `lib/` y el fuente de cada plugin en las versiones
 | `url_launcher` | abre los términos (https) en el navegador; no llama `canLaunchUrl` | nada (sin `LSApplicationQueriesSchemes`) | |
 | `app_links` + `supabase_flutter` | deep link `io.supabase.colportores://login-callback/` | `CFBundleURLTypes`; `FlutterDeepLinkingEnabled` en `false` | `Info.plist` |
 | `google_sign_in` | autoriza el respaldo en Drive | `GIDClientID` y el esquema URL invertido, solo si el entorno trae el cliente | los suma `configurar_entorno.sh` al compilar |
-| `firebase_core` + `firebase_messaging` | push con el título fijo del servidor; sin handler de fondo | `GoogleService-Info.plist` por entorno; entitlement `aps-environment`. Sin `remote-notification` (no hay push silenciosas) | secreto del environment; `Runner.entitlements` |
+| `firebase_core` + `firebase_messaging` | push con el título fijo del servidor; sin handler de fondo | `GoogleService-Info.plist` por entorno; entitlement `aps-environment`; `UIBackgroundModes` = `remote-notification` (decisión del 01/12, #799) | secreto del environment; `Runner.entitlements`; `Info.plist` |
 | `flutter_local_notifications` | recordatorios programados | el delegado del centro de notificaciones | `AppDelegate.swift` |
-| `workmanager` | una `BGProcessingTask` (respaldo de la noche) | `BGTaskSchedulerPermittedIdentifiers` = `com.colportores.respaldo_nocturno`; `UIBackgroundModes` = `processing`. Sin `fetch` | `Info.plist`; `AppDelegate.swift` |
+| `workmanager` | una `BGProcessingTask` (respaldo de la noche) | `BGTaskSchedulerPermittedIdentifiers` = `com.colportores.respaldo_nocturno`; `UIBackgroundModes` = `processing` (más el `remote-notification` de las push). Sin `fetch` | `Info.plist`; `AppDelegate.swift` |
 | `flutter_secure_storage` | Keychain, `first_unlock_this_device`, sin grupo | nada (sin `keychain-access-groups`) | |
 | `maplibre_gl` | mapa con el estilo en JSON; PMTiles por `file://` o `https://`; sin «mi ubicación» nativa | nada en `Info.plist`; UserDefaults en el manifiesto de privacidad | `PrivacyInfo.xcprivacy` |
 | `sqlite3` (SQLCipher) y `sodium` | base cifrada y llave envuelta | `ITSAppUsesNonExemptEncryption` | `Info.plist` |
@@ -297,10 +321,21 @@ Xcode) con la credencial de firma en el runner. La API key se escribe recién an
 firmar», pero el archive vuelve a correr esas fases, así que lo que protege es no compilar una rama
 cualquiera.
 
-**Falta configurar (admin del repo):** el environment `staging` hoy no tiene reglas (ni ramas
-permitidas ni revisores); `production` sí. Antes de cargarle una credencial de firma: Settings →
-Environments → `staging` → Deployment branches → solo `staging` y `develop`. El script ya lo exige,
-pero la regla del environment lo hace cumplir aunque alguien cambie el workflow en su rama.
+**Environment `staging` cerrado, con su propia clave** (decisión de Cristian del 03/12, «Firma stag.»,
+#827). Dos cosas, las dos antes de cargar la key de staging:
+
+1. **Falta configurar (admin del repo):** el environment `staging` hoy no tiene reglas (ni ramas
+   permitidas ni revisores); `production` sí. Settings → Environments → `staging` → Deployment branches
+   and tags → *Selected branches and tags* → solo `staging` y `develop`. Por API (con un token con admin
+   del repo): `PUT repos/Colportores/front-colportores-mobile/environments/staging` con
+   `{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}` y después un
+   `POST …/environments/staging/deployment-branch-policies` con `{"name":"staging","type":"branch"}` y otro con
+   `{"name":"develop","type":"branch"}`. El script ya lo exige, pero la regla del environment lo hace
+   cumplir aunque alguien cambie el workflow en su rama.
+2. **La key propia de staging** (sección 2, punto 3: rol Developer, creada y cargada por Cristian) en
+   `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` y `APP_STORE_CONNECT_API_KEY_P8_BASE64` **del
+   environment `staging`**. La de producción no se copia ahí: así una rama que corra código en el runner de
+   staging solo ve una credencial que no sirve para las demás apps de la cuenta.
 
 Dos releases seguidos no se pisan: cada corrida espera en una cola propia de su tag.
 
@@ -339,10 +374,11 @@ Un `workflow_dispatch` solo se puede lanzar cuando el archivo ya está en la ram
   la app. Va en tres issues: la HU (docs-organizacion#223), la RPC (backend-supabase#330) y la pantalla
   (#791).
 - [ ] **Cifrado:** sección 8. **Privacidad de la app:** sección 7.
-- [ ] **Ícono:** hoy es la marca del inicio de sesión (cuadrado azul sobre crema), generada con
-  `scripts/ios/generar_iconos.py`. Cumple lo que Apple exige (1024×1024, sin transparencia, sin esquinas
-  redondeadas) y quedó aceptado así (decisión del 30/11: gana el canvas). Un ícono diseñado sería un
-  pedido aparte: se reemplazan los PNG de `ios/Runner/Assets.xcassets/AppIcon.appiconset/`.
+- [x] **Ícono y pantalla de lanzamiento:** son los de la marca (logotipo 02g, aprobado el 30/11), generados
+  con `flutter_launcher_icons` y `flutter_native_splash` desde `tool/marca/` (#795). El `AppIcon` sale sin
+  canal alfa (`remove_alpha_ios`) y `verificar_declaraciones.py` lo comprueba. Para regenerar:
+  `scripts/marca/regenerar.sh` (README, «Marca, ícono y pantalla de arranque»). La variante oscura y la
+  tintada del `AppIcon` de iOS 18 no están en el paquete de la marca: hoy no hay.
 
 ### El recorrido de punta a punta (#789)
 
@@ -434,5 +470,5 @@ modo release en el simulador. Con el primer build de TestFlight, en un iPhone re
 | `scripts/ios/verificar_build.py` | inspección de un `.app` compilado (macOS) |
 | `scripts/ios/humo.sh`, `analizar_captura.swift` | prueba de humo en el simulador (macOS) |
 | `scripts/ios/validar_release.sh` y `probar_*.sh` | validación del environment y sus pruebas |
-| `scripts/ios/generar_iconos.py` | ícono y pantalla de lanzamiento a partir de la marca |
+| `scripts/marca/regenerar.sh` | ícono y pantalla de lanzamiento (Android e iOS) a partir de `tool/marca/` |
 | `.github/workflows/ios-build.yml`, `ios-release.yml` | verificación en cada PR; firma y subida a mano |

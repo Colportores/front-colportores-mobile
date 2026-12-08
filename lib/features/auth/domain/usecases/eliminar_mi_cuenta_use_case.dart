@@ -3,9 +3,11 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/usecases/use_case.dart';
+import '../entities/borrado_por_terminar.dart';
 import '../entities/resumen_datos_locales.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/baja_cuenta_repository.dart';
+import '../repositories/borrado_por_terminar_repository.dart';
 import '../repositories/datos_locales_repository.dart';
 import 'borrar_datos_locales_use_case.dart';
 
@@ -39,16 +41,21 @@ final class EliminarMiCuentaParams extends Equatable {
 ///    tickets). Con algo sin subir, o sin poder contarlo, no se pide nada: `Left`.
 /// 2. Se pide la baja al servidor avisándole lo contado. Si no la confirma (sin conexión, error,
 ///    rechazo), `Left` y **el teléfono no se toca**: la cuenta sigue activa y la sesión abierta.
-/// 3. Con la baja confirmada, se borra el teléfono y se cierra la sesión. Si el borrado falla, la
-///    cuenta ya está de baja: el `Left` lo dice y [EliminarMiCuentaParams.reintento] lo termina sin
-///    volver a pedir la baja.
+/// 3. Con la baja confirmada, **primero se deja la marca «baja confirmada» en el almacén seguro** y
+///    recién después se borra el teléfono y se cierra la sesión. Si el borrado falla, o la app se
+///    cierra entre la baja y el borrado, la cuenta ya está de baja y la marca hace que la próxima
+///    vez la app abra directamente en «Terminar el borrado» (seguimiento #806): el `Left` lo dice y
+///    [EliminarMiCuentaParams.reintento] lo termina sin volver a pedir la baja.
+/// 4. La marca se borra **al final**, con el teléfono borrado y la sesión cerrada: hasta ahí, un
+///    corte en cualquier punto deja la salida a mano.
 final class EliminarMiCuentaUseCase
     implements UseCase<ResultadoBorradoDatosLocales, EliminarMiCuentaParams> {
-  const EliminarMiCuentaUseCase(this._datosLocales, this._baja, this._auth);
+  const EliminarMiCuentaUseCase(this._datosLocales, this._baja, this._auth, this._porTerminar);
 
   final DatosLocalesRepository _datosLocales;
   final BajaCuentaRepository _baja;
   final AuthRepository _auth;
+  final BorradoPorTerminarRepository _porTerminar;
 
   @override
   Future<Either<Failure, ResultadoBorradoDatosLocales>> call(EliminarMiCuentaParams params) async {
@@ -67,6 +74,10 @@ final class EliminarMiCuentaUseCase
       if (baja.isLeft()) return baja.map((_) => ResultadoBorradoDatosLocales.completo);
     }
 
+    // La baja ya salió (recién o en un intento anterior): antes de tocar el teléfono se deja escrito
+    // que falta terminarlo. Si se corta acá, la app abre en «Terminar el borrado».
+    await _porTerminar.guardar(BorradoPorTerminar(incluirBackupDrive: params.incluirBackupDrive));
+
     params.alAvanzar?.call(PasoBorrado.borrandoDatos);
     final borrado = await _datosLocales.borrar(
       incluirBackupDrive: params.incluirBackupDrive,
@@ -76,9 +87,9 @@ final class EliminarMiCuentaUseCase
 
     params.alAvanzar?.call(PasoBorrado.cerrandoSesion);
     final cierre = await _auth.cerrarSesion();
-    return cierre.fold<Either<Failure, ResultadoBorradoDatosLocales>>(
-      (f) => Left(f),
-      (_) => borrado,
-    );
+    if (cierre case Left(value: final falla)) return Left(falla);
+    // Todo terminado: recién ahora la marca ya no hace falta.
+    await _porTerminar.borrar();
+    return borrado;
   }
 }

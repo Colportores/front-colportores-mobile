@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/presentation/mensaje_para.dart';
 import '../../../auth/domain/entities/resumen_datos_locales.dart';
 import '../../../auth/domain/services/frase_borrado.dart';
 import '../../../auth/domain/usecases/verificar_password_borrado_use_case.dart';
@@ -26,6 +27,12 @@ import '../providers/nombre_cuenta_provider.dart';
 ///
 /// Con backup en Drive, también elige si se borra. Sin conexión esa opción queda deshabilitada
 /// ("requiere conexión") y el resto sigue: los datos se borran igual.
+///
+/// Con la copia de la llave caída (HU-AUTH-009, «Copia llave») la contraseña no se puede validar en
+/// el teléfono: la valida el servidor. Sin conexión no sigue (vista 13, 13C·07; HU-AUTH-010, «Edge
+/// -sin conexión y con la copia de la llave caída»): en lugar del aviso de «Sin conexión…» (que ahí
+/// sería falso) dice «Necesitás conexión para borrar los datos locales.», el botón queda apagado y
+/// «Reintentar» vuelve a mirar la conexión sin gastar un intento.
 class ConfirmacionFinalBorrado extends ConsumerStatefulWidget {
   const ConfirmacionFinalBorrado({
     super.key,
@@ -61,6 +68,10 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
   bool _mostrarPassword = false;
   bool _verificando = false;
   bool _sinConexion = false;
+
+  /// El servidor no se alcanzó al validar la contraseña con la copia de la llave caída, aunque el
+  /// monitor decía que había conexión: se muestra lo mismo que sin conexión (13C·07).
+  bool _servidorSinConexion = false;
 
   String? _errorPassword;
   Failure? _falloGeneral;
@@ -104,6 +115,8 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
 
   void _fijarConexion(TipoConexion tipo) => setState(() {
     _sinConexion = tipo == TipoConexion.sinConexion;
+    // Volvió la conexión: se puede volver a probar con el servidor.
+    if (!_sinConexion) _servidorSinConexion = false;
     // Lo elegido ya no se puede hacer: vuelve a la opción que no pierde nada.
     if (_sinConexion) _incluirDrive = false;
   });
@@ -138,6 +151,25 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
     });
   }
 
+  /// 13C·07: con la copia de la llave caída, sin conexión no se puede validar la contraseña.
+  bool get _faltaConexionParaValidar =>
+      !widget.flujo.esBaja &&
+      (_requisitos?.copiaDeLaLlaveCaida ?? false) &&
+      (_sinConexion || _servidorSinConexion);
+
+  /// «Reintentar» de 13C·07: vuelve a mirar la conexión y los requisitos (la copia pudo haberse
+  /// rehecho mientras tanto). No prueba la contraseña: no gasta un intento.
+  Future<void> _reintentarConexion() async {
+    setState(() => _servidorSinConexion = false);
+    try {
+      final actual = await ref.read(monitorConectividadProvider).actual();
+      if (mounted) _fijarConexion(actual);
+    } on Object {
+      // Sin saber, se asume conexión: la confirmación lo vuelve a decir si sigue sin red.
+    }
+    if (mounted) await _cargarRequisitos();
+  }
+
   bool get _enEspera {
     final hasta = _bloqueadoHasta;
     return hasta != null && ref.read(relojBorradoProvider)().isBefore(hasta);
@@ -155,8 +187,10 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
   Future<void> _confirmar(String esperada) async {
     // Doble toque: mientras Argon2id corre (1 a 2 s) no se entra de nuevo.
     if (_verificando) return;
-    // El «Listo» del teclado también llega acá: sin conexión no se da de baja nada.
+    // El «Listo» del teclado también llega acá: sin conexión no se da de baja nada, ni se borra con
+    // la copia de la llave caída (13C·07).
     if (widget.flujo.esBaja && _sinConexion) return;
+    if (_faltaConexionParaValidar) return;
     final requisitos = _requisitos;
     if (requisitos == null) return;
 
@@ -193,6 +227,10 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
           _errorPassword = TextosBorrado.passwordIncorrecta(intentosRestantes);
         case FailureValidacion(:final campos):
           _errorPassword = campos['password'] ?? TextosBorrado.ingresaPassword;
+        // Solo con la copia de la llave caída: el servidor no se alcanzó (13C·07). No se gastó el
+        // intento y la contraseña queda escrita.
+        case FailureSinConexion():
+          _servidorSinConexion = true;
         default:
           _falloGeneral = falla;
       }
@@ -270,8 +308,10 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
     final coincide = _frase.text.isNotEmpty && FraseBorrado.coincide(_frase.text, esperada);
     final enEspera = _enEspera;
     final errorFrase = _errorFrase(esperada);
-    // Eliminar la cuenta la da el servidor: sin conexión no sigue. Borrar los datos locales sí.
-    final bloqueadoPorRed = widget.flujo.esBaja && _sinConexion;
+    // Eliminar la cuenta la da el servidor: sin conexión no sigue. Borrar los datos locales sí, salvo
+    // con la copia de la llave caída (13C·07).
+    final faltaConexion = _faltaConexionParaValidar;
+    final bloqueadoPorRed = (widget.flujo.esBaja && _sinConexion) || faltaConexion;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -345,7 +385,25 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
             ),
           ),
         ),
-        if (_sinConexion) ...[
+        if (faltaConexion) ...[
+          const SizedBox(height: 12),
+          _Aviso(
+            key: const Key('borrar_datos_sin_conexion_copia_caida'),
+            anuncia: true,
+            icono: Icons.cloud_off_outlined,
+            texto: mensajePara(
+              const FailureSinConexion(),
+              accion: TextosBorrado.accionBorrarDatosLocales,
+            ),
+            detalle: TextosBorrado.sinConexionCopiaCaidaDetalle,
+            accion: OutlinedButton(
+              key: const Key('borrar_datos_reintentar_conexion'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: _verificando ? null : () => unawaited(_reintentarConexion()),
+              child: const Text('Reintentar'),
+            ),
+          ),
+        ] else if (_sinConexion) ...[
           const SizedBox(height: 12),
           _Aviso(
             key: const Key('borrar_datos_sin_conexion'),
@@ -433,12 +491,16 @@ class _Aviso extends StatelessWidget {
     super.key,
     required this.icono,
     required this.texto,
+    this.detalle,
     this.accion,
     this.anuncia = false,
   });
 
   final IconData icono;
   final String texto;
+
+  /// Un texto de apoyo debajo del aviso (fuera de la región viva: se anuncia solo el aviso).
+  final String? detalle;
   final Widget? accion;
 
   /// El aviso aparece tras una acción del usuario (reintentar, confirmar, cortarse la conexión):
@@ -460,6 +522,10 @@ class _Aviso extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         anuncia ? Semantics(liveRegion: true, child: fila) : fila,
+        if (detalle != null) ...[
+          const SizedBox(height: 8),
+          Text(detalle!, style: theme.textTheme.bodyMedium),
+        ],
         if (accion != null) ...[const SizedBox(height: 12), accion!],
       ],
     );

@@ -8,7 +8,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:colportores_mobile/core/conectividad/conectividad_providers.dart';
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/mapa/domain/services/geocodificador_inverso.dart';
 import 'package:colportores_mobile/features/mapa/presentation/pages/modificar_ubicacion_page.dart';
 import 'package:colportores_mobile/features/tiles/domain/services/puertos_descarga.dart'
@@ -23,6 +22,7 @@ import 'alta_ubicacion_falsos.dart';
 import 'alta_ubicacion_qa_arnes.dart' show cargarFuentesReales;
 import 'mapa_base_falso.dart';
 import 'modificar_ubicacion_falsos.dart';
+import 'tema_de_prueba.dart';
 
 /// Un teléfono del QA: nombre, tamaño en dp y alto del teclado abierto.
 typedef Telefono = ({String nombre, Size tamano, double teclado});
@@ -190,7 +190,7 @@ Future<RepoEdicionFalso> abrirEdicionQa(
         if (conexion != null) conexionProvider.overrideWith((ref) => Stream.value(conexion)),
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => RepaintBoundary(
           key: raizQa,
           child: MediaQuery(

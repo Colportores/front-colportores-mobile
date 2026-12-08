@@ -3,7 +3,6 @@
 // formulario de «Cargar ticket» y el de «Cargar de nuevo» salen del arnés de «Registrar depósito».
 import 'dart:async';
 
-import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/cobranzas/domain/entities/cobranza.dart';
 import 'package:colportores_mobile/features/depositos/domain/entities/deposito.dart';
 import 'package:colportores_mobile/features/tickets/domain/entities/item_del_historial.dart';
@@ -18,6 +17,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'deposito_arnes.dart';
+import 'tema_de_prueba.dart';
 
 /// 10/11/2026 12:00 en Montevideo (el «ahora» de [ahoraDeposito]).
 final hoyDelHistorial = ahoraDeposito;
@@ -37,6 +37,7 @@ ItemDelHistorial itemDePrueba(
   TipoDeTarjeta? tarjeta = TipoDeTarjeta.debito,
   String? motivo,
   DateTime? validadoEn,
+  String? validadoPorNombre,
   bool fotoSubida = false,
   bool hayCopiaLocal = true,
   bool fotoRechazada = false,
@@ -59,6 +60,7 @@ ItemDelHistorial itemDePrueba(
   tarjetaTipo: tarjeta,
   motivoRechazo: motivo,
   validadoEn: validadoEn,
+  validadoPorNombre: validadoPorNombre,
   fotoSubida: fotoSubida,
   hayCopiaLocal: hayCopiaLocal,
   fotoRechazada: fotoRechazada,
@@ -199,7 +201,7 @@ Future<void> montarHistorial(
         ...extras,
       ],
       child: MaterialApp(
-        theme: temaClaro(),
+        theme: temaDeLasPruebas(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
           child: child!,

@@ -187,14 +187,18 @@ class EstadoRespaldoDriveNotifier extends AsyncNotifier<EstadoRespaldoDrive> {
 
   /// «Seguir con la cuenta nueva» (16E·01 y 16E·02): la cuenta por confirmar pasa a ser la del
   /// respaldo y se intenta el primer respaldo en ella. Una sola operación a la vez: la segunda
-  /// llamada devuelve [DriveOcupado]. Nunca lanza.
-  Future<ResultadoConexionDrive> confirmarCuentaNueva() async {
+  /// llamada devuelve [DriveOcupado]. Nunca lanza. Con [conPrimerRespaldo] en `false` no se hace el
+  /// primer respaldo (la base cerrada, 13B·04, #847).
+  Future<ResultadoConexionDrive> confirmarCuentaNueva({bool conPrimerRespaldo = true}) async {
     final usuarioId = _usuarioId;
     if (_enCurso || usuarioId == null) return const DriveOcupado();
     _enCurso = true;
     _generacion++;
     try {
-      final resultado = await _repo.confirmarCuentaNueva(usuarioId);
+      final resultado = await _repo.confirmarCuentaNueva(
+        usuarioId,
+        conPrimerRespaldo: conPrimerRespaldo,
+      );
       return resultado.fold<ResultadoConexionDrive>(
         DriveNoQuedoConectado.new,
         _alConectar(usuarioId),

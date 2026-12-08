@@ -128,7 +128,12 @@ class _CentroNotificacionesPageState extends ConsumerState<CentroNotificacionesP
           child: Row(
             spacing: 12,
             children: [
-              const ExcludeSemantics(child: Icon(Icons.info_outline, color: Color(0xFFB9D3F2))),
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.info_outline,
+                  color: glifoDelToast(context, delClaro: const Color(0xFFB9D3F2)),
+                ),
+              ),
               Expanded(child: Text(texto)),
             ],
           ),
@@ -479,8 +484,8 @@ class _VacioDelFiltroVista extends StatelessWidget {
                   child: Container(
                     width: 56,
                     height: 56,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE6EEF8),
+                    decoration: BoxDecoration(
+                      color: context.colores.azulFondo,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -540,8 +545,8 @@ class _Vacio extends StatelessWidget {
                   child: Container(
                     width: 56,
                     height: 56,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE6EEF8),
+                    decoration: BoxDecoration(
+                      color: context.colores.azulFondo,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -590,7 +595,7 @@ class _Cargando extends StatelessWidget {
                 child: Container(
                   height: alto,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEDEBE4),
+                    color: context.colores.esqueleto,
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
