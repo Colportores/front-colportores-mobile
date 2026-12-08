@@ -179,7 +179,15 @@ enum ClaveSegura {
   /// app o al iniciar sesión, aunque la app se haya cerrado entre medio. Es secreto (un token): vive
   /// en el almacén seguro. Se conserva al reconstruir el almacén y **no** la lleva el borrado de datos
   /// locales: borrarla dejaría viva en el servidor una sesión que la persona ya cerró.
-  revocacionPendiente('pending_revocation');
+  revocacionPendiente('pending_revocation'),
+
+  /// La cuenta tiene que cambiar la contraseña temporal antes de usar la app (#861): el `usuario_id`
+  /// de la cuenta y nada más. Se escribe cuando el servidor dice `usuario.debe_cambiar_contrasena =
+  /// true` y se borra cuando la contraseña cambió (o el servidor dice que ya no hace falta). Con ella
+  /// guardada, cerrar y reabrir la app sin conexión vuelve a mostrar «Cambiá tu contraseña». No es
+  /// secreto. Se conserva al reconstruir el almacén y la lleva el borrado de datos (el servidor la
+  /// vuelve a decir en el próximo ingreso).
+  cambioDeContrasenaPendiente('password_change_pending');
 
   const ClaveSegura(this.id);
 

@@ -7,12 +7,14 @@ import 'core/conectividad/conectividad_providers.dart';
 import 'core/error/failure.dart';
 import 'core/sync/sync_providers.dart';
 import 'core/theme/aviso_modo_oscuro.dart';
+import 'core/theme/colores_colportaje.dart';
 import 'core/theme/tema_colportaje.dart';
 import 'features/agenda/presentation/providers/recordatorios_providers.dart';
 import 'features/auth/domain/entities/destino_enlace_verificacion_usado.dart';
 import 'features/auth/domain/entities/enlace_recuperacion.dart';
 import 'features/auth/domain/entities/estado_cuenta.dart';
 import 'features/auth/domain/entities/sesion.dart';
+import 'features/auth/presentation/pages/cambiar_contrasena_temporal_page.dart';
 import 'features/auth/presentation/pages/confirmar_recuperacion_password_page.dart';
 import 'features/auth/presentation/pages/cuenta_asignada_page.dart';
 import 'features/auth/presentation/pages/esperando_asignacion_page.dart';
@@ -23,6 +25,7 @@ import 'features/auth/presentation/pages/verificacion_email_page.dart';
 import 'features/auth/presentation/providers/auth_providers.dart';
 import 'features/auth/presentation/providers/aviso_sesion_notifier.dart';
 import 'features/auth/presentation/providers/baja_cuenta_providers.dart';
+import 'features/auth/presentation/providers/contrasena_temporal_providers.dart';
 import 'features/auth/presentation/providers/enlace_verificacion_usado_providers.dart';
 import 'features/auth/presentation/providers/estado_cuenta_providers.dart';
 import 'features/auth/presentation/providers/preparacion_db_local_notifier.dart';
@@ -297,8 +300,14 @@ class _PrincipalState extends ConsumerState<_Principal> with RouteAware {
   void dispose() {
     routeObserverColportores.unsubscribe(this);
     _quitarAviso();
+    _relojFranja?.cancel();
     super.dispose();
   }
+
+  /// Baja la franja de «Listo, ya tenés tu contraseña» (vista 43 A·09) a los 6 s.
+  Timer? _relojFranja;
+
+  static const duracionFranjaContrasena = Duration(seconds: 6);
 
   /// Lo que tenía abierto ya se guardó o se cerró y la persona llega a la pantalla de su cuenta: el
   /// aviso de la restricción ya se lo dice esa pantalla (#383).
@@ -363,6 +372,32 @@ class _PrincipalState extends ConsumerState<_Principal> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
+    // Vista 43 (#861): con una contraseña temporal, «Cambiá tu contraseña» va antes que cualquier
+    // otra pantalla y no se saltea. La base del primer ingreso se sigue preparando detrás (la
+    // preparación es keepAlive y arranca con la sesión); el cambio re-envuelve su DEK.
+    // La franja se pide desde esa pantalla: se escucha antes de decidir cuál se muestra.
+    ref.listen(franjaContrasenaCambiadaProvider, (anterior, actual) {
+      _relojFranja?.cancel();
+      if (actual == null) return;
+      _relojFranja = Timer(duracionFranjaContrasena, () {
+        if (mounted) ref.read(franjaContrasenaCambiadaProvider.notifier).ocultar();
+      });
+    });
+    final usuarioId = widget.sesion.usuarioId;
+    if (debeCambiarContrasena(ref, usuarioId)) {
+      ref.watch(preparacionDbLocalProvider);
+      return CambiarContrasenaTemporalPage(usuarioId: usuarioId);
+    }
+    final pantalla = _pantalla(context);
+    // Siempre el mismo armado, con o sin franja: si no, la pantalla de abajo perdería su estado al
+    // irse la franja.
+    return _ConFranjaContrasena(
+      franja: ref.watch(franjaContrasenaCambiadaProvider),
+      child: pantalla,
+    );
+  }
+
+  Widget _pantalla(BuildContext context) {
     ref.watch(copiaNombreSesionProvider);
     // HU-NOT-001: se lee desde el arranque, mientras se prepara la DB, para que el pedido del
     // permiso (primer ingreso) aparezca sin un parpadeo de otra pantalla. Si no se puede leer, no se
@@ -440,6 +475,71 @@ class _PrincipalState extends ConsumerState<_Principal> with RouteAware {
       // llega el `AsyncError(FailureSinConexion)` de arriba, con «Reintentar» y Configuración.
       _ => const RevisandoCuentaPage(),
     };
+  }
+}
+
+/// Vista 43 A·09: la franja verde arriba de lo que sigue al cambio de la contraseña temporal, unos
+/// 6 s (el lector de pantalla la lee).
+class _ConFranjaContrasena extends StatelessWidget {
+  const _ConFranjaContrasena({required this.franja, required this.child});
+
+  final FranjaContrasenaCambiada? franja;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final franja = this.franja;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (franja != null) _franja(context, franja),
+        // Con clave: al irse la franja, la pantalla de abajo conserva su estado.
+        Expanded(
+          key: const ValueKey('pantalla_bajo_la_franja'),
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: franja != null,
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _franja(BuildContext context, FranjaContrasenaCambiada franja) {
+    final colores = context.colores;
+    final estilo = Theme.of(context).textTheme.bodyMedium?.copyWith(color: colores.sobreExito);
+    return Material(
+      key: const Key('franja_contrasena_cambiada'),
+      color: colores.exito,
+      child: SafeArea(
+        bottom: false,
+        child: Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                ExcludeSemantics(child: Icon(Icons.check, color: colores.sobreExito, size: 20)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(TextosContrasenaTemporal.exito, style: estilo),
+                      if (franja.conBaseLocal)
+                        Text(TextosContrasenaTemporal.datosConservados, style: estilo),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
