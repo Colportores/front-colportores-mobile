@@ -276,7 +276,10 @@ class _AvisoMapaConectadoState extends ConsumerState<AvisoMapaConectado> {
                         Positioned(
                           top: 14,
                           right: 16,
-                          child: _BotonMinimizar(alMinimizar: minimizar, color: Colors.white),
+                          child: _BotonMinimizar(
+                            alMinimizar: minimizar,
+                            color: context.colores.sobreNavy,
+                          ),
                         ),
                     ],
                   ),

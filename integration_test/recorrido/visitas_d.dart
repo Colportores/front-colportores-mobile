@@ -593,23 +593,20 @@ final visitasD = <Visita>[
     ),
     const C('preparacion-db-confirmar-password-interrumpida'),
   ]),
-  // Las fallas: esquema posterior, sin recuperación (sin y con reintento), sin espacio, interrumpida y la genérica.
+  // Las fallas: esquema posterior, sin recuperación (primer paso de la base cerrada), sin espacio, interrumpida y la genérica.
   Visita('preparacion-db-fallas', 'hoy', [
     _preparacion(
       const PreparacionDbLocalFallida(FailureEsquemaPosterior()),
       'preparacion_db_actualizar',
     ),
     const C('preparacion-db-esquema-posterior'),
+    // «No pudimos abrir tus datos» (vista 13, base cerrada: #846/#847) es un flujo por pasos (B·02 a B·11) con sus
+    // propias claves; acá se fotografía el primero. Los demás pasos: pendiente de alcance (ver el cuerpo del PR).
     _preparacion(
       const PreparacionDbLocalFallida(FailureAlmacenSeguroSinRecuperacion()),
-      'preparacion_db_reintentar',
+      'base_cerrada_recuperar',
     ),
     const C('preparacion-db-sin-recuperacion'),
-    _preparacion(
-      const PreparacionDbLocalFallida(FailureAlmacenSeguroSinRecuperacion(), reintentos: 1),
-      'preparacion_db_empezar_de_nuevo',
-    ),
-    const C('preparacion-db-sin-recuperacion-reintentado'),
     _preparacion(const PreparacionDbLocalFallida(FailureSinEspacio()), 'preparacion_db_reintentar'),
     const C('preparacion-db-sin-espacio'),
     _preparacion(
