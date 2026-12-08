@@ -32,6 +32,7 @@ class MapaAlta extends ConsumerStatefulWidget {
     required this.alMoverCentro,
     required this.alTocar,
     this.alCambiarAviso,
+    this.margenDelAviso = EdgeInsets.zero,
   });
 
   final ParametrosAlta parametros;
@@ -46,6 +47,10 @@ class MapaAlta extends ConsumerStatefulWidget {
   /// «Cargando el mapa…» o «No pudimos mostrar el mapa» aparecen o se van (#789): la vista esconde el
   /// pin y lo que mueve el mapa mientras tanto.
   final ValueChanged<AvisoDeCargaMapa>? alCambiarAviso;
+
+  /// Lo que la pantalla pone encima del mapa (✕ y chip del GPS): el aviso de carga se acomoda debajo
+  /// (#815, M3).
+  final EdgeInsets margenDelAviso;
 
   /// Dónde se centra el mapa si no hay GPS ni punto: Uruguay entero (HU-UBI-003, «ciudad del
   /// colportor» todavía no se conoce).
@@ -190,6 +195,7 @@ class _MapaAltaState extends ConsumerState<MapaAlta> {
               )
             : null,
         alCambiarAviso: widget.alCambiarAviso,
+        margenDelAviso: widget.margenDelAviso,
         alCrearse: _alCrearse,
         alMoverCamara: _alMoverCamara,
         alQuedarQuieto: _alQuedarQuieto,

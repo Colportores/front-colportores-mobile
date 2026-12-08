@@ -23,15 +23,19 @@ String _fuentes() {
 }
 
 void main() {
-  final recorrido = File('integration_test/recorrido_ios.dart').readAsStringSync();
+  final recorrido = [
+    for (final f in Directory('integration_test').listSync(recursive: true))
+      if (f is File && f.path.endsWith('.dart')) f.readAsStringSync(),
+  ].join('\n');
   final lib = _fuentes();
 
-  Iterable<String> literales(String constructor) =>
-      RegExp("$constructor\\('([a-z_A-Z0-9]+)'[,)]").allMatches(recorrido).map((m) => m.group(1)!);
+  Iterable<String> literales(String constructor) => RegExp(
+    "\\b$constructor\\('([a-z_A-Z0-9]+)'[,)]",
+  ).allMatches(recorrido).map((m) => m.group(1)!);
 
   group('recorrido de iOS: lo que toca existe', () {
-    test('cada clave exacta (`_K`) está en lib/', () {
-      final claves = literales('_K').toList();
+    test('cada clave exacta (`K`, `Espera`, `W`) está en lib/', () {
+      final claves = [...literales('K'), ...literales('Espera'), ...literales('W')];
       expect(claves, isNotEmpty);
       final faltan = [
         for (final clave in claves)
@@ -58,7 +62,7 @@ void main() {
     test(
       'las capturas de las visitas no repiten nombre (la numeración las distingue, pero se leen)',
       () {
-        final nombres = literales('_C').toList();
+        final nombres = literales('C').toList();
         expect(nombres, isNotEmpty);
         final repetidos = {
           for (final nombre in nombres)
