@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/conectividad/conectividad_providers.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/presentation/hoja_inferior.dart';
 import '../../../../core/theme/colores_colportaje.dart';
 import '../../../tiles/domain/services/puertos_descarga.dart' show TipoConexion;
 import '../../domain/entities/politica_password.dart';
@@ -272,7 +273,7 @@ class _CambiarContrasenaTemporalPageState extends ConsumerState<CambiarContrasen
   /// A·11: confirma antes de cerrar la sesión. El principal es quedarse.
   Future<void> _pedirCerrarSesion() async {
     if (_guardando || _saliendo) return;
-    final cerrar = await showModalBottomSheet<bool>(
+    final cerrar = await mostrarHojaInferior<bool>(
       context: context,
       isScrollControlled: true,
       builder: (hoja) => const _HojaCerrarSesion(),
