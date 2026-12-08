@@ -19,6 +19,11 @@ class Colecciones extends Table {
   /// Cuántos libros del catálogo elige quien vende, además de lo fijo del combo. `0` = combo fijo.
   IntColumn get librosAElegir => integer().withDefault(const Constant(0))();
 
+  /// El precio de venta EXACTO, en centavos, que tiene que tener cada libro que se elige en este combo
+  /// (backend-supabase 0226, #360: «Pamplona» 215000, «Receta/Hábitos» 140700). `null` = el combo no
+  /// restringe y se puede elegir cualquier libro de la ciudad.
+  IntColumn get precioDeLosLibrosAElegir => integer().nullable()();
+
   IntColumn get createdAt => integer().map(const FechaUtcConverter())();
 
   IntColumn get updatedAt => integer().map(const FechaUtcConverter())();

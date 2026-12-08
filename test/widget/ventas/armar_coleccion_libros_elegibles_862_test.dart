@@ -22,12 +22,13 @@ PrecioDeProducto _libro(String id, String nombre) => PrecioDeProducto(
   categoriaDelProducto: CategoriaDeProducto.espirituales,
 );
 
-PrecioDeCombo _combo({int libros = 1}) => PrecioDeCombo(
+PrecioDeCombo _combo({int libros = 1, int? precio}) => PrecioDeCombo(
   id: 'c-pamplona',
   nombre: 'Pamplona',
   centavos: 300000,
   origen: OrigenDelPrecio.general,
   librosAElegir: libros,
+  precioDeLosLibrosAElegir: precio,
 );
 
 final _a = _libro('l-a', 'Libro A');
@@ -39,6 +40,7 @@ Future<void> _montar(
   required List<PrecioDeProducto> libros,
   List<PrecioDeProducto> alAbrir = const [],
   int cuantos = 1,
+  int? precio,
   Size tamano = const Size(390, 844),
   double escala = 1,
 }) async {
@@ -60,7 +62,7 @@ Future<void> _montar(
                 await Navigator.of(context).push<ColeccionArmada>(
                   MaterialPageRoute(
                     builder: (_) => ArmarColeccionPage(
-                      combo: _combo(libros: cuantos),
+                      combo: _combo(libros: cuantos, precio: precio),
                       ciudad: 'Montevideo',
                       base: const [],
                       libros: libros,
@@ -210,6 +212,51 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('venta_hoja_libro_titulo')), findsOneWidget);
+    });
+  });
+
+  group('Combo con el precio de venta de sus libros (#862)', () {
+    testWidgets('dado un combo de \$ 2.150 y libros, dice que solo van los de ese precio', (
+      tester,
+    ) async {
+      await _montar(tester, libros: [_a, _b], precio: 215000);
+
+      expect(find.text(TextosVenta.soloLibrosDe(r'$ 2.150')), findsOneWidget);
+      expect(find.byKey(const Key('armar_sin_libros')), findsNothing);
+    });
+
+    testWidgets('dado un combo sin precio de libros, no muestra esa línea', (tester) async {
+      await _montar(tester, libros: [_a, _b]);
+
+      expect(find.byKey(const Key('armar_solo_libros_de')), findsNothing);
+    });
+
+    testWidgets('dado un combo de \$ 2.150 sin libros a ese precio, lo dice y guía a quien vende', (
+      tester,
+    ) async {
+      await _montar(tester, libros: const [], precio: 215000);
+
+      expect(find.text(TextosVenta.sinLibrosDe(r'$ 2.150')), findsOneWidget);
+      expect(find.byKey(const Key('armar_solo_libros_de')), findsNothing);
+      expect(_agregarHabilitado(tester), isFalse);
+      await tester.tap(find.byKey(const Key('armar_libro_1')));
+      await tester.pumpAndSettle();
+      expect(find.text(TextosVenta.sinLibrosDe(r'$ 2.150')), findsNWidgets(2));
+    });
+
+    testWidgets('con el rótulo y texto al 200 % a 320 dp no desborda', (tester) async {
+      await _montar(tester, libros: [_a], precio: 215000, tamano: const Size(320, 568), escala: 2);
+      expect(tester.takeException(), isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await _montar(
+        tester,
+        libros: const [],
+        precio: 215000,
+        tamano: const Size(320, 568),
+        escala: 2,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 }
