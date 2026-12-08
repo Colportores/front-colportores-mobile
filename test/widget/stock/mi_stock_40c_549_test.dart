@@ -193,6 +193,126 @@ void main() {
       expect(paginaAjustar, findsOneWidget);
     });
 
+    // #859 (P2 del QA de #549): como 40D·01, el libro en descuadre llega elegido.
+    group('«Ajustar stock» desde el aviso (#859)', () {
+      testWidgets(
+        'dado un solo libro en descuadre, cuando toco «Ajustar stock», el ajuste ya trae ese libro elegido',
+        (tester) async {
+          final repo = MiStockEnMemoria(
+            productos: [productoDeStock('p-1', 'Salud y Hogar', 6), descuadrado()],
+          );
+          await montarMiStock(tester, repo: repo, abrir: 'mi stock');
+
+          await tocarEnStock(tester, find.text('Ajustar stock'));
+
+          expect(paginaAjustar, findsOneWidget);
+          expect(
+            find.descendant(of: tarjetaDelLibro, matching: find.text('Nuestros Hijos')),
+            findsOneWidget,
+          );
+          expect(find.text('Elegir libro'), findsNothing);
+          // Sin tener que elegir: pone cuántos y el motivo, y guarda.
+          await armarAjuste(tester, cantidad: 5, motivo: 'Conteo');
+          await tocarEnStock(tester, botonPrincipalDeStock);
+          await tocarEnStock(tester, confirmarSi);
+
+          expect(paginaAjustar, findsNothing);
+          expect(find.text('Ajuste guardado. Nuestros Hijos quedó en 2.'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'dado varios libros en descuadre, cuando toco «Ajustar stock», hay que elegir cuál',
+        (tester) async {
+          final repo = MiStockEnMemoria(
+            productos: [
+              productoDeStock('p-1', 'Salud y Hogar', -1, delServidor: -1),
+              descuadrado(),
+            ],
+          );
+          await montarMiStock(tester, repo: repo, abrir: 'mi stock');
+
+          await tocarEnStock(tester, find.text('Ajustar stock'));
+
+          expect(paginaAjustar, findsOneWidget);
+          expect(find.text('Elegir libro'), findsOneWidget);
+          expect(
+            find.descendant(of: tarjetaDelLibro, matching: find.text('Nuestros Hijos')),
+            findsNothing,
+          );
+        },
+      );
+
+      testWidgets(
+        'dado un solo libro en descuadre, cuando toco «Ajustar» de arriba, sigue sin libro elegido',
+        (tester) async {
+          final repo = MiStockEnMemoria(productos: [descuadrado()]);
+          await montarMiStock(tester, repo: repo, abrir: 'mi stock');
+
+          await tocarEnStock(tester, find.text('Ajustar'));
+
+          expect(paginaAjustar, findsOneWidget);
+          expect(find.text('Elegir libro'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'dado un solo toque doble sobre «Ajustar stock», cuando abre, se abre una sola pantalla',
+        (tester) async {
+          final repo = MiStockEnMemoria(productos: [descuadrado()]);
+          await montarMiStock(tester, repo: repo, abrir: 'mi stock');
+
+          final aviso = find.text('Ajustar stock');
+          await traerAlAlcanceDeStock(tester, aviso);
+          await tester.tap(aviso.first);
+          await tester.tap(aviso.first, warnIfMissed: false);
+          await asentarAgendar(tester);
+
+          expect(paginaAjustar, findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await asentarAgendar(tester);
+          expect(paginaAjustar, findsNothing);
+          expect(paginaMiStock, findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'dado que salí del ajuste sin guardar, cuando vuelvo a tocar «Ajustar stock», el libro vuelve elegido',
+        (tester) async {
+          final repo = MiStockEnMemoria(productos: [descuadrado()]);
+          await montarMiStock(tester, repo: repo, abrir: 'mi stock');
+
+          await tocarEnStock(tester, find.text('Ajustar stock'));
+          await tester.binding.handlePopRoute();
+          await asentarAgendar(tester);
+          expect(paginaAjustar, findsNothing);
+
+          await tocarEnStock(tester, find.text('Ajustar stock'));
+
+          expect(paginaAjustar, findsOneWidget);
+          expect(
+            find.descendant(of: tarjetaDelLibro, matching: find.text('Nuestros Hijos')),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets(
+        'dado que el libro en descuadre no está entre los que se pueden ajustar, cuando abro, pide elegirlo',
+        (tester) async {
+          final repo = MiStockEnMemoria(
+            productos: [descuadrado()],
+            ajustables: [productoDeStock('p-9', 'Otro', 1)],
+          );
+          await montarMiStock(tester, repo: repo, abrir: 'mi stock');
+
+          await tocarEnStock(tester, find.text('Ajustar stock'));
+
+          expect(find.text('Elegir libro'), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets(
       'dado que el servidor ya lo trae en negativo, cuando miro, el aviso dice cuánto quedó',
       (tester) async {

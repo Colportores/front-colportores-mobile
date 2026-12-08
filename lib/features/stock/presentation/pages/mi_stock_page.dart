@@ -68,8 +68,14 @@ class _MiStockPageState extends ConsumerState<MiStockPage> {
       ..showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
-  Future<void> _ajustar() => _abrir(() async {
-    final aviso = await AjustarStockPage.abrir(context, colportorId: widget.colportorId);
+  /// Abre «Ajustar mi stock». Con [productoId] (el único libro en descuadre, 40C·04) el ajuste llega con ese libro
+  /// ya elegido, como desde su historial (40D·01); sin él, hay que elegirlo en 40D·03.
+  Future<void> _ajustar({String? productoId}) => _abrir(() async {
+    final aviso = await AjustarStockPage.abrir(
+      context,
+      colportorId: widget.colportorId,
+      productoId: productoId,
+    );
     _avisar(aviso);
   });
 
@@ -144,7 +150,11 @@ class _MiStockPageState extends ConsumerState<MiStockPage> {
                 ? TextosStock.descuadreDe(descuadres.single)
                 : TextosStock.descuadreDeVarios(descuadres.length),
             textoAccion: TextosStock.ajustarStock,
-            alAccion: () => unawaited(_ajustar()),
+            // Con un solo libro en descuadre, «Ajustar stock» llega con ese libro ya elegido; con varios, hay que
+            // elegir cuál (40D·03).
+            alAccion: () => unawaited(
+              _ajustar(productoId: descuadres.length == 1 ? descuadres.single.id : null),
+            ),
           ),
           const SizedBox(height: 9),
         ],
