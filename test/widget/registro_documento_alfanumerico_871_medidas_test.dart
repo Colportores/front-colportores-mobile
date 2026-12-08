@@ -3,7 +3,6 @@
 // prueba, de cuadrados, el corte de renglones no es el real) y eso cambia las medidas de todo el
 // archivo.
 import 'package:colportores_mobile/features/auth/presentation/pages/login_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
