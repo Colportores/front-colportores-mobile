@@ -108,6 +108,7 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
   Widget build(BuildContext context) {
     final precio = TextosVenta.precioEn(FormatoVenta.monto(widget.combo.centavos), widget.ciudad);
     final falta = _primeroSinElegir;
+    final sinLibros = widget.combo.librosAElegir > 0 && widget.libros.isEmpty;
     return Scaffold(
       key: const Key('armar_coleccion_pagina'),
       body: SafeArea(
@@ -126,30 +127,35 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
                       alVolver: () => Navigator.of(context).maybePop(),
                     ),
                   ),
+                  if (sinLibros)
+                    Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 8),
+                        child: Text(
+                          _sinLibros ?? TextosVenta.sinLibrosParaElegir,
+                          key: const Key('armar_sin_libros'),
+                          style: TextStyle(fontSize: 14, color: context.colores.gris),
+                        ),
+                      ),
+                    ),
                   const RotuloDeSeccion(TextosVenta.siempreVan),
                   for (final b in widget.base)
                     Padding(
                       padding: const EdgeInsets.only(top: 7),
                       child: TarjetaDeLibro(glifo: b.glifo, titulo: b.nombre, accion: '⊙'),
                     ),
-                  if (widget.combo.librosAElegir > 0) ...[
+                  // Sin libros que elegir no hay lugares tocables ni nota de «Elegí el libro N»: solo
+                  // el aviso de arriba (que anuncia el lector) y la salida al pie.
+                  if (!sinLibros && widget.combo.librosAElegir > 0) ...[
                     const SizedBox(height: 4),
                     const RotuloDeSeccion(TextosVenta.librosQueElegis),
-                    if (_precioDeLosLibros case final precio? when widget.libros.isNotEmpty)
+                    if (_precioDeLosLibros case final precio?)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           TextosVenta.soloLibrosDe(precio),
                           key: const Key('armar_solo_libros_de'),
-                          style: TextStyle(fontSize: 14, color: context.colores.gris),
-                        ),
-                      ),
-                    if (widget.libros.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Text(
-                          _sinLibros ?? TextosVenta.sinLibrosParaElegir,
-                          key: const Key('armar_sin_libros'),
                           style: TextStyle(fontSize: 14, color: context.colores.gris),
                         ),
                       ),
@@ -188,15 +194,21 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-              child: BotonDeVenta(
-                texto: TextosVenta.agregarALaVenta,
-                nota: _completa || falta < 0 ? null : TextosVenta.elegiElLibro(falta + 1),
-                alPresionar: _completa
-                    ? () => Navigator.of(
-                        context,
-                      ).pop(ColeccionArmada([for (final l in _elegidos) ?l]))
-                    : null,
-              ),
+              child: sinLibros
+                  // Vuelve a la venta sin armar nada: lo cargado queda como estaba.
+                  ? BotonDeVenta(
+                      texto: TextosVenta.elegirOtraColeccion,
+                      alPresionar: () => Navigator.of(context).maybePop(),
+                    )
+                  : BotonDeVenta(
+                      texto: TextosVenta.agregarALaVenta,
+                      nota: _completa || falta < 0 ? null : TextosVenta.elegiElLibro(falta + 1),
+                      alPresionar: _completa
+                          ? () => Navigator.of(
+                              context,
+                            ).pop(ColeccionArmada([for (final l in _elegidos) ?l]))
+                          : null,
+                    ),
             ),
           ],
         ),

@@ -97,14 +97,15 @@ void main() {
     expect(find.text('EN LA VENTA'), findsOneWidget);
   });
 
-  testWidgets('con ningún libro en el rango, avisa y no deja agregar la colección', (tester) async {
+  testWidgets('con ningún libro en el rango, avisa y ofrece elegir otra colección', (tester) async {
     await montarNuevaVenta(tester, _entorno({}));
     await tocar(tester, find.text('Colección de 2 libros'));
     await tocar(tester, find.text(TextosVenta.armarLaColeccion));
 
     expect(find.byKey(const Key('armar_sin_libros')), findsOneWidget);
-    final boton = tester.widget<FilledButton>(find.byKey(const Key('venta_cta')));
-    expect(boton.onPressed, isNull);
+    expect(find.text(TextosVenta.agregarALaVenta), findsNothing);
+    await tocar(tester, find.text(TextosVenta.elegirOtraColeccion));
+    expect(find.text(TextosVenta.armarLaColeccion), findsOneWidget);
   });
 
   group('con el precio de venta que baja con el combo', () {
@@ -123,16 +124,17 @@ void main() {
       expect(find.text('El hogar feliz'), findsNothing);
     });
 
-    testWidgets('dado un precio que ningún libro tiene, avisa con ese precio y no deja agregar', (
-      tester,
-    ) async {
-      await montarNuevaVenta(tester, _entornoConPrecio(215000));
-      await tocar(tester, find.text('Colección de 2 libros'));
-      await tocar(tester, find.text(TextosVenta.armarLaColeccion));
+    testWidgets(
+      'dado un precio que ningún libro tiene, avisa con ese precio y ofrece elegir otra',
+      (tester) async {
+        await montarNuevaVenta(tester, _entornoConPrecio(430000));
+        await tocar(tester, find.text('Colección de 2 libros'));
+        await tocar(tester, find.text(TextosVenta.armarLaColeccion));
 
-      expect(find.text(TextosVenta.sinLibrosDe(r'$ 2.150')), findsOneWidget);
-      final boton = tester.widget<FilledButton>(find.byKey(const Key('venta_cta')));
-      expect(boton.onPressed, isNull);
-    });
+        expect(find.text(TextosVenta.sinLibrosDe(r'$ 4.300')), findsOneWidget);
+        expect(find.text(TextosVenta.agregarALaVenta), findsNothing);
+        expect(find.text(TextosVenta.elegirOtraColeccion), findsOneWidget);
+      },
+    );
   });
 }

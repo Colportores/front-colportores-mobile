@@ -17,7 +17,7 @@ import '../../helpers/tema_de_prueba.dart';
 PrecioDeProducto _libro(String id, String nombre) => PrecioDeProducto(
   id: id,
   nombre: nombre,
-  centavos: 215000,
+  centavos: 430000,
   origen: OrigenDelPrecio.general,
   categoriaDelProducto: CategoriaDeProducto.espirituales,
 );
@@ -96,23 +96,24 @@ Future<void> _elegir(WidgetTester tester, int lugar, String nombre) async {
 
 void main() {
   group('Libros que se pueden elegir (#862)', () {
-    testWidgets('dado que no hay ninguno, avisa, no abre nada que elegir y no deja confirmar', (
+    testWidgets('dado que no hay ninguno, avisa, no ofrece lugares ni nota y deja elegir otra', (
       tester,
     ) async {
       await _montar(tester, libros: const []);
 
       expect(find.byKey(const Key('armar_sin_libros')), findsOneWidget);
       expect(find.text(TextosVenta.sinLibrosParaElegir), findsOneWidget);
-      expect(_agregarHabilitado(tester), isFalse);
+      expect(find.byKey(const Key('armar_libro_1')), findsNothing);
+      expect(find.text(TextosVenta.elegirDelCatalogo), findsNothing);
+      expect(find.text(TextosVenta.elegiElLibro(1)), findsNothing);
+      expect(find.text(TextosVenta.agregarALaVenta), findsNothing);
 
-      await tester.tap(find.byKey(const Key('armar_libro_1')));
+      await tester.tap(find.text(TextosVenta.elegirOtraColeccion));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('venta_hoja_libro_vacia')), findsOneWidget);
-      expect(find.text(TextosVenta.listo), findsOneWidget);
       expect(
-        tester.widget<BotonDeVenta>(find.byType(BotonDeVenta).last).alPresionar,
-        isNull,
-        reason: '«Listo» sigue apagado sin un libro elegido',
+        find.byType(ArmarColeccionPage),
+        findsNothing,
+        reason: 'volvió a la pantalla de antes',
       );
     });
 
@@ -216,12 +217,12 @@ void main() {
   });
 
   group('Combo con el precio de venta de sus libros (#862)', () {
-    testWidgets('dado un combo de \$ 2.150 y libros, dice que solo van los de ese precio', (
+    testWidgets('dado un combo de \$ 4.300 y libros, dice que solo van los de ese precio', (
       tester,
     ) async {
-      await _montar(tester, libros: [_a, _b], precio: 215000);
+      await _montar(tester, libros: [_a, _b], precio: 430000);
 
-      expect(find.text(TextosVenta.soloLibrosDe(r'$ 2.150')), findsOneWidget);
+      expect(find.text(TextosVenta.soloLibrosDe(r'$ 4.300')), findsOneWidget);
       expect(find.byKey(const Key('armar_sin_libros')), findsNothing);
     });
 
@@ -231,28 +232,26 @@ void main() {
       expect(find.byKey(const Key('armar_solo_libros_de')), findsNothing);
     });
 
-    testWidgets('dado un combo de \$ 2.150 sin libros a ese precio, lo dice y guía a quien vende', (
+    testWidgets('dado un combo de \$ 4.300 sin libros a ese precio, lo dice y guía a quien vende', (
       tester,
     ) async {
-      await _montar(tester, libros: const [], precio: 215000);
+      await _montar(tester, libros: const [], precio: 430000);
 
-      expect(find.text(TextosVenta.sinLibrosDe(r'$ 2.150')), findsOneWidget);
+      expect(find.text(TextosVenta.sinLibrosDe(r'$ 4.300')), findsOneWidget);
       expect(find.byKey(const Key('armar_solo_libros_de')), findsNothing);
-      expect(_agregarHabilitado(tester), isFalse);
-      await tester.tap(find.byKey(const Key('armar_libro_1')));
-      await tester.pumpAndSettle();
-      expect(find.text(TextosVenta.sinLibrosDe(r'$ 2.150')), findsNWidgets(2));
+      expect(find.byKey(const Key('armar_libro_1')), findsNothing);
+      expect(find.text(TextosVenta.agregarALaVenta), findsNothing);
     });
 
     testWidgets('con el rótulo y texto al 200 % a 320 dp no desborda', (tester) async {
-      await _montar(tester, libros: [_a], precio: 215000, tamano: const Size(320, 568), escala: 2);
+      await _montar(tester, libros: [_a], precio: 430000, tamano: const Size(320, 568), escala: 2);
       expect(tester.takeException(), isNull);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await _montar(
         tester,
         libros: const [],
-        precio: 215000,
+        precio: 430000,
         tamano: const Size(320, 568),
         escala: 2,
       );

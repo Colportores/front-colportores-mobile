@@ -234,7 +234,7 @@ void main() {
       () async {
         await bajar({
           'coleccion': [
-            _combo('col-1', 'Pamplona', aElegir: 1, precioDeLosLibros: 215000),
+            _combo('col-1', 'Pamplona', aElegir: 1, precioDeLosLibros: 430000),
             _combo('col-2', 'Pack fijo'),
           ],
           'precio_general': [
@@ -245,7 +245,7 @@ void main() {
 
         final combos = (await precios(_rivera)).whereType<PrecioDeCombo>().toList();
 
-        expect(combos.firstWhere((c) => c.nombre == 'Pamplona').precioDeLosLibrosAElegir, 215000);
+        expect(combos.firstWhere((c) => c.nombre == 'Pamplona').precioDeLosLibrosAElegir, 430000);
         expect(combos.firstWhere((c) => c.nombre == 'Pack fijo').precioDeLosLibrosAElegir, isNull);
       },
     );

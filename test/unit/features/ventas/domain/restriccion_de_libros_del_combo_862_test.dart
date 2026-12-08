@@ -23,11 +23,11 @@ PrecioDeCombo _combo({int? precioDeLosLibros}) => PrecioDeCombo(
 void main() {
   const regla = RestriccionPorPrecioDeVenta();
   final libros = [
-    _libro('a', 215000),
-    _libro('b', 140700),
-    _libro('c', 215000),
-    _libro('d', 215001),
-    _libro('e', 214999),
+    _libro('a', 430000),
+    _libro('b', 281400),
+    _libro('c', 430000),
+    _libro('d', 430001),
+    _libro('e', 429999),
     _libro('f', 0),
   ];
 
@@ -39,18 +39,18 @@ void main() {
   );
 
   test(
-    'dado un combo de 2150, cuando se arma, deja solo los de ese precio al centavo y en su orden',
+    'dado un combo de 4300, cuando se arma, deja solo los de ese precio al centavo y en su orden',
     () {
       final ids = regla
-          .elegibles(combo: _combo(precioDeLosLibros: 215000), libros: libros)
+          .elegibles(combo: _combo(precioDeLosLibros: 430000), libros: libros)
           .map((l) => l.id);
       expect(ids, ['a', 'c']);
     },
   );
 
-  test('dado un combo de 1407, cuando se arma, deja solo ese libro: no los más baratos', () {
+  test('dado un combo de 2814, cuando se arma, deja solo ese libro: no los de otro precio', () {
     final ids = regla
-        .elegibles(combo: _combo(precioDeLosLibros: 140700), libros: libros)
+        .elegibles(combo: _combo(precioDeLosLibros: 281400), libros: libros)
         .map((l) => l.id);
     expect(ids, ['b']);
   });
@@ -60,6 +60,6 @@ void main() {
   });
 
   test('dada una lista de libros vacía, cuando se arma, sigue vacía', () {
-    expect(regla.elegibles(combo: _combo(precioDeLosLibros: 215000), libros: const []), isEmpty);
+    expect(regla.elegibles(combo: _combo(precioDeLosLibros: 430000), libros: const []), isEmpty);
   });
 }

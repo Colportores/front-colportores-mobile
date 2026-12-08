@@ -209,10 +209,11 @@ void main() {
       await tocar(tester, find.text(TextosVenta.armarLaColeccion));
 
       expect(find.byKey(const Key('armar_sin_libros')), findsOneWidget);
-      expect(_habilitado(tester), isFalse);
-      await tocar(tester, find.byKey(const Key('armar_libro_1')));
-      expect(find.byKey(const Key('venta_hoja_libro_vacia')), findsOneWidget);
-      expect(find.text(TextosVenta.sinLibrosParaElegir), findsWidgets);
+      expect(find.text(TextosVenta.sinLibrosParaElegir), findsOneWidget);
+      expect(find.byKey(const Key('armar_libro_1')), findsNothing);
+      expect(find.text(TextosVenta.agregarALaVenta), findsNothing);
+      await tocar(tester, find.text(TextosVenta.elegirOtraColeccion));
+      expect(find.text(TextosVenta.armarLaColeccion), findsOneWidget);
     });
   });
 

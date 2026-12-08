@@ -3,8 +3,8 @@ import '../../../catalogo/domain/entities/item_de_precio.dart';
 /// Qué libros de la ciudad puede elegir quien vende para completar un combo (#862).
 ///
 /// El rango de un combo es el **precio de venta exacto** (decisión de Cristian, 08/12, p261208-04:
-/// «Pamplona» admite solo libros que se venden a 2150, «Receta/Hábitos» a 1407; no el precio de
-/// compra ni «de ese precio para abajo»). Lo dice `coleccion.precio_de_los_libros_a_elegir`
+/// cada combo admite solo libros que se venden exactamente a su precio; no el precio de compra ni
+/// «de ese precio para abajo»). Lo dice `coleccion.precio_de_los_libros_a_elegir`
 /// (backend-supabase 0226, #360), que baja con el resto de la colección.
 abstract interface class RestriccionDeLibrosDelCombo {
   /// Los [libros] que el [combo] admite, en el mismo orden. Nunca agrega uno que no venga en [libros].
