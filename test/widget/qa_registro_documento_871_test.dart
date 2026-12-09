@@ -4,7 +4,7 @@
 // caracteres invisibles, foco y anuncio del aviso, guías de accesibilidad en claro y oscuro, falla
 // del servidor con el documento escrito y el camino feliz.
 //
-// Los casos con `skip` documentan un hallazgo: el implementador saca la marca al arreglarlo.
+// Los hallazgos de la QA (invisibles y autocorrector) quedaron arreglados: ningún caso está salteado.
 import 'package:colportores_mobile/core/theme/tema_colportaje.dart';
 import 'package:colportores_mobile/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:colportores_mobile/features/auth/presentation/pages/login_page.dart';
@@ -115,14 +115,14 @@ void main() {
       });
     }
 
-    testWidgets('dado solo espacios, cuando se envía, entonces dice «Ingresá tu cédula» y no se '
+    testWidgets('dado solo espacios, cuando se envía, entonces dice «Ingresá tu documento» y no se '
         'manda', (tester) async {
       final remoto = await _abrirRegistro(tester);
 
       await _completar(tester, '     ');
       await _enviar(tester);
 
-      expect(find.text('Ingresá tu cédula'), findsOneWidget);
+      expect(find.text('Ingresá tu documento'), findsOneWidget);
       expect(find.text(_aviso), findsNothing);
       expect(remoto.llamadasRegistrar, 0);
     });
@@ -200,15 +200,12 @@ void main() {
       (tester) async {
         final remoto = await _abrirRegistro(tester);
 
-        await _completar(tester, 'AB12​345');
+        await _completar(tester, 'AB12' + '\u200b' + '345');
         await _enviar(tester);
 
         expect(find.text(_aviso), findsNothing);
         expect(remoto.ultimaCedulaRegistrada, 'AB12345');
       },
-      // skip: QA #871: con un carácter invisible (U+200B, U+FEFF, marcas de dirección) el aviso dice
-      // «usá solo letras y números» sobre un texto que se ve bien: no hay cómo saber qué corregir.
-      skip: true,
     );
   });
 
@@ -295,10 +292,6 @@ void main() {
         expect(campo.autocorrect, isFalse);
         expect(campo.enableSuggestions, isFalse);
       },
-      // skip: QA #871: el campo del documento deja `autocorrect` y `enableSuggestions` en true; con
-      // el teclado de texto el corrector puede cambiar «AB12345» o ensuciar el diccionario (no se
-      // puede probar el teclado real en Docker).
-      skip: true,
     );
   });
 }

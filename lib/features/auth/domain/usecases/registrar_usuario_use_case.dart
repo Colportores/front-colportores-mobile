@@ -78,8 +78,10 @@ final class RegistrarUsuarioUseCase implements UseCase<ResultadoRegistro, Regist
   static const String _cedulaInvalida =
       'Revisá el documento: usá solo letras y números, de 5 a 20. Ej.: AB12345.';
 
-  /// Sin espacios (cualquier tipo), puntos ni guiones: lo mismo que `cedula_normalizada` del servidor.
-  static final RegExp _cedulaSeparadoresRegExp = RegExp(r'[.\-\s]');
+  /// Sin espacios (cualquier tipo), puntos, guiones ni caracteres invisibles (categoría Cf: el espacio
+  /// de ancho cero, las marcas de dirección; igual que el correo, HU-AUTH-001): lo mismo que `cedula_normalizada` del servidor.
+  static final RegExp _cedulaSeparadoresRegExp = RegExp(r'[.\-\s\p{Cf}]', unicode: true);
+  static final RegExp _cedulaInvisiblesRegExp = RegExp(r'\p{Cf}', unicode: true);
   static final RegExp _cedulaNormalizadaRegExp = RegExp(r'^[A-Z0-9]{5,20}$');
 
   @override
@@ -87,7 +89,7 @@ final class RegistrarUsuarioUseCase implements UseCase<ResultadoRegistro, Regist
     final nombre = params.nombre.trim();
     final apellido = params.apellido.trim();
     final email = ValidadorEmail.normalizar(params.email);
-    final cedula = params.cedula.trim();
+    final cedula = params.cedula.replaceAll(_cedulaInvisiblesRegExp, '').trim();
     final cedulaNormalizada = cedula.replaceAll(_cedulaSeparadoresRegExp, '').toUpperCase();
     final errores = <String, String>{};
 
@@ -95,7 +97,7 @@ final class RegistrarUsuarioUseCase implements UseCase<ResultadoRegistro, Regist
     if (apellido.isEmpty) errores['apellido'] = 'Ingresá tu apellido';
 
     if (cedula.isEmpty) {
-      errores['cedula'] = 'Ingresá tu cédula';
+      errores['cedula'] = 'Ingresá tu documento';
     } else if (!_cedulaNormalizadaRegExp.hasMatch(cedulaNormalizada)) {
       errores['cedula'] = _cedulaInvalida;
     }

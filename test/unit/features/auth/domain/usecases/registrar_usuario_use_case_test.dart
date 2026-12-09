@@ -262,7 +262,7 @@ void main() {
           ),
         );
 
-        expect(campos, {'cedula': 'Ingresá tu cédula'});
+        expect(campos, {'cedula': 'Ingresá tu documento'});
       });
 
       for (final invalida in [
@@ -271,7 +271,6 @@ void main() {
         'AB-1',
         '123456789012345678901',
         'ÑANDÚ1234',
-        '1234567\u200b8',
         '12345,678',
       ]) {
         test(
@@ -298,6 +297,7 @@ void main() {
 
       for (final (escrito, enviado) in [
         ('AB12345', 'AB12345'),
+        ('AB12\u200b345\ufeff', 'AB12345'),
         ('a9999999', 'A9999999'),
         ('aa 999.99', 'AA99999'),
         ('4.812.309-2', '48123092'),

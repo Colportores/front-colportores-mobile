@@ -23,6 +23,42 @@ void main() {
     (const Size(320, 640), 1.0),
     (const Size(320, 640), 2.0),
     (const Size(320, 640), 3.0),
+  ]) {
+    testWidgets('dado el registro vacío, el rótulo y el ejemplo del documento se leen enteros a '
+        '${tamano.width.toInt()} dp con texto al ${(escala * 100).toInt()} %', (tester) async {
+      fijarPantalla(tester, tamano);
+      await montarAcceso(tester, home: const LoginPage(), escala: escala);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('login_ir_a_registro')));
+      await tester.tap(find.byKey(const Key('login_ir_a_registro')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('registro_cedula')));
+      await tester.pumpAndSettle();
+
+      // El rótulo se lee siempre entero; el ejemplo, de una línea, se corta con «…» con texto grande
+      // pero nunca desborda la pantalla (el aviso de error trae el mismo ejemplo).
+      expect(find.text('CÉDULA O DOCUMENTO'), findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(find.text('CÉDULA O DOCUMENTO')).didExceedMaxLines,
+        isFalse,
+      );
+      expect(find.text('4.812.309-2 o AB12345'), findsOneWidget);
+      if (escala == 1.0) {
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text('4.812.309-2 o AB12345'))
+              .didExceedMaxLines,
+          isFalse,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (tamano, escala) in [
+    (const Size(320, 640), 1.0),
+    (const Size(320, 640), 2.0),
+    (const Size(320, 640), 3.0),
     (const Size(412, 915), 1.0),
   ]) {
     testWidgets('dado un documento inválido, el aviso se lee entero a ${tamano.width.toInt()} dp '
