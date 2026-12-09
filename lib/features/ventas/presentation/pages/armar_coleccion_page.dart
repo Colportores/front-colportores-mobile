@@ -43,7 +43,7 @@ class ArmarColeccionPage extends StatefulWidget {
   final String ciudad;
   final List<BaseDeColeccion> base;
 
-  /// Los libros del catálogo que se pueden elegir.
+  /// Los libros que se pueden elegir: solo de estos se arma la colección.
   final List<PrecioDeProducto> libros;
   final List<PrecioDeProducto> elegidosAlAbrir;
   final VoidCallback? alQuitar;
@@ -59,9 +59,14 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
   @override
   void initState() {
     super.initState();
+    // Un libro que ya no está entre los que se pueden elegir (porque cambió el rango del combo, el
+    // precio o la ciudad) no se arrastra: ese lugar queda por elegir y no se puede confirmar con él.
+    final permitidos = {for (final l in widget.libros) l.id};
     _elegidos = [
       for (var i = 0; i < widget.combo.librosAElegir; i++)
-        i < widget.elegidosAlAbrir.length ? widget.elegidosAlAbrir[i] : null,
+        i < widget.elegidosAlAbrir.length && permitidos.contains(widget.elegidosAlAbrir[i].id)
+            ? widget.elegidosAlAbrir[i]
+            : null,
     ];
   }
 
@@ -90,6 +95,7 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
   Widget build(BuildContext context) {
     final precio = TextosVenta.precioEn(FormatoVenta.monto(widget.combo.centavos), widget.ciudad);
     final falta = _primeroSinElegir;
+    final sinLibros = widget.combo.librosAElegir > 0 && widget.libros.isEmpty;
     return Scaffold(
       key: const Key('armar_coleccion_pagina'),
       body: SafeArea(
@@ -108,24 +114,29 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
                       alVolver: () => Navigator.of(context).maybePop(),
                     ),
                   ),
-                  const RotuloDeSeccion(TextosVenta.siempreVan),
-                  for (final b in widget.base)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 7),
-                      child: TarjetaDeLibro(glifo: b.glifo, titulo: b.nombre, accion: '⊙'),
-                    ),
-                  if (widget.combo.librosAElegir > 0) ...[
-                    const SizedBox(height: 4),
-                    const RotuloDeSeccion(TextosVenta.librosQueElegis),
-                    if (widget.libros.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                  if (sinLibros)
+                    Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 8),
                         child: Text(
                           TextosVenta.sinLibrosParaElegir,
                           key: const Key('armar_sin_libros'),
                           style: TextStyle(fontSize: 14, color: context.colores.gris),
                         ),
                       ),
+                    ),
+                  const RotuloDeSeccion(TextosVenta.siempreVan),
+                  for (final b in widget.base)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: TarjetaDeLibro(glifo: b.glifo, titulo: b.nombre, accion: '⊙'),
+                    ),
+                  // Sin libros que elegir no hay lugares tocables ni nota de «Elegí el libro N»: solo
+                  // el aviso de arriba (que anuncia el lector) y la salida al pie.
+                  if (!sinLibros && widget.combo.librosAElegir > 0) ...[
+                    const SizedBox(height: 4),
+                    const RotuloDeSeccion(TextosVenta.librosQueElegis),
                     for (var i = 0; i < _elegidos.length; i++)
                       Padding(
                         padding: const EdgeInsets.only(top: 7),
@@ -161,15 +172,21 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-              child: BotonDeVenta(
-                texto: TextosVenta.agregarALaVenta,
-                nota: _completa || falta < 0 ? null : TextosVenta.elegiElLibro(falta + 1),
-                alPresionar: _completa
-                    ? () => Navigator.of(
-                        context,
-                      ).pop(ColeccionArmada([for (final l in _elegidos) ?l]))
-                    : null,
-              ),
+              child: sinLibros
+                  // Vuelve a la venta sin armar nada: lo cargado queda como estaba.
+                  ? BotonDeVenta(
+                      texto: TextosVenta.elegirOtraColeccion,
+                      alPresionar: () => Navigator.of(context).maybePop(),
+                    )
+                  : BotonDeVenta(
+                      texto: TextosVenta.agregarALaVenta,
+                      nota: _completa || falta < 0 ? null : TextosVenta.elegiElLibro(falta + 1),
+                      alPresionar: _completa
+                          ? () => Navigator.of(
+                              context,
+                            ).pop(ColeccionArmada([for (final l in _elegidos) ?l]))
+                          : null,
+                    ),
             ),
           ],
         ),

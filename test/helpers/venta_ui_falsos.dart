@@ -215,7 +215,11 @@ final class EntornoDeVenta {
   /// Los ids de las ventas que se generaron, en orden.
   final idsDeVenta = <String>[];
 
+  /// Overrides de más para un test puntual (por ejemplo, la restricción de libros de un combo).
+  final extras = <Override>[];
+
   List<Override> get overrides => [
+    ...extras,
     consultaDePreciosRepositoryProvider.overrideWithValue(repo),
     fuenteDePreciosDeLaVentaProvider.overrideWithValue(fuente),
     ventaRepositoryProvider.overrideWithValue(ventas),
