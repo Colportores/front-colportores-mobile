@@ -652,25 +652,29 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
     return [
       Text('CONTRASEÑA', style: theme.textTheme.labelMedium?.copyWith(color: colores.gris)),
       const SizedBox(height: 6),
-      TextField(
-        key: const Key('preparacion_db_password'),
-        controller: _password,
-        obscureText: !_mostrarPassword,
-        autofillHints: const [AutofillHints.password],
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => alEnviar(),
-        style: theme.textTheme.bodyLarge,
-        decoration: InputDecoration(
-          errorText: errorTexto,
-          errorMaxLines: 3,
-          suffixIcon: IconButton(
-            tooltip: _mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña',
-            icon: Icon(
-              _mostrarPassword ? Icons.visibility_off : Icons.visibility,
-              color: colores.placeholder,
-              size: 20,
+      Semantics(
+        label: 'Contraseña',
+        textField: true,
+        child: TextField(
+          key: const Key('preparacion_db_password'),
+          controller: _password,
+          obscureText: !_mostrarPassword,
+          autofillHints: const [AutofillHints.password],
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => alEnviar(),
+          style: theme.textTheme.bodyLarge,
+          decoration: InputDecoration(
+            errorText: errorTexto,
+            errorMaxLines: 3,
+            suffixIcon: IconButton(
+              tooltip: _mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña',
+              icon: Icon(
+                _mostrarPassword ? Icons.visibility_off : Icons.visibility,
+                color: colores.placeholder,
+                size: 20,
+              ),
+              onPressed: () => setState(() => _mostrarPassword = !_mostrarPassword),
             ),
-            onPressed: () => setState(() => _mostrarPassword = !_mostrarPassword),
           ),
         ),
       ),

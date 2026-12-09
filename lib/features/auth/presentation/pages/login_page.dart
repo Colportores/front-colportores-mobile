@@ -388,6 +388,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         key: const ValueKey('login_campo_email'),
                         fieldKey: const Key('login_email'),
                         etiqueta: 'CORREO',
+                        nombreAccesible: 'Correo',
                         textoAyuda: 'lucia.silva@correo.com',
                         controller: _email,
                         focusNode: _focoEmail,
@@ -402,6 +403,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         key: const ValueKey('login_campo_password'),
                         fieldKey: const Key('login_password'),
                         etiqueta: 'CONTRASEÑA',
+                        nombreAccesible: 'Contraseña',
                         textoAyuda: '••••••••',
                         controller: _password,
                         focusNode: _focoPassword,
@@ -609,6 +611,7 @@ class _CampoLogin extends StatefulWidget {
   const _CampoLogin({
     super.key,
     required this.etiqueta,
+    required this.nombreAccesible,
     required this.textoAyuda,
     required this.controller,
     this.focusNode,
@@ -623,6 +626,10 @@ class _CampoLogin extends StatefulWidget {
   });
 
   final String etiqueta;
+
+  /// El nombre del campo para el lector de pantalla: el rótulo de arriba es un texto aparte y el campo
+  /// no lleva etiqueta propia (#877).
+  final String nombreAccesible;
   final String textoAyuda;
   final TextEditingController controller;
 
@@ -656,44 +663,48 @@ class _CampoLoginState extends State<_CampoLogin> {
       children: [
         Text(widget.etiqueta, style: theme.textTheme.labelMedium?.copyWith(color: colores.gris)),
         const SizedBox(height: 6),
-        TextField(
-          key: widget.fieldKey,
-          controller: widget.controller,
-          focusNode: widget.focusNode,
-          obscureText: widget.esContrasena && !_mostrarTexto,
-          // Ni el correo ni la contraseña son texto para corregir, y la contraseña a la vista
-          // («Mostrar contraseña») no tiene que quedar en las sugerencias del teclado.
-          autocorrect: false,
-          enableSuggestions: !widget.esContrasena,
-          keyboardType: widget.keyboardType,
-          autofillHints: widget.autofillHints,
-          textInputAction: widget.textInputAction,
-          onSubmitted: widget.onSubmitted,
-          maxLength: widget.maxLength,
-          style: theme.textTheme.bodyLarge,
-          decoration: InputDecoration(
-            hintText: widget.textoAyuda,
-            errorText: widget.errorText,
-            counterText: '',
-            // Con el texto grande (y con el aviso largo del email, #353) el error del campo pasa a
-            // más de un renglón: sin esto se corta con puntos suspensivos (WCAG 1.4.4). El más
-            // largo, el del email incompleto (#700, 72 caracteres con una dirección de ejemplo que
-            // no se parte por palabras), mide 7 renglones a 320 dp de ancho y texto al 300 %; 8 deja
-            // uno de margen. Igual en el registro y en el reenvío de la verificación.
-            errorMaxLines: 8,
-            // Área de toque mínima de 48 (accesibilidad): en el tema claro el campo queda en 41.
-            constraints: const BoxConstraints(minHeight: 48),
-            suffixIcon: widget.esContrasena
-                ? IconButton(
-                    tooltip: _mostrarTexto ? 'Ocultar contraseña' : 'Mostrar contraseña',
-                    icon: Icon(
-                      _mostrarTexto ? Icons.visibility_off : Icons.visibility,
-                      color: colores.placeholder,
-                      size: 20,
-                    ),
-                    onPressed: () => setState(() => _mostrarTexto = !_mostrarTexto),
-                  )
-                : null,
+        Semantics(
+          label: widget.nombreAccesible,
+          textField: true,
+          child: TextField(
+            key: widget.fieldKey,
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            obscureText: widget.esContrasena && !_mostrarTexto,
+            // Ni el correo ni la contraseña son texto para corregir, y la contraseña a la vista
+            // («Mostrar contraseña») no tiene que quedar en las sugerencias del teclado.
+            autocorrect: false,
+            enableSuggestions: !widget.esContrasena,
+            keyboardType: widget.keyboardType,
+            autofillHints: widget.autofillHints,
+            textInputAction: widget.textInputAction,
+            onSubmitted: widget.onSubmitted,
+            maxLength: widget.maxLength,
+            style: theme.textTheme.bodyLarge,
+            decoration: InputDecoration(
+              hintText: widget.textoAyuda,
+              errorText: widget.errorText,
+              counterText: '',
+              // Con el texto grande (y con el aviso largo del email, #353) el error del campo pasa a
+              // más de un renglón: sin esto se corta con puntos suspensivos (WCAG 1.4.4). El más
+              // largo, el del email incompleto (#700, 72 caracteres con una dirección de ejemplo que
+              // no se parte por palabras), mide 7 renglones a 320 dp de ancho y texto al 300 %; 8 deja
+              // uno de margen. Igual en el registro y en el reenvío de la verificación.
+              errorMaxLines: 8,
+              // Área de toque mínima de 48 (accesibilidad): en el tema claro el campo queda en 41.
+              constraints: const BoxConstraints(minHeight: 48),
+              suffixIcon: widget.esContrasena
+                  ? IconButton(
+                      tooltip: _mostrarTexto ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                      icon: Icon(
+                        _mostrarTexto ? Icons.visibility_off : Icons.visibility,
+                        color: colores.placeholder,
+                        size: 20,
+                      ),
+                      onPressed: () => setState(() => _mostrarTexto = !_mostrarTexto),
+                    )
+                  : null,
+            ),
           ),
         ),
       ],

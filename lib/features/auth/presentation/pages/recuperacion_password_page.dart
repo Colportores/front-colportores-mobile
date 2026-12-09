@@ -541,23 +541,27 @@ class _CampoRecuperacion extends StatelessWidget {
       children: [
         Text('CORREO', style: theme.textTheme.labelMedium?.copyWith(color: colores.gris)),
         const SizedBox(height: 6),
-        TextField(
-          key: const Key('recuperacion_password_email'),
-          controller: controller,
-          enabled: enabled,
-          keyboardType: TextInputType.emailAddress,
-          autofillHints: const [AutofillHints.email],
-          textInputAction: TextInputAction.done,
-          onSubmitted: onSubmitted,
-          style: theme.textTheme.bodyLarge,
-          decoration: InputDecoration(
-            hintText: 'lucia.silva@correo.com',
-            errorText: errorText,
-            // Con el texto al 200 % el error pasa a más de un renglón: sin esto se corta con
-            // puntos suspensivos (WCAG 1.4.4). 6 es lo que miden los avisos del email a 320 dp de
-            // ancho y texto al 300 %. Igual que el resto de los campos de auth.
-            errorMaxLines: 6,
-            constraints: const BoxConstraints(minHeight: 48),
+        Semantics(
+          label: 'Correo',
+          textField: true,
+          child: TextField(
+            key: const Key('recuperacion_password_email'),
+            controller: controller,
+            enabled: enabled,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            textInputAction: TextInputAction.done,
+            onSubmitted: onSubmitted,
+            style: theme.textTheme.bodyLarge,
+            decoration: InputDecoration(
+              hintText: 'lucia.silva@correo.com',
+              errorText: errorText,
+              // Con el texto al 200 % el error pasa a más de un renglón: sin esto se corta con
+              // puntos suspensivos (WCAG 1.4.4). 6 es lo que miden los avisos del email a 320 dp de
+              // ancho y texto al 300 %. Igual que el resto de los campos de auth.
+              errorMaxLines: 6,
+              constraints: const BoxConstraints(minHeight: 48),
+            ),
           ),
         ),
       ],

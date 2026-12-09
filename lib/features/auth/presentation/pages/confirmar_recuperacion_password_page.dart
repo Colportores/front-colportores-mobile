@@ -586,6 +586,7 @@ class _ConfirmarRecuperacionPasswordPageState
               children: [
                 _CampoPassword(
                   etiqueta: etiquetaNueva,
+                  nombreAccesible: 'Contraseña nueva',
                   colorEtiqueta: _cumple
                       ? colores.exito
                       : debil
@@ -611,6 +612,7 @@ class _ConfirmarRecuperacionPasswordPageState
                 const SizedBox(height: 22),
                 _CampoPassword(
                   etiqueta: etiquetaRepetida,
+                  nombreAccesible: 'Repetir contraseña',
                   colorEtiqueta: _coinciden ? colores.exito : colores.gris,
                   campoKey: const Key('confirmar_recuperacion_repetida'),
                   controller: _repetida,
@@ -993,6 +995,7 @@ bool _textoGrande(BuildContext context) => MediaQuery.textScalerOf(context).scal
 class _CampoPassword extends StatefulWidget {
   const _CampoPassword({
     required this.etiqueta,
+    required this.nombreAccesible,
     required this.colorEtiqueta,
     required this.campoKey,
     required this.controller,
@@ -1004,6 +1007,10 @@ class _CampoPassword extends StatefulWidget {
   });
 
   final String etiqueta;
+
+  /// El nombre del campo para el lector de pantalla: el rótulo de arriba es un texto aparte y el campo
+  /// no lleva etiqueta propia (#877).
+  final String nombreAccesible;
   final Color colorEtiqueta;
   final Key campoKey;
   final TextEditingController controller;
@@ -1035,33 +1042,37 @@ class _CampoPasswordState extends State<_CampoPassword> {
           style: theme.textTheme.labelMedium?.copyWith(color: widget.colorEtiqueta),
         ),
         const SizedBox(height: 6),
-        TextField(
-          key: widget.campoKey,
-          controller: widget.controller,
-          enabled: widget.habilitado,
-          obscureText: !_mostrar,
-          autofillHints: const [AutofillHints.newPassword],
-          textInputAction: widget.accionTeclado,
-          onChanged: (_) => widget.alCambiar(),
-          onSubmitted: widget.alEnviar,
-          style: theme.textTheme.bodyLarge,
-          decoration: InputDecoration(
-            errorText: widget.errorText,
-            errorMaxLines: 3,
-            constraints: const BoxConstraints(minHeight: 48),
-            // Con texto grande, el texto «Mostrar contraseña» se come el campo: pasa a ícono con
-            // tooltip (como en el login) y deja ver lo que se escribe.
-            suffixIcon: _textoGrande(context)
-                ? IconButton(
-                    tooltip: etiquetaMostrar,
-                    onPressed: widget.habilitado ? _alternar : null,
-                    icon: Icon(_mostrar ? Icons.visibility_off : Icons.visibility),
-                  )
-                : TextButton(
-                    onPressed: widget.habilitado ? _alternar : null,
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                    child: Text(etiquetaMostrar),
-                  ),
+        Semantics(
+          label: widget.nombreAccesible,
+          textField: true,
+          child: TextField(
+            key: widget.campoKey,
+            controller: widget.controller,
+            enabled: widget.habilitado,
+            obscureText: !_mostrar,
+            autofillHints: const [AutofillHints.newPassword],
+            textInputAction: widget.accionTeclado,
+            onChanged: (_) => widget.alCambiar(),
+            onSubmitted: widget.alEnviar,
+            style: theme.textTheme.bodyLarge,
+            decoration: InputDecoration(
+              errorText: widget.errorText,
+              errorMaxLines: 3,
+              constraints: const BoxConstraints(minHeight: 48),
+              // Con texto grande, el texto «Mostrar contraseña» se come el campo: pasa a ícono con
+              // tooltip (como en el login) y deja ver lo que se escribe.
+              suffixIcon: _textoGrande(context)
+                  ? IconButton(
+                      tooltip: etiquetaMostrar,
+                      onPressed: widget.habilitado ? _alternar : null,
+                      icon: Icon(_mostrar ? Icons.visibility_off : Icons.visibility),
+                    )
+                  : TextButton(
+                      onPressed: widget.habilitado ? _alternar : null,
+                      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                      child: Text(etiquetaMostrar),
+                    ),
+            ),
           ),
         ),
       ],

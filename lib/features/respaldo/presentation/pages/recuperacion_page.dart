@@ -718,34 +718,38 @@ class _CampoContrasena extends StatelessWidget {
           TextosRecuperacion.campoContrasena,
           style: theme.textTheme.labelSmall?.copyWith(color: colores.gris),
         ),
-        TextField(
-          key: const Key('recuperacion_contrasena'),
-          controller: controlador,
-          obscureText: oculta,
-          autocorrect: false,
-          enableSuggestions: false,
-          autofillHints: const [AutofillHints.password],
-          textInputAction: TextInputAction.done,
-          onChanged: alCambiar,
-          onSubmitted: (_) => alEnviar?.call(),
-          decoration: InputDecoration(
-            helperText: error == null ? ayuda : null,
-            helperMaxLines: 6,
-            error: error == null
-                ? null
-                : TextoErrorAnunciado(
-                    error!,
-                    textoKey: const Key('recuperacion_contrasena_error'),
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
-                  ),
-            errorMaxLines: 6,
-            suffixIcon: IconButton(
-              key: const Key('recuperacion_contrasena_ver'),
-              tooltip: oculta
-                  ? TextosRecuperacion.mostrarContrasena
-                  : TextosRecuperacion.ocultarContrasena,
-              onPressed: alAlternar,
-              icon: Icon(oculta ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+        Semantics(
+          label: 'Contraseña',
+          textField: true,
+          child: TextField(
+            key: const Key('recuperacion_contrasena'),
+            controller: controlador,
+            obscureText: oculta,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const [AutofillHints.password],
+            textInputAction: TextInputAction.done,
+            onChanged: alCambiar,
+            onSubmitted: (_) => alEnviar?.call(),
+            decoration: InputDecoration(
+              helperText: error == null ? ayuda : null,
+              helperMaxLines: 6,
+              error: error == null
+                  ? null
+                  : TextoErrorAnunciado(
+                      error!,
+                      textoKey: const Key('recuperacion_contrasena_error'),
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                    ),
+              errorMaxLines: 6,
+              suffixIcon: IconButton(
+                key: const Key('recuperacion_contrasena_ver'),
+                tooltip: oculta
+                    ? TextosRecuperacion.mostrarContrasena
+                    : TextosRecuperacion.ocultarContrasena,
+                onPressed: alAlternar,
+                icon: Icon(oculta ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+              ),
             ),
           ),
         ),
