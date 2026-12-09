@@ -55,13 +55,15 @@ final class RegistrarUsuarioParams extends Equatable {
 ///
 /// 1. Valida la entrada y devuelve `Left(FailureValidacion)` con el detalle por campo (mismo
 ///    formato que [IniciarSesionUseCase]).
-/// 2. Normaliza (nombre/apellido sin espacios, email en minúsculas, cédula a solo dígitos).
+/// 2. Normaliza (nombre/apellido sin espacios, email en minúsculas, documento sin separadores y en
+///    mayúsculas).
 /// 3. Delega en el repositorio. Con Supabase Auth real y "Confirm email" activo, `signUp` no deja
 ///    la sesión iniciada: el [ResultadoRegistro] vuelve con `sesion: null`
 ///    (`requiereVerificacion == true`) y la UI tiene que ofrecer verificar antes de entrar. El
 ///    fake en memoria no tiene ese paso y deja la sesión iniciada directamente.
 ///
-/// El dígito verificador de la cédula uruguaya no está documentado: no se valida acá.
+/// El documento acepta letras y dígitos (cédula, DNI o pasaporte de quien viene de afuera). El dígito
+/// verificador de la cédula uruguaya no está documentado: no se valida acá.
 final class RegistrarUsuarioUseCase implements UseCase<ResultadoRegistro, RegistrarUsuarioParams> {
   const RegistrarUsuarioUseCase(this._repository);
 
@@ -71,26 +73,33 @@ final class RegistrarUsuarioUseCase implements UseCase<ResultadoRegistro, Regist
   static const String _emailIncompleto =
       'El email no es válido. Revisá que esté completo, como nombre@correo.com.';
 
-  static final RegExp _cedulaFormatoRegExp = RegExp(r'^[\d.\-]+$');
-  static final RegExp _cedulaNormalizadaRegExp = RegExp(r'^\d{7,8}$');
+  /// Lo que dice el campo cuando el documento no tiene la forma que acepta el servidor
+  /// (backend-supabase#371): letras A-Z y dígitos, de 5 a 20, sin símbolos.
+  static const String _cedulaInvalida =
+      'Revisá el documento: usá solo letras y números, de 5 a 20. Ej.: AB12345.';
+
+  /// Sin espacios (cualquier tipo), puntos, guiones ni caracteres invisibles (categoría Cf: el espacio
+  /// de ancho cero, las marcas de dirección; igual que el correo, HU-AUTH-001): lo mismo que `cedula_normalizada` del servidor.
+  static final RegExp _cedulaSeparadoresRegExp = RegExp(r'[.\-\s\p{Cf}]', unicode: true);
+  static final RegExp _cedulaInvisiblesRegExp = RegExp(r'\p{Cf}', unicode: true);
+  static final RegExp _cedulaNormalizadaRegExp = RegExp(r'^[A-Z0-9]{5,20}$');
 
   @override
   Future<Either<Failure, ResultadoRegistro>> call(RegistrarUsuarioParams params) async {
     final nombre = params.nombre.trim();
     final apellido = params.apellido.trim();
     final email = ValidadorEmail.normalizar(params.email);
-    final cedula = params.cedula.trim();
-    final cedulaNormalizada = cedula.replaceAll(RegExp(r'[.\-]'), '');
+    final cedula = params.cedula.replaceAll(_cedulaInvisiblesRegExp, '').trim();
+    final cedulaNormalizada = cedula.replaceAll(_cedulaSeparadoresRegExp, '').toUpperCase();
     final errores = <String, String>{};
 
     if (nombre.isEmpty) errores['nombre'] = 'Ingresá tu nombre';
     if (apellido.isEmpty) errores['apellido'] = 'Ingresá tu apellido';
 
     if (cedula.isEmpty) {
-      errores['cedula'] = 'Ingresá tu cédula';
-    } else if (!_cedulaFormatoRegExp.hasMatch(cedula) ||
-        !_cedulaNormalizadaRegExp.hasMatch(cedulaNormalizada)) {
-      errores['cedula'] = 'La cédula no es válida';
+      errores['cedula'] = 'Ingresá tu documento';
+    } else if (!_cedulaNormalizadaRegExp.hasMatch(cedulaNormalizada)) {
+      errores['cedula'] = _cedulaInvalida;
     }
 
     if (email.isEmpty) {

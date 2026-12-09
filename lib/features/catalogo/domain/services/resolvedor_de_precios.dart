@@ -55,6 +55,7 @@ abstract final class ResolvedorDePrecios {
           centavos: precio.centavos,
           origen: excepcion != null ? OrigenDelPrecio.ciudad : OrigenDelPrecio.general,
           librosAElegir: c.librosAElegir,
+          precioDeLosLibrosAElegir: c.precioDeLosLibrosAElegir,
           // Un componente cuyo producto todavía no llegó al teléfono no se puede nombrar: se omite
           // y el combo se ofrece igual (un combo no desaparece por una fila que falta).
           componentes: [

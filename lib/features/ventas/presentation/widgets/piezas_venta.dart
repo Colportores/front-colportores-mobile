@@ -679,7 +679,11 @@ class TarjetaDeRenglon extends StatelessWidget {
     this.glifo = '▣',
     this.etiqueta,
     this.yaVendido = false,
+    this.aviso,
   });
+
+  /// Lo que hay que corregir en este renglón antes de registrar (en rojo, bajo el detalle); `null` = nada.
+  final String? aviso;
 
   final String? rotulo;
   final String titulo;
@@ -776,6 +780,19 @@ class TarjetaDeRenglon extends StatelessWidget {
                 ),
                 if (detalle != null)
                   Text(detalle!, style: TextStyle(fontSize: 12, color: context.colores.gris)),
+                if (aviso != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      aviso!,
+                      key: const Key('venta_renglon_aviso'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: context.colores.error,
+                      ),
+                    ),
+                  ),
                 if (apilado) precioEnFila,
               ],
             ),
@@ -793,7 +810,7 @@ class TarjetaDeRenglon extends StatelessWidget {
     return Semantics(
       container: true,
       button: alPresionar != null,
-      label: [?rotulo, titulo, ?etiqueta, ?detalle, precio].join('. '),
+      label: [?rotulo, titulo, ?etiqueta, ?detalle, ?aviso, precio].join('. '),
       onTap: alPresionar,
       excludeSemantics: false,
       child: alPresionar == null
