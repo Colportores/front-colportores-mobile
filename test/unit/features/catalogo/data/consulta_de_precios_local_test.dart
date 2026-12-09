@@ -570,6 +570,34 @@ void main() {
       expect(await fuente().dias(), 15);
     });
 
+    test(
+      'el combo de la beca (valor_combo_beca, backend-supabase 0227) baja con el pull y no toca los '
+      'días del aviso',
+      () async {
+        await bajar({
+          'parametro_global': [
+            _parametro(264000, id: 'par-combo', clave: 'valor_combo_beca'),
+            _parametro(30),
+          ],
+        });
+
+        expect(await fuente().dias(), 30);
+        final combo = await (db.select(
+          db.parametrosGlobales,
+        )..where((p) => p.clave.equals('valor_combo_beca'))).getSingle();
+        expect(combo.valor, 264000);
+        expect(combo.deletedAt, isNull);
+      },
+    );
+
+    test('sin la clave de los días, el combo de la beca no se toma por los días', () async {
+      await bajar({
+        'parametro_global': [_parametro(264000, id: 'par-combo', clave: 'valor_combo_beca')],
+      });
+
+      expect(await fuente().dias(), 15);
+    });
+
     test('si por un dato roto hay dos vivas, gana la última modificada', () async {
       await bajar({
         'parametro_global': [
