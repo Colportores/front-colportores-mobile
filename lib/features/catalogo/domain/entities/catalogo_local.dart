@@ -96,6 +96,7 @@ final class ComboDelCatalogo extends Equatable {
     required this.id,
     required this.nombre,
     this.librosAElegir = 0,
+    this.precioDeLosLibrosAElegir,
     this.componentes = const [],
     this.dadoDeBaja = false,
   });
@@ -106,13 +107,24 @@ final class ComboDelCatalogo extends Equatable {
   /// Cuántos libros del catálogo elige quien vende, además de lo fijo del combo. `0` = combo fijo.
   final int librosAElegir;
 
+  /// El precio de venta exacto, en centavos, que tiene que tener cada libro que se elige
+  /// (`coleccion.precio_de_los_libros_a_elegir`, backend-supabase 0226). `null` = no restringe.
+  final int? precioDeLosLibrosAElegir;
+
   /// Lo que lleva siempre.
   final List<ComponenteDelCombo> componentes;
 
   final bool dadoDeBaja;
 
   @override
-  List<Object?> get props => [id, nombre, librosAElegir, componentes, dadoDeBaja];
+  List<Object?> get props => [
+    id,
+    nombre,
+    librosAElegir,
+    precioDeLosLibrosAElegir,
+    componentes,
+    dadoDeBaja,
+  ];
 }
 
 /// Un precio de venta vigente o no, de un producto **o** de un combo: viene de `precio_por_ciudad`

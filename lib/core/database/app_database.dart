@@ -267,7 +267,7 @@ class AppDatabase extends _$AppDatabase {
   ///
   /// Al subirla: `dart run drift_dev make-migrations` congela la versión nueva en `drift_schemas/`,
   /// regenera `app_database.steps.dart` y los tests de `test/drift/` (convenciones §9).
-  static const int versionEsquema = 53;
+  static const int versionEsquema = 54;
 
   /// Versión del esquema (`PRAGMA user_version`). HU-AUTH-009 la lee para validar que la DB abrió
   /// bien; `DatabaseHelper.abrir` hace esa comprobación.
@@ -747,6 +747,12 @@ class AppDatabase extends _$AppDatabase {
     from52To53: (m, esquema) async {
       await m.createTable(esquema.movimientoStock);
       await m.createIndex(esquema.movimientoStockUsuarioProductoIdx);
+    },
+    // Una columna que acepta nulo (backend-supabase 0226, #360 / front #862): el precio de venta exacto de los libros que
+    // se eligen en un combo. Ninguna colección que ya estaba cambia (quedan sin restringir) y el pull de la colección
+    // la llena. Nada se encola.
+    from53To54: (m, esquema) async {
+      await m.addColumn(esquema.coleccion, esquema.coleccion.precioDeLosLibrosAElegir);
     },
   );
 }

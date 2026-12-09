@@ -82,4 +82,34 @@ void main() {
     await tocar(tester, find.text(TextosVenta.elegirOtraColeccion));
     expect(find.text(TextosVenta.armarLaColeccion), findsOneWidget);
   });
+
+  group('con el precio de venta que baja con el combo', () {
+    testWidgets('dado el precio de un libro, la hoja ofrece solo ese y lo dice sobre la lista', (
+      tester,
+    ) async {
+      // «Nuestros Hijos» es el único libro a \$ 2.000,01.
+      await montarNuevaVenta(tester, entornoConPrecioDeLibros(200001));
+      await tocar(tester, find.text('Colección de 2 libros'));
+      await tocar(tester, find.text(TextosVenta.armarLaColeccion));
+      expect(find.text(TextosVenta.soloLibrosDe(r'$ 2.000,01')), findsOneWidget);
+      await tocar(tester, find.byKey(const Key('armar_libro_1')));
+
+      expect(find.text('Nuestros Hijos'), findsOneWidget);
+      expect(find.text('Salud y Hogar'), findsNothing);
+      expect(find.text('El hogar feliz'), findsNothing);
+    });
+
+    testWidgets(
+      'dado un precio que ningún libro tiene, avisa con ese precio y ofrece elegir otra',
+      (tester) async {
+        await montarNuevaVenta(tester, entornoConPrecioDeLibros(430000));
+        await tocar(tester, find.text('Colección de 2 libros'));
+        await tocar(tester, find.text(TextosVenta.armarLaColeccion));
+
+        expect(find.text(TextosVenta.sinLibrosDe(r'$ 4.300')), findsOneWidget);
+        expect(find.text(TextosVenta.agregarALaVenta), findsNothing);
+        expect(find.text(TextosVenta.elegirOtraColeccion), findsOneWidget);
+      },
+    );
+  });
 }
