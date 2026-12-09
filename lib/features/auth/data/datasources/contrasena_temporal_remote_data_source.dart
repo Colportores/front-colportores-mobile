@@ -52,6 +52,12 @@ final class ContrasenaTemporalSupabase implements ContrasenaTemporalRemoteDataSo
     try {
       fila = await _leerFila(usuarioId).timeout(tope);
     } on PostgrestException catch (e) {
+      // La base todavía no tiene la columna (migración 0225 sin aplicar): no hay a quién pedirle el
+      // cambio, no se frena (decisión del orquestador, 09/12, en #870).
+      if (e.code == '42703') {
+        _log.warn(LogModulo.auth, 'CONTRASENA_TEMPORAL_SIN_COLUMNA', 'la base no tiene la marca');
+        return false;
+      }
       _log.warn(LogModulo.auth, 'CONTRASENA_TEMPORAL_FAIL', 'no se pudo leer la marca', {
         'code': e.code,
       });

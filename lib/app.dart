@@ -384,9 +384,12 @@ class _PrincipalState extends ConsumerState<_Principal> with RouteAware {
       });
     });
     final usuarioId = widget.sesion.usuarioId;
-    if (debeCambiarContrasena(ref, usuarioId)) {
+    // Mientras el servidor no contesta y el teléfono no lo sabe, «Verificando tu cuenta…»: ante la
+    // duda no se entra (decisión del orquestador, 09/12, en #870).
+    final paso = pasoContrasenaTemporal(ref, usuarioId);
+    if (paso != PasoContrasenaTemporal.seguir) {
       ref.watch(preparacionDbLocalProvider);
-      return CambiarContrasenaTemporalPage(usuarioId: usuarioId);
+      return CambiarContrasenaTemporalPage(usuarioId: usuarioId, paso: paso);
     }
     final pantalla = _pantalla(context);
     // Siempre el mismo armado, con o sin franja: si no, la pantalla de abajo perdería su estado al

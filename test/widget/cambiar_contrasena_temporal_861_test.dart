@@ -525,6 +525,44 @@ void main() {
       expect(find.byKey(const Key('franja_contrasena_cambiada')), findsNothing);
     });
 
+    testWidgets(
+      'sin respuesta del servidor ni copia en el teléfono no entra: «No pudimos revisar tu '
+      'cuenta…»; con «Reintentar» y el servidor diciendo que no hace falta, entra',
+      (tester) async {
+        servidor.falla = const ServidorException();
+        final container = await abrirLaApp(tester, entrar: true);
+        servidor.debenCambiar.clear();
+
+        expect(find.text('Verificando tu cuenta…'), findsOneWidget);
+        expect(
+          find.text('No pudimos revisar tu cuenta. Revisá tu conexión y tocá «Reintentar».'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('contrasena_temporal_nueva')), findsNothing);
+
+        servidor.falla = null;
+        await tester.tap(find.byKey(const Key('contrasena_temporal_reintentar')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CambiarContrasenaTemporalPage), findsNothing);
+        final id = container.read(sesionProvider).value!.usuarioId;
+        expect(await almacen.leer(ClaveSegura.cambioDeContrasenaPendiente), 'no:$id');
+      },
+    );
+
+    testWidgets('sin respuesta, vuelve a preguntar sola', (tester) async {
+      servidor.falla = const SinConexionException();
+      await abrirLaApp(tester);
+      final antes = servidor.lecturas;
+
+      servidor.falla = null;
+      await tester.pump(CambiarContrasenaTemporalPage.reintentoAutomatico);
+      await tester.pumpAndSettle();
+
+      expect(servidor.lecturas, greaterThan(antes));
+      expect(find.byKey(const Key('contrasena_temporal_nueva')), findsOneWidget);
+    });
+
     testWidgets('dada la marca guardada, al cerrar y reabrir sin conexión vuelve la pantalla', (
       tester,
     ) async {

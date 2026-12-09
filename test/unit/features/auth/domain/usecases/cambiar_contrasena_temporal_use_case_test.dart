@@ -127,10 +127,10 @@ void main() {
       expect(dbLocal.llamadas, isNot(contains('desenvolver')), reason: 'no pide la temporal');
     });
 
-    test('borra la copia de la marca del teléfono', () async {
+    test('la copia de la marca del teléfono pasa a «no hace falta»', () async {
       await conPassword('NuevaClave1');
 
-      expect(await almacen.leer(ClaveSegura.cambioDeContrasenaPendiente), isNull);
+      expect(await almacen.leer(ClaveSegura.cambioDeContrasenaPendiente), 'no:usuario-a');
     });
 
     test(

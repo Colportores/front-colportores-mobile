@@ -8,6 +8,7 @@ import 'package:colportores_mobile/features/auth/data/datasources/contrasena_tem
 import 'package:colportores_mobile/features/auth/data/datasources/fakes/contrasena_temporal_en_memoria.dart';
 import 'package:colportores_mobile/features/auth/data/repositories/contrasena_temporal_repository_impl.dart';
 import 'package:dartz/dartz.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:test/test.dart';
 
 void main() {
@@ -30,15 +31,30 @@ void main() {
       expect(await repo.consultarServidor('u1'), const Right<Failure, bool>(true));
       expect(await almacen.leer(clave), 'u1');
       expect(await repo.marcaLocal('u1'), isTrue);
-      expect(await repo.marcaLocal('otra'), isFalse, reason: 'la copia es de esa cuenta');
+      expect(await repo.marcaLocal('otra'), isNull, reason: 'la copia es de esa cuenta');
     },
   );
 
-  test('dado que el servidor dice que ya no, borra la copia', () async {
+  test(
+    'dado que el servidor dice que ya no, la copia pasa a «no hace falta»: sin conexión entra',
+    () async {
+      await almacen.escribir(clave, 'u1');
+
+      expect(await repo.consultarServidor('u1'), const Right<Failure, bool>(false));
+      expect(await almacen.leer(clave), 'no:u1');
+      expect(await repo.marcaLocal('u1'), isFalse);
+    },
+  );
+
+  test('sin nada guardado para la cuenta, el teléfono no sabe (null)', () async {
+    expect(await repo.marcaLocal('u1'), isNull);
+  });
+
+  test('la respuesta «no» de otra cuenta no pisa la marca pendiente de la primera', () async {
     await almacen.escribir(clave, 'u1');
 
-    expect(await repo.consultarServidor('u1'), const Right<Failure, bool>(false));
-    expect(await almacen.leer(clave), isNull);
+    expect(await repo.consultarServidor('u2'), const Right<Failure, bool>(false));
+    expect(await almacen.leer(clave), 'u1');
   });
 
   test(
@@ -58,7 +74,7 @@ void main() {
     await repo.olvidarMarca('u2');
     expect(await almacen.leer(clave), 'u1');
     await repo.olvidarMarca('u1');
-    expect(await almacen.leer(clave), isNull);
+    expect(await almacen.leer(clave), 'no:u1');
   });
 
   group('ContrasenaTemporalSupabase', () {
@@ -68,6 +84,20 @@ void main() {
       );
       expect(await fuente.debeCambiar('u1'), isTrue);
       expect(await fuente.debeCambiar('u2'), isFalse);
+    });
+
+    test('sin la columna en la base (42703, migración sin aplicar), no frena', () async {
+      final fuente = ContrasenaTemporalSupabase(
+        (_) async => throw const PostgrestException(message: 'no existe', code: '42703'),
+      );
+      expect(await fuente.debeCambiar('u1'), isFalse);
+    });
+
+    test('otro error del servidor es un error, no un «no hace falta»', () async {
+      final fuente = ContrasenaTemporalSupabase(
+        (_) async => throw const PostgrestException(message: 'caído', code: '500'),
+      );
+      expect(fuente.debeCambiar('u1'), throwsA(isA<ServidorException>()));
     });
 
     test('sin fila, no frena a nadie', () async {

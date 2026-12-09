@@ -8,7 +8,8 @@ import '../datasources/auth_remote_data_source.dart';
 import '../datasources/contrasena_temporal_remote_data_source.dart';
 
 /// [ContrasenaTemporalRepository] sobre el servidor y el almacén seguro
-/// ([ClaveSegura.cambioDeContrasenaPendiente], con el `usuario_id` de la cuenta).
+/// ([ClaveSegura.cambioDeContrasenaPendiente]): el `usuario_id` de la cuenta si tiene que cambiarla,
+/// o `no:<usuario_id>` si el servidor ya dijo que no hace falta.
 final class ContrasenaTemporalRepositoryImpl implements ContrasenaTemporalRepository {
   ContrasenaTemporalRepositoryImpl(this._remote, this._almacen, {AppLogger? logger})
     : _log = logger ?? AppLogger.instance;
@@ -19,10 +20,15 @@ final class ContrasenaTemporalRepositoryImpl implements ContrasenaTemporalReposi
 
   static const _clave = ClaveSegura.cambioDeContrasenaPendiente;
 
+  static String _noHaceFalta(String usuarioId) => 'no:$usuarioId';
+
   @override
-  Future<bool> marcaLocal(String usuarioId) async {
+  Future<bool?> marcaLocal(String usuarioId) async {
     try {
-      return await _almacen.leer(_clave) == usuarioId;
+      final guardada = await _almacen.leer(_clave);
+      if (guardada == usuarioId) return true;
+      if (guardada == _noHaceFalta(usuarioId)) return false;
+      return null;
     } on Object catch (e, st) {
       _log.error(
         LogModulo.auth,
@@ -32,7 +38,7 @@ final class ContrasenaTemporalRepositoryImpl implements ContrasenaTemporalReposi
         e,
         st,
       );
-      return false;
+      return null;
     }
   }
 
@@ -70,12 +76,16 @@ final class ContrasenaTemporalRepositoryImpl implements ContrasenaTemporalReposi
   @override
   Future<void> olvidarMarca(String usuarioId) async {
     try {
-      if (await _almacen.leer(_clave) == usuarioId) await _almacen.borrar(_clave);
+      final guardada = await _almacen.leer(_clave);
+      // La marca pendiente de otra cuenta del mismo teléfono no se pisa: esa cuenta todavía tiene
+      // que cambiar la suya.
+      if (guardada != null && !guardada.startsWith('no:') && guardada != usuarioId) return;
+      await _almacen.escribir(_clave, _noHaceFalta(usuarioId));
     } on Object catch (e, st) {
       _log.error(
         LogModulo.auth,
         'CONTRASENA_TEMPORAL_LOCAL',
-        'no se pudo borrar la marca',
+        'no se pudo guardar la marca',
         const {},
         e,
         st,

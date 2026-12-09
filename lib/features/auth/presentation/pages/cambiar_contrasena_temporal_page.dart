@@ -78,6 +78,13 @@ abstract final class TextosContrasenaTemporal {
       'Vas a volver al login. Cuando entres de nuevo te vamos a pedir lo mismo: cambiar la '
       'contraseña temporal.';
   static const hojaSeguir = 'Seguir y cambiarla';
+
+  /// Antes de la pantalla: el servidor todavía no dijo si hace falta cambiarla y el teléfono no lo
+  /// sabe (decisión del orquestador, 09/12, en #870: ante la duda no se entra).
+  static const verificando = 'Verificando tu cuenta…';
+  static const sinRespuesta =
+      'No pudimos revisar tu cuenta. Revisá tu conexión y tocá «Reintentar».';
+  static const reintentar = 'Reintentar';
 }
 
 /// El texto con que el servidor rechaza una contraseña repetida (`same_password`), traducido por
@@ -93,9 +100,20 @@ const _textoRepetidaDelServidor = 'Tiene que ser distinta de la anterior.';
 /// Argon2id: la base cifrada del teléfono sigue abriéndose. Sin pantalla de éxito: entra directo a
 /// lo que sigue, con la franja verde de A·09.
 class CambiarContrasenaTemporalPage extends ConsumerStatefulWidget {
-  const CambiarContrasenaTemporalPage({super.key, required this.usuarioId});
+  const CambiarContrasenaTemporalPage({
+    super.key,
+    required this.usuarioId,
+    this.paso = PasoContrasenaTemporal.cambiar,
+  });
 
   final String usuarioId;
+
+  /// [PasoContrasenaTemporal.verificando] o [PasoContrasenaTemporal.sinRespuesta] muestran
+  /// «Verificando tu cuenta…» en lugar del formulario.
+  final PasoContrasenaTemporal paso;
+
+  /// Cada cuánto se vuelve a preguntar solo mientras el servidor no contesta.
+  static const reintentoAutomatico = Duration(seconds: 10);
 
   @override
   ConsumerState<CambiarContrasenaTemporalPage> createState() =>
@@ -287,8 +305,19 @@ class _CambiarContrasenaTemporalPageState extends ConsumerState<CambiarContrasen
     }
   }
 
+  /// Vuelve a preguntarle al servidor si hace falta cambiarla.
+  void _reintentar() => ref.invalidate(contrasenaTemporalProvider(widget.usuarioId));
+
   @override
   Widget build(BuildContext context) {
+    if (widget.paso != PasoContrasenaTemporal.cambiar) {
+      return _VerificandoCuenta(
+        sinRespuesta: widget.paso == PasoContrasenaTemporal.sinRespuesta,
+        saliendo: _saliendo,
+        alReintentar: _reintentar,
+        alCerrarSesion: _pedirCerrarSesion,
+      );
+    }
     final theme = Theme.of(context);
     // A·07: con la pantalla abierta sin conexión el aviso se ve desde el principio, y se va solo
     // cuando vuelve (también el que dejó un intento de guardar).
@@ -380,6 +409,7 @@ class _CambiarContrasenaTemporalPageState extends ConsumerState<CambiarContrasen
                       : debil
                       ? theme.colorScheme.error
                       : colores.gris,
+                  nombreAccesible: 'Contraseña nueva',
                   campoKey: const Key('contrasena_temporal_nueva'),
                   controller: _nueva,
                   foco: _focoNueva,
@@ -405,6 +435,7 @@ class _CambiarContrasenaTemporalPageState extends ConsumerState<CambiarContrasen
                 _CampoPassword(
                   etiqueta: _coinciden ? 'REPETIR CONTRASEÑA · ✓ COINCIDEN' : 'REPETIR CONTRASEÑA',
                   colorEtiqueta: _coinciden ? colores.exito : colores.gris,
+                  nombreAccesible: 'Repetir contraseña',
                   campoKey: const Key('contrasena_temporal_repetida'),
                   controller: _repetida,
                   foco: _focoRepetida,
@@ -530,6 +561,117 @@ class _CambiarContrasenaTemporalPageState extends ConsumerState<CambiarContrasen
               ],
             )
           : const Text(TextosContrasenaTemporal.guardar),
+    );
+  }
+}
+
+/// «Verificando tu cuenta…» (y «No pudimos revisar tu cuenta…» si el servidor no contesta), con
+/// «Reintentar» y «Cerrar sesión». Sin respuesta, vuelve a preguntar sola cada
+/// [CambiarContrasenaTemporalPage.reintentoAutomatico].
+class _VerificandoCuenta extends StatefulWidget {
+  const _VerificandoCuenta({
+    required this.sinRespuesta,
+    required this.saliendo,
+    required this.alReintentar,
+    required this.alCerrarSesion,
+  });
+
+  final bool sinRespuesta;
+  final bool saliendo;
+  final VoidCallback alReintentar;
+  final Future<void> Function() alCerrarSesion;
+
+  @override
+  State<_VerificandoCuenta> createState() => _VerificandoCuentaState();
+}
+
+class _VerificandoCuentaState extends State<_VerificandoCuenta> {
+  Timer? _reloj;
+
+  @override
+  void initState() {
+    super.initState();
+    _programar();
+  }
+
+  @override
+  void didUpdateWidget(_VerificandoCuenta anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.sinRespuesta != widget.sinRespuesta) _programar();
+  }
+
+  void _programar() {
+    _reloj?.cancel();
+    _reloj = widget.sinRespuesta
+        ? Timer(CambiarContrasenaTemporalPage.reintentoAutomatico, widget.alReintentar)
+        : null;
+  }
+
+  @override
+  void dispose() {
+    _reloj?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(30, 8, 30, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    key: const Key('contrasena_temporal_cerrar_sesion'),
+                    onPressed: widget.saliendo ? null : widget.alCerrarSesion,
+                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    child: const Text(TextosContrasenaTemporal.cerrarSesion),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Semantics(
+                  header: true,
+                  liveRegion: true,
+                  child: Text(
+                    TextosContrasenaTemporal.verificando,
+                    key: const Key('contrasena_temporal_verificando'),
+                    style: theme.textTheme.headlineMedium?.copyWith(fontSize: 26),
+                  ),
+                ),
+                if (widget.sinRespuesta) ...[
+                  const SizedBox(height: 16),
+                  _Aviso(
+                    avisoKey: const Key('contrasena_temporal_sin_respuesta'),
+                    mensaje: TextosContrasenaTemporal.sinRespuesta,
+                    borde: theme.colorScheme.error,
+                    icono: Text(
+                      '!',
+                      style: TextStyle(
+                        color: theme.colorScheme.onError,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    fondoIcono: theme.colorScheme.error,
+                  ),
+                ],
+                const SizedBox(height: 24),
+                FilledButton(
+                  key: const Key('contrasena_temporal_reintentar'),
+                  onPressed: widget.alReintentar,
+                  child: const Text(TextosContrasenaTemporal.reintentar),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -754,6 +896,7 @@ bool _textoGrande(BuildContext context) => MediaQuery.textScalerOf(context).scal
 class _CampoPassword extends StatefulWidget {
   const _CampoPassword({
     required this.etiqueta,
+    required this.nombreAccesible,
     required this.colorEtiqueta,
     required this.campoKey,
     required this.controller,
@@ -766,6 +909,9 @@ class _CampoPassword extends StatefulWidget {
   });
 
   final String etiqueta;
+
+  /// El nombre del campo para el lector de pantalla («Contraseña nueva», «Repetir contraseña»).
+  final String nombreAccesible;
   final Color colorEtiqueta;
   final Key campoKey;
   final TextEditingController controller;
@@ -797,32 +943,37 @@ class _CampoPasswordState extends State<_CampoPassword> {
           style: theme.textTheme.labelMedium?.copyWith(color: widget.colorEtiqueta),
         ),
         const SizedBox(height: 6),
-        TextField(
-          key: widget.campoKey,
-          controller: widget.controller,
-          focusNode: widget.foco,
-          enabled: widget.habilitado,
-          obscureText: !_mostrar,
-          autofillHints: const [AutofillHints.newPassword],
-          textInputAction: widget.accionTeclado,
-          onChanged: (_) => widget.alCambiar(),
-          onSubmitted: widget.alEnviar,
-          style: theme.textTheme.bodyLarge,
-          decoration: InputDecoration(
-            errorText: widget.errorText,
-            errorMaxLines: 6,
-            constraints: const BoxConstraints(minHeight: 48),
-            suffixIcon: _textoGrande(context)
-                ? IconButton(
-                    tooltip: etiquetaMostrar,
-                    onPressed: widget.habilitado ? _alternar : null,
-                    icon: Icon(_mostrar ? Icons.visibility_off : Icons.visibility),
-                  )
-                : TextButton(
-                    onPressed: widget.habilitado ? _alternar : null,
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                    child: Text(etiquetaMostrar),
-                  ),
+        // El rótulo de arriba es un texto aparte: el campo lleva su propio nombre para el lector.
+        Semantics(
+          label: widget.nombreAccesible,
+          textField: true,
+          child: TextField(
+            key: widget.campoKey,
+            controller: widget.controller,
+            focusNode: widget.foco,
+            enabled: widget.habilitado,
+            obscureText: !_mostrar,
+            autofillHints: const [AutofillHints.newPassword],
+            textInputAction: widget.accionTeclado,
+            onChanged: (_) => widget.alCambiar(),
+            onSubmitted: widget.alEnviar,
+            style: theme.textTheme.bodyLarge,
+            decoration: InputDecoration(
+              errorText: widget.errorText,
+              errorMaxLines: 6,
+              constraints: const BoxConstraints(minHeight: 48),
+              suffixIcon: _textoGrande(context)
+                  ? IconButton(
+                      tooltip: etiquetaMostrar,
+                      onPressed: widget.habilitado ? _alternar : null,
+                      icon: Icon(_mostrar ? Icons.visibility_off : Icons.visibility),
+                    )
+                  : TextButton(
+                      onPressed: widget.habilitado ? _alternar : null,
+                      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                      child: Text(etiquetaMostrar),
+                    ),
+            ),
           ),
         ),
       ],

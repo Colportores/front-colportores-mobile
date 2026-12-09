@@ -621,7 +621,6 @@ void main() {
         expect(b.toLowerCase(), contains('repet'));
         semantica.dispose();
       },
-      skip: !hallazgos43,
     );
 
     testWidgets('A·03: lo que falta lo dice el nodo del requisito, no solo el color', (
@@ -833,7 +832,7 @@ void main() {
       expect(find.byType(CambiarContrasenaTemporalPage), findsOneWidget);
       lenta.responder(true);
       await tester.pumpAndSettle();
-    }, skip: !hallazgos43);
+    });
 
     testWidgets(
       'QA #861: si el servidor falla al leer la marca (500), la cuenta con temporal entra igual',
@@ -842,7 +841,6 @@ void main() {
         await abrir(tester);
         expect(find.byType(CambiarContrasenaTemporalPage), findsOneWidget);
       },
-      skip: !hallazgos43,
     );
 
     testWidgets('reabrir sin conexión con la marca guardada: vuelve la pantalla con el aviso', (
