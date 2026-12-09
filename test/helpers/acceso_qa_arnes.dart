@@ -56,6 +56,9 @@ final class RemotoQueFalla with RemotoSinSesionDeslizante implements AuthRemoteD
   int llamadasIniciarSesion = 0;
   int llamadasRegistrar = 0;
 
+  /// El documento con el que llegó el último registro (ya normalizado por el caso de uso).
+  String? ultimaCedulaRegistrada;
+
   @override
   Future<SesionModel> iniciarSesion({required String email, required String password}) async {
     llamadasIniciarSesion++;
@@ -74,6 +77,7 @@ final class RemotoQueFalla with RemotoSinSesionDeslizante implements AuthRemoteD
     required String terminosVersion,
   }) async {
     llamadasRegistrar++;
+    ultimaCedulaRegistrada = cedula;
     await demora?.future;
     if (falla case final f?) throw f;
     return interno.registrar(

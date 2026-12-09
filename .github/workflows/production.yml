@@ -196,7 +196,7 @@ jobs:
   android:
     name: Android
     needs: plan
-    if: needs.plan.outputs.desplegar == 'true'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.desplegar == 'true' }}
     uses: ./.github/workflows/android-build.yml
     with:
       environment: production
@@ -216,7 +216,7 @@ jobs:
   play:
     name: Subir a Google Play
     needs: [plan, android]
-    if: needs.plan.outputs.desplegar == 'true' && needs.plan.outputs.dry_run != 'true'
+    if: ${{ !cancelled() && needs.android.result == 'success' && needs.plan.outputs.desplegar == 'true' && needs.plan.outputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -261,7 +261,7 @@ jobs:
   release:
     name: Adjuntar al GitHub Release
     needs: [plan, android]
-    if: needs.plan.outputs.desplegar == 'true' && needs.plan.outputs.dry_run != 'true'
+    if: ${{ !cancelled() && needs.android.result == 'success' && needs.plan.outputs.desplegar == 'true' && needs.plan.outputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -300,7 +300,7 @@ jobs:
   ios:
     name: Disparar iOS (TestFlight)
     needs: plan
-    if: needs.plan.outputs.desplegar == 'true' && needs.plan.outputs.ios != 'false'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.desplegar == 'true' && needs.plan.outputs.ios != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

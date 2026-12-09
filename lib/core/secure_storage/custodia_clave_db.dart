@@ -323,6 +323,8 @@ final class CustodiaClaveDb {
     // La revocación del JWT de un cierre de sesión sin conexión: recuperar los datos no la olvida
     // (HU-AUTH-006, #854).
     ClaveSegura.revocacionPendiente,
+    // La contraseña temporal sin cambiar: recuperar los datos no saltea «Cambiá tu contraseña» (#861).
+    ClaveSegura.cambioDeContrasenaPendiente,
   };
 
   /// Los valores de [seConservanAlReconstruir] que se pueden leer. Una clave que el almacén no deja
@@ -440,6 +442,7 @@ final class CustodiaClaveDb {
     ClaveSegura.anticipacionRecordatorios,
     ClaveSegura.ultimaConciliacionRecordatorios,
     ClaveSegura.modoAhorroDatos,
+    ClaveSegura.cambioDeContrasenaPendiente,
   ];
 
   /// Lo que el borrado de datos no toca, con el motivo en [olvidarDatosDelUsuario].
