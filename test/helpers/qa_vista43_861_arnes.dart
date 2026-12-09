@@ -107,6 +107,7 @@ Future<Montaje> montar(
   bool oscuro = false,
   TipoConexion conectado = TipoConexion.wifi,
   String? temporal = temporal43,
+  PasoContrasenaTemporal paso = PasoContrasenaTemporal.cambiar,
 }) async {
   fijarVista(tester, tam, escala: escala);
   final cambio = CambioQa();
@@ -140,7 +141,7 @@ Future<Montaje> montar(
         theme: temaClaro(),
         darkTheme: temaOscuro(),
         themeMode: oscuro ? ThemeMode.dark : ThemeMode.light,
-        home: const CambiarContrasenaTemporalPage(usuarioId: usuario43),
+        home: CambiarContrasenaTemporalPage(usuarioId: usuario43, paso: paso),
       ),
     ),
   );

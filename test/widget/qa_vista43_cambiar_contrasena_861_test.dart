@@ -32,6 +32,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logger/logger.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../helpers/db_local_repository_en_memoria.dart';
 import '../helpers/qa_hojas_teclado_324_arnes.dart' show cargarTipografias;
@@ -858,6 +859,210 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CambiarContrasenaTemporalPage), findsOneWidget);
       expect(avisoSinConexion, findsOneWidget);
+    });
+
+    group('«Verificando tu cuenta…» (decisión del 09/12: ante la duda no se entra)', () {
+      final verificando = find.byKey(const Key('contrasena_temporal_verificando'));
+      final sinRespuesta = find.byKey(const Key('contrasena_temporal_sin_respuesta'));
+      final reintentar = find.byKey(const Key('contrasena_temporal_reintentar'));
+
+      Future<void> cerrar(WidgetTester tester) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(minutes: 1));
+      }
+
+      testWidgets('con la lectura en vuelo: solo «Verificando…», «Reintentar» y «Cerrar sesión»', (
+        tester,
+      ) async {
+        final lenta = _MarcaLenta();
+        await abrir(tester, origen: lenta, conFlag: false);
+        expect(verificando, findsOneWidget);
+        expect(sinRespuesta, findsNothing);
+        expect(reintentar, findsOneWidget);
+        expect(cerrarSesion, findsOneWidget);
+        expect(nueva, findsNothing);
+        expect(find.byIcon(Icons.arrow_back), findsNothing);
+        lenta.responder(true);
+        await tester.pumpAndSettle();
+        expect(nueva, findsOneWidget);
+        await cerrar(tester);
+      });
+
+      testWidgets('servidor caído y sin copia: aviso literal con qué hacer, sin entrar', (
+        tester,
+      ) async {
+        servidor.falla = const ServidorException();
+        await abrir(tester);
+        expect(verificando, findsOneWidget);
+        expect(
+          find.text('No pudimos revisar tu cuenta. Revisá tu conexión y tocá «Reintentar».'),
+          findsOneWidget,
+        );
+        expect(reintentar, findsOneWidget);
+        expect(tester.widget<TextButton>(cerrarSesion).onPressed, isNotNull);
+        // «atrás» tampoco deja salir.
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(verificando, findsOneWidget);
+        await cerrar(tester);
+      });
+
+      testWidgets(
+        'reintento automático cada 10 s: al volver el servidor sigue solo al formulario',
+        (tester) async {
+          servidor.falla = const SinConexionException();
+          await abrir(tester);
+          expect(sinRespuesta, findsOneWidget);
+          final antes = servidor.lecturas;
+          servidor.falla = null;
+          await tester.pump(const Duration(seconds: 9));
+          expect(servidor.lecturas, antes, reason: 'reintentó antes de los 10 s');
+          await tester.pump(const Duration(seconds: 2));
+          await tester.pumpAndSettle();
+          expect(servidor.lecturas, greaterThan(antes));
+          expect(nueva, findsOneWidget);
+          await cerrar(tester);
+        },
+      );
+
+      testWidgets(
+        '«Reintentar» con el servidor de vuelta y sin necesidad de cambiar: entra a la app',
+        (tester) async {
+          servidor.falla = const ServidorException();
+          await abrir(tester, conFlag: false);
+          servidor.falla = null;
+          await tester.tap(reintentar);
+          await tester.pumpAndSettle();
+          expect(find.byType(CambiarContrasenaTemporalPage), findsNothing);
+          expect(tester.takeException(), isNull);
+          await cerrar(tester);
+        },
+      );
+
+      testWidgets(
+        '«Reintentar» sin éxito, varias veces seguidas: sigue el aviso y no se rompe nada',
+        (tester) async {
+          servidor.falla = const ServidorException();
+          await abrir(tester);
+          for (var i = 0; i < 3; i++) {
+            await tester.tap(reintentar);
+            await tester.tap(reintentar, warnIfMissed: false);
+            await tester.pumpAndSettle();
+          }
+          expect(sinRespuesta, findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await cerrar(tester);
+        },
+      );
+
+      testWidgets('«Cerrar sesión» desde «Verificando…» pregunta y vuelve al login', (
+        tester,
+      ) async {
+        servidor.falla = const ServidorException();
+        await abrir(tester);
+        await tester.tap(cerrarSesion);
+        await tester.pumpAndSettle();
+        expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('contrasena_temporal_hoja_cerrar')));
+        await tester.pumpAndSettle();
+        expect(verificando, findsNothing);
+        await cerrar(tester);
+      });
+
+      testWidgets('con la copia «no hace falta» y el servidor caído entra (trabaja sin señal)', (
+        tester,
+      ) async {
+        // Primer ingreso con el servidor contestando que no hace falta: queda la copia.
+        await abrir(tester, conFlag: false);
+        expect(find.byType(CambiarContrasenaTemporalPage), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+        servidor.falla = const SinConexionException();
+        await abrir(tester, conFlag: false);
+        expect(find.byType(CambiarContrasenaTemporalPage), findsNothing);
+        expect(tester.takeException(), isNull);
+        await cerrar(tester);
+      });
+
+      testWidgets(
+        'con la copia «tiene que cambiarla» y el servidor caído: formulario, no «Verificando»',
+        (tester) async {
+          await abrir(tester);
+          await tester.pumpWidget(const SizedBox.shrink());
+          servidor.falla = const ServidorException();
+          await abrir(tester, conFlag: false);
+          expect(nueva, findsOneWidget);
+          expect(verificando, findsNothing);
+          await cerrar(tester);
+        },
+      );
+
+      testWidgets(
+        'sesión ya abierta sin copia y sin señal (primer arranque tras actualizar): no entra',
+        (tester) async {
+          // Documenta el comportamiento decidido: una cuenta que nunca leyó la marca y arranca sin
+          // señal no puede usar la app (ver P3 del archivo de pendientes).
+          servidor.falla = const SinConexionException();
+          final c = StreamController<TipoConexion>.broadcast();
+          addTearDown(c.close);
+          await abrir(tester, conFlag: false, conexion: c.stream);
+          c.add(TipoConexion.sinConexion);
+          await tester.pumpAndSettle();
+          expect(sinRespuesta, findsOneWidget);
+          await cerrar(tester);
+        },
+      );
+
+      for (final (tam, esc) in matriz) {
+        testWidgets('sin desborde ni zona muerta · ${sufijo(tam, esc)}', (tester) async {
+          servidor.falla = const ServidorException();
+          await abrir(tester, tam: tam, escala: esc);
+          expect(tester.takeException(), isNull);
+          await tester.ensureVisible(reintentar);
+          await tester.pump();
+          expect(tester.getRect(reintentar).height, greaterThanOrEqualTo(40));
+          await tester.ensureVisible(cerrarSesion);
+          await tester.pump();
+          expect(tester.getRect(cerrarSesion).height, greaterThanOrEqualTo(48));
+          if (conCapturas43) await foto43(tester, 'verif_${tam.width.toInt()}_${esc.toInt()}');
+          await cerrar(tester);
+        });
+      }
+    });
+  });
+
+  group('Lectura de la marca en la base (42703)', () {
+    test('una base sin la columna (42703) no frena a nadie', () async {
+      final origen = ContrasenaTemporalSupabase(
+        (_) async =>
+            throw const PostgrestException(message: 'column does not exist', code: '42703'),
+      );
+      expect(await origen.debeCambiar('u'), isFalse);
+    });
+
+    test('otro error de la base se avisa como falla del servidor', () async {
+      final origen = ContrasenaTemporalSupabase(
+        (_) async => throw const PostgrestException(message: 'boom', code: '42501'),
+      );
+      expect(origen.debeCambiar('u'), throwsA(isA<ServidorException>()));
+    });
+
+    test('sin respuesta a tiempo cuenta como sin conexión', () async {
+      final origen = ContrasenaTemporalSupabase(
+        (_) => Completer<Map<String, dynamic>?>().future,
+        tope: const Duration(milliseconds: 10),
+      );
+      expect(origen.debeCambiar('u'), throwsA(isA<SinConexionException>()));
+    });
+
+    test('la marca en true de otra cuenta del teléfono no se pisa al cambiar la propia', () async {
+      final almacen = AlmacenSeguroEnMemoria({
+        ClaveSegura.cambioDeContrasenaPendiente: 'otra-cuenta',
+      });
+      final repo = ContrasenaTemporalRepositoryImpl(ContrasenaTemporalEnMemoria(), almacen);
+      await repo.olvidarMarca('mia');
+      expect(await almacen.leer(ClaveSegura.cambioDeContrasenaPendiente), 'otra-cuenta');
+      expect(await repo.marcaLocal('otra-cuenta'), isTrue);
+      expect(await repo.marcaLocal('mia'), isNull);
     });
   });
 }
