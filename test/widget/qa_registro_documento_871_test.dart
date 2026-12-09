@@ -200,7 +200,7 @@ void main() {
       (tester) async {
         final remoto = await _abrirRegistro(tester);
 
-        await _completar(tester, 'AB12' + '\u200b' + '345');
+        await _completar(tester, 'AB12\u200b345');
         await _enviar(tester);
 
         expect(find.text(_aviso), findsNothing);
