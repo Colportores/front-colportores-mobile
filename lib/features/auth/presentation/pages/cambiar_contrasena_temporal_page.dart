@@ -468,7 +468,8 @@ class _CambiarContrasenaTemporalPageState extends ConsumerState<CambiarContrasen
 
   /// A·05, A·08 o la sesión vencida.
   Widget? _alerta(ThemeData theme, ColoresColportaje colores) {
-    final mensaje = _esLaTemporal && _nueva.text == _rechazadaPorRepetida
+    // A·05: la reconozca la app (la del login) o la rechace el servidor (same_password).
+    final mensaje = _esLaTemporal
         ? TextosContrasenaTemporal.igualATemporal
         : _sesionVencida
         ? TextosContrasenaTemporal.sesionVencida

@@ -284,7 +284,6 @@ void main() {
           reason: 'A·05 del diseño: «o la app ya la reconoce» → aviso con qué hacer',
         );
       },
-      skip: !hallazgos43,
     );
 
     testWidgets('QA #861: A·06: «Guardando…» queda en un solo renglón a 360×640 ×2,0', (
