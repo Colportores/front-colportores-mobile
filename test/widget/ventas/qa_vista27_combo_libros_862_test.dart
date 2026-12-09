@@ -4,7 +4,6 @@
 // superpuestas, navegación y reentrada. Las guías de accesibilidad están en
 // `qa_vista27_combo_libros_862_guias_test.dart`.
 // `--dart-define=QA_CAPTURAS=true` guarda una captura por celda en `.dart_tool/qa_capturas/`.
-// `--dart-define=QA_HALLAZGOS=true` corre los casos que documentan un hallazgo.
 import 'package:colportores_mobile/features/catalogo/domain/entities/catalogo_local.dart';
 import 'package:colportores_mobile/features/catalogo/domain/entities/item_de_precio.dart';
 import 'package:colportores_mobile/features/ventas/presentation/formato_venta.dart'
@@ -21,7 +20,6 @@ import '../../helpers/venta_ui_falsos.dart';
 
 const _tamanos = {'360x640': chico531, '412x915': grande531};
 const _escalas = [1.0, 2.0];
-const _hallazgos = bool.fromEnvironment('QA_HALLAZGOS');
 
 void main() {
   // ---------------------------------------------------------------------------------------------
@@ -383,8 +381,8 @@ void main() {
       }
     }
 
-    // skip: QA #862: una colección ya armada con un libro que dejó de estar en el rango se puede
-    // registrar tal cual: abrirla muestra el lugar vacío, pero volver sin tocar deja la venta con el libro.
+    // Arreglado en #865 (QA P2): una colección ya armada con un libro que dejó de valer lo que pide el
+    // combo no se registra: el renglón lo marca, la nota del botón dice qué hacer y no se borra nada.
     testWidgets('una colección con un libro fuera del rango no se puede registrar sin cambiarlo', (
       tester,
     ) async {
@@ -393,16 +391,25 @@ void main() {
       await asentar(tester);
       await alPrincipio531(tester);
       await escribir(tester, campo531('venta_talonario'), '0042');
-      await tocar(tester, cta531);
 
-      final items = c.entorno.ventas.recibidas;
-      final libros = items.isEmpty
-          ? <String>[]
-          : [
-              for (final x in items.single.items.single.componentes!)
-                if (x.productoId.startsWith('p-libro-')) x.productoId,
-            ];
+      expect(find.text(TextosVenta.libroYaNoVale(r'$ 4.300')), findsOneWidget);
+      expect(find.text(TextosVenta.cambiaElLibroMarcado), findsOneWidget);
+      expect(tester.widget<FilledButton>(cta531).onPressed, isNull);
+      await tocar(tester, cta531);
+      expect(c.entorno.ventas.recibidas, isEmpty, reason: 'no se registró nada');
+
+      // Cambiar el libro marcado deja registrar: abrir la colección y elegir uno del rango.
+      await tocar(tester, find.text('Salud y Hogar · Nuestros Hijos'));
+      await elegirLibro531(tester, 2, 'Salud y Hogar');
+      await tocar(tester, find.text(TextosVenta.agregarALaVenta));
+      expect(find.text(TextosVenta.libroYaNoVale(r'$ 4.300')), findsNothing);
+      await alPrincipio531(tester);
+      await tocar(tester, cta531);
+      final libros = [
+        for (final x in c.entorno.ventas.recibidas.single.items.single.componentes!)
+          if (x.productoId.startsWith('p-libro-')) x.productoId,
+      ];
       expect(libros, isNot(contains('p-libro-1')), reason: 'Nuestros Hijos quedó fuera');
-    }, skip: !_hallazgos);
+    });
   });
 }

@@ -2,7 +2,6 @@
 // lo dirá el servidor (backend-supabase#360, el precio de VENTA exacto); acá se prueba el cableado:
 // el armado de la colección solo ofrece lo que la restricción deja y no arrastra un libro que quedó
 // fuera al volver a editar la colección.
-import 'package:colportores_mobile/features/catalogo/domain/entities/catalogo_local.dart';
 import 'package:colportores_mobile/features/catalogo/domain/entities/item_de_precio.dart';
 import 'package:colportores_mobile/features/ventas/domain/services/restriccion_de_libros_del_combo.dart';
 import 'package:colportores_mobile/features/ventas/presentation/formato_venta.dart'
@@ -35,30 +34,6 @@ Future<void> _abrirArmado(WidgetTester tester) async {
   await tocar(tester, find.text('Colección de 2 libros'));
   await tocar(tester, find.text(TextosVenta.armarLaColeccion));
   await tocar(tester, find.byKey(const Key('armar_libro_1')));
-}
-
-/// El catálogo de la vista 27 con «Colección de 2 libros» pidiendo libros de [precio] (centavos).
-EntornoDeVenta _entornoConPrecio(int precio) {
-  final base = catalogoDeVentas();
-  return EntornoDeVenta(
-    catalogo: CatalogoLocal(
-      productos: base.productos,
-      combos: [
-        for (final c in base.combos)
-          if (c.id == 'k-2')
-            ComboDelCatalogo(
-              id: c.id,
-              nombre: c.nombre,
-              librosAElegir: c.librosAElegir,
-              precioDeLosLibrosAElegir: precio,
-              componentes: c.componentes,
-            )
-          else
-            c,
-      ],
-      generales: base.generales,
-    ),
-  );
 }
 
 void main() {
@@ -113,7 +88,7 @@ void main() {
       tester,
     ) async {
       // «Nuestros Hijos» es el único libro a \$ 2.000,01.
-      await montarNuevaVenta(tester, _entornoConPrecio(200001));
+      await montarNuevaVenta(tester, entornoConPrecioDeLibros(200001));
       await tocar(tester, find.text('Colección de 2 libros'));
       await tocar(tester, find.text(TextosVenta.armarLaColeccion));
       expect(find.text(TextosVenta.soloLibrosDe(r'$ 2.000,01')), findsOneWidget);
@@ -127,7 +102,7 @@ void main() {
     testWidgets(
       'dado un precio que ningún libro tiene, avisa con ese precio y ofrece elegir otra',
       (tester) async {
-        await montarNuevaVenta(tester, _entornoConPrecio(430000));
+        await montarNuevaVenta(tester, entornoConPrecioDeLibros(430000));
         await tocar(tester, find.text('Colección de 2 libros'));
         await tocar(tester, find.text(TextosVenta.armarLaColeccion));
 

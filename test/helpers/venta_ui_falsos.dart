@@ -166,6 +166,31 @@ CatalogoLocal catalogoDeVentas({int libros = 5}) {
   );
 }
 
+/// El entorno de la vista 27 con «Colección de 2 libros» pidiendo libros de [precio] (centavos): el
+/// precio de venta exacto que baja con el combo (#862).
+EntornoDeVenta entornoConPrecioDeLibros(int precio) {
+  final base = catalogoDeVentas();
+  return EntornoDeVenta(
+    catalogo: CatalogoLocal(
+      productos: base.productos,
+      combos: [
+        for (final c in base.combos)
+          if (c.id == 'k-2')
+            ComboDelCatalogo(
+              id: c.id,
+              nombre: c.nombre,
+              librosAElegir: c.librosAElegir,
+              precioDeLosLibrosAElegir: precio,
+              componentes: c.componentes,
+            )
+          else
+            c,
+      ],
+      generales: base.generales,
+    ),
+  );
+}
+
 final class FuenteDePreciosDeLaVentaFalsa implements FuenteDePreciosDeLaVenta {
   FuenteDePreciosDeLaVentaFalsa([PreciosDeLaVenta? precios])
     : respuesta = Right(precios ?? const PreciosVigentes(cMontevideo));

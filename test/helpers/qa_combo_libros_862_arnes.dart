@@ -83,7 +83,12 @@ Future<({EntornoDeVenta entorno, RestriccionQa restriccion})> llegarCombo862(
     EstadoCombo862.edicionConLibroFuera ||
     EstadoCombo862.ventaConLaColeccion => _todos,
   });
-  final e = entorno ?? EntornoDeVenta();
+  // Editar con un libro que quedó fuera: el combo trae el precio (sin él no hay un precio que citar).
+  final e =
+      entorno ??
+      (estado == EstadoCombo862.edicionConLibroFuera
+          ? entornoConPrecioDeLibros(430000)
+          : EntornoDeVenta());
   e.extras.add(restriccionDeLibrosDelComboProvider.overrideWithValue(r));
   await montarNuevaVenta(tester, e, tamano: tamano, escala: escala);
   Future<void> abrirArmado() async {
