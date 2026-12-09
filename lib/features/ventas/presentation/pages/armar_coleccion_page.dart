@@ -70,6 +70,18 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
     ];
   }
 
+  /// El precio exacto de los libros de este combo, ya con formato, o `null` si no restringe.
+  String? get _precioDeLosLibros {
+    final precio = widget.combo.precioDeLosLibrosAElegir;
+    return precio == null ? null : FormatoVenta.monto(precio);
+  }
+
+  /// El aviso cuando no hay ningún libro para elegir: dice el precio si el combo lo pide.
+  String? get _sinLibros {
+    final precio = _precioDeLosLibros;
+    return precio == null ? null : TextosVenta.sinLibrosDe(precio);
+  }
+
   int get _primeroSinElegir => _elegidos.indexWhere((l) => l == null);
 
   bool get _completa =>
@@ -84,6 +96,7 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
         titulo: TextosVenta.tituloHojaLibro(i + 1, yaElegido: _elegidos[i] != null),
         libros: widget.libros,
         actual: _elegidos[i],
+        sinLibros: _sinLibros,
       );
       if (libro != null && mounted) setState(() => _elegidos[i] = libro);
     } finally {
@@ -120,7 +133,7 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
                       child: Padding(
                         padding: const EdgeInsets.only(top: 4, bottom: 8),
                         child: Text(
-                          TextosVenta.sinLibrosParaElegir,
+                          _sinLibros ?? TextosVenta.sinLibrosParaElegir,
                           key: const Key('armar_sin_libros'),
                           style: TextStyle(fontSize: 14, color: context.colores.gris),
                         ),
@@ -137,6 +150,15 @@ class _ArmarColeccionPageState extends State<ArmarColeccionPage> {
                   if (!sinLibros && widget.combo.librosAElegir > 0) ...[
                     const SizedBox(height: 4),
                     const RotuloDeSeccion(TextosVenta.librosQueElegis),
+                    if (_precioDeLosLibros case final precio?)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          TextosVenta.soloLibrosDe(precio),
+                          key: const Key('armar_solo_libros_de'),
+                          style: TextStyle(fontSize: 14, color: context.colores.gris),
+                        ),
+                      ),
                     for (var i = 0; i < _elegidos.length; i++)
                       Padding(
                         padding: const EdgeInsets.only(top: 7),

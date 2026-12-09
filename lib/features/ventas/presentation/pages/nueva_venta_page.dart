@@ -407,6 +407,9 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
 
     final vacia = venta.renglones.isEmpty;
     final repetido = venta.talonarioRepetido;
+    // Una colección con un libro que ya no vale lo que pide el combo no se registra hasta cambiarlo.
+    final conLibroFuera = venta.renglones.any((r) => _precioQueYaNoCumple(r, items) != null);
+    final sePuedeRegistrar = venta.puedeRegistrar && !conLibroFuera;
     return _Marco(
       controlador: _lista,
       cabecera: _cabecera(),
@@ -482,19 +485,23 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
                   ? TextosVenta.reintentar
                   : TextosVentaQueCrece.sumarALaVenta(_crece!.numeroTalonario),
               ocupado: venta.guardando,
-              nota: venta.llevaMisioneros
+              nota: conLibroFuera
+                  ? TextosVenta.cambiaElLibroMarcado
+                  : venta.llevaMisioneros
                   ? TextosVentaQueCrece.misioneros
                   : venta.motivoFalta
                   ? TextosVenta.motivoFalta
                   : venta.motivoNoEntra
                   ? SumarALaVentaUseCase.motivoNoEntra(venta.lugarParaElMotivo)
                   : null,
-              alPresionar: venta.puedeRegistrar ? () => unawaited(_registrar()) : null,
+              alPresionar: sePuedeRegistrar ? () => unawaited(_registrar()) : null,
             )
           : BotonDeVenta(
               texto: venta.falla != null ? TextosVenta.reintentar : TextosVenta.registrarVenta,
               ocupado: venta.guardando,
-              nota: venta.soloMisioneros
+              nota: conLibroFuera
+                  ? TextosVenta.cambiaElLibroMarcado
+                  : venta.soloMisioneros
                   ? TextosVenta.soloMisioneros
                   : venta.talonarioVacio
                   ? TextosVenta.talonarioVacio
@@ -503,9 +510,30 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
                   : venta.motivoFalta
                   ? TextosVenta.motivoFalta
                   : null,
-              alPresionar: venta.puedeRegistrar ? () => unawaited(_registrar()) : null,
+              alPresionar: sePuedeRegistrar ? () => unawaited(_registrar()) : null,
             ),
     );
+  }
+
+  /// El precio (con formato) que un libro elegido de la colección [r] ya no cumple, o `null` si todos
+  /// siguen dentro de lo que admite el combo (#862). Una colección ya armada puede quedar fuera si una
+  /// sincronización trae otro precio: se frena antes de registrar y se guía, no se borra nada.
+  String? _precioQueYaNoCumple(RenglonDeVenta r, List<ItemDePrecio> items) {
+    final linea = r.linea;
+    if (linea is! LineaDeCombo) return null;
+    final combo = items.whereType<PrecioDeCombo>().where((c) => c.id == linea.comboId).firstOrNull;
+    final precio = combo?.precioDeLosLibrosAElegir;
+    if (combo == null || precio == null) return null;
+    final libros = ResolvedorDePrecios.deLaCategoria(
+      items,
+      CategoriaDePrecios.libros,
+    ).whereType<PrecioDeProducto>().toList();
+    final admitidos = {
+      for (final l
+          in ref.read(restriccionDeLibrosDelComboProvider).elegibles(combo: combo, libros: libros))
+        l.id,
+    };
+    return r.idsElegidos.any((id) => !admitidos.contains(id)) ? FormatoVenta.monto(precio) : null;
   }
 
   Widget _renglon(
@@ -521,8 +549,10 @@ class _NuevaVentaPageState extends ConsumerState<NuevaVentaPage> {
       case LineaDeCombo(:final comboId, :final cantidad):
         final combo = items.whereType<PrecioDeCombo>().where((c) => c.id == comboId).firstOrNull;
         final unidades = cantidad > 1 ? ' · ×$cantidad' : '';
+        final yaNoVale = _precioQueYaNoCumple(r, items);
         return TarjetaDeRenglon(
           key: Key('venta_renglon_${r.clave}'),
+          aviso: yaNoVale == null ? null : TextosVenta.libroYaNoVale(yaNoVale),
           rotulo: r.titulo.toUpperCase(),
           titulo: r.nombresElegidos.isEmpty ? r.titulo : r.nombresElegidos.join(' · '),
           detalle: r.nombresBase.isEmpty

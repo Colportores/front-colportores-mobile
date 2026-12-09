@@ -143,8 +143,8 @@ final personasParaVenderProvider = StreamProvider.autoDispose
       retry: _sinReintentos,
     );
 
-/// Qué libros admite cada combo al armarlo (#862). Sin el dato del servidor (backend-supabase#360)
-/// admite todos los libros de la ciudad; cuando baje, se reemplaza acá.
+/// Qué libros admite cada combo al armarlo (#862): los de su precio de venta exacto, o todos si el
+/// combo no tiene precio cargado.
 final restriccionDeLibrosDelComboProvider = Provider<RestriccionDeLibrosDelCombo>(
-  (ref) => const SinRestriccionDeLibros(),
+  (ref) => const RestriccionPorPrecioDeVenta(),
 );
