@@ -69,7 +69,7 @@ producción de Firebase y como un cliente OAuth Android por huella en Google Clo
 | Huella | SHA-1 | Firebase (`com.colportores.mobile`) | Cliente OAuth Android (Drive) |
 |---|---|---|---|
 | Clave de subida (la del keystore del environment `production`) | `22:25:64:62:2A:D8:3D:50:9A:B0:83:7D:A8:4B:74:F6:FE:C1:AE:EE` | cargada; ya figura en `google-services.json` | creado |
-| Firma de Play App Signing (la que Google pone a lo que se instala desde Play) | `FC:35:59:18:CB:EC:26:81:1C:C9:A2:5B:7D:B3:2D:81:6D:02:E4:A0` | cargada el 01/12 | creado el 01/12 |
+| Firma de Play App Signing (la que Google pone a lo que se instala desde Play) | `FC:35:59:18:CB:EC:26:81:1C:C9:A2:5B:7D:B3:2D:81:6D:02:E4:A0` | **falta**: el 09/12 `firebase apps:android:sha:list` de la app de producción actual muestra solo la de subida (la carga del 01/12 fue en la app vieja); se agrega con `firebase apps:android:sha:create` (#883, P3) | por confirmar en Google Cloud para `com.colportores.mobile` (#883) |
 
 Cada vez que se agrega una huella en Firebase hay que **bajar de nuevo** `android/app/google-services.json`
 (comando de «Volver a bajar la configuración») y commitearlo: el archivo versionado de `develop`
