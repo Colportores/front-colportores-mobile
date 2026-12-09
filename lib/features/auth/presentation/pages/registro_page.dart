@@ -415,6 +415,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
                               focusNode: _focoNombre,
                               maxLength: _largoMaximoNombre,
                               etiqueta: 'NOMBRE',
+                              nombreAccesible: 'Nombre',
                               textoAyuda: 'Lucía',
                               controller: _nombre,
                               autofillHints: const [AutofillHints.givenName],
@@ -429,6 +430,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
                               focusNode: _focoApellido,
                               maxLength: _largoMaximoNombre,
                               etiqueta: 'APELLIDO',
+                              nombreAccesible: 'Apellido',
                               textoAyuda: 'Silva',
                               controller: _apellido,
                               autofillHints: const [AutofillHints.familyName],
@@ -443,6 +445,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
                         fieldKey: const Key('registro_cedula'),
                         focusNode: _focoCedula,
                         etiqueta: 'CÉDULA O DOCUMENTO',
+                        nombreAccesible: 'Cédula o documento',
                         textoAyuda: '4.812.309-2 o AB12345',
                         controller: _cedula,
                         keyboardType: TextInputType.text,
@@ -458,6 +461,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
                         focusNode: _focoEmail,
                         maxLength: _largoMaximoCorreo,
                         etiqueta: 'CORREO',
+                        nombreAccesible: 'Correo',
                         textoAyuda: 'lucia.silva@correo.com',
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
@@ -470,6 +474,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
                         fieldKey: const Key('registro_password'),
                         focusNode: _focoPassword,
                         etiqueta: 'CONTRASEÑA',
+                        nombreAccesible: 'Contraseña',
                         textoAyuda: 'Mínimo 8 caracteres',
                         controller: _password,
                         esContrasena: true,
@@ -673,6 +678,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
 class _CampoRegistro extends StatefulWidget {
   const _CampoRegistro({
     required this.etiqueta,
+    required this.nombreAccesible,
     required this.textoAyuda,
     required this.controller,
     this.fieldKey,
@@ -691,6 +697,10 @@ class _CampoRegistro extends StatefulWidget {
   });
 
   final String etiqueta;
+
+  /// El nombre del campo para el lector de pantalla: el rótulo de arriba es un texto aparte y el campo
+  /// no lleva etiqueta propia (#877).
+  final String nombreAccesible;
   final String textoAyuda;
   final TextEditingController controller;
   final Key? fieldKey;
@@ -730,48 +740,52 @@ class _CampoRegistroState extends State<_CampoRegistro> {
       children: [
         Text(widget.etiqueta, style: theme.textTheme.labelMedium?.copyWith(color: colores.gris)),
         const SizedBox(height: 6),
-        TextField(
-          key: widget.fieldKey,
-          controller: widget.controller,
-          focusNode: widget.focusNode,
-          maxLength: widget.maxLength,
-          obscureText: widget.esContrasena && !_mostrarTexto,
-          keyboardType: widget.keyboardType,
-          textCapitalization: widget.textCapitalization,
-          autocorrect: widget.autocorrect,
-          enableSuggestions: widget.enableSuggestions,
-          autofillHints: widget.autofillHints,
-          textInputAction: widget.textInputAction,
-          onSubmitted: widget.onSubmitted,
-          style: theme.textTheme.bodyLarge,
-          decoration: InputDecoration(
-            hintText: widget.textoAyuda,
-            // Una sola línea: con dos, el alto del campo supera al que calcula el IntrinsicHeight de la
-            // pantalla y el formulario se desborda con texto grande. El ejemplo largo se corta con «…».
-            hintMaxLines: 1,
-            errorText: widget.errorText,
-            counterText: '',
-            // Con el texto grande el aviso del campo no se corta con puntos suspensivos (WCAG 1.4.4):
-            // el del email incompleto (#700) mide 7 renglones a 320 dp de ancho y texto al 300 %; 8
-            // deja uno de margen.
-            errorMaxLines: 8,
-            helperText: widget.textoAyudaInferior,
-            helperStyle: TextStyle(color: colores.gris, fontSize: 11),
-            helperMaxLines: 2,
-            // Área de toque mínima de 48 (accesibilidad, #115): en el tema claro el campo queda
-            // en 41.
-            constraints: const BoxConstraints(minHeight: 48),
-            suffixIcon: widget.esContrasena
-                ? IconButton(
-                    tooltip: _mostrarTexto ? 'Ocultar contraseña' : 'Mostrar contraseña',
-                    icon: Icon(
-                      _mostrarTexto ? Icons.visibility_off : Icons.visibility,
-                      color: colores.placeholder,
-                      size: 20,
-                    ),
-                    onPressed: () => setState(() => _mostrarTexto = !_mostrarTexto),
-                  )
-                : null,
+        Semantics(
+          label: widget.nombreAccesible,
+          textField: true,
+          child: TextField(
+            key: widget.fieldKey,
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            maxLength: widget.maxLength,
+            obscureText: widget.esContrasena && !_mostrarTexto,
+            keyboardType: widget.keyboardType,
+            textCapitalization: widget.textCapitalization,
+            autocorrect: widget.autocorrect,
+            enableSuggestions: widget.enableSuggestions,
+            autofillHints: widget.autofillHints,
+            textInputAction: widget.textInputAction,
+            onSubmitted: widget.onSubmitted,
+            style: theme.textTheme.bodyLarge,
+            decoration: InputDecoration(
+              hintText: widget.textoAyuda,
+              // Una sola línea: con dos, el alto del campo supera al que calcula el IntrinsicHeight de la
+              // pantalla y el formulario se desborda con texto grande. El ejemplo largo se corta con «…».
+              hintMaxLines: 1,
+              errorText: widget.errorText,
+              counterText: '',
+              // Con el texto grande el aviso del campo no se corta con puntos suspensivos (WCAG 1.4.4):
+              // el del email incompleto (#700) mide 7 renglones a 320 dp de ancho y texto al 300 %; 8
+              // deja uno de margen.
+              errorMaxLines: 8,
+              helperText: widget.textoAyudaInferior,
+              helperStyle: TextStyle(color: colores.gris, fontSize: 11),
+              helperMaxLines: 2,
+              // Área de toque mínima de 48 (accesibilidad, #115): en el tema claro el campo queda
+              // en 41.
+              constraints: const BoxConstraints(minHeight: 48),
+              suffixIcon: widget.esContrasena
+                  ? IconButton(
+                      tooltip: _mostrarTexto ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                      icon: Icon(
+                        _mostrarTexto ? Icons.visibility_off : Icons.visibility,
+                        color: colores.placeholder,
+                        size: 20,
+                      ),
+                      onPressed: () => setState(() => _mostrarTexto = !_mostrarTexto),
+                    )
+                  : null,
+            ),
           ),
         ),
       ],
