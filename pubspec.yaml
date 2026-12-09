@@ -1,7 +1,7 @@
 name: colportores_mobile
 description: App móvil del colportor — offline-first (Colportaje App).
 publish_to: "none"
-version: 0.1.0+1
+version: 0.1.0+2
 
 environment:
   sdk: ^3.12.0
