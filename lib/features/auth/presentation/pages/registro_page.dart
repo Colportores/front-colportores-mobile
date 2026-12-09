@@ -442,10 +442,13 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
                       _CampoRegistro(
                         fieldKey: const Key('registro_cedula'),
                         focusNode: _focoCedula,
-                        etiqueta: 'CÉDULA',
-                        textoAyuda: '4.812.309-2',
+                        etiqueta: 'CÉDULA O DOCUMENTO',
+                        textoAyuda: '4.812.309-2 o AB12345',
                         controller: _cedula,
-                        keyboardType: TextInputType.number,
+                        keyboardType: TextInputType.text,
+                        textCapitalization: TextCapitalization.characters,
+                        autocorrect: false,
+                        enableSuggestions: false,
                         textInputAction: TextInputAction.next,
                         errorText: _erroresCampo['cedula'],
                       ),
@@ -676,6 +679,9 @@ class _CampoRegistro extends StatefulWidget {
     this.esContrasena = false,
     this.errorText,
     this.keyboardType,
+    this.textCapitalization = TextCapitalization.none,
+    this.autocorrect = true,
+    this.enableSuggestions = true,
     this.autofillHints,
     this.textInputAction,
     this.onSubmitted,
@@ -691,6 +697,9 @@ class _CampoRegistro extends StatefulWidget {
   final bool esContrasena;
   final String? errorText;
   final TextInputType? keyboardType;
+  final TextCapitalization textCapitalization;
+  final bool autocorrect;
+  final bool enableSuggestions;
   final Iterable<String>? autofillHints;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
@@ -728,12 +737,18 @@ class _CampoRegistroState extends State<_CampoRegistro> {
           maxLength: widget.maxLength,
           obscureText: widget.esContrasena && !_mostrarTexto,
           keyboardType: widget.keyboardType,
+          textCapitalization: widget.textCapitalization,
+          autocorrect: widget.autocorrect,
+          enableSuggestions: widget.enableSuggestions,
           autofillHints: widget.autofillHints,
           textInputAction: widget.textInputAction,
           onSubmitted: widget.onSubmitted,
           style: theme.textTheme.bodyLarge,
           decoration: InputDecoration(
             hintText: widget.textoAyuda,
+            // Una sola línea: con dos, el alto del campo supera al que calcula el IntrinsicHeight de la
+            // pantalla y el formulario se desborda con texto grande. El ejemplo largo se corta con «…».
+            hintMaxLines: 1,
             errorText: widget.errorText,
             counterText: '',
             // Con el texto grande el aviso del campo no se corta con puntos suspensivos (WCAG 1.4.4):
