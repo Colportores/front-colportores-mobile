@@ -59,3 +59,26 @@ base64 -w0 GoogleService-Info.plist | gh secret set IOS_GOOGLE_SERVICE_INFO_PLIS
 `flutterfire configure` sirve para comprobar que las apps existen y que los IDs coinciden. Con los
 paquetes de la tabla y `--yes` toma las apps que ya existen y no crea nuevas. Lo que genera
 (`firebase_options*.dart`, `firebase.json`) **no se commitea**: el repo usa la configuración nativa.
+
+## Huellas de producción (#781)
+
+Las huellas SHA-1 son públicas (no son secretos) y tienen que estar en dos lugares: en la app de
+producción de Firebase y como un cliente OAuth Android por huella en Google Cloud (Drive,
+`docs/google-drive-oauth.md`, paso 5).
+
+| Huella | SHA-1 | Firebase (`com.colportores.mobile`) | Cliente OAuth Android (Drive) |
+|---|---|---|---|
+| Clave de subida (la del keystore del environment `production`) | `22:25:64:62:2A:D8:3D:50:9A:B0:83:7D:A8:4B:74:F6:FE:C1:AE:EE` | cargada; ya figura en `google-services.json` | creado |
+| Firma de Play App Signing (la que Google pone a lo que se instala desde Play) | `FC:35:59:18:CB:EC:26:81:1C:C9:A2:5B:7D:B3:2D:81:6D:02:E4:A0` | cargada el 01/12 | creado el 01/12 |
+
+Cada vez que se agrega una huella en Firebase hay que **bajar de nuevo** `android/app/google-services.json`
+(comando de «Volver a bajar la configuración») y commitearlo: el archivo versionado de `develop`
+todavía solo trae el cliente de la clave de subida para `com.colportores.mobile`. Eso no afecta a las
+push (FCM no usa ese cliente) ni al respaldo en Drive (que usa el cliente web y el cliente Android de
+Google Cloud); lo que cambia es que el archivo no queda igual al que muestra Firebase.
+
+Faltan, y los hace una persona con acceso a Play Console y Google Cloud:
+
+- Probar «Conectar con Google» con la app instalada desde Play (prueba interna), no con el AAB firmado
+  con la clave de subida.
+- Si se cambia la clave de subida o se activa otra firma de Play, repetir la tabla.
