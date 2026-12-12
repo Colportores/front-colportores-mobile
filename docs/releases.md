@@ -24,8 +24,11 @@ feature/* ──squash──▶ develop ──(staging: solo evaluadores)
 ## Cómo se versiona
 
 - **SemVer** `MAJOR.MINOR.PATCH`, en `version:` del `pubspec.yaml`. Lo escribe release-please en el Release PR; nadie
-  lo toca a mano. La primera versión es `0.1.0` (`initial-version` en `release-please-config.json`; el repo no tenía
-  tags `v*`).
+  lo toca a mano. La `0.1.0` se publicó a mano (tag `v0.1.0` + Production con `dry_run=false`, 08/12/2026) para subir la
+  primera versión a Play, así que `.release-please-manifest.json` la declara como línea base (`{".": "0.1.0"}`):
+  release-please cuenta los commits **desde ese tag** y propone la versión siguiente. Con el manifiesto vacío (`{}`)
+  proponía otra vez `0.1.0` (`initial-version`) con toda la historia, y al mergear ese Release PR chocaba con el tag y el
+  Release `v0.1.0` que ya existen.
 - El **número de build** no sale del pubspec (el `+N` de ahí lo incrementa release-please y la CI lo ignora): es
   `VERSION_CODE_BASE` (variable del repositorio, por defecto **100**) **+ el número de corrida de `production.yml`**,
   monotónico, y es el mismo para las dos plataformas:
