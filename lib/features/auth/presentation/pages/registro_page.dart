@@ -742,7 +742,6 @@ class _CampoRegistroState extends State<_CampoRegistro> {
         const SizedBox(height: 6),
         Semantics(
           label: widget.nombreAccesible,
-          textField: true,
           child: TextField(
             key: widget.fieldKey,
             controller: widget.controller,

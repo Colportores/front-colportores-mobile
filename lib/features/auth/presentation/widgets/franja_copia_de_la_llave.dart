@@ -204,7 +204,6 @@ class _HojaCopiaDeLaLlaveState extends ConsumerState<HojaCopiaDeLaLlave> {
               const SizedBox(height: 6),
               Semantics(
                 label: 'Contraseña',
-                textField: true,
                 child: TextField(
                   key: const Key('copia_llave_password'),
                   controller: _password,

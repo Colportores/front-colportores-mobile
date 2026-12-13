@@ -559,7 +559,6 @@ class _CampoContrasenaBaseCerradaState extends State<CampoContrasenaBaseCerrada>
         ),
         Semantics(
           label: 'Contraseña',
-          textField: true,
           child: TextField(
             key: const Key('base_cerrada_password'),
             controller: widget.controller,

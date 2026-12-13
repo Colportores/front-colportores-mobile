@@ -1028,7 +1028,6 @@ class _CampoEmail extends StatelessWidget {
         const SizedBox(height: 6),
         Semantics(
           label: 'Correo',
-          textField: true,
           child: TextField(
             key: const Key('verificacion_email_campo'),
             controller: controller,

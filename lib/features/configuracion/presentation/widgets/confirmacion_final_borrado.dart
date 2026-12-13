@@ -340,7 +340,6 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
         const SizedBox(height: 6),
         Semantics(
           label: 'Escribí ${esperada.toUpperCase()}',
-          textField: true,
           child: TextField(
             key: const Key('borrar_datos_frase'),
             controller: _frase,
@@ -369,7 +368,6 @@ class _ConfirmacionFinalBorradoState extends ConsumerState<ConfirmacionFinalBorr
         const SizedBox(height: 6),
         Semantics(
           label: 'Tu contraseña',
-          textField: true,
           child: TextField(
             key: const Key('borrar_datos_password'),
             controller: _password,

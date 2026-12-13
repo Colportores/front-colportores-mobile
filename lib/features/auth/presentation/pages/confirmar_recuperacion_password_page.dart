@@ -1044,7 +1044,6 @@ class _CampoPasswordState extends State<_CampoPassword> {
         const SizedBox(height: 6),
         Semantics(
           label: widget.nombreAccesible,
-          textField: true,
           child: TextField(
             key: widget.campoKey,
             controller: widget.controller,

@@ -543,7 +543,6 @@ class _CampoRecuperacion extends StatelessWidget {
         const SizedBox(height: 6),
         Semantics(
           label: 'Correo',
-          textField: true,
           child: TextField(
             key: const Key('recuperacion_password_email'),
             controller: controller,

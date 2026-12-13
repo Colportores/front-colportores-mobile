@@ -654,7 +654,6 @@ class _PreparacionDbLocalPageState extends ConsumerState<PreparacionDbLocalPage>
       const SizedBox(height: 6),
       Semantics(
         label: 'Contraseña',
-        textField: true,
         child: TextField(
           key: const Key('preparacion_db_password'),
           controller: _password,

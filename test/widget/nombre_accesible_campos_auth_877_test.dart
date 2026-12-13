@@ -15,6 +15,7 @@ import 'package:colportores_mobile/features/auth/presentation/providers/recupera
 import 'package:colportores_mobile/features/auth/presentation/providers/sesion_notifier.dart';
 import 'package:colportores_mobile/features/auth/presentation/widgets/base_cerrada_13b.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,6 +30,12 @@ String _nombre(WidgetTester tester, String clave) =>
 void _esUnCampoLlamado(WidgetTester tester, String clave, String nombre) {
   final semantica = tester.getSemantics(find.byKey(Key(clave)));
   expect(semantica, isSemantics(isTextField: true), reason: '$clave no es un campo de texto');
+  // El nombre tiene que estar en el nodo que el lector toca (el que da foco), no en un contenedor.
+  expect(
+    semantica.getSemanticsData().hasAction(SemanticsAction.focus),
+    isTrue,
+    reason: '$clave: el nodo con el nombre no es el campo que se toca (sin acción de foco)',
+  );
   expect(
     semantica.label,
     contains(nombre),

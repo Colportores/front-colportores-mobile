@@ -720,7 +720,6 @@ class _CampoContrasena extends StatelessWidget {
         ),
         Semantics(
           label: 'Contraseña',
-          textField: true,
           child: TextField(
             key: const Key('recuperacion_contrasena'),
             controller: controlador,

@@ -416,14 +416,11 @@ void main() {
     }
   });
 
-  // HALLAZGO (bloqueante): el nombre vive en un nodo contenedor aparte (`Semantics(label,
-  // textField)` por fuera del `TextField`) y el campo real, el que el lector toca y al que le da
-  // foco, queda con la etiqueta vacía o con el texto de ayuda («lucia.silva@correo.com»,
-  // «••••••••»). Quien toca directo el campo sigue sin oír cuál es. Con el nombre fundido en el
-  // campo real (un solo nodo accionable por campo) estos tests pasan.
+  // El nombre tiene que estar en el nodo que el lector toca y da foco (un solo nodo accionable
+  // por campo), no en un contenedor aparte: `Semantics(label, textField: true)` por fuera del
+  // `TextField` lo partía en dos y el campo real quedaba con el texto de ayuda.
   group('#877 · QA · el campo que el lector toca lleva el nombre', () {
     for (final p in _pantallas) {
-      // skip: QA #877: el nodo accionable del campo no lleva el nombre, lo lleva un nodo hermano mayor
       testWidgets(
         'dado ${p.nombre}, cuando se toca cada campo con el lector, el nodo que se toca se llama '
         'como su rótulo',
@@ -442,10 +439,8 @@ void main() {
           }
           semantica.dispose();
         },
-        skip: true,
       );
 
-      // skip: QA #877: dos nodos de campo de texto por campo (el lector los recorre dos veces)
       testWidgets(
         'dado ${p.nombre}, cuando se recorre con el lector, hay un solo nodo de campo de texto '
         'por campo',
@@ -459,7 +454,6 @@ void main() {
           expect(_camposDeTexto(tester).length, p.campos.length);
           semantica.dispose();
         },
-        skip: true,
       );
     }
   });
