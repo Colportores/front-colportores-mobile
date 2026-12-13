@@ -15,19 +15,30 @@ Future<PrecioDeProducto?> mostrarHojaElegirLibro(
   required String titulo,
   required List<PrecioDeProducto> libros,
   PrecioDeProducto? actual,
+  String? sinLibros,
 }) => mostrarHojaInferior<PrecioDeProducto>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
-  builder: (_) => HojaElegirLibro(titulo: titulo, libros: libros, actual: actual),
+  builder: (_) =>
+      HojaElegirLibro(titulo: titulo, libros: libros, actual: actual, sinLibros: sinLibros),
 );
 
 class HojaElegirLibro extends StatefulWidget {
-  const HojaElegirLibro({super.key, required this.titulo, required this.libros, this.actual});
+  const HojaElegirLibro({
+    super.key,
+    required this.titulo,
+    required this.libros,
+    this.actual,
+    this.sinLibros,
+  });
 
   final String titulo;
   final List<PrecioDeProducto> libros;
   final PrecioDeProducto? actual;
+
+  /// Lo que dice cuando no hay ningún libro para elegir; sin él, el aviso de siempre.
+  final String? sinLibros;
 
   @override
   State<HojaElegirLibro> createState() => _HojaElegirLibroState();
@@ -96,7 +107,7 @@ class _HojaElegirLibroState extends State<HojaElegirLibro> {
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       widget.libros.isEmpty
-                          ? TextosVenta.sinLibrosParaElegir
+                          ? (widget.sinLibros ?? TextosVenta.sinLibrosParaElegir)
                           : TextosVenta.sinResultados,
                       key: const Key('venta_hoja_libro_vacia'),
                       textAlign: TextAlign.center,

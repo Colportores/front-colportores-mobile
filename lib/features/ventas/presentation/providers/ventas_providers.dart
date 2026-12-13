@@ -17,6 +17,7 @@ import '../../domain/repositories/fuente_de_precios_de_la_venta.dart';
 import '../../domain/repositories/lector_de_personas_para_vender.dart';
 import '../../domain/repositories/venta_que_crece_repository.dart';
 import '../../domain/repositories/venta_repository.dart';
+import '../../domain/services/restriccion_de_libros_del_combo.dart';
 import '../../domain/usecases/registrar_venta_use_case.dart';
 import '../../domain/usecases/sumar_a_la_venta_use_case.dart';
 
@@ -141,3 +142,9 @@ final personasParaVenderProvider = StreamProvider.autoDispose
       (ref, colportorId) => ref.watch(lectorDePersonasParaVenderProvider).observar(colportorId),
       retry: _sinReintentos,
     );
+
+/// Qué libros admite cada combo al armarlo (#862): los de su precio de venta exacto, o todos si el
+/// combo no tiene precio cargado.
+final restriccionDeLibrosDelComboProvider = Provider<RestriccionDeLibrosDelCombo>(
+  (ref) => const RestriccionPorPrecioDeVenta(),
+);
