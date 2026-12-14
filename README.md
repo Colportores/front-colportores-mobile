@@ -177,4 +177,4 @@ La clave de esa base es una **DEK aleatoria** de 256 bits que **nunca se guarda 
 
 ## Licencia
 
-Uso propio — todos los derechos reservados. Ver [LICENSE](./LICENSE).
+© 2026 Cristian Leonel Osorio. Todos los derechos reservados. Ver [LICENSE](./LICENSE).
