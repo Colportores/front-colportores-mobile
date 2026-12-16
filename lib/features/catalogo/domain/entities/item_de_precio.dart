@@ -88,15 +88,28 @@ final class PrecioDeCombo extends ItemDePrecio {
     required super.centavos,
     required super.origen,
     this.librosAElegir = 0,
+    this.precioDeLosLibrosAElegir,
     this.componentes = const [],
   });
 
   /// Cuántos libros del catálogo elige quien vende además de lo fijo. `0` = combo fijo.
   final int librosAElegir;
 
+  /// El precio de venta exacto, en centavos, que tiene que tener cada libro que se elige. `null` = el
+  /// combo no restringe: se puede elegir cualquier libro de la ciudad.
+  final int? precioDeLosLibrosAElegir;
+
   /// Lo que lleva siempre, en el orden del combo.
   final List<ComponenteDeCombo> componentes;
 
   @override
-  List<Object?> get props => [id, nombre, centavos, origen, librosAElegir, componentes];
+  List<Object?> get props => [
+    id,
+    nombre,
+    centavos,
+    origen,
+    librosAElegir,
+    precioDeLosLibrosAElegir,
+    componentes,
+  ];
 }

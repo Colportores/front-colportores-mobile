@@ -325,10 +325,12 @@ void main() {
       ('4.812.309-2', true),
       ('48123092', true),
       ('1234567', true),
-      ('123456', false),
-      ('123456789', false),
-      ('ABC12345', false),
-      ('4812309 2', false),
+      ('123456', true),
+      ('123456789', true),
+      ('ABC12345', true),
+      ('4812309 2', true),
+      ('1234', false),
+      ('ABC-12345!', false),
     ]) {
       testWidgets('la cédula «$cedula» ${vale ? 'se acepta' : 'se rechaza con un aviso'}', (
         tester,
@@ -339,7 +341,7 @@ void main() {
         await _escribir(tester, _cedula, cedula);
         await _enviar(tester);
 
-        expect(find.text('La cédula no es válida'), vale ? findsNothing : findsOneWidget);
+        expect(find.textContaining('Revisá el documento'), vale ? findsNothing : findsOneWidget);
         expect(remoto.llamadasRegistrar, vale ? 1 : 0);
       });
     }

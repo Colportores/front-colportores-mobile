@@ -271,7 +271,7 @@ void main() {
 
       expect(find.text('Ingresá tu nombre'), findsOneWidget);
       expect(find.text('Ingresá tu apellido'), findsOneWidget);
-      expect(find.text('Ingresá tu cédula'), findsOneWidget);
+      expect(find.text('Ingresá tu documento'), findsOneWidget);
       expect(find.text('Ingresá tu email'), findsOneWidget);
       expect(find.text('Ingresá tu contraseña'), findsOneWidget);
       expect(find.text('Tenés que aceptar los términos.'), findsOneWidget);

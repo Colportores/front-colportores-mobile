@@ -32,6 +32,7 @@ abstract final class TextosVenta {
   static const elegirDelCatalogo = 'Elegir del catálogo';
   static const cambiar = 'Cambiar';
   static const agregarALaVenta = 'Agregar a la venta';
+  static const elegirOtraColeccion = 'Elegir otra colección';
 
   static const buscar = 'Buscar por nombre o código';
   static const listo = 'Listo';
@@ -79,6 +80,15 @@ abstract final class TextosVenta {
   static const sinResultados = 'No encontramos ese libro';
   static const sinLibrosParaElegir = 'No hay libros para elegir en esta ciudad';
   static const quitar = 'Quitar de la venta';
+
+  /// Un combo cuyo rango es un precio de venta exacto (#862): lo que la colportora ve sobre la lista y lo
+  /// que lee si en su ciudad no hay ningún libro a ese precio.
+  static String soloLibrosDe(String monto) => 'Solo libros de $monto';
+  static String libroYaNoVale(String monto) =>
+      'Este libro ya no vale $monto, el precio de los libros de la colección. Cambialo para registrar la venta.';
+  static const cambiaElLibroMarcado = 'Cambiá el libro marcado para registrar la venta.';
+  static String sinLibrosDe(String monto) =>
+      'No hay libros de $monto para elegir en esta ciudad. Avisale a tu coordinador.';
   static const salirTitulo = 'Esta venta todavía no se registró';
   static const salirCuerpo = 'Si salís, se pierde lo que cargaste.';
   static const salirSeguir = 'Seguir con la venta';

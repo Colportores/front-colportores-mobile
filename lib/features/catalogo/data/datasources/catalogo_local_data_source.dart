@@ -93,6 +93,7 @@ class CatalogoLocalDataSource {
               id: c.id,
               nombre: c.nombre,
               librosAElegir: c.librosAElegir,
+              precioDeLosLibrosAElegir: c.precioDeLosLibrosAElegir,
               componentes: componentesPorCombo[c.id] ?? const [],
               dadoDeBaja: c.deletedAt != null,
             ),

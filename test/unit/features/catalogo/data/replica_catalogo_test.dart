@@ -36,6 +36,7 @@ const _coleccion = {
   'id': 'col-1',
   'nombre': 'Pack Familiar',
   'libros_a_elegir': 2,
+  'precio_de_los_libros_a_elegir': null,
   'created_at': '2026-10-20T12:00:00+00:00',
   'updated_at': '2026-10-20T12:00:00+00:00',
   'created_by': null,

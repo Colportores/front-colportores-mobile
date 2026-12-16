@@ -52,10 +52,17 @@ Map<String, Object?> _producto(
   'codigo_editor': codigo,
 };
 
-Map<String, Object?> _combo(String id, String nombre, {int aElegir = 0, bool baja = false}) => {
+Map<String, Object?> _combo(
+  String id,
+  String nombre, {
+  int aElegir = 0,
+  bool baja = false,
+  int? precioDeLosLibros,
+}) => {
   'id': id,
   'nombre': nombre,
   'libros_a_elegir': aElegir,
+  'precio_de_los_libros_a_elegir': precioDeLosLibros,
   'created_at': _fecha,
   'updated_at': _fecha,
   'created_by': null,
@@ -220,6 +227,28 @@ void main() {
       // Un solo ítem para el combo: sus libros no aparecen sueltos sin precio propio.
       expect(items.whereType<PrecioDeProducto>(), isEmpty);
     });
+
+    test(
+      'dado un combo con el precio de venta de sus libros (#862), cuando abro Precios, el precio '
+      'baja con el combo y uno sin precio queda sin restringir',
+      () async {
+        await bajar({
+          'coleccion': [
+            _combo('col-1', 'Pamplona', aElegir: 1, precioDeLosLibros: 430000),
+            _combo('col-2', 'Pack fijo'),
+          ],
+          'precio_general': [
+            _general('pg-1', 300000, combo: 'col-1'),
+            _general('pg-2', 90000, combo: 'col-2'),
+          ],
+        });
+
+        final combos = (await precios(_rivera)).whereType<PrecioDeCombo>().toList();
+
+        expect(combos.firstWhere((c) => c.nombre == 'Pamplona').precioDeLosLibrosAElegir, 430000);
+        expect(combos.firstWhere((c) => c.nombre == 'Pack fijo').precioDeLosLibrosAElegir, isNull);
+      },
+    );
 
     test('dado que tengo 200 productos, cuando busco «conflicto», se filtran los que contienen '
         'la palabra', () async {
@@ -565,6 +594,34 @@ void main() {
     test('otra clave no se confunde con los días de antigüedad', () async {
       await bajar({
         'parametro_global': [_parametro(99, clave: 'otro_parametro')],
+      });
+
+      expect(await fuente().dias(), 15);
+    });
+
+    test(
+      'el combo de la beca (valor_combo_beca, backend-supabase 0227) baja con el pull y no toca los '
+      'días del aviso',
+      () async {
+        await bajar({
+          'parametro_global': [
+            _parametro(264000, id: 'par-combo', clave: 'valor_combo_beca'),
+            _parametro(30),
+          ],
+        });
+
+        expect(await fuente().dias(), 30);
+        final combo = await (db.select(
+          db.parametrosGlobales,
+        )..where((p) => p.clave.equals('valor_combo_beca'))).getSingle();
+        expect(combo.valor, 264000);
+        expect(combo.deletedAt, isNull);
+      },
+    );
+
+    test('sin la clave de los días, el combo de la beca no se toma por los días', () async {
+      await bajar({
+        'parametro_global': [_parametro(264000, id: 'par-combo', clave: 'valor_combo_beca')],
       });
 
       expect(await fuente().dias(), 15);

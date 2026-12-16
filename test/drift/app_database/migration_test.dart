@@ -61,6 +61,7 @@ import 'generated/schema_v50.dart' as v50;
 import 'generated/schema_v51.dart' as v51;
 import 'generated/schema_v52.dart' as v52;
 import 'generated/schema_v53.dart' as v53;
+import 'generated/schema_v54.dart' as v54;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
@@ -3503,4 +3504,57 @@ void main() {
       },
     );
   });
+
+  test(
+    'dado lo guardado en la versión 53, cuando migra a la 54, los combos quedan como estaban y sin el precio '
+    'de sus libros, y la cola no se toca (#862)',
+    () async {
+      // backend-supabase 0226: `coleccion.precio_de_los_libros_a_elegir`, opcional. Un combo que ya estaba no
+      // restringe hasta que el servidor le baje el precio.
+      const combo = v53.ColeccionData(
+        id: 'k-1',
+        nombre: 'Pamplona',
+        librosAElegir: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        syncVersion: 4,
+      );
+      const job = v53.SyncQueueData(
+        id: 'q-1',
+        clientOpId: 'op-1',
+        entity: 'entrega',
+        op: 'insert',
+        payload: '{"id":"e-1"}',
+        rowPk: 'e-1',
+        createdAt: 1758700000000,
+        state: 'PENDING',
+        code: '',
+        message: '',
+      );
+
+      await verificador.testWithDataIntegrity(
+        oldVersion: 53,
+        newVersion: 54,
+        createOld: v53.DatabaseAtV53.new,
+        createNew: v54.DatabaseAtV54.new,
+        openTestedDatabase: _abrir,
+        createItems: (batch, viejo) {
+          batch
+            ..insert(viejo.coleccion, combo)
+            ..insert(viejo.syncQueue, job);
+        },
+        validateItems: (nuevo) async {
+          final combos = await nuevo.select(nuevo.coleccion).get();
+          expect(combos, hasLength(1));
+          expect(
+            [combos.single.id, combos.single.nombre, combos.single.librosAElegir],
+            ['k-1', 'Pamplona', 1],
+          );
+          expect(combos.single.precioDeLosLibrosAElegir, isNull, reason: 'sin restringir');
+          final jobs = await nuevo.select(nuevo.syncQueue).get();
+          expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+        },
+      );
+    },
+  );
 }
