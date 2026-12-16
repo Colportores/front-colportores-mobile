@@ -24,11 +24,15 @@ feature/* ──squash──▶ develop ──(staging: solo evaluadores)
 ## Cómo se versiona
 
 - **SemVer** `MAJOR.MINOR.PATCH`, en `version:` del `pubspec.yaml`. Lo escribe release-please en el Release PR; nadie
-  lo toca a mano. La `0.1.0` se publicó a mano (tag `v0.1.0` + Production con `dry_run=false`, 08/12/2026) para subir la
-  primera versión a Play, así que `.release-please-manifest.json` la declara como línea base (`{".": "0.1.0"}`):
-  release-please cuenta los commits **desde ese tag** y propone la versión siguiente. Con el manifiesto vacío (`{}`)
-  proponía otra vez `0.1.0` (`initial-version`) con toda la historia, y al mergear ese Release PR chocaba con el tag y el
-  Release `v0.1.0` que ya existen.
+  lo toca a mano. La `0.1.0` (08/12/2026) y la `0.1.1` (09/12/2026, #879) se publicaron a mano (tag `vX.Y.Z` + Release;
+  la `0.1.0` con Production y `dry_run=false`) para subir las primeras versiones a Play, así que
+  `.release-please-manifest.json` declara la última como línea base (`{".": "0.1.1"}`): release-please cuenta los commits
+  **desde el Release `v0.1.1`** y propone la versión siguiente. Con el manifiesto vacío (`{}`) proponía otra vez `0.1.0`
+  (`initial-version`) con toda la historia, y al mergear ese Release PR chocaba con el tag y el Release que ya existen.
+  release-please busca entre los Releases el que coincide **exactamente** con la versión del manifiesto (17.6.0,
+  `manifest.js`): si el manifiesto queda atrás de la última versión publicada, toma el Release viejo como base,
+  repite en el CHANGELOG lo que ya salió y propone un número equivocado. **Cada vez que se publique a mano un
+  Release, hay que subir el manifiesto a esa versión** (los Release PR de release-please lo hacen solos).
 - El **número de build** no sale del pubspec (el `+N` de ahí lo incrementa release-please y la CI lo ignora): es
   `VERSION_CODE_BASE` (variable del repositorio, por defecto **100**) **+ el número de corrida de `production.yml`**,
   monotónico, y es el mismo para las dos plataformas:
