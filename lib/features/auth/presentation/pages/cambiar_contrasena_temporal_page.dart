@@ -946,7 +946,6 @@ class _CampoPasswordState extends State<_CampoPassword> {
         // El rótulo de arriba es un texto aparte: el campo lleva su propio nombre para el lector.
         Semantics(
           label: widget.nombreAccesible,
-          textField: true,
           child: TextField(
             key: widget.campoKey,
             controller: widget.controller,
