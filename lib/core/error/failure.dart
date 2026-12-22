@@ -1238,6 +1238,14 @@ final class FailureAlquilerNoDisponible extends Failure {
     : super(mensaje: 'No pudimos traer tu alquiler.', codigo: 'ALQUILER_NO_DISPONIBLE');
 }
 
+/// No se pudo leer la beca del colportor (HU-BEC-003): la base local no se pudo leer. Es **otra cosa**
+/// que «sin beca asignada» o «todavía no llegó»: nadie muestra eso ante esta falla. Se puede reintentar.
+/// El canvas no dibuja el error de 33E; el texto sigue el de 38C («para confirmar», mapa §2).
+final class FailureBecaNoDisponible extends Failure {
+  const FailureBecaNoDisponible()
+    : super(mensaje: 'No pudimos traer tu beca.', codigo: 'BECA_NO_DISPONIBLE');
+}
+
 /// El cobro no se pudo guardar en el teléfono (28·08). No se registró nada: se puede reintentar. El
 /// texto es el del canvas.
 final class FailureCobroNoGuardado extends Failure {

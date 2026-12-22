@@ -15,6 +15,7 @@ import '../../features/catalogo/data/datasources/productos_table.dart';
 import '../../features/cobranzas/data/datasources/cobranza_correcciones_table.dart';
 import '../../features/cobranzas/data/datasources/cobranzas_table.dart';
 import '../../features/cuenta/data/datasources/alquiler_decisiones_table.dart';
+import '../../features/cuenta/data/datasources/becas_de_inscripcion_table.dart';
 import '../../features/cuenta/data/datasources/cuenta_colportor_table.dart';
 import '../../features/cuenta/data/datasources/cuenta_deuda_historial_table.dart';
 import '../../features/depositos/data/datasources/depositos_table.dart';
@@ -134,6 +135,7 @@ part 'app_database.g.dart';
     CampaniaCoordinadores,
     JornadaAcompaniantes,
     CorreccionesDeCobro,
+    BecasDeInscripcion,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -264,10 +266,15 @@ class AppDatabase extends _$AppDatabase {
   ///   estaba si el servidor la rechaza.
   /// - 53: `movimiento_stock`, el historial del stock de la colportora: baja con el pull (lo propio) y sube el
   ///   ajuste que ella registra desde el teléfono («Ajustar mi stock», backend-supabase 0148; HU-STK-004, #549).
+  /// - 54: `coleccion.precio_de_los_libros_a_elegir`, el precio de venta exacto de los libros que se eligen en un
+  ///   combo (backend-supabase 0226, #862).
+  /// - 55: `beca_inscripcion`, la beca de cada inscripción propia como la calcula el servidor (tipo, meta, compra a
+  ///   la CES, libros que faltan y logro), de solo bajada: la llena el pull de `campania_colportor`
+  ///   (backend-supabase 0231 y 0232, HU-BEC-003, #886).
   ///
   /// Al subirla: `dart run drift_dev make-migrations` congela la versión nueva en `drift_schemas/`,
   /// regenera `app_database.steps.dart` y los tests de `test/drift/` (convenciones §9).
-  static const int versionEsquema = 54;
+  static const int versionEsquema = 55;
 
   /// Versión del esquema (`PRAGMA user_version`). HU-AUTH-009 la lee para validar que la DB abrió
   /// bien; `DatabaseHelper.abrir` hace esa comprobación.
@@ -753,6 +760,11 @@ class AppDatabase extends _$AppDatabase {
     // la llena. Nada se encola.
     from53To54: (m, esquema) async {
       await m.addColumn(esquema.coleccion, esquema.coleccion.precioDeLosLibrosAElegir);
+    },
+    // Solo crea la tabla de la beca, vacía (la llena el pull de `campania_colportor`): nada de lo guardado
+    // cambia ni se encola al migrar.
+    from54To55: (m, esquema) async {
+      await m.createTable(esquema.becaInscripcion);
     },
   );
 }

@@ -100,6 +100,7 @@ final class DriftLocalStore extends DatabaseAccessor<AppDatabase>
         // el tipo de su fila; un insertable de `Never` es subtipo de cualquiera.
         await into(tabla).insertOnConflictUpdate(RawValuesInsertable<Never>(_valores(tabla, fila)));
         if (entidad == 'ubicacion') await _guardarMarcaDeUnion(fila);
+        if (entidad == 'campania_colportor') await _guardarBeca(fila);
       }
       final ids = [
         for (final fila in filas)
@@ -157,6 +158,29 @@ final class DriftLocalStore extends DatabaseAccessor<AppDatabase>
     } else {
       await (delete(unidas)..where((u) => u.ubicacionId.equals(id))).go();
     }
+  }
+
+  /// La beca de una inscripción que bajó (HU-BEC-003, backend-supabase 0231 y 0232): el servidor manda
+  /// `tipo_beca`, `meta_monto_ces` y, calculadas, `compra_ces`, `libros_faltantes`,
+  /// `libros_de_la_compra` y `beca_alcanzada_tipo` dentro de la fila de `campania_colportor`, que la
+  /// tabla local de la inscripción no tiene: se guardan en `beca_inscripcion`, que nunca sube. Una
+  /// fila sin la clave `compra_ces` (un servidor anterior a la 0231) no la toca.
+  Future<void> _guardarBeca(Map<String, Object?> fila) async {
+    if (!fila.containsKey('compra_ces')) return;
+    final id = fila['id'];
+    if (id is! String) return;
+    int? entero(String clave) => (fila[clave] as num?)?.toInt();
+    await into(attachedDatabase.becasDeInscripcion).insertOnConflictUpdate(
+      BecasDeInscripcionCompanion.insert(
+        inscripcionId: id,
+        tipoBeca: Value(fila['tipo_beca'] as String?),
+        metaMontoCes: Value(entero('meta_monto_ces')),
+        compraCes: Value(entero('compra_ces')),
+        librosFaltantes: Value(entero('libros_faltantes')),
+        librosDeLaCompra: Value(entero('libros_de_la_compra')),
+        becaAlcanzadaTipo: Value(fila['beca_alcanzada_tipo'] as String?),
+      ),
+    );
   }
 
   /// Con un `area_reset` de [tabla]: todo lo que el teléfono tiene de ella pasa a esperar volver a

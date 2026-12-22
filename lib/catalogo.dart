@@ -187,6 +187,9 @@ final specsDeLaApp = <SyncSpec>[
   // La marca de unión de las ubicaciones (HU-UBI-006, «Marca local» de Cristian, 28/10): la llena el pull
   // de `ubicacion` con su `unida_a_id` (`DriftLocalStore`) y nunca sube.
   SyncSpec.local('ubicacion_unida'),
+  // La beca de cada inscripción propia (HU-BEC-003): la llena el pull de `campania_colportor` con las
+  // claves que el servidor suma a la fila (`DriftLocalStore`) y nunca sube. Es réplica: fuera del backup.
+  SyncSpec.local('beca_inscripcion'),
   // La copia local del nombre del usuario (#243): viene de Auth, no del sync.
   SyncSpec.local('sesion_usuario'),
   // El cliente del colportor y sus notas: PII (Ley 18.331), solo en el teléfono.
@@ -227,10 +230,12 @@ final entidadesQueEscribeElMotor = {
 /// servidor. Las `push` (lo que escribió el colportor, y puede no haber subido todavía) y las
 /// `local` (personas, notas, historial: solo viven en el teléfono), más la cola de sync, porque los
 /// jobs encolados al momento del backup tienen que volver a existir (contrato §7, fase 1). Las
-/// réplicas de solo lectura (`pull`) las reconstruye el pull y `sesion_usuario` es de la sesión de
-/// este teléfono.
+/// réplicas de solo lectura (`pull`) las reconstruye el pull, igual que `beca_inscripcion` (la llena el
+/// pull de `campania_colportor`), y `sesion_usuario` es de la sesión de este teléfono.
 final entidadesDelBackup = {
   for (final s in specsDeLaApp)
-    if (s.policy != SyncPolicy.pull && s.entity != 'sesion_usuario') s.entity,
+    if (s.policy != SyncPolicy.pull && !_localesFueraDelBackup.contains(s.entity)) s.entity,
   'sync_queue',
 };
+
+const _localesFueraDelBackup = {'sesion_usuario', 'beca_inscripcion'};
