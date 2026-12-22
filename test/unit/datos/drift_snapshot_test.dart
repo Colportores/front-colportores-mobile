@@ -156,6 +156,8 @@ void main() {
 
       final sinDecidir = todas.difference(entidadesDelBackup).difference(replicas).difference({
         'sesion_usuario',
+        // La llena el pull de `campania_colportor`, que es réplica: se rehace sola (#886).
+        'beca_inscripcion',
         ...tablasDelMotor.difference({'sync_queue'}),
       });
 

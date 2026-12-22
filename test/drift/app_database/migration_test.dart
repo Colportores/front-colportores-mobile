@@ -62,6 +62,7 @@ import 'generated/schema_v51.dart' as v51;
 import 'generated/schema_v52.dart' as v52;
 import 'generated/schema_v53.dart' as v53;
 import 'generated/schema_v54.dart' as v54;
+import 'generated/schema_v55.dart' as v55;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
@@ -3553,6 +3554,67 @@ void main() {
           expect(combos.single.precioDeLosLibrosAElegir, isNull, reason: 'sin restringir');
           final jobs = await nuevo.select(nuevo.syncQueue).get();
           expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+        },
+      );
+    },
+  );
+
+  test(
+    'dado lo guardado en la versión 54, cuando migra a la 55, la inscripción, los parámetros y la cola quedan '
+    'como estaban y la beca nace vacía (#886)',
+    () async {
+      // La beca (backend-supabase 0231 y 0232) va en una tabla aparte que llena el pull: migrar no toca nada
+      // ni inventa una beca de lo que ya había.
+      const inscripcion = v54.CampaniaColportorData(
+        id: 'cc-1',
+        campaniaId: 'a',
+        usuarioId: 'col-1',
+        metaLibros: 68,
+        createdAt: 1,
+        updatedAt: 1,
+        syncVersion: 7,
+      );
+      const combo = v54.ParametroGlobalData(
+        id: 'pg-1',
+        clave: 'valor_combo_beca',
+        valor: 2640,
+        createdAt: 1,
+        updatedAt: 1,
+        syncVersion: 2,
+      );
+      const job = v54.SyncQueueData(
+        id: 'q-1',
+        clientOpId: 'op-1',
+        entity: 'entrega',
+        op: 'insert',
+        payload: '{"id":"e-1"}',
+        rowPk: 'e-1',
+        createdAt: 1758700000000,
+        state: 'PENDING',
+        code: '',
+        message: '',
+      );
+
+      await verificador.testWithDataIntegrity(
+        oldVersion: 54,
+        newVersion: 55,
+        createOld: v54.DatabaseAtV54.new,
+        createNew: v55.DatabaseAtV55.new,
+        openTestedDatabase: _abrir,
+        createItems: (batch, viejo) {
+          batch
+            ..insert(viejo.campaniaColportor, inscripcion)
+            ..insert(viejo.parametroGlobal, combo)
+            ..insert(viejo.syncQueue, job);
+        },
+        validateItems: (nuevo) async {
+          final inscripciones = await nuevo.select(nuevo.campaniaColportor).get();
+          expect(inscripciones.map((i) => i.toJson()), [inscripcion.toJson()]);
+          final parametros = await nuevo.select(nuevo.parametroGlobal).get();
+          expect(parametros.map((p) => p.toJson()), [combo.toJson()]);
+          final jobs = await nuevo.select(nuevo.syncQueue).get();
+          expect(jobs.map((q) => q.toJson()), [job.toJson()]);
+          expect(await nuevo.select(nuevo.becaInscripcion).get(), isEmpty);
         },
       );
     },
